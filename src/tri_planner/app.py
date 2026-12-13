@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from . import (
     adaptation,
+    calendar_feed,
     commute_view,
     form_refill,
     garmin,
@@ -260,6 +261,7 @@ def create_app(
     personal_data.install(app, store, templates, today)
     first_run.install(app, store, auth, templates, today, geocode)
     send_workouts.install(app, store, runner, today, secret_box, watch_connect)
+    calendar_feed.install(app, store, today, runner.now, secret_box)
     # The on-watch marker on Today's and the Week's session cards.
     templates.env.globals["watch_markers"] = lambda: send_workouts.markers(store, today())
 
@@ -1106,6 +1108,9 @@ def create_app(
             "watch_left": request.query_params.get("watch_left") == "true",
             "garmin_disconnected": request.query_params.get("garmin_disconnected") == "true",
             "weather_place": store.settings().location.name if store.settings().location else None,
+            "calendar": calendar_feed.settings_view(store, box_now, request, now),
+            "calendar_off": request.query_params.get("calendar_off") == "true",
+            "calendar_error": request.query_params.get("calendar_error"),
         }
 
     @app.get("/settings", response_class=HTMLResponse)
@@ -1136,7 +1141,7 @@ def create_app(
             saved_section=section if section in SAVE_SECTIONS else None,
             new_season=new_season,
         )
-        if token:
+        if token or calendar_feed.is_on(store):  # the page shows a secret: a token, or the calendar link
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -1252,6 +1257,36 @@ def create_app(
         form = await request.form()
         shown_as = health_tokens.create(store, str(form.get("request") or ""), runner.now())
         return RedirectResponse(f"/settings?health_token={shown_as}#health", status_code=303)
+
+    @app.post("/settings/calendar/on")
+    def calendar_on():
+        # Turn on and Regenerate link: a new token, the old one (if any) refused from now on.
+        try:
+            calendar_feed.turn_on(store, box()[0])
+        except calendar_feed.CalendarError as e:
+            return RedirectResponse(f"/settings?calendar_error={_short(e)}#calendar", status_code=303)
+        return RedirectResponse("/settings#calendar", status_code=303)
+
+    @app.get("/settings/calendar/regenerate", response_class=HTMLResponse)
+    def confirm_calendar_regenerate(request: Request):
+        if not calendar_feed.is_on(store):
+            return RedirectResponse("/settings#calendar", status_code=303)
+        return templates.TemplateResponse(request, "confirm_calendar.html", {})
+
+    @app.post("/settings/calendar/regenerate")
+    def calendar_regenerate():
+        return calendar_on()
+
+    @app.post("/settings/calendar/off")
+    def calendar_off():
+        calendar_feed.turn_off(store)
+        return RedirectResponse("/settings?calendar_off=true#calendar", status_code=303)
+
+    @app.post("/settings/calendar/private")
+    async def calendar_private(request: Request):
+        form = await request.form()
+        calendar_feed.set_private_only(store, form.get("private_only") == "on")
+        return RedirectResponse("/settings#calendar", status_code=303)
 
     @app.post("/settings/jobs/{name}/run")
     async def run_job_now(name: str):

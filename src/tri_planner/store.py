@@ -7,7 +7,7 @@ import json
 import sqlite3
 import threading
 from collections.abc import Iterable, Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 
@@ -984,7 +984,7 @@ def _dt(value: str | None) -> datetime | None:
 
 
 def _schedule_to_json(schedule: Schedule) -> str:
-    data = asdict(schedule)
+    data = asdict(replace(schedule, details=None, solved=None))
     data.pop("details", None)  # saved on its own (`Store.planner_details`)
     data["week_start"] = schedule.week_start.isoformat()
     return json.dumps(data, default=_json_default)
@@ -1009,6 +1009,7 @@ def _schedule_from_json(text: str) -> Schedule:
         test_drops=d.get("test_drops") or {},
         blocked_by=d.get("blocked_by") or {},
         drop_reasons=d.get("drop_reasons") or {},
+        decisions=d.get("decisions") or [],
     )
 
 

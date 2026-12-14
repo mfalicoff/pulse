@@ -28,7 +28,6 @@ from .plan import ALL_MUSCLES, Session, Sport
 from .races import BODY_WEIGHT
 from .scheduler import (
     COMMUTE,
-    DRAG_PIN,
     FixedKind,
     Schedule,
     ScheduleRequest,
@@ -72,14 +71,14 @@ ESTIMATE = (
 # Soft rules in plain words, by their name in `Penalties` (or the scheduler's constants in lower case). A rule not
 # here reads as its name.
 RULE_WORDS = {
-    "drop": "dropped from the week (its priority)",
+    "drop": "dropped from the week (above any place, and its priority)",
     "key_after_game": "a key session the day after a hard activity",
     "hard_back_to_back": "hard days back to back",
     "hard_with_long": "a hard session on the long-session day",
     "strength_on_easy_day": "strength on an easy day",
     "long_on_weekday": "a long session on a weekday",
     "third_session": "a third thing in one day",
-    "shortened": "a long session shortened",
+    "shortened": "a session shortened",
     "indoor": "indoors rather than outdoors",
     "long_run_indoor": "the long run indoors",
     "moved": "moved from where the last plan had it",
@@ -141,6 +140,7 @@ HARD_WORDS = {
 
 # The scheduler's own fixed weights, with what each is for (read from its constants).
 CONSTANTS = (
+    ("drop", "DROP"),
     ("drag_pin", "DRAG_PIN"),
     ("swap_cost", "SWAP_COST"),
     ("race_week_cost", "RACE_WEEK_COST"),
@@ -343,7 +343,7 @@ class _Evaluator:
         placed = {opts[i].session.id for i in chosen}
         for s in self.req.sessions:
             if s.id not in placed:
-                weight = s.priority + (DRAG_PIN if s.id in self.req.pinned else 0)
+                weight = sch.drop_cost(self.req, s)
                 v.terms.append(Term("drop", weight, (s.id,), f"{self.labels[s.id]} is dropped"))
         for i in chosen:
             o = opts[i]
@@ -1056,13 +1056,17 @@ class Explainer:
             self.by_session[o.session.id].append(i)
         self.at = {options[i].session.id: i for i in self.chosen}
         self._cache: dict[frozenset, Verdict] = {}
+        self._prices: dict[tuple[str, int | None], tuple[Verdict, Verdict, int | None]] = {}
+        self._alternatives: dict[str, list[Alternative]] = {}
         self._unkept_cache: dict[str, list[int]] = {}
 
     @classmethod
     def for_schedule(cls, settings: Settings, req: ScheduleRequest, schedule: Schedule) -> Explainer:
         """The explainer of a week solved from ``req`` (the options are made again and each placement matched to its
         own): for a caller that kept the schedule but not the solve."""
-        options = sch._options(settings, req)
+        # The solve's own options when the schedule came from a solve of this very request (`Schedule.solved`).
+        solved = getattr(schedule, "solved", None)
+        options = solved[1] if solved is not None and solved[0] is req else sch._options(settings, req)
         chosen: dict[int, int] = {}
         for p in schedule.placements:
             st = minute_of(p.start)
@@ -1094,6 +1098,12 @@ class Explainer:
     def price(self, session_id: str, option: int | None) -> tuple[Verdict, Verdict, int | None]:
         """The session moved to ``option`` (None: dropped), everything else held: the verdicts on the days it touches
         before and after, and the best start."""
+        key = (session_id, option)
+        if key not in self._prices:
+            self._prices[key] = self._price(session_id, option)
+        return self._prices[key]
+
+    def _price(self, session_id: str, option: int | None) -> tuple[Verdict, Verdict, int | None]:
         i0 = self.at.get(session_id)
         week = {k: v for k, v in self.chosen.items() if k != i0}
         touched = {self.options[i].day for i in (i0, option) if i is not None}
@@ -1122,6 +1132,11 @@ class Explainer:
         """Every other day, window and way a session could take, best first: each priced (allowed, with the change in
         cost) or forbidden (with the hard rules). Options that read the same keep the best of them. Days and windows
         with no option at all come last, with why. Empty for a session done or under way."""
+        if session_id not in self._alternatives:
+            self._alternatives[session_id] = self._alternatives_of(session_id)
+        return self._alternatives[session_id]
+
+    def _alternatives_of(self, session_id: str) -> list[Alternative]:
         req = self.req
         session = next((s for s in req.sessions if s.id == session_id), None)
         if session is None or session_id in req.locked:
@@ -1266,7 +1281,7 @@ def build(
             entry["cost"] = sum(t.cost for t in terms)
         else:
             entry["status"] = "dropped"
-            entry["cost"] = s.priority + (DRAG_PIN if s.id in req.pinned else 0)
+            entry["cost"] = sch.drop_cost(req, s)
             entry["terms"] = [{"rule": "drop", "cost": entry["cost"], "words": rule_words("drop"), "why": ""}]
             if s.id in schedule.blocked_by and (f := sch.blocking_event(schedule, s.id)) is not None:
                 entry["blocked_by"] = sch.blocked_words(f)

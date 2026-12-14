@@ -113,13 +113,26 @@ def test_drag_a_session_into_another_window_then_apply_and_undo(target, own_page
     page = own_page
     page.goto(f"{fresh.base}/week/{MONDAY}")
     data = json.loads(page.locator("#drag-data").text_content())
-    key, drop = next(
+    # The shortest drag there is: a window's first session to the nearest window it can go to, the same day first.
+    # Which session that is depends on the solved week; WebKit's automated drag of a window's second session down
+    # the page doesn't drop (a follow-up checks Safari itself).
+    rows = ["Morning", "Midday", "Evening"]
+
+    def first_in_cell(k: str) -> bool:
+        return page.locator(f'td[data-drop="{where(page, k)}"] [data-move]').first.get_attribute("data-move") == k
+
+    def distance(move: tuple[str, str]) -> tuple[int, int]:
+        (a_day, a_row), (b_day, b_row) = (x.split("|") for x in (where(page, move[0]), move[1]))
+        return abs(int(a_day) - int(b_day)), abs(rows.index(a_row) - rows.index(b_row)) if b_row in rows else 9
+
+    moves = [
         (k, d)
         for k, v in data.items()
-        if k.startswith("s:")
+        if k.startswith("s:") and first_in_cell(k)
         for d, t in v["targets"].items()
         if t["ok"] and not t.get("swap") and d != where(page, k)
-    )
+    ]
+    key, drop = min(moves, key=distance)
     before = where(page, key)
     with page.expect_navigation():
         drag(page, page.locator(f'[data-move="{key}"]').first, page.locator(f'td[data-drop="{drop}"] .cell'))
@@ -141,8 +154,10 @@ def test_move_a_session_on_a_phone_then_apply_and_undo(target, own_page, fresh, 
     capture(page, "move")
     go(page, page.locator('#move a.chip[aria-checked="false"]').first)
     page.locator("#move label.choice").first.wait_for()
-    choice = page.locator("#move label.choice:not(:has(input:checked))").first
-    choice.click()
+    # Another place that day, if there is one; a day with one place has it chosen already.
+    others = page.locator("#move label.choice:not(:has(input:checked))")
+    if others.count():
+        others.first.click()
     go(page, page.locator("#move button", has_text="Move into draft"))
     page.locator("#draft").wait_for()
     capture(page, "draft")

@@ -13,6 +13,10 @@ concurrency:
   group: tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  # The Flutter release the mobile jobs use, the newest patch of the version apps/mobile/AGENTS.md requires.
+  FLUTTER_VERSION: 3.50.3
+
 jobs:
   tests:
     name: Planner lint, format and tests
@@ -118,6 +122,81 @@ jobs:
       # own dependencies inline.
       - name: Check contracts
         run: uv run --script scripts/check_contracts.py
+
+  mobile:
+    name: Mobile format, analyze and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # A third-party action, so it is pinned to a release commit.
+      - name: Set up Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Format
+        run: dart format --set-exit-if-changed .
+
+      - name: Analyze
+        run: flutter analyze
+
+      # Unit, widget and golden tests, and the check that lib/theme/tokens.g.dart is current with design/tokens.json.
+      - name: Tests
+        run: flutter test
+
+  android:
+    name: Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The Android Gradle Plugin runs on JDK 17 or newer; the runner image ships the Android SDK.
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/*.gradle.kts
+            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # A debug build: it proves the app compiles and packages for Android without depending on release signing,
+      # which is a human-only change.
+      - name: Build APK
+        run: flutter build apk --debug
 
   design-tokens:
     name: Design tokens

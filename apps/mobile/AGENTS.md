@@ -16,7 +16,7 @@ flutter test                             # unit, widget and golden tests, and th
 dart run tool/generate_theme.dart        # after design/tokens.json changes; --check only compares
 ```
 
-All of them must pass before you push. On the Mac, an `ios` change also builds for iOS and runs its tests on the simulators.
+All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs them on the Flutter version it pins, and builds a debug APK (`flutter build apk --debug`, which needs the Android SDK and JDK 17 or newer). On the Mac, an `ios` change also builds for iOS and runs its tests on the simulators.
 
 ## Layout
 

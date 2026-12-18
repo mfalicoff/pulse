@@ -1,0 +1,41 @@
+{
+  "description": "A sweat test without a weight: the general range.",
+  "input": {
+    "hot": false,
+    "minutes": 120,
+    "settings": {
+      "sweat_test": {
+        "after_kg": 71.0,
+        "before_kg": 72.0,
+        "drunk_ml": 500,
+        "minutes": 60
+      }
+    },
+    "weight_kg": null
+  },
+  "output": {
+    "advice": "Start in the first 20 minutes and keep drinking, about 400–800 ml an hour.",
+    "carbs_per_hour_g": [
+      30,
+      60
+    ],
+    "carbs_total_g": [
+      60,
+      120
+    ],
+    "card": true,
+    "detail": "30–60 g carbohydrate an hour, 60–120 g in all. Start in the first 20 minutes and drink about 400–800 ml an hour.",
+    "fluid_ml_per_hour": [
+      400,
+      800
+    ],
+    "headline": "30–60 g carbohydrate an hour, 60–120 g in all.",
+    "heat": "",
+    "hot": false,
+    "minutes": 120,
+    "personal_fluid": false,
+    "sodium": "",
+    "sodium_mg_per_hour": null,
+    "summary": "30–60 g carbohydrate an hour"
+  }
+}

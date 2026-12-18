@@ -1,0 +1,7 @@
+{
+  "description": "Anything else is no zones.",
+  "input": {
+    "payload": "nothing"
+  },
+  "output": {}
+}

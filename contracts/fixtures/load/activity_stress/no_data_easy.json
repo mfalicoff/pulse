@@ -1,0 +1,16 @@
+{
+  "description": "No thresholds or data: duration times the effort, easy.",
+  "input": {
+    "activity": {
+      "duration_s": 3600.0,
+      "sport": "run"
+    },
+    "effort": "easy",
+    "fit": null,
+    "thresholds": {}
+  },
+  "output": {
+    "method": "effort",
+    "tss": 42.25000000000001
+  }
+}

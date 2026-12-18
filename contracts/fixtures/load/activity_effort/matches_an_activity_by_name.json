@@ -1,0 +1,19 @@
+{
+  "description": "An other activity whose name shares a word with one in Settings takes its intensity.",
+  "input": {
+    "activity": {
+      "name": "Tuesday climbing session",
+      "sport": "other",
+      "type_key": "indoor_climbing"
+    },
+    "settings": {
+      "activities": [
+        {
+          "intensity": "hard",
+          "name": "Climbing"
+        }
+      ]
+    }
+  },
+  "output": "hard"
+}

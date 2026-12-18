@@ -1,0 +1,7 @@
+{
+  "description": "Empty text is an unknown pace.",
+  "input": {
+    "text": ""
+  },
+  "output": null
+}

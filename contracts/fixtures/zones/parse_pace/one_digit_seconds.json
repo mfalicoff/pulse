@@ -1,0 +1,9 @@
+{
+  "description": "Seconds need two digits.",
+  "input": {
+    "text": "4:5"
+  },
+  "output": {
+    "error": "invalid_pace"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "description": "No lactate threshold: the floor of zone 5.",
+  "input": {
+    "resting_hr": 50.0,
+    "settings": null,
+    "sport": "bike",
+    "zones": {
+      "bike": {
+        "max_hr": 185.0,
+        "zone5_floor": 168.0
+      }
+    }
+  },
+  "output": {
+    "ftp_w": null,
+    "resting_hr": 50.0,
+    "run_pace_s_per_km": null,
+    "swim_css_s_per_100m": null,
+    "threshold_hr": 168.0
+  }
+}

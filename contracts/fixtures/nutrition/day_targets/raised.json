@@ -1,0 +1,112 @@
+{
+  "description": "The under-fuelling rule raises the bottom of the band.",
+  "input": {
+    "day": "2026-06-02",
+    "raised": true,
+    "settings": null,
+    "training": {
+      "2026-06-01": [
+        {
+          "intensity": "easy",
+          "long": false,
+          "minutes": 45,
+          "name": "Swim technique",
+          "race": false,
+          "sport": "swim"
+        }
+      ],
+      "2026-06-02": [
+        {
+          "intensity": "hard",
+          "long": false,
+          "minutes": 75,
+          "name": "Bike intervals",
+          "race": false,
+          "sport": "bike"
+        },
+        {
+          "intensity": "moderate",
+          "long": false,
+          "minutes": 20,
+          "name": "Run off the bike",
+          "race": false,
+          "sport": "run"
+        }
+      ],
+      "2026-06-03": [],
+      "2026-06-04": [
+        {
+          "intensity": "hard",
+          "long": false,
+          "minutes": 50,
+          "name": "Tempo run",
+          "race": false,
+          "sport": "run"
+        },
+        {
+          "intensity": "moderate",
+          "long": false,
+          "minutes": 60,
+          "name": "Club swim",
+          "race": false,
+          "sport": "other"
+        }
+      ],
+      "2026-06-06": [
+        {
+          "intensity": "easy",
+          "long": true,
+          "minutes": 210,
+          "name": "Long ride",
+          "race": false,
+          "sport": "bike"
+        }
+      ],
+      "2026-06-07": [
+        {
+          "intensity": "easy",
+          "long": true,
+          "minutes": 100,
+          "name": "Long run",
+          "race": false,
+          "sport": "run"
+        }
+      ]
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "badge": "Long-session day",
+    "band": {
+      "high": 10,
+      "key": "high",
+      "label": "1–4 h of training",
+      "low": 6
+    },
+    "carbs_g": [
+      500,
+      720
+    ],
+    "carbs_g_per_kg": [
+      7,
+      10
+    ],
+    "carbs_per_kg": "7–10 g per kg",
+    "day": "2026-06-02",
+    "during_g": [
+      40,
+      80
+    ],
+    "long_day": false,
+    "protein_g": [
+      120,
+      140
+    ],
+    "protein_per_kg": "1.6–2.0 g per kg",
+    "race_day": false,
+    "raised": true,
+    "reason": "Raised a little this week, since intake was well under what you burned.",
+    "weight_kg": 72.0,
+    "weight_words": "72 kg"
+  }
+}

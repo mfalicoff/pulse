@@ -1,0 +1,8 @@
+{
+  "description": "A 90 minute moderate session.",
+  "input": {
+    "intensity": "moderate",
+    "minutes": 90
+  },
+  "output": 96.00000000000001
+}

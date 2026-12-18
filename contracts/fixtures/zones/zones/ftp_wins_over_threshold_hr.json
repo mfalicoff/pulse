@@ -1,0 +1,46 @@
+{
+  "description": "With both an FTP and a threshold heart rate, the bike column is power.",
+  "input": {
+    "settings": {
+      "ftp_w": 300,
+      "threshold_hr": 172
+    }
+  },
+  "output": [
+    {
+      "bike": "under 165 W",
+      "name": "Recovery",
+      "number": 1,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "165–224 W",
+      "name": "Endurance",
+      "number": 2,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "225–269 W",
+      "name": "Tempo",
+      "number": 3,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "270–315 W",
+      "name": "Threshold",
+      "number": 4,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "over 315 W",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "–",
+      "swim": "–"
+    }
+  ]
+}

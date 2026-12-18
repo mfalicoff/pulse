@@ -1,0 +1,12 @@
+{
+  "description": "No days logged in the week: none.",
+  "input": {
+    "energy": {},
+    "last": "2026-06-01",
+    "settings": {
+      "body_fat_percent": 16.0
+    },
+    "weight_kg": 70.0
+  },
+  "output": null
+}

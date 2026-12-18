@@ -1,0 +1,44 @@
+{
+  "description": "Heat with a sweat test: the personal range stays the limit.",
+  "input": {
+    "hot": true,
+    "minutes": 150,
+    "settings": {
+      "sweat_test": {
+        "after_kg": 71.0,
+        "before_kg": 72.0,
+        "drunk_ml": 500,
+        "minutes": 60
+      }
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "advice": "Start in the first 20 minutes and keep drinking, about 900–1500 ml an hour, from your sweat test.",
+    "carbs_per_hour_g": [
+      30,
+      60
+    ],
+    "carbs_total_g": [
+      80,
+      150
+    ],
+    "card": true,
+    "detail": "30–60 g carbohydrate an hour, 80–150 g in all. Start in the first 20 minutes and drink about 900–1500 ml an hour, from your sweat test. Take about 300–700 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater. It's hot: drink from the start, and expect to go slower at the same effort.",
+    "fluid_ml_per_hour": [
+      900,
+      1500
+    ],
+    "headline": "30–60 g carbohydrate an hour, 80–150 g in all.",
+    "heat": " It's hot: drink from the start, and expect to go slower at the same effort.",
+    "hot": true,
+    "minutes": 150,
+    "personal_fluid": true,
+    "sodium": " Take about 300–700 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.",
+    "sodium_mg_per_hour": [
+      300,
+      700
+    ],
+    "summary": "30–60 g carbohydrate an hour"
+  }
+}

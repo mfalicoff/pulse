@@ -1,0 +1,9 @@
+{
+  "description": "Twenty minutes over FTP.",
+  "input": {
+    "ftp_w": 250,
+    "normalized_power": 287.5,
+    "seconds": 1200
+  },
+  "output": 44.08333333333332
+}

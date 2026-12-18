@@ -1,0 +1,45 @@
+{
+  "description": "Threshold pace 225 s/km: 256.5 and 238.5 s boundaries round to the even 256 and 238.",
+  "input": {
+    "settings": {
+      "run_threshold_s_per_km": 225
+    }
+  },
+  "output": [
+    {
+      "bike": "–",
+      "name": "Recovery",
+      "number": 1,
+      "run": "slower than 4:50",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "Endurance",
+      "number": 2,
+      "run": "4:17–4:50",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "Tempo",
+      "number": 3,
+      "run": "3:59–4:16",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "Threshold",
+      "number": 4,
+      "run": "3:43–3:58",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "faster than 3:43",
+      "swim": "–"
+    }
+  ]
+}

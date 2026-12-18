@@ -1,0 +1,9 @@
+{
+  "description": "Under an hour: water.",
+  "input": {
+    "minutes": 40,
+    "settings": null,
+    "weight_kg": 72.0
+  },
+  "output": "Fuel: water is enough. Drink about 400-800 ml an hour."
+}

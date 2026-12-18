@@ -1,0 +1,12 @@
+{
+  "description": "A trend after today doesn't count.",
+  "input": {
+    "settings": {},
+    "today": "2026-06-06",
+    "trend": {
+      "2026-06-04": 72.0,
+      "2026-06-10": 71.0
+    }
+  },
+  "output": 72.0
+}

@@ -1,0 +1,45 @@
+{
+  "description": "FTP 158 W: the 118.5 W boundary rounds to the even 118.",
+  "input": {
+    "settings": {
+      "ftp_w": 158
+    }
+  },
+  "output": [
+    {
+      "bike": "under 87 W",
+      "name": "Recovery",
+      "number": 1,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "87–117 W",
+      "name": "Endurance",
+      "number": 2,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "118–141 W",
+      "name": "Tempo",
+      "number": 3,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "142–166 W",
+      "name": "Threshold",
+      "number": 4,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "over 166 W",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "–",
+      "swim": "–"
+    }
+  ]
+}

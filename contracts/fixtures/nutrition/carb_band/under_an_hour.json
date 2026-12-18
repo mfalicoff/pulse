@@ -1,0 +1,21 @@
+{
+  "description": "59 minutes: rest.",
+  "input": {
+    "today": [
+      {
+        "intensity": "moderate",
+        "long": false,
+        "minutes": 59,
+        "name": "Easy run",
+        "race": false,
+        "sport": "run"
+      }
+    ]
+  },
+  "output": {
+    "high": 5,
+    "key": "rest",
+    "label": "Rest or under 1 h of training",
+    "low": 3
+  }
+}

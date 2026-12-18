@@ -1,0 +1,14 @@
+{
+  "description": "Protein for 64.5 kg.",
+  "input": {
+    "per_kg": [
+      1.6,
+      2.0
+    ],
+    "weight_kg": 64.5
+  },
+  "output": [
+    100,
+    130
+  ]
+}

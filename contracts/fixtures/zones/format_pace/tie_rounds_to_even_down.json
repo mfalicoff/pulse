@@ -1,0 +1,7 @@
+{
+  "description": "A tie rounds to the even second: 284.5 is 4:44.",
+  "input": {
+    "seconds": 284.5
+  },
+  "output": "4:44"
+}

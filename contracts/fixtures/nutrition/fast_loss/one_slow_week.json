@@ -1,0 +1,12 @@
+{
+  "description": "One week under 1%: no warning.",
+  "input": {
+    "today": "2026-06-15",
+    "trend": {
+      "2026-06-01": 75.0,
+      "2026-06-08": 74.0,
+      "2026-06-15": 73.8
+    }
+  },
+  "output": null
+}

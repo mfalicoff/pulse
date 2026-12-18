@@ -1,0 +1,77 @@
+{
+  "description": "Monday: Saturday's long ride raises carbohydrate.",
+  "input": {
+    "day": "2026-06-01",
+    "days_ahead": 7,
+    "training": {
+      "2026-06-01": [
+        {
+          "intensity": "easy",
+          "long": false,
+          "minutes": 45,
+          "name": "Swim technique",
+          "race": false,
+          "sport": "swim"
+        }
+      ],
+      "2026-06-02": [
+        {
+          "intensity": "hard",
+          "long": false,
+          "minutes": 75,
+          "name": "Bike intervals",
+          "race": false,
+          "sport": "bike"
+        },
+        {
+          "intensity": "moderate",
+          "long": false,
+          "minutes": 20,
+          "name": "Run off the bike",
+          "race": false,
+          "sport": "run"
+        }
+      ],
+      "2026-06-03": [],
+      "2026-06-04": [
+        {
+          "intensity": "hard",
+          "long": false,
+          "minutes": 50,
+          "name": "Tempo run",
+          "race": false,
+          "sport": "run"
+        },
+        {
+          "intensity": "moderate",
+          "long": false,
+          "minutes": 60,
+          "name": "Club swim",
+          "race": false,
+          "sport": "other"
+        }
+      ],
+      "2026-06-06": [
+        {
+          "intensity": "easy",
+          "long": true,
+          "minutes": 210,
+          "name": "Long ride",
+          "race": false,
+          "sport": "bike"
+        }
+      ],
+      "2026-06-07": [
+        {
+          "intensity": "easy",
+          "long": true,
+          "minutes": 100,
+          "name": "Long run",
+          "race": false,
+          "sport": "run"
+        }
+      ]
+    }
+  },
+  "output": "Saturday's long ride raises carbohydrate to 6–10 g per kg."
+}

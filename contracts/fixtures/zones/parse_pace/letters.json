@@ -1,0 +1,9 @@
+{
+  "description": "Letters are an error.",
+  "input": {
+    "text": "four:45"
+  },
+  "output": {
+    "error": "invalid_pace"
+  }
+}

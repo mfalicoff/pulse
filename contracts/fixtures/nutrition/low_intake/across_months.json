@@ -1,0 +1,76 @@
+{
+  "description": "Low days across a month end are named with both months.",
+  "input": {
+    "energy": {
+      "2026-05-28": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-05-29": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 1800.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-05-30": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-05-31": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-01": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 1800.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-02": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-03": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 1800.0,
+        "limit": -500.0,
+        "training": 400.0
+      }
+    },
+    "last": "2026-06-03"
+  },
+  "output": {
+    "dated": "3 of the 7 days to Jun 3 (May 29, Jun 1 and 3)",
+    "last": "2026-06-03",
+    "logged": [
+      "2026-05-28",
+      "2026-05-29",
+      "2026-05-30",
+      "2026-05-31",
+      "2026-06-01",
+      "2026-06-02",
+      "2026-06-03"
+    ],
+    "low": [
+      "2026-05-29",
+      "2026-06-01",
+      "2026-06-03"
+    ],
+    "share": "3 of the last 7 days"
+  }
+}

@@ -1,4 +1,4 @@
-"""Writes small synthetic FIT files for tests: one record message per sample, and a session summary."""
+"""Small synthetic FIT files for tests and fixtures: one record message per sample, laps, a session summary."""
 
 from __future__ import annotations
 

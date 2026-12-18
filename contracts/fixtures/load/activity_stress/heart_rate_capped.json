@@ -1,0 +1,20 @@
+{
+  "description": "Heart rate far over threshold caps the intensity factor at 1.5.",
+  "input": {
+    "activity": {
+      "avg_hr": 220.0,
+      "duration_s": 1200.0,
+      "sport": "run"
+    },
+    "effort": "moderate",
+    "fit": null,
+    "thresholds": {
+      "resting_hr": 52.0,
+      "threshold_hr": 168.0
+    }
+  },
+  "output": {
+    "method": "heart rate",
+    "tss": 69.91676575505352
+  }
+}

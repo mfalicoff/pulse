@@ -1,0 +1,9 @@
+{
+  "description": "An hour at CSS is 100.",
+  "input": {
+    "css_s_per_100m": 105,
+    "seconds": 3600,
+    "speed_mps": 0.9523809523809523
+  },
+  "output": 100.0
+}

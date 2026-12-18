@@ -1,0 +1,8 @@
+{
+  "description": "No effort given counts as moderate (6).",
+  "input": {
+    "effort": null,
+    "minutes": 45
+  },
+  "output": 48.00000000000001
+}

@@ -1,0 +1,24 @@
+{
+  "description": "No Settings: the sport's own Garmin threshold and resting heart rate.",
+  "input": {
+    "resting_hr": 55.0,
+    "settings": null,
+    "sport": "run",
+    "zones": {
+      "default": {
+        "threshold_hr": 165.0
+      },
+      "run": {
+        "resting_hr": 48.0,
+        "threshold_hr": 172.0
+      }
+    }
+  },
+  "output": {
+    "ftp_w": null,
+    "resting_hr": 48.0,
+    "run_pace_s_per_km": null,
+    "swim_css_s_per_100m": null,
+    "threshold_hr": 172.0
+  }
+}

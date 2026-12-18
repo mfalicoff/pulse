@@ -1,0 +1,7 @@
+{
+  "description": "Text that isn't a FIT file can't be read.",
+  "input": {
+    "fit_base64": "bm90IGEgZml0IGZpbGU="
+  },
+  "output": null
+}

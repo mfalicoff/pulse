@@ -1,0 +1,38 @@
+{
+  "description": "One day of 100: fitness moves 1/42 and fatigue 1/7 of the way.",
+  "input": {
+    "daily_tss": {
+      "2026-03-02": 100.0
+    },
+    "end": "2026-03-04",
+    "projected_after": "2026-03-04",
+    "seed": 0.0,
+    "start": "2026-03-02"
+  },
+  "output": [
+    {
+      "day": "2026-03-02",
+      "fatigue": 14.285714285714286,
+      "fitness": 2.380952380952381,
+      "form": -11.904761904761905,
+      "projected": false,
+      "tss": 100.0
+    },
+    {
+      "day": "2026-03-03",
+      "fatigue": 12.244897959183675,
+      "fitness": 2.324263038548753,
+      "form": -9.920634920634921,
+      "projected": false,
+      "tss": 0.0
+    },
+    {
+      "day": "2026-03-04",
+      "fatigue": 10.495626822157435,
+      "fitness": 2.26892344239283,
+      "form": -8.226703379764604,
+      "projected": false,
+      "tss": 0.0
+    }
+  ]
+}

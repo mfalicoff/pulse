@@ -1,0 +1,15 @@
+{
+  "description": "A band narrower than the raise is capped at its top.",
+  "input": {
+    "band": {
+      "high": 7.0,
+      "key": "x",
+      "label": "x",
+      "low": 6.5
+    }
+  },
+  "output": [
+    7.0,
+    7.0
+  ]
+}

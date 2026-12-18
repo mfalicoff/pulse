@@ -1,0 +1,23 @@
+{
+  "description": "The first activity in Settings that matches wins.",
+  "input": {
+    "activity": {
+      "name": "Yoga and pilates",
+      "sport": "other",
+      "type_key": "other"
+    },
+    "settings": {
+      "activities": [
+        {
+          "intensity": "easy",
+          "name": "Pilates"
+        },
+        {
+          "intensity": "hard",
+          "name": "Yoga"
+        }
+      ]
+    }
+  },
+  "output": "easy"
+}

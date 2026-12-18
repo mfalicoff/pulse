@@ -1,0 +1,21 @@
+{
+  "description": "90 minutes: still moderate.",
+  "input": {
+    "today": [
+      {
+        "intensity": "moderate",
+        "long": false,
+        "minutes": 90,
+        "name": "Ride",
+        "race": false,
+        "sport": "bike"
+      }
+    ]
+  },
+  "output": {
+    "high": 7,
+    "key": "moderate",
+    "label": "About 1 h of training",
+    "low": 5
+  }
+}

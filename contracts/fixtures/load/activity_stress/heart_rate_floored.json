@@ -1,0 +1,20 @@
+{
+  "description": "Heart rate under resting floors the intensity factor at 0.",
+  "input": {
+    "activity": {
+      "avg_hr": 45.0,
+      "duration_s": 1200.0,
+      "sport": "bike"
+    },
+    "effort": "moderate",
+    "fit": null,
+    "thresholds": {
+      "resting_hr": 52.0,
+      "threshold_hr": 168.0
+    }
+  },
+  "output": {
+    "method": "heart rate",
+    "tss": 0.0
+  }
+}

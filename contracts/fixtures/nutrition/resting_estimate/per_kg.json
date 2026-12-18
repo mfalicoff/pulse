@@ -1,0 +1,8 @@
+{
+  "description": "Without body fat: 24 kcal per kg, times daily living.",
+  "input": {
+    "body_fat_percent": null,
+    "weight_kg": 72.0
+  },
+  "output": 2246.4
+}

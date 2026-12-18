@@ -15,9 +15,10 @@ uv sync                                  # install
 uv run pytest -n auto                    # tests, one process per CPU, as CI runs them
 uv run ruff check . && uv run ruff format --check .
 uv lock --check                          # after changing pyproject.toml
+uv run python -m tri_planner.fixtures    # regenerate contracts/fixtures/ after changing a ported module
 ```
 
-All three must pass before you push. CI runs them in `tests.yml`.
+All three must pass before you push. CI runs them in `tests.yml`. The tests include `tests/test_fixtures.py`, which fails when `contracts/fixtures/` no longer matches what the Python gives: a change to `zones.py`, `load.py`, `readiness.py` or `nutrition.py` regenerates the fixtures in the same pull request.
 
 ## Rules
 
@@ -66,6 +67,5 @@ All three must pass before you push. CI runs them in `tests.yml`.
 | `src/tri_planner/weather.py` | The Open-Meteo forecast (coordinates only, every 3 hours), penalties per forecast hour from the weather thresholds, heat by the "feels like" temperature included (an outdoor session takes the worst of its own hours; a threshold test, a long or a hard session weighs it double, `scheduler.weather_weight`), the week's forecast per day, and the 6 pm re-plan of the next 3 days |
 | `src/tri_planner/jobs.py` | Background jobs run inside the app (syncs, the evening re-solve, sending workouts) and their JSON status at `/api/jobs`; a job can also run as soon as it is `due`, and doesn't run on its schedule while its source is disconnected (`active`) |
 | `src/tri_planner/logs.py` | Logging that records what ran and whether it worked, never values: an exception logged by its type and where it was raised, without its message (`describe_failure`) |
-| `tests/` | pytest; `tests/rules.py` checks every hard rule on a solved week |
-| `src/tri_planner/logs.py` | Logging that records what ran and whether it worked, never values: an exception logged by its type and where it was raised, without its message (`describe_failure`) |
+| `src/tri_planner/fixtures/` | The golden fixtures generator (`python -m tri_planner.fixtures`, `--check` to compare): invented inputs per function of `zones.py`, `load.py`, `readiness.py` and `nutrition.py`, run through the Python into `contracts/fixtures/<module>/`, with each module's README; `fit_file.py` writes the synthetic FIT files the tests and fixtures read |
 | `tests/` | pytest; `tests/rules.py` checks every hard rule on a solved week |

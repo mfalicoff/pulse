@@ -1,0 +1,8 @@
+{
+  "description": "A logged hour at effort 7.",
+  "input": {
+    "effort": 7,
+    "minutes": 60
+  },
+  "output": 72.25000000000001
+}

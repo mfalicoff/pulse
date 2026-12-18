@@ -1,0 +1,9 @@
+{
+  "description": "An hour at FTP is 100.",
+  "input": {
+    "ftp_w": 250,
+    "normalized_power": 250,
+    "seconds": 3600
+  },
+  "output": 100.0
+}

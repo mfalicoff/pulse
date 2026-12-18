@@ -1,0 +1,9 @@
+{
+  "description": "No trend and no weight in Settings: none.",
+  "input": {
+    "settings": {},
+    "today": "2026-06-06",
+    "trend": {}
+  },
+  "output": null
+}

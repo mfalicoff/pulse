@@ -1,0 +1,31 @@
+{
+  "description": "With a body-fat percentage the estimate uses Cunningham.",
+  "input": {
+    "days": [
+      {
+        "calories_kcal": 2600.0,
+        "day": "2026-06-01"
+      }
+    ],
+    "settings": {
+      "body_fat_percent": 18.0,
+      "body_weight_kg": 68.0
+    },
+    "training_kcal": {
+      "2026-06-01": 500.0
+    },
+    "trend": {}
+  },
+  "output": {
+    "2026-06-01": {
+      "balance": -144.73600000000033,
+      "day": "2026-06-01",
+      "expenditure": 2744.7360000000003,
+      "from_source": false,
+      "intake": 2600.0,
+      "limit": -500,
+      "low": false,
+      "training": 500.0
+    }
+  }
+}

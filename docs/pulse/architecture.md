@@ -47,8 +47,8 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 
 ## Multi-user
 
-- **Accounts:** email + password (Argon2id). Sign-up is by invite: the first account created on an empty server is the admin; the admin creates invite codes. Optional OIDC later.
-- **Devices and sessions:** sign-in on the phone returns a short-lived access token (15 min) and a refresh token per device, stored in the Keychain / Keystore. Refresh tokens rotate on use; a reused one revokes the device. The account page lists devices and can revoke them.
+- **Accounts:** email + password (Argon2id), 8 to 256 characters. Sign-up is by invite: the first account created on an empty server is the admin; the admin creates invite codes, which last 7 days by default (the admin can choose 1 to 30). Optional OIDC later.
+- **Devices and sessions:** sign-in on the phone returns a short-lived access token (15 min) and a refresh token per device, stored in the Keychain / Keystore. Refresh tokens rotate on use; a reused one revokes the device. A refresh token lasts 60 days, and each rotation starts a new 60 days, so a phone used at least every two months stays signed in. The account page lists devices and can revoke them.
 - **Isolation:** every row a user owns carries `user_id`; every query in `pulse-api` goes through a repository layer that takes the authenticated user, so no handler builds unscoped SQL. Tests seed two users and assert one never sees the other's data, endpoint by endpoint.
 - **Secrets per user:** each user's Garmin Personal API key and intervals.icu key are encrypted with the server key (`PULSE_SECRET_KEY`, from a file), shown only by their last 4 characters, never logged or returned.
 - **Jobs per user:** the Garmin sync, score refresh, sends and notifications run per user on a shared scheduler with a per-user lock, staggered so many users don't sync at the same minute.

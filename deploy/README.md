@@ -15,11 +15,11 @@ One server runs Pulse for several people: a Compose stack of `pulse-api`, `pulse
 
 | Service | Image | What |
 | --- | --- | --- |
-| `pulse-api` | `ghcr.io/mfalicoff/pulse-api` | The API the app talks to. Published on `127.0.0.1:8080` for Caddy. Applies the database migrations at start-up. `/healthz` (process) and `/readyz` (database and planner) |
-| `pulse-planner` | `ghcr.io/mfalicoff/pulse-planner` | The planner, reachable only by `pulse-api` on the stack's network. Stores nothing |
+| `pulse-api` | `localhost/pulse/pulse-api` | The API the app talks to. Published on `127.0.0.1:8080` for Caddy. Applies the database migrations at start-up. `/healthz` (process) and `/readyz` (database and planner) |
+| `pulse-planner` | `localhost/pulse/pulse-planner` | The planner, reachable only by `pulse-api` on the stack's network. Stores nothing |
 | `pulse-backup` | `pulse-api`'s image | The nightly backup into `./backups` |
 
-The volume `pulse-data` holds `/data/pulse.db` (the SQLite database) and `/data/files` (the raw files: FIT files and imports, one folder per user). The images are built for amd64 and arm64 on every push to master and tagged `:master` and `:sha-<commit>` (`.github/workflows/images.yml`). Set `PULSE_VERSION=sha-<commit>` in `.env` to pin one build. Containers run as uid 10001.
+The volume `pulse-data` holds `/data/pulse.db` (the SQLite database) and `/data/files` (the raw files: FIT files and imports, one folder per user). The images aren't published to a registry yet: you build them from this checkout with `docker compose build` (amd64 or arm64, whichever the machine is; CI builds both in `.github/workflows/images.yml`). They are named `${PULSE_IMAGE_PREFIX}/pulse-api:${PULSE_VERSION}` (default `localhost/pulse/…:local`). Containers run as uid 10001.
 
 ## Install
 
@@ -29,19 +29,18 @@ On a Linux machine with Docker (or Podman with `podman compose`) and Tailscale:
 git clone https://github.com/mfalicoff/pulse.git && cd pulse/deploy
 cp .env.example .env                      # optional: change what you need
 mkdir -p backups && sudo chown 10001 backups
+docker compose build
 docker compose up -d
 docker compose ps                         # pulse-api and pulse-planner healthy
 curl -fsS http://127.0.0.1:8080/readyz
 ```
-
-To build the images from this checkout instead of pulling them, run `docker compose build` first.
 
 Then put Caddy in front: copy `Caddyfile.example` into your Caddyfile, replace the Tailscale name and address, and reload Caddy. Caddy gets the `*.ts.net` certificate from the local `tailscaled`. Keep `pulse-api` on loopback (`PULSE_PUBLISH`): Caddy is the only way in.
 
 ## Upgrade
 
 ```bash
-docker compose pull && docker compose up -d
+git pull && docker compose build && docker compose up -d
 ```
 
 `pulse-api` applies new migrations when it starts, and stops if one fails, so take a backup first (`docker compose run --rm pulse-backup once`). Migrations only move forward: going back to an older image means restoring the backup taken before the upgrade.

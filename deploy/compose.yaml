@@ -5,7 +5,7 @@ name: pulse
 services:
   # The only service the app talks to: the API, the syncs and the scores. Its database and files are on pulse-data.
   pulse-api:
-    image: ${PULSE_IMAGE_PREFIX:-ghcr.io/mfalicoff}/pulse-api:${PULSE_VERSION:-master}
+    image: ${PULSE_IMAGE_PREFIX:-localhost/pulse}/pulse-api:${PULSE_VERSION:-local}
     build: ../apps/backend
     restart: unless-stopped
     init: true
@@ -25,7 +25,7 @@ services:
 
   # The planner (contracts/planner.yaml), reachable only by pulse-api on this stack's network. It stores nothing.
   pulse-planner:
-    image: ${PULSE_IMAGE_PREFIX:-ghcr.io/mfalicoff}/pulse-planner:${PULSE_VERSION:-master}
+    image: ${PULSE_IMAGE_PREFIX:-localhost/pulse}/pulse-planner:${PULSE_VERSION:-local}
     build: ../apps/planner
     restart: unless-stopped
     init: true
@@ -33,7 +33,7 @@ services:
   # The nightly backup (backup.sh): VACUUM INTO of the database plus the files folder, one archive a night in
   # ./backups, the last PULSE_BACKUP_KEEP kept. Runs on pulse-api's image, which carries sqlite3.
   pulse-backup:
-    image: ${PULSE_IMAGE_PREFIX:-ghcr.io/mfalicoff}/pulse-api:${PULSE_VERSION:-master}
+    image: ${PULSE_IMAGE_PREFIX:-localhost/pulse}/pulse-api:${PULSE_VERSION:-local}
     restart: unless-stopped
     init: true
     depends_on:

@@ -1,0 +1,44 @@
+# Pulse design docs
+
+Pulse is a self-hosted, multi-user health and training app for Android and iOS, in the spirit of Bevel. It reads a Garmin watch, MacroFactor (food and workouts) and the phone's health store, turns them into daily scores (recovery, strain, sleep, fuel, muscle readiness, fitness), explains them, and, from v2, runs training plans.
+
+This repository is a fork of [tri-planner](https://github.com/mfalicoff/tri-planner). Pulse keeps tri-planner's training science, readiness baselines, load model and planner, and puts a Rust backend and a Flutter app around them, porting the Python code to Rust a piece at a time.
+
+## Documents
+
+| Document | What it decides |
+| --- | --- |
+| [architecture.md](architecture.md) | Components, the Rust-first gradual port, multi-user accounts, storage, the planner contract, deployment |
+| [data-sources.md](data-sources.md) | Garmin, Health Connect and HealthKit, MacroFactor food and workouts, routine taps, intervals.icu |
+| [scoring.md](scoring.md) | The scoring engine on tri-planner's model: TSS load, recovery, strain, sleep, fuel, muscle readiness, zones, workout metrics, the menstrual cycle |
+| [plans.md](plans.md) | v2: several training plans at once that know about each other; running, cycling and triathlon plans |
+| [notifications.md](notifications.md) | Push notifications and the "which routine?" prompt (local notifications for now) |
+| [product-scope.md](product-scope.md) | v1, v2 and v3, screen by screen, and the designs still missing |
+| [work-breakdown.md](work-breakdown.md) | Milestones and the issues to create for the agent pipeline |
+| [../development/agents/README.md](../development/agents/README.md) | The agent pipeline (orchestrator, dev workers, reviewer), adapted from Penny |
+
+Outside the repository:
+
+- Model of how training, nutrition, sleep and the metrics affect each other: <https://claude.ai/artifact/1ffffwd1x8qGtnz2G8EUrU>
+- Design system "Pulse" (tokens, components, motion): <https://claude.ai/artifact/9or6qGRkNHgmzPY4gPqrWn>
+- App screens (design canvas, 17 artboards): <https://claude.ai/artifact/VaMmQhmqjkeCe2mEw1hbDg>
+
+## Decision log
+
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-12-18 | Name: **Pulse** | Own name and look; nothing copied from Bevel |
+| 2026-12-18 | Fork tri-planner and build on the fork | It already has Garmin sync, readiness, load, zones, nutrition and the planner |
+| 2026-12-18 | Backend in **Rust**, ported gradually ("Rust first"): Rust owns data, sync, scores and the API from day one; the Python planner runs as an internal service until it is ported, the OR-Tools scheduler last | A typed, single-binary backend for a critical app, without waiting on the solver port |
+| 2026-12-18 | App in **Flutter**, Android and iOS from day one | One codebase; Health Connect and HealthKit both reachable |
+| 2026-12-18 | **Multi-user** per server | Unlike tri-planner, several people share one instance |
+| 2026-12-18 | **SQLite** now, **Postgres** later | sqlx supports both; SQL stays portable (architecture.md) |
+| 2026-12-18 | Server reached through **Caddy behind Tailscale** | Private network; nothing exposed to the internet |
+| 2026-12-18 | Scoring engine **built on tri-planner's model** (TSS load, readiness baselines) | One engine, already tested against the science doc |
+| 2026-12-18 | Garmin through Garmin's official **Personal API**, one key per user | What tri-planner uses; no unofficial library |
+| 2026-12-18 | Workouts come from **MacroFactor Workouts**; no set logging in Pulse | The user logs there. No automatic route to sets exists (MacroFactor blocked third-party sign-in in May 2026), so a one-tap **routine** gives muscles and template sets; the session itself arrives through Health Connect / HealthKit and Garmin |
+| 2026-12-18 | Food timestamps come through Health Connect / HealthKit | Nutrient samples carry a time (entry or sync time), good enough for meal timing |
+| 2026-12-18 | Scope: v1 daily scores and workouts, v2 plans (running, cycling, triathlon; several at once), v3 insights | product-scope.md |
+| 2026-12-18 | Swimming plans out of scope (swim stays inside triathlon plans only) | Not enough domain knowledge to design them yet |
+| 2026-12-18 | Menstrual cycle tracking included, opt-in | scoring.md |
+| 2026-12-18 | **Local notifications** only for now; no push service | Simplest: no Firebase or Apple push key. Server events can arrive late on iOS; server push can be added later (notifications.md) |

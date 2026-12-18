@@ -1,0 +1,54 @@
+# Data sources
+
+Every source is optional. With none, Pulse still works from check-ins and routine taps; each score says what it is missing.
+
+| Source | How it reaches Pulse | What it gives |
+| --- | --- | --- |
+| Garmin | `pulse-api` polls Garmin's **Personal API** with the user's own key (hourly; tri-planner's `garmin.py` is the reference) | Activities with FIT files (GPS, HR, power, pace, laps, running dynamics), daily HRV, sleep and stages, resting HR, body battery, stress, steps, SpO2, VO2max per sport |
+| Health Connect (Android) / HealthKit (iOS) | The Flutter app reads the phone's store and uploads to `POST /api/v1/health/samples` | Food from MacroFactor (with times), weight and body fat, exercise sessions written by MacroFactor Workouts (no sets), menstrual cycle, steps and sleep as fallbacks when there is no Garmin |
+| MacroFactor Workouts | Session through Health Connect / HealthKit; muscles and sets from a **routine tap** | See "Strength workouts" below |
+| MacroFactor exports | Upload of the `.xlsx` export or the Workout Log CSV in the app (tri-planner's `macrofactor.py` is the reference) | History backfill: nutrition days, real sets with weight, reps and RIR. Never required |
+| Check-in | The app | Soreness by region, energy, alcohol, illness, cycle symptoms |
+| intervals.icu | `pulse-api` with the user's key (tri-planner's `send_workouts.py`) | Sends planned workouts to the Garmin watch (v2) |
+
+## Garmin
+
+- One Personal API key per user, pasted in Connect → Garmin, stored encrypted. The key expires: the app warns 14 days before, as tri-planner does.
+- First sync: 8 weeks back. Later syncs: since the last sync with 2 days of overlap. Every activity stored once per Garmin id.
+- FIT files are parsed in Rust (`fitparser`) for streams, laps and the workout views (scoring.md).
+- Recovery heart rate needs the HR stream after the last effort: the best data is a recording kept running for 2 minutes after the effort. Otherwise Pulse uses the all-day heart rate after the activity, sampled less often, and marks the value approximate.
+
+## Health Connect and HealthKit
+
+The app asks only for the types it uses, explains each on the Connect screen, and works with any subset granted.
+
+| Data | Health Connect | HealthKit | Used for |
+| --- | --- | --- | --- |
+| Food | `NutritionRecord` (time, meal type, energy, protein, carbs, fat, fibre, alcohol) | Dietary energy, protein, carbohydrates, fat, fibre samples | Fuel score, energy balance, meal timing, glycogen estimate |
+| Weight, body fat | `WeightRecord`, `BodyFatRecord` | Body mass, body fat percentage | Trend weight, W/kg, protein targets |
+| Workouts | `ExerciseSessionRecord` | `HKWorkout` | Detecting MacroFactor Workouts sessions (and any workout not on Garmin) |
+| Menstrual cycle | `MenstruationPeriodRecord`, `MenstruationFlowRecord` | Menstrual flow, cycle tracking samples | scoring.md, "Menstrual cycle" |
+| Steps, sleep | `StepsRecord`, `SleepSessionRecord` | Step count, sleep analysis | Only when the user has no Garmin |
+
+- Food timestamps: each nutrient sample carries a time, either when it was logged in MacroFactor or when it was synced. That is accurate enough for meal timing (protein spread, food close to bed). A sample whose time is exactly the sync time for many entries at once is treated as "time unknown" and left out of timing rules.
+- Uploads are batched and idempotent: each sample carries its platform record id, and the server ignores one it already has; a deleted record is sent as a deletion.
+- Background upload: WorkManager (Android) and BGTaskScheduler (iOS) at least every few hours, and on every app open. iOS may run background tasks rarely; opening the app always catches up.
+
+## Strength workouts (MacroFactor Workouts)
+
+MacroFactor Workouts is the user's only lifting log; Pulse never asks for sets to be typed. MacroFactor has no public API and, since May 2026, rejects sign-in from third-party clients, so sets can't be read automatically.
+
+1. **The session:** MacroFactor Workouts writes the session (start, end, type, usually the workout's name) to Health Connect / HealthKit. Garmin adds one too if the watch recorded it. Pulse merges the two into one strength activity (same day, overlapping times).
+2. **The routine:** the user's routines (name, exercises, template sets and reps, copied once from their MacroFactor program) are kept in Pulse. Each exercise maps to muscles with weights (scoring.md).
+   - If the session's title equals a routine's name, Pulse links it without asking.
+   - Otherwise Pulse asks "Which routine?" with the two likeliest (program rotation, weekday, the plan's strength session for the day) — notifications.md.
+3. **Fatigue from a template:** each template set counts as a hard set at an assumed RIR of 2, scaled by the session's real length against the routine's usual length (clamped 0.7–1.3). Readiness from a template is marked "estimated".
+4. **Real sets, when available:** importing the Workout Log replaces the template sets of the sessions it covers, so history becomes exact (e1RM, volume).
+
+An unknown exercise is mapped to muscles once, by the user, from a picker.
+
+## Merging sources
+
+- One activity per real session: overlapping recordings of the same sport merge (tri-planner's `matching.distinct` is the reference); the richer source (FIT with streams) wins for each field.
+- Nutrition: when Health Connect / HealthKit and an export both cover a day, the most recent source for that day wins as a whole day, never field by field.
+- Every stored value keeps its source, shown in the UI where it matters ("from Garmin", "estimated").

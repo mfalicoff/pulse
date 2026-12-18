@@ -1,56 +1,71 @@
 # Agent pipeline
 
-Claude Code works through Linear issues on its own, one issue per pull request:
+Claude Code works through Linear issues on its own, in bundles that each ship as one pull request. It is Penny's pipeline (mfalicoff/penny, `docs/development/agents/`) with Pulse's platforms: Rust, Flutter, the iOS-only work and the Python planner.
 
 ```
-Linear Todo + agent-ready (project "Tri Planner")
-  → Tri Planner orchestrator (a long-lived session on worker, woken hourly and after every merge)
-  → one dev session per issue, on worker or fear
-  → pull request
+Linear Todo + agent-ready (project "Pulse")
+  → Pulse orchestrator (a long-lived session on worker, woken hourly and after every merge)
+  → a bundle of up to 5 issues per pool, one member dev session per issue, in parallel on fearful (Mac) or worker and fear (Linux)
+  → each member pushes its branch; one integrator session merges them into bundle/<id>
+  → one pull request for the bundle
   → Claude review workflow (sets the claude-review status)
   → dev session fixes review comments and CI failures
   → dev session squash-merges once every check is green
-  → Linear moves the issue to Done; the dev session wakes the orchestrator
+  → Linear moves the issues to Done; the dev session wakes the orchestrator
 ```
-
-It works like Penny's pipeline (mfalicoff/penny, `docs/development/agents/`), without bundles, iOS or design cards, and with its own orchestrator.
 
 | Part | Where it lives |
 | --- | --- |
-| Orchestrator | A long-lived Claude Code session named "Tri Planner orchestrator" on worker, woken by a scheduled task bound to it. See [orchestrator.md](orchestrator.md). |
-| Dev worker | A Claude Code session on worker or fear, following [dev-worker.md](dev-worker.md) |
+| Orchestrator | A long-lived Claude Code session named "Pulse orchestrator" on worker (Linux), woken by a scheduled task bound to it. See [orchestrator.md](orchestrator.md). |
+| Dev worker | A Claude Code session on a bridge machine, following [dev-worker.md](dev-worker.md) |
 | Reviewer | [`.github/workflows/claude-review.yml`](../../../.github/workflows/claude-review.yml), following [reviewer.md](reviewer.md) |
 
 ## Using it
 
-1. Write the issue in the **MAZ** team, in the **Tri Planner** project.
-2. Add the Platform labels it touches: `backend` (`src/tri_planner` Python: planner, solver, storage, integrations, jobs), `web` (pages, templates, styles), `infra` (CI, the container image, deployment, these docs).
-3. Move it to **Todo** and add **`agent-ready`**.
+1. Write the issue in the **MAZ** team, in the **Pulse** project (v2 and v3 work in **Pulse v2** and **Pulse v3**). [../../pulse/work-breakdown.md](../../pulse/work-breakdown.md) lists the issues to create, with their labels and dependencies.
+2. Add the **Platform** labels it touches:
+   - `backend`: Rust, `apps/backend`, migrations, the API contract
+   - `mobile`: Flutter and Android, `apps/mobile`; runs on Linux
+   - `ios`: work that needs Xcode, the iOS simulators, HealthKit or iOS entitlements; runs on the Mac
+   - `planner`: Python, `apps/planner`, fixtures generated from it
+   - `design`: design cards in `design/cards`
+   - `infra`: CI, deployment, docs
+   
+   If you leave them off, the orchestrator guesses and adds them.
+3. Add "blocked by" relations for the dependencies.
+4. Move it to **Todo** and add **`agent-ready`**.
 
-The orchestrator only picks up Todo issues labelled `agent-ready`. It skips issues labelled `needs-human`, issues blocked by an issue that is still open, and everything in Backlog. It goes by priority, then by the oldest issue first.
+The orchestrator only picks up Todo issues labelled `agent-ready`. It skips issues labelled `needs-human` and issues blocked by an issue that is still open. It finishes Pulse before Pulse v2, and Pulse v2 before Pulse v3. Within a project it goes by priority, then by the oldest issue first.
 
-## Machines, shared with Penny
+## Routing
 
-| Worker | Machine | Notes |
+| Worker | Machine | Runs |
 | --- | --- | --- |
-| `worker:worker` | worker, Linux | always on; also runs both orchestrators |
-| `worker:fear` | fear, a larger Linux desktop | not always online; gets the heavier issue when both are free |
+| `worker:fearful` | fearful, the Mac | issues labelled `ios` whose work needs Xcode, the simulators, HealthKit or entitlements, and phase 2 of two-phase issues |
+| `worker:worker` | worker, Linux | everything else: backend, Flutter and Android, planner, design cards, infra |
+| `worker:fear` | fear, the larger Linux desktop, not always online | everything else, alongside worker; the heavier issue when both are free (Rust builds, Postgres tests, solver work) |
 
-Both machines also run Penny's dev sessions, started by Penny's own orchestrator. Tri Planner runs at most **3 dev sessions at once** across both machines. Its sessions are light (Python, tests in seconds), so Penny's sessions don't count against that limit. When fear is online it gets Tri Planner work first, so worker keeps room for Penny.
+iOS-only work is never sent to Linux: it waits until the Mac is free and online. Flutter work that isn't iOS-specific runs on Linux even when the screen will also ship on iOS; the iOS check of the screen happens in its own `ios` issue or in phase 2. Worker and fear never work at the same time on issues that change the same screens or shared contract files.
 
-Load is read from Linear: a Tri Planner issue in **In Progress** or **In Review** with a `worker:*` label and without `needs-human`.
+## Bundles
 
-Dev sessions start in the machine's existing Remote Control environment, the one that serves Penny (`<machine>:penny:<id>`), and work in their own worktree of `~/source/tri-planner`, cloning it there first if the machine doesn't have it.
+Each pool (ios on fearful; everything else on worker and fear) has at most one bundle open at a time: up to 5 issues that don't clash. Two issues clash when they change the same screens or feature folder, or when both touch shared contract files: `contracts/openapi.yaml`, `contracts/planner.yaml`, `contracts/fixtures`, `apps/backend/migrations` or `design/tokens.json`. Member sessions work their issues in parallel and push branches without pull requests. When every member is ready or handed over, the orchestrator starts an integrator session that merges the branches into `bundle/<id>`, runs the checks, opens one pull request with a `Fixes` line per issue, handles the review and merges it.
 
-Two issues that change the same area never run at once: the same page or template, the scheduler's rules (`scheduler.py`), the season plan (`plan.py`), the settings model (`settings.py`), or the database schema (`store.py`).
+Several sessions can run on one machine at once: fearful 2, worker 2, fear 3. Each session gets its own worktree, test database and ports, and on the Mac its own simulators.
 
-## Designs
+## Ported code
 
-Every screen is designed before it is built. The designs live in `docs/design/` (static HTML per screen, rendered at phone and desktop width in light and dark), and the owner approves them by merging their pull request. Dev workers build screens to match, and never invent a screen no design covers: they hand the issue over instead. Issues that add or change screens are blocked by the design issue until it merges.
+While Python is ported to Rust (../../pulse/architecture.md, "Rust first, ported gradually"), each port issue first has its fixtures generated from `apps/planner` (a `planner` issue), then the Rust issue makes them pass. A rule change touches the Python, the fixtures and the Rust together, in one pull request.
 
 ## Follow-ups
 
-A dev worker does related work in its own pull request instead of leaving it for later. It posts a `Follow-up:` comment on its issue ([format](dev-worker.md#follow-ups)) only for what it can't do there. On its next pass the orchestrator adds each follow-up to an open Tri Planner issue that covers the same area, or skips it with a reason. It never creates an issue on its own: when nothing fits, it replies that the follow-up needs the owner, who decides whether to file one. Either way it replies under the follow-up (`Orchestrator: …`), so each one is handled once.
+As in Penny: a dev worker does related work in its own pull request and posts a `Follow-up:` comment only for what it can't do there ([format](dev-worker.md#follow-ups)). The orchestrator adds it to an existing issue, creates an issue in Backlog (never `agent-ready`), or skips it, and replies under it.
+
+## Design cards
+
+On a screen with a design card, the goal is parity: the card's verdict is `matches`, checked by Flutter golden tests against the card's render. Agents never approve a deviation. A dev worker that can't close a difference posts a `Design decision:` follow-up, and the orchestrator files it with `needs-design-decision`, never `agent-ready`.
+
+New screens are designed before they're built. A dev worker never invents a screen that no card covers; it hands the issue over. [../../pulse/product-scope.md](../../pulse/product-scope.md) lists which screens have designs and which need cards first.
 
 ## When it stops
 
@@ -58,13 +73,15 @@ The pipeline adds `needs-human`, comments on the issue and stops when:
 
 - the reviewer requests changes three times;
 - CI keeps failing after three attempts to fix it;
-- the change needs a human-only path (see [dev-worker.md](dev-worker.md#human-only-changes));
+- the change needs a human-only path ([dev-worker.md](dev-worker.md#human-only-changes));
 - the dev session ends without a merged pull request.
 
 To retry, fix whatever stopped it, remove `needs-human` and the `worker:*` label, and move the issue back to Todo.
 
 ## Setup it needs
 
-- The `CLAUDE_CODE_OAUTH_TOKEN` repository secret for the review workflow (`claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R mfalicoff/tri-planner`).
-- The GitHub `agent` label. Only pull requests with it are reviewed.
-- Remote Control running on worker and fear, as it already does for Penny. The orchestrator itself runs on worker.
+- The `CLAUDE_CODE_OAUTH_TOKEN` repository secret for the review workflow (`claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN`).
+- The GitHub `agent` label.
+- The Linear labels: the Platform labels above, `agent-ready`, `needs-human`, `needs-design-decision`, `design-approved`, `worker:fearful`, `worker:worker`, `worker:fear`.
+- The bridge machines online with Remote Control running in their `pulse` checkouts, each with its toolchain: Rust stable, Flutter stable with the Android SDK, uv and Python 3.12, Postgres for the database tests (or Docker/Podman); Xcode and the iOS simulators on fearful.
+- A bridge environment per machine for the `pulse` checkout; their environment ids go into the orchestrator's standing instructions.

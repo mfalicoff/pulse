@@ -1,0 +1,18 @@
+# Visual acceptance
+
+What a built screen has to match in its design card ([cards/README.md](cards/README.md)), and what may differ. A screen's verdict is `matches` only when nothing in the first column differs, in every state of its card, in the dark and the light theme, on Android and on iOS. Compare at the card's size: a phone 390 logical pixels wide unless the card names another size, the whole scrolling content, with `scripts/design_cards.py compare` and by eye side by side.
+
+| Must match | May differ |
+| --- | --- |
+| **Layout and hierarchy:** the sections, their order, what is grouped in which card, alignment, which elements are full width or side by side, what scrolls and what stays fixed (the tab bar, a sheet's buttons) | **Platform chrome:** the status bar, the navigation and home indicators, the keyboard, system sheets, permission dialogs, pickers, share sheets, the device frame and the notch |
+| **Spacing:** padding, gaps and margins, as the card's numbers (the spacing tokens), to the logical pixel | **Text rendering:** anti-aliasing, hinting and sub-pixel placement of the same font, size and weight; a line that wraps one word differently because of it, if no text is cut or hidden |
+| **Type:** family (Space Grotesk for numerals, Inter for the rest), size, weight, line height, letter spacing, tabular figures, uppercase overlines, and the text's colour token | **Scroll physics and overscroll:** bounce on iOS, the glow or stretch on Android, scroll bar style |
+| **Colour:** every fill, stroke and text colour is the card's token in that theme, including domain colours, bands, tints, the light theme's 1px card border and the sheet shadow | **Ripple and press feedback:** Android's ink ripple and iOS's highlight, as long as the pressed state uses the card's colours when the card shows one |
+| **Shape:** corner radii, ring and bar thickness, the gauges' sweep and their end caps, borders and dividers | **Map tiles:** the imagery under a route (the card draws a placeholder); the route, its colouring, markers, legend and the controls over the map must match |
+| **Icons:** the design system's icons (`design/icons`), their size, stroke and colour; no substitutes from a platform icon set | **Live values:** today's date, sync times and other values that come from the user's data, when the capture uses the card's sample data everywhere else; and the sample data itself, once the screen shows real data with the same layout |
+| **Copy:** every word, label, unit and number format, capitalisation and punctuation, as the card shows it with its sample data | **Motion in progress:** a card shows the screen at rest; animations are checked against the motion spec, not the card |
+| **Charts:** axes, ticks, labels, gridlines, bands, legends, the series' colours and line weights | **Accessibility settings:** larger text and bold text from the system, which reflow the screen; checked for nothing cut off, not for parity |
+| **States:** each state the card lists (selected, pressed, empty, loading, error, saved, a toggle on or off) looks as the card shows it, and is reached the way the card's state says | |
+| **Actions:** every button, link, row and control the card shows is there, in its place, and does what the card's notes say (what it opens) | |
+
+A difference in the first column that can't be closed (the platform doesn't allow it, or it needs a product decision) is recorded as a `follow-up` deviation in [visual-comparisons.json](visual-comparisons.json), with a `Design decision:` follow-up. Only a human approves a deviation ([dev worker, design cards](../docs/development/agents/dev-worker.md#design-cards)).

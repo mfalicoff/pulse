@@ -109,3 +109,22 @@ jobs:
       # design/tokens.json and design/icons/ match what scripts/design_tokens.py generates from design/source.
       - name: Check design tokens
         run: uv run --script scripts/design_tokens.py --check
+
+  design-cards:
+    name: Design cards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Every canvas artboard is a card or listed as not one, the renders are current with design/source, the tokens
+      # and the renderer, and design/visual-comparisons.json backs each verdict (design/cards/README.md). Rendering
+      # needs a browser and runs locally; this check doesn't.
+      - name: Check design cards
+        run: uv run --script scripts/design_cards.py check

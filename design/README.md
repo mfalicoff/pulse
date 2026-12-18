@@ -1,12 +1,15 @@
 # Design
 
-Pulse's design system, exported for the app. The Flutter theme (`ThemeData`, the colour and text style extensions) is generated from `tokens.json`, and the design cards are built from the same tokens and icons.
+Pulse's design system, exported for the app, and the design cards every screen is built from. The Flutter theme (`ThemeData`, the colour and text style extensions) is generated from `tokens.json`, and the design cards are built from the same tokens and icons.
 
 | Path | What |
 | --- | --- |
 | `source/` | The raw export of the design artifacts on claude.ai: the design system and the screens canvas. Read-only input; see [source/README.md](source/README.md). The brand book is [source/design-system/README.md](source/design-system/README.md) and the motion patterns are in [source/design-system/Motion.md](source/design-system/Motion.md) |
 | `tokens.json` | Every token: colours per theme, fonts, text styles, spacing, radii, shadows, durations, easing curves and the icon list. Generated |
 | `icons/` | The 16 icons as SVG. Generated |
+| `cards/` | The design cards: each designed screen of the canvas in every state, in dark and light, rendered by [scripts/design_cards.py](../scripts/design_cards.py). See [cards/README.md](cards/README.md) |
+| `visual-acceptance.md` | What a built screen must match in its card and what may differ |
+| `visual-comparisons.json` | Each card's verdict on Android and iOS, with the captures and deviations behind it ([cards/README.md](cards/README.md#verdicts)) |
 
 ## Regenerating
 
@@ -44,3 +47,9 @@ Product code uses the semantic tokens only, never a raw hex or size.
 ## Icons
 
 24 × 24 stroke icons, 1.75 stroke, round caps and joins, drawn with `currentColor` so they take the text or domain colour they sit in. Tab bar: `today`, `train`, `fuel`, `sleep`, `trends`. Metrics: `heart` (HRV, resting heart rate), `flame` (strain), `body` (muscle), `scale` (weight), `run` (cardio). The rest: `alert`, `info`, `chevron-right`, `plus`, `check`, `sync`.
+
+## Approved deviations
+
+Differences from a card that a human approved, each with the issue (labelled `design-approved`) that approved it. Agents never add, widen or reword an entry here.
+
+None yet.

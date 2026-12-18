@@ -42,3 +42,4 @@ Outside the repository:
 | 2026-12-18 | Swimming plans out of scope (swim stays inside triathlon plans only) | Not enough domain knowledge to design them yet |
 | 2026-12-18 | Menstrual cycle tracking included, opt-in | scoring.md |
 | 2026-12-18 | **Local notifications** only for now; no push service | Simplest: no Firebase or Apple push key. Server events can arrive late on iOS; server push can be added later (notifications.md) |
+| 2026-12-18 | Design cards are **rendered from the canvas** by `scripts/design_cards.py`, every state in dark and light; the **light theme is derived from the tokens** | The canvas draws dark only; each token has a light value and the brand book states the light theme's one structural rule (card hairlines), so a light drawing per screen would only repeat them. A light screen the tokens can't fix is a design decision for a human (design/cards/README.md) |

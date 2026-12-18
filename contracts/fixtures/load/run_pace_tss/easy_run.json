@@ -1,0 +1,9 @@
+{
+  "description": "45 minutes at 3 m/s against 4:45 /km.",
+  "input": {
+    "seconds": 2700,
+    "speed_mps": 3.0,
+    "threshold_pace_s_per_km": 285
+  },
+  "output": 54.82687500000001
+}

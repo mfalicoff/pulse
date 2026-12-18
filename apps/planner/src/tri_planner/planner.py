@@ -928,6 +928,7 @@ def plan_week(
     stay: bool = False,
     no_hard_days: set[int] | None = None,
     previous: dict[str, tuple[int, str]] | None = None,
+    before: DayBefore | None = None,
 ) -> Schedule:
     """Solve one week. Days before `today` are locked to what happened; so is a session already done today.
 
@@ -958,6 +959,9 @@ def plan_week(
 
     `previous` overrides where the last solve had some sessions (day and window), the places the solve keeps the
     week stable around: Undo of days away passes where they were before the trip.
+
+    `before` is the previous week's Sunday (`day_before`) when there is no ``previous_week`` to read it from: the
+    headless planner API is sent it rather than the whole week.
     """
     sessions = week_sessions(settings, week, edits)
     first_open = 0
@@ -1045,7 +1049,7 @@ def plan_week(
         first_open_day=first_open,
         opens=opens,
         red_days={d for d in red if d >= first_open},
-        before=day_before(previous_week, settings.changeover_minutes),
+        before=day_before(previous_week, settings.changeover_minutes) if previous_week is not None else before,
         kept=kept,
         # The evening re-plan: a kept session the forecast forces may go indoors at its day and time.
         kept_indoors={sid for sid in kept if sid in movable} if movable is not None else set(),

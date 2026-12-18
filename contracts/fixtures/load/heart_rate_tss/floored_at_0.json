@@ -1,0 +1,10 @@
+{
+  "description": "Under resting heart rate the intensity factor is 0.",
+  "input": {
+    "avg_hr": 40,
+    "resting_hr": 52,
+    "seconds": 600,
+    "threshold_hr": 168
+  },
+  "output": 0.0
+}

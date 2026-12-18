@@ -1,0 +1,16 @@
+{
+  "description": "With a sweat test.",
+  "input": {
+    "minutes": 150,
+    "settings": {
+      "sweat_test": {
+        "after_kg": 71.0,
+        "before_kg": 72.0,
+        "drunk_ml": 500,
+        "minutes": 60
+      }
+    },
+    "weight_kg": 72.0
+  },
+  "output": "Fuel: 30-60 g carbs an hour (80-150 g in all), from 20 min in. Drink about 900-1500 ml an hour. Sodium about 300-600 mg an hour."
+}

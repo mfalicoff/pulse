@@ -1,0 +1,29 @@
+{
+  "description": "240 minutes: still high.",
+  "input": {
+    "today": [
+      {
+        "intensity": "moderate",
+        "long": false,
+        "minutes": 180,
+        "name": "Ride",
+        "race": false,
+        "sport": "bike"
+      },
+      {
+        "intensity": "moderate",
+        "long": false,
+        "minutes": 60,
+        "name": "Run",
+        "race": false,
+        "sport": "run"
+      }
+    ]
+  },
+  "output": {
+    "high": 10,
+    "key": "high",
+    "label": "1–4 h of training",
+    "low": 6
+  }
+}

@@ -6,8 +6,8 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fitfile import fit_file
 
+from tri_planner.fixtures.fit_file import fit_file
 from tri_planner.plan import Sport, season
 from tri_planner.races import (
     FULL,

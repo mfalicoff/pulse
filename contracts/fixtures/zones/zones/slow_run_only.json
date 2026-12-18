@@ -1,0 +1,45 @@
+{
+  "description": "A slow threshold pace, over ten minutes a kilometre in zone 1.",
+  "input": {
+    "settings": {
+      "run_threshold_s_per_km": 480
+    }
+  },
+  "output": [
+    {
+      "bike": "–",
+      "name": "Recovery",
+      "number": 1,
+      "run": "slower than 10:19",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "Endurance",
+      "number": 2,
+      "run": "9:08–10:19",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "Tempo",
+      "number": 3,
+      "run": "8:30–9:07",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "Threshold",
+      "number": 4,
+      "run": "7:55–8:29",
+      "swim": "–"
+    },
+    {
+      "bike": "–",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "faster than 7:55",
+      "swim": "–"
+    }
+  ]
+}

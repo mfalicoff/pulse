@@ -1,0 +1,15 @@
+{
+  "description": "The rest band raised by 1 g/kg.",
+  "input": {
+    "band": {
+      "high": 5,
+      "key": "rest",
+      "label": "Rest or under 1 h of training",
+      "low": 3
+    }
+  },
+  "output": [
+    4,
+    5
+  ]
+}

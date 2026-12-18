@@ -1,0 +1,19 @@
+{
+  "description": "Words of two letters or fewer don't match.",
+  "input": {
+    "activity": {
+      "name": "Go to it",
+      "sport": "other",
+      "type_key": "other"
+    },
+    "settings": {
+      "activities": [
+        {
+          "intensity": "easy",
+          "name": "Go to"
+        }
+      ]
+    }
+  },
+  "output": "moderate"
+}

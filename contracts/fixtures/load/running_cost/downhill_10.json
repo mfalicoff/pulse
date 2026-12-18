@@ -1,0 +1,7 @@
+{
+  "description": "10% downhill.",
+  "input": {
+    "grade": -0.1
+  },
+  "output": 2.151706
+}

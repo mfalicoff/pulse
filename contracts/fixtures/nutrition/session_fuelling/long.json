@@ -1,0 +1,37 @@
+{
+  "description": "Over 2.5 h: 60–90 g an hour, glucose and fructose.",
+  "input": {
+    "hot": false,
+    "minutes": 240,
+    "settings": null,
+    "weight_kg": 72.0
+  },
+  "output": {
+    "advice": "Start in the first 20 minutes and keep drinking, about 400–800 ml an hour.",
+    "carbs_per_hour_g": [
+      60,
+      90
+    ],
+    "carbs_total_g": [
+      240,
+      360
+    ],
+    "card": true,
+    "detail": "60–90 g carbohydrate an hour, 240–360 g in all. Start in the first 20 minutes and drink about 400–800 ml an hour. Above 60 g an hour, use a glucose and fructose mix. Take about 300–600 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.",
+    "fluid_ml_per_hour": [
+      400,
+      800
+    ],
+    "headline": "60–90 g carbohydrate an hour, 240–360 g in all.",
+    "heat": "",
+    "hot": false,
+    "minutes": 240,
+    "personal_fluid": false,
+    "sodium": " Take about 300–600 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.",
+    "sodium_mg_per_hour": [
+      300,
+      600
+    ],
+    "summary": "60–90 g carbohydrate an hour"
+  }
+}

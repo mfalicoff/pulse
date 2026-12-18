@@ -1,0 +1,7 @@
+{
+  "description": "285 seconds is 4:45.",
+  "input": {
+    "seconds": 285
+  },
+  "output": "4:45"
+}

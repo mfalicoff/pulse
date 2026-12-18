@@ -1,0 +1,17 @@
+{
+  "description": "Rows without intake don't count.",
+  "input": {
+    "rows": [
+      {
+        "calories_kcal": 2500.0,
+        "day": "2026-06-01"
+      },
+      {
+        "day": "2026-06-05",
+        "weight_kg": 72.0
+      }
+    ],
+    "today": "2026-06-06"
+  },
+  "output": "2026-06-01"
+}

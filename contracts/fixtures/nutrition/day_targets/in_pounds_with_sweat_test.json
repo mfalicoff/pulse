@@ -1,0 +1,120 @@
+{
+  "description": "Weight in pounds with miles, fuelling from a sweat test.",
+  "input": {
+    "day": "2026-06-06",
+    "raised": false,
+    "settings": {
+      "distance_unit": "mi",
+      "sweat_test": {
+        "after_kg": 71.0,
+        "before_kg": 72.0,
+        "drunk_ml": 500,
+        "minutes": 60
+      }
+    },
+    "training": {
+      "2026-06-01": [
+        {
+          "intensity": "easy",
+          "long": false,
+          "minutes": 45,
+          "name": "Swim technique",
+          "race": false,
+          "sport": "swim"
+        }
+      ],
+      "2026-06-02": [
+        {
+          "intensity": "hard",
+          "long": false,
+          "minutes": 75,
+          "name": "Bike intervals",
+          "race": false,
+          "sport": "bike"
+        },
+        {
+          "intensity": "moderate",
+          "long": false,
+          "minutes": 20,
+          "name": "Run off the bike",
+          "race": false,
+          "sport": "run"
+        }
+      ],
+      "2026-06-03": [],
+      "2026-06-04": [
+        {
+          "intensity": "hard",
+          "long": false,
+          "minutes": 50,
+          "name": "Tempo run",
+          "race": false,
+          "sport": "run"
+        },
+        {
+          "intensity": "moderate",
+          "long": false,
+          "minutes": 60,
+          "name": "Club swim",
+          "race": false,
+          "sport": "other"
+        }
+      ],
+      "2026-06-06": [
+        {
+          "intensity": "easy",
+          "long": true,
+          "minutes": 210,
+          "name": "Long ride",
+          "race": false,
+          "sport": "bike"
+        }
+      ],
+      "2026-06-07": [
+        {
+          "intensity": "easy",
+          "long": true,
+          "minutes": 100,
+          "name": "Long run",
+          "race": false,
+          "sport": "run"
+        }
+      ]
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "badge": "Long-session day",
+    "band": {
+      "high": 10,
+      "key": "high",
+      "label": "1–4 h of training",
+      "low": 6
+    },
+    "carbs_g": [
+      430,
+      720
+    ],
+    "carbs_g_per_kg": [
+      6,
+      10
+    ],
+    "carbs_per_kg": "6–10 g per kg",
+    "day": "2026-06-06",
+    "during_g": [
+      210,
+      320
+    ],
+    "long_day": true,
+    "protein_g": [
+      120,
+      140
+    ],
+    "protein_per_kg": "1.6–2.0 g per kg",
+    "race_day": false,
+    "raised": false,
+    "reason": "Today's long ride raises carbohydrate to 6–10 g per kg.",
+    "weight_kg": 72.0,
+    "weight_words": "159 lb"
+  }
+}

@@ -1,19 +1,23 @@
 openapi: 3.1.0
 info:
   title: Pulse planner (internal)
-  version: 0.1.0
+  version: 0.2.0
   summary: The internal contract between pulse-api and pulse-planner.
   description: |
     `pulse-api` (`apps/backend`) calls `pulse-planner` (`apps/planner`) with JSON over HTTP, on localhost or the
-    compose network, never exposed. The planner is stateless and deterministic: it stores nothing, every request
-    carries everything the answer needs, and it solves with a fixed seed and worker count, so the same request gives
-    the same response and fixtures can capture it (`contracts/fixtures/planner/`). See `docs/pulse/architecture.md`,
-    "The planner contract (internal)".
+    compose network, never exposed. The planner is stateless and deterministic: it stores nothing, reads no clock
+    (`today` and `now` are in each request), and solves with one worker, a fixed seed and a deterministic time limit
+    (`scheduler.DETERMINISTIC`), so the same request gives the same response and the fixtures capture it
+    (`contracts/fixtures/planner/`). See `docs/pulse/architecture.md`, "The planner contract (internal)".
 
-    This is the skeleton: the endpoints, the envelope of each request and response, and the conventions. The headless
-    planner API fills in the settings, edits and explanation objects, which are open (`additionalProperties`) until
-    then. Conventions are in `contracts/README.md`; in short: dates are ISO `YYYY-MM-DD`, clock times are local
-    `HH:MM`, durations are whole minutes, and a week's days are numbered 0 (Monday) to 6 (Sunday).
+    The planner's inputs are tri-planner's own models: `Settings` is the JSON of `tri_planner.settings.Settings` and
+    a week's edits the JSON of `tri_planner.planner.WeekEdits`. Their Pydantic models are their schema; both stay open
+    objects here. Conventions are in `contracts/README.md`; in short: dates are ISO `YYYY-MM-DD`, clock times are
+    local `HH:MM`, durations are whole minutes, and a week's days are numbered 0 (Monday) to 6 (Sunday).
+
+    Round trips: `/build-plan`'s weeks (without their sessions) are what `/solve-week` and `/adapt` take as a
+    `WeekPlan`'s `week`; `/solve-week`'s placements are what the next solve of that week takes as `previous` and what
+    `/adapt` takes as `placements`; its `day_after` is the next week's `day_before`.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -44,8 +48,9 @@ paths:
       summary: Solve one week.
       description: |
         Places the week's sessions in the user's windows around their other activities, done training, edits and
-        pins, and the forecast (the CP-SAT scheduler, `scheduler.solve`). Returns each session's day, time, place,
-        workout version and targets, and why the week is as it is: drops, trade-offs and the decisions to ask.
+        pins, and the forecast (`planner.plan_week`, the CP-SAT scheduler). The week's sessions come from the plan's
+        week, the settings and the edits (`planner.week_sessions`). Returns each session's day, time, place, workout
+        version and targets, and why the week is as it is: drops, trade-offs and the decisions to ask.
       requestBody:
         required: true
         content:
@@ -54,7 +59,7 @@ paths:
               $ref: "#/components/schemas/SolveWeekRequest"
       responses:
         "200":
-          description: The solved week. A week with no feasible placement for a session drops it and says why.
+          description: The solved week. A session no day fits is dropped, with why.
           content:
             application/json:
               schema:
@@ -65,7 +70,9 @@ paths:
     post:
       operationId: buildPlan
       summary: Build a plan's weeks.
-      description: A plan's goal and inputs in, its phases and each week's targets out (`plan.season`).
+      description: |
+        A plan's goal and inputs in, its phases and each week's targets and sessions out (`plan.season`). A goal whose
+        dates leave no plan (the race under 6 or over 52 weeks after the start) answers 422 `invalid_goal`.
       requestBody:
         required: true
         content:
@@ -86,9 +93,9 @@ paths:
       operationId: adapt
       summary: Run the adaptation rules.
       description: |
-        The signals (missed key sessions, red readiness days, the ramp, under-fuelling) in, the week changes the rules
-        make out, each with its rule and reason (`adaptation.evaluate`). `pulse-api` stores the changes as week edits
-        and solves the weeks again.
+        The signals (missed key sessions, red readiness days, form, the ramp, under-fuelling) in, the week changes the
+        rules make out, each with its rule and reason (`adaptation.evaluate`). `pulse-api` adds each change to its
+        week's edits and solves the weeks again.
       requestBody:
         required: true
         content:
@@ -107,7 +114,9 @@ paths:
 components:
   responses:
     InvalidRequest:
-      description: The request doesn't match this contract. `pulse-api` treats it as its own bug.
+      description: |
+        The request doesn't match this contract (`invalid_request`), or its goal leaves no plan (`invalid_goal`).
+        `pulse-api` treats `invalid_request` as its own bug.
       content:
         application/json:
           schema:
@@ -119,7 +128,7 @@ components:
       properties:
         code:
           type: string
-          description: A stable snake_case code, such as `invalid_request`.
+          description: A stable snake_case code, such as `invalid_request` or `invalid_goal`.
         message:
           type: string
           description: What was wrong, naming fields, never their values.
@@ -155,20 +164,57 @@ components:
     Settings:
       type: object
       description: |
-        The user's planning settings: training windows, commute, facilities and their hours, travel between places,
-        other activities, strength routines with their muscles, units, location and the soft-rule choices (the
-        fields of `tri_planner.settings.Settings`). Open until the headless planner API defines it.
+        The user's planning settings, the JSON of `tri_planner.settings.Settings`: training windows, commute,
+        facilities and their hours, travel between places, other activities, strength routines, thresholds, units,
+        time zone, location and the soft-rule choices. Every field has a default, so `{}` is valid;
+        `Settings().model_dump(mode="json")` lists them all. Unknown fields are ignored; a field out of range answers
+        422 naming it. The race fields are set from a `Goal` where one is sent.
       additionalProperties: true
-    WeekPlan:
+    WeekEdits:
+      type: [object, "null"]
+      description: |
+        The week's edits, the JSON of `tri_planner.planner.WeekEdits`: the rules' changes (`/adapt`'s `change`
+        objects), keeps, the user's answers to decisions, workout versions, blocked time, changed windows, days away
+        and skipped commutes. Null or absent: no edits.
+      additionalProperties: true
+    Goal:
       type: object
-      description: One active plan's week, as `/build-plan` returned it.
-      required: [plan_id, week_start, phase, hours, sessions]
+      description: A plan's goal (v2's plan types add kinds). It sets the race fields of `Settings`.
+      required: [kind, race_type, race_date, plan_start]
       properties:
-        plan_id:
+        kind:
           type: string
-          description: The plan's id in `pulse-api`; the planner only echoes it.
-        week_start:
+          const: race
+        race_type:
+          type: string
+          enum: [sprint, olympic, "70.3", ironman, custom]
+        race_name:
+          type: string
+        race_date:
           $ref: "#/components/schemas/Date"
+        plan_start:
+          $ref: "#/components/schemas/Date"
+          description: The plan's first day. The race is 6 to 52 weeks after it.
+        goal_seconds:
+          type: [integer, "null"]
+          minimum: 60
+          description: The finish time the user aims for, if any.
+        custom_legs_km:
+          type: object
+          description: A custom race's legs (`swim`, `bike`, `run`), in kilometres.
+          additionalProperties:
+            type: number
+    PlanWeek:
+      type: object
+      description: One week of a plan (`plan.Week`), with its sessions as `/build-plan` returns it.
+      required: [index, start, phase, hours, recovery, race_week]
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        start:
+          $ref: "#/components/schemas/Date"
+          description: The week's Monday.
         phase:
           $ref: "#/components/schemas/Phase"
         hours:
@@ -180,16 +226,51 @@ components:
           type: boolean
         test:
           type: boolean
+          description: A test week, whose threshold sessions are the swim, bike and run tests.
         days:
           type: integer
           minimum: 1
           maximum: 7
           description: The week's days in the plan; fewer than 7 in a first week that starts after its Monday.
+        run_hours:
+          type: [number, "null"]
+          description: The most running this week while running ramps up more slowly than the week.
+        lower_from:
+          type: [number, "null"]
+          description: The week before's hours, when this one is lower and isn't a recovery, taper or race week.
+        lower_why:
+          type: [string, "null"]
+        longest_ride:
+          type: [integer, "null"]
+          description: A taper week's longest ride, in minutes.
+        longest_run:
+          type: [integer, "null"]
+        after_race:
+          type: boolean
+          description: One of the recovery weeks after the race the season before ended with.
+        past:
+          type: boolean
+          description: The whole week is before `today`. Only in `/build-plan`'s response.
         sessions:
           type: array
+          description: The week's sessions before any edit. Only in `/build-plan`'s response.
           items:
             $ref: "#/components/schemas/Session"
-      additionalProperties: true
+    WeekPlan:
+      type: object
+      description: One active plan's week.
+      required: [plan_id, week]
+      properties:
+        plan_id:
+          type: string
+          description: The plan's id in `pulse-api`; the planner doesn't read it.
+        goal:
+          oneOf:
+            - $ref: "#/components/schemas/Goal"
+            - type: "null"
+          description: The plan's goal. Absent or null, the race fields in `settings` stand.
+        week:
+          $ref: "#/components/schemas/PlanWeek"
     Session:
       type: object
       description: A session to place (`plan.Session`).
@@ -209,12 +290,71 @@ components:
           type: boolean
         long:
           type: boolean
-        test:
+        legs:
           type: boolean
+          description: Strength that loads the legs.
+        priority:
+          type: integer
+          description: What dropping it costs the solve.
         variant:
           type: integer
           minimum: 0
-      additionalProperties: true
+          description: The version of its workout this week.
+        commute:
+          type: boolean
+          description: Easy aerobic work that can go on a commute.
+        test:
+          type: boolean
+        rehearsal:
+          type: boolean
+        eve:
+          type: boolean
+          description: Race week's openers or shakeout, for the day before the race.
+        swapped_from:
+          type: string
+          description: A version for a day away from home, and what it was instead.
+        trade_off:
+          type: string
+        work:
+          type: integer
+          minimum: 0
+        switched_from:
+          type: string
+          description: A test-day version of a strength session, and the muscles it trained instead.
+    Leg:
+      type: object
+      description: A commute leg a session is done on.
+      required: [direction, start, minutes]
+      properties:
+        direction:
+          type: string
+          enum: [to_work, home]
+        start:
+          $ref: "#/components/schemas/ClockTime"
+        minutes:
+          $ref: "#/components/schemas/Minutes"
+    DayBefore:
+      type: object
+      description: The Sunday before the week (`scheduler.DayBefore`), for the rules that cross into Monday.
+      properties:
+        hard:
+          type: boolean
+        strength:
+          type: boolean
+        strength_muscles:
+          type: array
+          items:
+            type: string
+        hard_activity:
+          type: boolean
+        legs:
+          type: boolean
+        long:
+          type: boolean
+        busy_until:
+          type: integer
+          minimum: 0
+          description: Something ran past midnight; nothing on Monday starts before this minute.
     DayLoad:
       type: object
       required: [date, tss]
@@ -250,11 +390,11 @@ components:
           $ref: "#/components/schemas/Minutes"
         session_id:
           type: [string, "null"]
-          description: The planned session it was matched or linked to, if any.
+          description: The planned session it was matched or linked to, if any. That session is done and stays.
       additionalProperties: true
     ForecastHour:
       type: object
-      description: The forecast for one hour, coordinates already resolved by `pulse-api`.
+      description: The forecast for one hour on the user's clock, coordinates already resolved by `pulse-api`.
       required: [date, hour]
       properties:
         date:
@@ -264,17 +404,27 @@ components:
           minimum: 0
           maximum: 23
         temperature_c:
-          type: number
+          type: [number, "null"]
         feels_like_c:
-          type: number
+          type: [number, "null"]
         precipitation_mm:
+          type: number
+        rain_probability:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: The chance of rain, in percent.
+        snowfall_cm:
           type: number
         wind_kmh:
           type: number
+        weather_code:
+          type: integer
+          description: The WMO weather code (Open-Meteo's), which marks storms and freezing rain.
       additionalProperties: true
     Pin:
       type: object
-      description: A session held at one place (`scheduler.Pin`).
+      description: Where the user put a session in a draft week (`scheduler.Pin`).
       required: [session_id, day, window, start]
       properties:
         session_id:
@@ -291,13 +441,18 @@ components:
           type: [boolean, "null"]
         exact:
           type: boolean
-      additionalProperties: true
+          description: The user chose the time too; another start in the window costs as much as another place.
+        legs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Leg"
     SolveWeekRequest:
       type: object
       required: [week_start, today, now, settings, plans]
       properties:
         week_start:
           $ref: "#/components/schemas/Date"
+          description: The week's Monday.
         today:
           $ref: "#/components/schemas/Date"
           description: The user's date now, on their clock. Days before it are over; nothing new goes there.
@@ -308,15 +463,27 @@ components:
           $ref: "#/components/schemas/Settings"
         plans:
           type: array
-          description: Every active plan's week (plans.md), each with its phase.
+          description: |
+            Every active plan's week (plans.md). One at most until several plans are solved together (v2); none
+            places nothing.
+          maxItems: 1
           items:
             $ref: "#/components/schemas/WeekPlan"
+        day_before:
+          oneOf:
+            - $ref: "#/components/schemas/DayBefore"
+            - type: "null"
+          description: The week before's `day_after`. Absent or null, nothing from the Sunday before carries over.
         recent_load:
           type: array
+          description: Accepted for v2's shared load budget; no rule of the weekly solve reads it yet.
           items:
             $ref: "#/components/schemas/DayLoad"
         readiness:
           type: array
+          description: |
+            Readiness per day. Red today adds no new training to today; red from the Sunday before up to today keeps a
+            missed hard session off that day and the next.
           items:
             $ref: "#/components/schemas/DayReadiness"
         done:
@@ -324,26 +491,58 @@ components:
           items:
             $ref: "#/components/schemas/DoneActivity"
         edits:
-          type: object
-          description: The week's edits (`planner.WeekEdits`). Open until the headless planner API defines it.
-          additionalProperties: true
+          $ref: "#/components/schemas/WeekEdits"
         pins:
           type: array
           items:
             $ref: "#/components/schemas/Pin"
         previous:
-          type: array
-          description: Where the last solve put each session, to keep the week stable.
+          type: [array, "null"]
+          description: |
+            The last solve's placements of this week, as it returned them: what is over or done stays there, and the
+            rest stays near it. Absent or null for a week never solved.
           items:
-            $ref: "#/components/schemas/Pin"
+            $ref: "#/components/schemas/Placement"
         forecast:
           type: array
           items:
             $ref: "#/components/schemas/ForecastHour"
+    Workout:
+      type: object
+      description: The workout at the placed length, in the user's watts, paces, heart rate or RPE (`workouts.describe`).
+      required: [summary, minutes, steps]
+      properties:
+        summary:
+          type: string
+        note:
+          type: string
+        basis:
+          type: string
+          description: What the targets are from (FTP, threshold pace, CSS), or empty.
+        minutes:
+          $ref: "#/components/schemas/Minutes"
+        steps:
+          type: array
+          items:
+            type: object
+            required: [part, sport, what, target, zone, main]
+            properties:
+              part:
+                type: string
+              sport:
+                $ref: "#/components/schemas/Sport"
+              what:
+                type: string
+              target:
+                type: string
+              zone:
+                type: string
+              main:
+                type: boolean
     Placement:
       type: object
-      description: A placed session (`scheduler.Placement`).
-      required: [session, day, window, start, minutes, indoor]
+      description: A placed session (`scheduler.Placement`). Sent back as `previous` as it was received.
+      required: [session, day, window, start, minutes, indoor, shortened]
       properties:
         session:
           $ref: "#/components/schemas/Session"
@@ -351,20 +550,77 @@ components:
           $ref: "#/components/schemas/Weekday"
         window:
           type: string
+          description: The training window, or `Commute` for a session done wholly on commute legs.
         start:
           $ref: "#/components/schemas/ClockTime"
         minutes:
           $ref: "#/components/schemas/Minutes"
+          description: The minutes in the window; the commute legs add theirs.
         indoor:
           type: boolean
+        shortened:
+          type: boolean
+        legs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Leg"
+        trimmed:
+          type: integer
+        run_outdoors:
+          type: boolean
+        away:
+          type: boolean
+        weather_penalty:
+          type: integer
+        weather_change:
+          type: [string, "null"]
+          description: What the weather changed, in plain words.
+        weather_reason:
+          type: [string, "null"]
+        mark:
+          type: [string, "null"]
+          description: A change of the week's windows moved (`Moved`) or shortened (`Shorter`) it.
+        mark_from:
+          type: [string, "null"]
         place:
           type: [string, "null"]
-          description: The pool, gym or track it is at; null at home or from the door.
+          enum: [pool, gym, track, null]
+          description: The pool, gym or track it is at; null at home, from the door or away. Response only.
         workout:
-          type: object
-          description: The workout version with its steps and targets (`workouts.describe`).
-          additionalProperties: true
+          $ref: "#/components/schemas/Workout"
+          description: Response only.
       additionalProperties: true
+    FixedEvent:
+      type: object
+      description: Something already in the day at its own time (`scheduler.FixedEvent`).
+      required: [day, start, minutes, kind, label]
+      properties:
+        day:
+          $ref: "#/components/schemas/Weekday"
+        start:
+          $ref: "#/components/schemas/ClockTime"
+        minutes:
+          $ref: "#/components/schemas/Minutes"
+        kind:
+          type: string
+          enum: [activity, race, blocked]
+        label:
+          type: string
+        intensity:
+          type: [string, "null"]
+          enum: [easy, moderate, hard, null]
+        legs:
+          type: boolean
+        sport:
+          type: [string, "null"]
+        counts_as:
+          type: string
+          description: The planned session an other activity takes the place of.
+        long:
+          type: boolean
+        activity:
+          type: string
+          description: The other activity's id in the settings.
     DroppedSession:
       type: object
       required: [session, reason]
@@ -376,7 +632,7 @@ components:
           description: Why no day fit it, in plain words.
     SolveWeekResponse:
       type: object
-      required: [week_start, placements, dropped, trade_offs, decisions, cost, optimal]
+      required: [week_start, placements, dropped, fixed, trade_offs, decisions, not_kept, cost, optimal]
       properties:
         week_start:
           $ref: "#/components/schemas/Date"
@@ -388,6 +644,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DroppedSession"
+        fixed:
+          type: array
+          items:
+            $ref: "#/components/schemas/FixedEvent"
         trade_offs:
           type: array
           description: The Trade-offs lines, in plain words.
@@ -395,9 +655,12 @@ components:
             type: string
         decisions:
           type: array
-          description: The trade-offs the user decides (`decisions.find`). Open until the headless planner API.
+          description: |
+            The trade-offs the user decides (`decisions.Decision`): the session, where it is (null weekday when
+            dropped), the question, and the answers (`options`: keep, move, free or skip) with what each costs.
           items:
             type: object
+            required: [session, name, question, dropped, options]
             additionalProperties: true
         not_kept:
           type: object
@@ -409,73 +672,125 @@ components:
           minimum: 0
         optimal:
           type: boolean
-          description: Whether the solver proved the week optimal within its time limit.
+          description: Whether the solver proved the week optimal within its limit.
+        day_after:
+          oneOf:
+            - $ref: "#/components/schemas/DayBefore"
+            - type: "null"
+          description: This week's Sunday, for the next week's `day_before`.
     BuildPlanRequest:
       type: object
       required: [today, settings, goal]
       properties:
         today:
           $ref: "#/components/schemas/Date"
+          description: The user's date, which marks the weeks that are `past`.
         settings:
           $ref: "#/components/schemas/Settings"
         goal:
-          type: object
-          description: The plan's goal and its inputs (a race with its type and date, for now). Open until v2's plan types.
-          additionalProperties: true
+          $ref: "#/components/schemas/Goal"
         finished_weeks:
-          type: array
-          description: Weeks already done, for a plan rebuilt after a change (`plan._phases`).
+          type: [array, "null"]
+          description: |
+            Weeks already done, kept as they were planned, for a plan rebuilt after a change (`plan._phases`).
+            Absent or null: the settings' own.
           items:
             type: object
-            additionalProperties: true
-        recent_hours:
-          type: number
-          minimum: 0
-          description: Measured weekly training hours before the start, for a late start's ramp.
-    PlanWeek:
-      type: object
-      description: One week of a plan (`plan.Week`).
-      required: [index, start, phase, hours, recovery, race_week, sessions]
-      properties:
-        index:
-          type: integer
-          minimum: 0
-        start:
-          $ref: "#/components/schemas/Date"
-        phase:
-          $ref: "#/components/schemas/Phase"
-        hours:
-          type: number
-          minimum: 0
-        recovery:
-          type: boolean
-        race_week:
-          type: boolean
-        test:
-          type: boolean
-        days:
-          type: integer
-          minimum: 1
-          maximum: 7
-        sessions:
-          type: array
-          items:
-            $ref: "#/components/schemas/Session"
-      additionalProperties: true
+            required: [start, phase, hours]
+            properties:
+              start:
+                $ref: "#/components/schemas/Date"
+              phase:
+                $ref: "#/components/schemas/Phase"
+              hours:
+                type: number
+                minimum: 0
+              recovery:
+                type: boolean
+              days:
+                type: integer
+                minimum: 1
+                maximum: 7
+        starting_volume:
+          type: [object, "null"]
+          description: |
+            The user's measured recent training, which a late start ramps up from (`settings.StartingVolume`).
+            Absent or null: the settings' own.
+          required: [hours, weeks, before]
+          properties:
+            hours:
+              type: number
+              minimum: 0
+              description: Weekly swim, bike and run hours, plus other cardio at its weight.
+            weeks:
+              type: integer
+              minimum: 1
+              maximum: 12
+            other_hours:
+              type: number
+              minimum: 0
+            run_hours:
+              type: [number, "null"]
+              minimum: 0
+            before:
+              $ref: "#/components/schemas/Date"
+              description: The Monday of the first week planned from it.
     BuildPlanResponse:
       type: object
-      required: [weeks]
+      required: [weeks, phase_notes]
       properties:
         weeks:
           type: array
           items:
             $ref: "#/components/schemas/PlanWeek"
+        phase_notes:
+          type: array
+          description: Why the phases are as they are after a change, in plain words.
+          items:
+            type: string
+    AdaptWeek:
+      type: object
+      description: A week as solved, with what was done.
+      required: [plan]
+      properties:
+        plan:
+          $ref: "#/components/schemas/WeekPlan"
+        edits:
+          $ref: "#/components/schemas/WeekEdits"
+        placements:
+          type: array
+          description: Its last solve's placements.
+          items:
+            $ref: "#/components/schemas/Placement"
+        dropped:
+          type: array
+          description: Its last solve's dropped sessions.
+          items:
+            $ref: "#/components/schemas/Session"
+        results:
+          type: array
+          description: What happened to each placed session so far; a session with none is still ahead.
+          items:
+            type: object
+            required: [session_id, status]
+            properties:
+              session_id:
+                type: string
+              status:
+                type: string
+                enum: [done, partial, missed]
+              logged:
+                type: boolean
+                description: The user logged it by hand; a missed one they logged was skipped.
     AdaptRequest:
       type: object
-      required: [today, signals, weeks]
+      required: [today, settings, signals, weeks]
       properties:
         today:
           $ref: "#/components/schemas/Date"
+        settings:
+          $ref: "#/components/schemas/Settings"
+          description: Its `adaptation` thresholds are what the rules compare against.
         signals:
           type: object
           description: What the rules read, as of the morning of `today` (`adaptation.Signals`).
@@ -487,36 +802,60 @@ components:
                 $ref: "#/components/schemas/DayReadiness"
             form:
               type: [number, "null"]
+              description: Form at the end of yesterday; null until there is enough training to mean something.
             ramp:
               type: [number, "null"]
-            under_fuelled:
-              type: boolean
-          additionalProperties: true
+              description: How much fitness rose over the 7 days to yesterday.
+            fuelling:
+              type: [object, "null"]
+              description: |
+                The last 7 days' intake, when enough logged days were well under expenditure
+                (`nutrition.under_fuelled`); null otherwise.
+              required: [last, logged, low]
+              properties:
+                last:
+                  $ref: "#/components/schemas/Date"
+                logged:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Date"
+                low:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Date"
         weeks:
           type: array
-          description: The current and next solved weeks with what was done, so missed sessions can be found.
+          description: The current week, and the next one when there is one (only its `plan` and `edits` are read).
+          minItems: 1
+          maxItems: 2
           items:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/AdaptWeek"
     WeekChange:
       type: object
       description: A change a rule makes to one week (`adaptation.Action`).
-      required: [week_start, rule, kind, reason]
+      required: [week_start, rule, kind, reason, change]
       properties:
         week_start:
           $ref: "#/components/schemas/Date"
         rule:
           type: string
-          description: The rule that made it, such as `missed_sessions` or `low_readiness`.
+          enum: [missed, readiness, fatigue, ramp, fuelling]
         kind:
           type: string
-          description: What it changes, such as moving a session or lowering the week's hours.
+          enum: [easier, retry, hours, postpone, test]
+          description: |
+            `easier`: a hard session becomes its easy version; `retry`: a missed session goes back into the open
+            days; `hours`: the week's hours are capped; `postpone`: a test goes to a later day; `test`: a test from
+            last week takes the place of this week's hard session of its sport.
         reason:
           type: string
           description: Why, in plain words, as the user sees it.
         session_id:
           type: [string, "null"]
-      additionalProperties: true
+        change:
+          type: object
+          description: The change as `WeekEdits.changes` holds it (`planner.Change`); add it to that week's edits.
+          additionalProperties: true
     AdaptResponse:
       type: object
       required: [changes]

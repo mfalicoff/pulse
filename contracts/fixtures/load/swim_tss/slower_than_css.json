@@ -1,0 +1,9 @@
+{
+  "description": "45 minutes at 0.9 m/s against a 1:45 CSS: the IF is cubed.",
+  "input": {
+    "css_s_per_100m": 105,
+    "seconds": 2700,
+    "speed_mps": 0.9
+  },
+  "output": 63.29314687500002
+}

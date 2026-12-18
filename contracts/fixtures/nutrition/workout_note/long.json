@@ -1,0 +1,9 @@
+{
+  "description": "Four hours: carbohydrate and sodium.",
+  "input": {
+    "minutes": 240,
+    "settings": null,
+    "weight_kg": 72.0
+  },
+  "output": "Fuel: 60-90 g carbs an hour (240-360 g in all), from 20 min in. Drink about 400-800 ml an hour. Sodium about 300-600 mg an hour."
+}

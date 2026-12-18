@@ -1,0 +1,47 @@
+{
+  "description": "Power, run pace and swim pace zones from all three thresholds, in km.",
+  "input": {
+    "settings": {
+      "ftp_w": 245,
+      "run_threshold_s_per_km": 285,
+      "swim_css_s_per_100m": 112
+    }
+  },
+  "output": [
+    {
+      "bike": "under 135 W",
+      "name": "Recovery",
+      "number": 1,
+      "run": "slower than 6:08",
+      "swim": "slower than 2:10"
+    },
+    {
+      "bike": "135–183 W",
+      "name": "Endurance",
+      "number": 2,
+      "run": "5:26–6:08",
+      "swim": "2:00–2:10"
+    },
+    {
+      "bike": "184–219 W",
+      "name": "Tempo",
+      "number": 3,
+      "run": "5:03–5:25",
+      "swim": "1:56–1:59"
+    },
+    {
+      "bike": "220–257 W",
+      "name": "Threshold",
+      "number": 4,
+      "run": "4:42–5:02",
+      "swim": "1:50–1:55"
+    },
+    {
+      "bike": "over 257 W",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "faster than 4:42",
+      "swim": "faster than 1:50"
+    }
+  ]
+}

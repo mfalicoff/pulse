@@ -1,0 +1,41 @@
+{
+  "description": "A low sweat rate: the range never under 50 ml.",
+  "input": {
+    "hot": false,
+    "minutes": 90,
+    "settings": {
+      "sweat_test": {
+        "after_kg": 72.0,
+        "before_kg": 72.0,
+        "drunk_ml": 10,
+        "minutes": 60
+      }
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "advice": "Start in the first 20 minutes and keep drinking, about 0–50 ml an hour, from your sweat test.",
+    "carbs_per_hour_g": [
+      30,
+      60
+    ],
+    "carbs_total_g": [
+      40,
+      90
+    ],
+    "card": false,
+    "detail": "30–60 g carbohydrate an hour, 40–90 g in all. Start in the first 20 minutes and drink about 0–50 ml an hour, from your sweat test.",
+    "fluid_ml_per_hour": [
+      0,
+      50
+    ],
+    "headline": "30–60 g carbohydrate an hour, 40–90 g in all.",
+    "heat": "",
+    "hot": false,
+    "minutes": 90,
+    "personal_fluid": true,
+    "sodium": "",
+    "sodium_mg_per_hour": null,
+    "summary": "30–60 g carbohydrate an hour"
+  }
+}

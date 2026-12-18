@@ -1,0 +1,45 @@
+{
+  "description": "FTP 150 W: 82.5 and 112.5 W boundaries round to the even 82 and 112.",
+  "input": {
+    "settings": {
+      "ftp_w": 150
+    }
+  },
+  "output": [
+    {
+      "bike": "under 82 W",
+      "name": "Recovery",
+      "number": 1,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "82–111 W",
+      "name": "Endurance",
+      "number": 2,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "112–134 W",
+      "name": "Tempo",
+      "number": 3,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "135–158 W",
+      "name": "Threshold",
+      "number": 4,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "over 158 W",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "–",
+      "swim": "–"
+    }
+  ]
+}

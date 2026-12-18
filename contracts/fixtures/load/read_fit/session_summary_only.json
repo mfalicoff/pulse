@@ -1,0 +1,13 @@
+{
+  "description": "No records: NP and distance from the session summary.",
+  "input": {
+    "fit_base64": "DiA0CCMAAAAuRklU+GJAAAAUAAH9BIZBAAASAAP9BIYJBIYiAoQBgPcHRMDGLQDmAEw0"
+  },
+  "output": {
+    "distance_m": 30000.0,
+    "graded_distance_m": null,
+    "laps": [],
+    "moving_s": null,
+    "normalized_power": 230.0
+  }
+}

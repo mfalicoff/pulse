@@ -1,0 +1,66 @@
+{
+  "description": "No history at all: no readiness.",
+  "input": {
+    "day": "2026-03-01",
+    "history": [],
+    "thresholds": null
+  },
+  "output": {
+    "day": "2026-03-01",
+    "level": null,
+    "ordered": [
+      "hrv",
+      "sleep",
+      "resting_hr",
+      "body_battery"
+    ],
+    "reason": null,
+    "signals": [
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "HRV",
+        "low": null,
+        "name": "hrv",
+        "off": false,
+        "text": "No data",
+        "value": null
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "Sleep",
+        "low": null,
+        "name": "sleep",
+        "off": false,
+        "text": "No data",
+        "value": null
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "Resting heart rate",
+        "low": null,
+        "name": "resting_hr",
+        "off": false,
+        "text": "No data",
+        "value": null
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "Body battery",
+        "low": null,
+        "name": "body_battery",
+        "off": false,
+        "text": "No data",
+        "value": null
+      }
+    ],
+    "title": null
+  }
+}

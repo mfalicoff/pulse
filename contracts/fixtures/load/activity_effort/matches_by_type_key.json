@@ -1,0 +1,19 @@
+{
+  "description": "The type key counts too, underscores as spaces.",
+  "input": {
+    "activity": {
+      "name": null,
+      "sport": "other",
+      "type_key": "ice_hockey"
+    },
+    "settings": {
+      "activities": [
+        {
+          "intensity": "hard",
+          "name": "Hockey game"
+        }
+      ]
+    }
+  },
+  "output": "hard"
+}

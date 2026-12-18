@@ -1,0 +1,10 @@
+{
+  "description": "An hour at threshold heart rate is 100.",
+  "input": {
+    "avg_hr": 168,
+    "resting_hr": 52,
+    "seconds": 3600,
+    "threshold_hr": 168
+  },
+  "output": 100.0
+}

@@ -1,0 +1,9 @@
+{
+  "description": "No values: none.",
+  "input": {
+    "by_day": {},
+    "day": "2026-03-01",
+    "minimum": 3
+  },
+  "output": null
+}

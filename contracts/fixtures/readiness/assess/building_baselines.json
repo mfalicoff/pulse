@@ -1,0 +1,115 @@
+{
+  "description": "Too few nights for any baseline: values shown, nothing judged but body battery.",
+  "input": {
+    "day": "2026-03-01",
+    "history": [
+      {
+        "body_battery_high": 74,
+        "day": "2026-02-24",
+        "hrv_ms": 64.6,
+        "resting_hr": 50,
+        "sleep_seconds": 27480,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 66,
+        "day": "2026-02-25",
+        "hrv_ms": 59.4,
+        "resting_hr": 48,
+        "sleep_seconds": 26520,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 80,
+        "day": "2026-02-26",
+        "hrv_ms": 68.5,
+        "resting_hr": 53,
+        "sleep_seconds": 28200,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 72,
+        "day": "2026-02-27",
+        "hrv_ms": 63.3,
+        "resting_hr": 51,
+        "sleep_seconds": 27240,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 64,
+        "day": "2026-02-28",
+        "hrv_ms": 58.1,
+        "resting_hr": 49,
+        "sleep_seconds": 26280,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 78,
+        "day": "2026-03-01",
+        "hrv_ms": 67.2,
+        "resting_hr": 47,
+        "sleep_seconds": 27960,
+        "source": "garmin"
+      }
+    ],
+    "thresholds": null
+  },
+  "output": {
+    "day": "2026-03-01",
+    "level": "green",
+    "ordered": [
+      "hrv",
+      "sleep",
+      "resting_hr",
+      "body_battery"
+    ],
+    "reason": "Body battery is normal.",
+    "signals": [
+      {
+        "baseline": 63.51666666666667,
+        "high": null,
+        "judged": false,
+        "label": "HRV",
+        "low": null,
+        "name": "hrv",
+        "off": false,
+        "text": "67 ms · building a baseline",
+        "value": 67.2
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "Sleep",
+        "low": null,
+        "name": "sleep",
+        "off": false,
+        "text": "7 h 46 min · building a baseline",
+        "value": 27960
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "Resting heart rate",
+        "low": null,
+        "name": "resting_hr",
+        "off": false,
+        "text": "47 bpm · building a baseline",
+        "value": 47
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": true,
+        "label": "Body battery",
+        "low": null,
+        "name": "body_battery",
+        "off": false,
+        "text": "78 this morning",
+        "value": 78
+      }
+    ],
+    "title": "Green: ready to train"
+  }
+}

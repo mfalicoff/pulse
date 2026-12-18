@@ -1,0 +1,7 @@
+{
+  "description": "Steeper than 45% is held at 45%.",
+  "input": {
+    "grade": 0.6
+  },
+  "output": 19.4260145625
+}

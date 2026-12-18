@@ -1,0 +1,20 @@
+{
+  "description": "Without a FIT file, a ride scores from its average power.",
+  "input": {
+    "activity": {
+      "avg_power": 180.0,
+      "distance_m": 30000.0,
+      "duration_s": 3600.0,
+      "sport": "bike"
+    },
+    "effort": "moderate",
+    "fit": null,
+    "thresholds": {
+      "ftp_w": 250.0
+    }
+  },
+  "output": {
+    "method": "power",
+    "tss": 51.839999999999996
+  }
+}

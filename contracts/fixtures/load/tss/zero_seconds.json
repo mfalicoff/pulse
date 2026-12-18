@@ -1,0 +1,8 @@
+{
+  "description": "No time, no stress.",
+  "input": {
+    "intensity_factor": 0.9,
+    "seconds": 0
+  },
+  "output": 0.0
+}

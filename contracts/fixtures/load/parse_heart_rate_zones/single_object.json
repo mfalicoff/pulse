@@ -1,0 +1,16 @@
+{
+  "description": "One object is one row.",
+  "input": {
+    "payload": {
+      "lactateThresholdHeartRateUsed": 158
+    }
+  },
+  "output": {
+    "default": {
+      "max_hr": null,
+      "resting_hr": null,
+      "threshold_hr": 158.0,
+      "zone5_floor": null
+    }
+  }
+}

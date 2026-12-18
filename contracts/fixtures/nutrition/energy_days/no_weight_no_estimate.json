@@ -1,0 +1,15 @@
+{
+  "description": "No weight anywhere: a day without expenditure is left out.",
+  "input": {
+    "days": [
+      {
+        "calories_kcal": 2600.0,
+        "day": "2026-06-01"
+      }
+    ],
+    "settings": {},
+    "training_kcal": {},
+    "trend": {}
+  },
+  "output": {}
+}

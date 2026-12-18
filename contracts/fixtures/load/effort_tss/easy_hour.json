@@ -1,0 +1,8 @@
+{
+  "description": "An easy hour.",
+  "input": {
+    "intensity": "easy",
+    "seconds": 3600
+  },
+  "output": 42.25000000000001
+}

@@ -1,0 +1,7 @@
+{
+  "description": "Under a minute keeps a zero minute.",
+  "input": {
+    "seconds": 59
+  },
+  "output": "0:59"
+}

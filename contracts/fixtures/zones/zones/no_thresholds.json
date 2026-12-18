@@ -1,0 +1,7 @@
+{
+  "description": "No threshold set: no zones at all.",
+  "input": {
+    "settings": {}
+  },
+  "output": null
+}

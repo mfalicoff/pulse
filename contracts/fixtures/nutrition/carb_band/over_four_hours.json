@@ -1,0 +1,21 @@
+{
+  "description": "241 minutes: very high.",
+  "input": {
+    "today": [
+      {
+        "intensity": "moderate",
+        "long": false,
+        "minutes": 241,
+        "name": "Ride",
+        "race": false,
+        "sport": "bike"
+      }
+    ]
+  },
+  "output": {
+    "high": 12,
+    "key": "very-high",
+    "label": "Over 4 h of training",
+    "low": 8
+  }
+}

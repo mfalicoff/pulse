@@ -1,0 +1,55 @@
+{
+  "description": "Race day for a long race: a long day, pre-race meal advice.",
+  "input": {
+    "day": "2026-06-07",
+    "raised": false,
+    "settings": null,
+    "training": {
+      "2026-06-07": [
+        {
+          "intensity": "hard",
+          "long": true,
+          "minutes": 330,
+          "name": "Lakeside Triathlon",
+          "race": true,
+          "sport": "race"
+        }
+      ]
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "badge": "Race day",
+    "band": {
+      "high": 12,
+      "key": "very-high",
+      "label": "Over 4 h of training",
+      "low": 8
+    },
+    "carbs_g": [
+      580,
+      860
+    ],
+    "carbs_g_per_kg": [
+      8,
+      12
+    ],
+    "carbs_per_kg": "8–12 g per kg",
+    "day": "2026-06-07",
+    "during_g": [
+      330,
+      500
+    ],
+    "long_day": true,
+    "protein_g": [
+      120,
+      140
+    ],
+    "protein_per_kg": "1.6–2.0 g per kg",
+    "race_day": true,
+    "raised": false,
+    "reason": "Race day: 1–4 g per kg 1–4 h before the start, then fuel during the race.",
+    "weight_kg": 72.0,
+    "weight_words": "72 kg"
+  }
+}

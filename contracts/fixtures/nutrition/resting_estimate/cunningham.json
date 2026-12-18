@@ -1,0 +1,8 @@
+{
+  "description": "With body fat: Cunningham's equation.",
+  "input": {
+    "body_fat_percent": 15.0,
+    "weight_kg": 72.0
+  },
+  "output": 2400.3199999999997
+}

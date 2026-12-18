@@ -1,0 +1,55 @@
+{
+  "description": "A session name starting with an acronym keeps its capitals in the note.",
+  "input": {
+    "day": "2026-06-06",
+    "raised": false,
+    "settings": null,
+    "training": {
+      "2026-06-06": [
+        {
+          "intensity": "moderate",
+          "long": true,
+          "minutes": 180,
+          "name": "FTP long ride",
+          "race": false,
+          "sport": "bike"
+        }
+      ]
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "badge": "Long-session day",
+    "band": {
+      "high": 10,
+      "key": "high",
+      "label": "1–4 h of training",
+      "low": 6
+    },
+    "carbs_g": [
+      430,
+      720
+    ],
+    "carbs_g_per_kg": [
+      6,
+      10
+    ],
+    "carbs_per_kg": "6–10 g per kg",
+    "day": "2026-06-06",
+    "during_g": [
+      180,
+      270
+    ],
+    "long_day": true,
+    "protein_g": [
+      120,
+      140
+    ],
+    "protein_per_kg": "1.6–2.0 g per kg",
+    "race_day": false,
+    "raised": false,
+    "reason": "Today's FTP long ride raises carbohydrate to 6–10 g per kg.",
+    "weight_kg": 72.0,
+    "weight_words": "72 kg"
+  }
+}

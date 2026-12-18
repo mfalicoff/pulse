@@ -1,0 +1,60 @@
+{
+  "description": "Five days logged, three low days in a row.",
+  "input": {
+    "energy": {
+      "2026-06-01": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2650.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-03": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 1900.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-04": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 1900.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-05": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 1900.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-07": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2650.0,
+        "limit": -500.0,
+        "training": 400.0
+      }
+    },
+    "last": "2026-06-07"
+  },
+  "output": {
+    "dated": "3 of the 5 days logged in the 7 to Jun 7 (Jun 3 – Jun 5)",
+    "last": "2026-06-07",
+    "logged": [
+      "2026-06-01",
+      "2026-06-03",
+      "2026-06-04",
+      "2026-06-05",
+      "2026-06-07"
+    ],
+    "low": [
+      "2026-06-03",
+      "2026-06-04",
+      "2026-06-05"
+    ],
+    "share": "3 of the 5 days logged in the last 7"
+  }
+}

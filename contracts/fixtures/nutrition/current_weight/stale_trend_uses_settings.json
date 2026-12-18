@@ -1,0 +1,13 @@
+{
+  "description": "A trend older than 2 weeks: the weight in Settings.",
+  "input": {
+    "settings": {
+      "body_weight_kg": 75.0
+    },
+    "today": "2026-06-16",
+    "trend": {
+      "2026-06-01": 72.34
+    }
+  },
+  "output": 75.0
+}

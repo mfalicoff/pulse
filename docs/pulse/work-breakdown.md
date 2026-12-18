@@ -12,7 +12,7 @@ Platform labels: `backend` (Rust, `apps/backend`), `mobile` (Flutter and Android
 | M0-2 | Root `AGENTS.md` and per-app guides for the new layout; `docs/pulse/` committed | infra | M0-1 |
 | M0-3 | Adapt the agent pipeline (orchestrator, dev worker, reviewer, review workflow) for Pulse's platforms | infra | M0-2 |
 | M0-4 | `contracts/`: OpenAPI skeleton for `/api/v1`, planner contract skeleton, fixtures folder and its README | backend, infra | M0-2 |
-| M0-5 | Export the Pulse design system to `design/` (tokens.json, icons) and generate Flutter theme code from it | design, mobile | M0-2 |
+| M0-5 | Export the Pulse design system to `design/` (tokens.json, icons), generated from `design/source` by `scripts/design_tokens.py` | design | M0-2 |
 | M0-6 | Turn the designed canvas screens into design cards with renders and a parity check | design | M0-5 |
 
 ## M1 Backend foundation (Rust)
@@ -63,7 +63,7 @@ Platform labels: `backend` (Rust, `apps/backend`), `mobile` (Flutter and Android
 
 | Id | Issue | Labels | Blocked by |
 | --- | --- | --- | --- |
-| M4-1 | Flutter project, Riverpod, go_router, theme from tokens, motion constants, reduced motion | mobile | M0-5 |
+| M4-1 | Flutter project, Riverpod, go_router, theme generated from `design/tokens.json`, motion constants, reduced motion | mobile | M0-5 |
 | M4-2 | Generated API client and auth (server address, sign-in, token storage, refresh) | mobile | M4-1, M1-3, M1-7 |
 | M4-3 | Health Connect reading and background upload on Android | mobile | M4-2, M2-4 |
 | M4-4 | HealthKit reading, entitlement and background upload on iOS | ios | M4-2, M2-4 |

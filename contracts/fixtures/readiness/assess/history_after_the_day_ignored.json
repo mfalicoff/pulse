@@ -1,0 +1,355 @@
+{
+  "description": "Nights after the day don't count toward its baselines.",
+  "input": {
+    "day": "2026-03-01",
+    "history": [
+      {
+        "body_battery_high": 60,
+        "day": "2026-02-01",
+        "hrv_ms": 55.5,
+        "resting_hr": 47,
+        "sleep_seconds": 25800,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 74,
+        "day": "2026-02-02",
+        "hrv_ms": 64.6,
+        "resting_hr": 52,
+        "sleep_seconds": 27480,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 66,
+        "day": "2026-02-03",
+        "hrv_ms": 59.4,
+        "resting_hr": 50,
+        "sleep_seconds": 26520,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 80,
+        "day": "2026-02-04",
+        "hrv_ms": 68.5,
+        "resting_hr": 48,
+        "sleep_seconds": 28200,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 72,
+        "day": "2026-02-05",
+        "hrv_ms": 63.3,
+        "resting_hr": 53,
+        "sleep_seconds": 27240,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 64,
+        "day": "2026-02-06",
+        "hrv_ms": 58.1,
+        "resting_hr": 51,
+        "sleep_seconds": 26280,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 78,
+        "day": "2026-02-07",
+        "hrv_ms": 67.2,
+        "resting_hr": 49,
+        "sleep_seconds": 27960,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 70,
+        "day": "2026-02-08",
+        "hrv_ms": 62.0,
+        "resting_hr": 47,
+        "sleep_seconds": 27000,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 62,
+        "day": "2026-02-09",
+        "hrv_ms": 56.8,
+        "resting_hr": 52,
+        "sleep_seconds": 26040,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 76,
+        "day": "2026-02-10",
+        "hrv_ms": 65.9,
+        "resting_hr": 50,
+        "sleep_seconds": 27720,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 68,
+        "day": "2026-02-11",
+        "hrv_ms": 60.7,
+        "resting_hr": 48,
+        "sleep_seconds": 26760,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 60,
+        "day": "2026-02-12",
+        "hrv_ms": 55.5,
+        "resting_hr": 53,
+        "sleep_seconds": 25800,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 74,
+        "day": "2026-02-13",
+        "hrv_ms": 64.6,
+        "resting_hr": 51,
+        "sleep_seconds": 27480,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 66,
+        "day": "2026-02-14",
+        "hrv_ms": 59.4,
+        "resting_hr": 49,
+        "sleep_seconds": 26520,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 80,
+        "day": "2026-02-15",
+        "hrv_ms": 68.5,
+        "resting_hr": 47,
+        "sleep_seconds": 28200,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 72,
+        "day": "2026-02-16",
+        "hrv_ms": 63.3,
+        "resting_hr": 52,
+        "sleep_seconds": 27240,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 64,
+        "day": "2026-02-17",
+        "hrv_ms": 58.1,
+        "resting_hr": 50,
+        "sleep_seconds": 26280,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 78,
+        "day": "2026-02-18",
+        "hrv_ms": 67.2,
+        "resting_hr": 48,
+        "sleep_seconds": 27960,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 70,
+        "day": "2026-02-19",
+        "hrv_ms": 62.0,
+        "resting_hr": 53,
+        "sleep_seconds": 27000,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 62,
+        "day": "2026-02-20",
+        "hrv_ms": 56.8,
+        "resting_hr": 51,
+        "sleep_seconds": 26040,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 76,
+        "day": "2026-02-21",
+        "hrv_ms": 65.9,
+        "resting_hr": 49,
+        "sleep_seconds": 27720,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 68,
+        "day": "2026-02-22",
+        "hrv_ms": 60.7,
+        "resting_hr": 47,
+        "sleep_seconds": 26760,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 60,
+        "day": "2026-02-23",
+        "hrv_ms": 55.5,
+        "resting_hr": 52,
+        "sleep_seconds": 25800,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 74,
+        "day": "2026-02-24",
+        "hrv_ms": 64.6,
+        "resting_hr": 50,
+        "sleep_seconds": 27480,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 66,
+        "day": "2026-02-25",
+        "hrv_ms": 59.4,
+        "resting_hr": 48,
+        "sleep_seconds": 26520,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 80,
+        "day": "2026-02-26",
+        "hrv_ms": 68.5,
+        "resting_hr": 53,
+        "sleep_seconds": 28200,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 72,
+        "day": "2026-02-27",
+        "hrv_ms": 63.3,
+        "resting_hr": 51,
+        "sleep_seconds": 27240,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 64,
+        "day": "2026-02-28",
+        "hrv_ms": 58.1,
+        "resting_hr": 49,
+        "sleep_seconds": 26280,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 78,
+        "day": "2026-03-01",
+        "hrv_ms": 56.0,
+        "resting_hr": 47,
+        "sleep_seconds": 27960,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 70,
+        "day": "2026-03-02",
+        "hrv_ms": 90.0,
+        "resting_hr": 40,
+        "sleep_seconds": 27000,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 62,
+        "day": "2026-03-03",
+        "hrv_ms": 90.0,
+        "resting_hr": 40,
+        "sleep_seconds": 26040,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 76,
+        "day": "2026-03-04",
+        "hrv_ms": 90.0,
+        "resting_hr": 40,
+        "sleep_seconds": 27720,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 68,
+        "day": "2026-03-05",
+        "hrv_ms": 90.0,
+        "resting_hr": 40,
+        "sleep_seconds": 26760,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 60,
+        "day": "2026-03-06",
+        "hrv_ms": 90.0,
+        "resting_hr": 40,
+        "sleep_seconds": 25800,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 74,
+        "day": "2026-03-07",
+        "hrv_ms": 90.0,
+        "resting_hr": 40,
+        "sleep_seconds": 27480,
+        "source": "garmin"
+      },
+      {
+        "body_battery_high": 66,
+        "day": "2026-03-08",
+        "hrv_ms": 90.0,
+        "resting_hr": 40,
+        "sleep_seconds": 26520,
+        "source": "garmin"
+      }
+    ],
+    "thresholds": null
+  },
+  "output": {
+    "day": "2026-03-01",
+    "level": "yellow",
+    "ordered": [
+      "hrv",
+      "sleep",
+      "resting_hr",
+      "body_battery"
+    ],
+    "reason": "HRV is below its normal range. Your other signals are normal.",
+    "signals": [
+      {
+        "baseline": 60.771428571428565,
+        "high": 66.1518719259675,
+        "judged": true,
+        "label": "HRV",
+        "low": 57.66241378831822,
+        "name": "hrv",
+        "off": true,
+        "text": "56 ms · normal 58–66",
+        "value": 56.0
+      },
+      {
+        "baseline": 27000.0,
+        "high": null,
+        "judged": true,
+        "label": "Sleep",
+        "low": null,
+        "name": "sleep",
+        "off": false,
+        "text": "7 h 46 min · usual 7 h 30",
+        "value": 27960
+      },
+      {
+        "baseline": 50.0,
+        "high": null,
+        "judged": true,
+        "label": "Resting heart rate",
+        "low": null,
+        "name": "resting_hr",
+        "off": false,
+        "text": "47 bpm · baseline 50",
+        "value": 47
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": true,
+        "label": "Body battery",
+        "low": null,
+        "name": "body_battery",
+        "off": false,
+        "text": "78 this morning",
+        "value": 78
+      }
+    ],
+    "title": "Yellow: take it a little easier"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Thresholds from Settings, heart rate from Settings' threshold heart rate.",
+  "input": {
+    "resting_hr": 55.0,
+    "settings": {
+      "ftp_w": 260,
+      "run_threshold_s_per_km": 270,
+      "swim_css_s_per_100m": 100,
+      "threshold_hr": 170
+    },
+    "sport": "run",
+    "zones": {
+      "run": {
+        "resting_hr": 48.0,
+        "threshold_hr": 172.0
+      }
+    }
+  },
+  "output": {
+    "ftp_w": 260,
+    "resting_hr": 48.0,
+    "run_pace_s_per_km": 270,
+    "swim_css_s_per_100m": 100,
+    "threshold_hr": 170
+  }
+}

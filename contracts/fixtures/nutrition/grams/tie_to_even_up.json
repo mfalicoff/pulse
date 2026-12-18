@@ -1,0 +1,14 @@
+{
+  "description": "A tie rounds to the even ten: 135 is 140.",
+  "input": {
+    "per_kg": [
+      2.7,
+      5
+    ],
+    "weight_kg": 50.0
+  },
+  "output": [
+    140,
+    250
+  ]
+}

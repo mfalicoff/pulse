@@ -1,0 +1,29 @@
+{
+  "description": "Fewer values than min_nights: no range.",
+  "input": {
+    "past": [
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0
+    ],
+    "thresholds": {
+      "baseline_days": 28,
+      "body_battery_low": 25,
+      "hrv_sd": 1.0,
+      "min_nights": 14,
+      "resting_hr_up_bpm": 5,
+      "sleep_short_minutes": 60
+    }
+  },
+  "output": null
+}

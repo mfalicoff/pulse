@@ -1,0 +1,7 @@
+{
+  "description": "Seconds under 10 get a leading zero.",
+  "input": {
+    "seconds": 605
+  },
+  "output": "10:05"
+}

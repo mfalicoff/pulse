@@ -2,8 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fitfile import fit_file
-
+from tri_planner.fixtures.fit_file import fit_file
 from tri_planner.load import read_fit
 from tri_planner.matching import step_completion
 from tri_planner.plan import Intensity, Sport

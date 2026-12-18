@@ -1,0 +1,52 @@
+{
+  "description": "Garmin's rows by sport; unknown sports, empty rows and non-objects left out.",
+  "input": {
+    "payload": [
+      {
+        "lactateThresholdHeartRateUsed": 165,
+        "maxHeartRateUsed": 188,
+        "restingHeartRateUsed": 50,
+        "sport": "DEFAULT"
+      },
+      {
+        "maxHeartRateUsed": 190,
+        "sport": "RUNNING",
+        "zone5Floor": 171
+      },
+      {
+        "maxHeartRateUsed": 182,
+        "sport": "CYCLING"
+      },
+      {
+        "lactateThresholdHeartRateUsed": null,
+        "maxHeartRateUsed": 0,
+        "sport": "SWIMMING"
+      },
+      {
+        "lactateThresholdHeartRateUsed": 160,
+        "sport": "ROWING"
+      },
+      "not a row"
+    ]
+  },
+  "output": {
+    "bike": {
+      "max_hr": 182.0,
+      "resting_hr": null,
+      "threshold_hr": null,
+      "zone5_floor": null
+    },
+    "default": {
+      "max_hr": 188.0,
+      "resting_hr": 50.0,
+      "threshold_hr": 165.0,
+      "zone5_floor": null
+    },
+    "run": {
+      "max_hr": 190.0,
+      "resting_hr": null,
+      "threshold_hr": null,
+      "zone5_floor": 171.0
+    }
+  }
+}

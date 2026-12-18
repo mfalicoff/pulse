@@ -1,0 +1,12 @@
+{
+  "description": "Fewer than the minimum: none.",
+  "input": {
+    "by_day": {
+      "2026-02-23": 60.0,
+      "2026-02-28": 60.0
+    },
+    "day": "2026-03-01",
+    "minimum": 3
+  },
+  "output": null
+}

@@ -1,0 +1,7 @@
+{
+  "description": "A fraction over a half rounds up.",
+  "input": {
+    "seconds": 299.6
+  },
+  "output": "5:00"
+}

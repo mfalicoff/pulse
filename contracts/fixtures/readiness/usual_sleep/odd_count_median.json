@@ -1,0 +1,31 @@
+{
+  "description": "The median of an odd count.",
+  "input": {
+    "past": [
+      25200.0,
+      27300.0,
+      26100.0,
+      28200.0,
+      27000.0,
+      25800.0,
+      27900.0,
+      26700.0,
+      25500.0,
+      27600.0,
+      26400.0,
+      25200.0,
+      27300.0,
+      26100.0,
+      28200.0
+    ],
+    "thresholds": {
+      "baseline_days": 28,
+      "body_battery_low": 25,
+      "hrv_sd": 1.0,
+      "min_nights": 14,
+      "resting_hr_up_bpm": 5,
+      "sleep_short_minutes": 60
+    }
+  },
+  "output": 26700.0
+}

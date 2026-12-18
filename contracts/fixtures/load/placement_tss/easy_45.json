@@ -1,0 +1,8 @@
+{
+  "description": "A 45 minute easy session.",
+  "input": {
+    "intensity": "easy",
+    "minutes": 45
+  },
+  "output": 31.6875
+}

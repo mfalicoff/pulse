@@ -14,6 +14,7 @@ Each app has its own guide (`AGENTS.md` in its folder) with its commands and rul
 | `contracts/` | `openapi.yaml` (the `/api/v1` contract), `planner.yaml` (the internal planner contract) and `fixtures/` (inputs and Python outputs that a Rust port must reproduce) | `backend`, `planner` | [contracts/README.md](contracts/README.md), [fixtures](contracts/fixtures/README.md) |
 | `design/` | The Pulse design system exported for Flutter (`tokens.json`, icons) and the design cards in `design/cards`, one per screen, the target each screen must match | `design` | its README |
 | `deploy/` | The compose file, a Caddyfile example and the backup scripts | `infra` | |
+| `spikes/` | Throwaway spikes, each with a README of its findings. Not production code: nothing in `apps/` depends on them and CI doesn't build them | | |
 | `docs/pulse/` | Pulse's design docs | | |
 | `docs/development/agents/` | The agent pipeline: [README](docs/development/agents/README.md), [dev worker](docs/development/agents/dev-worker.md), [reviewer](docs/development/agents/reviewer.md), [orchestrator](docs/development/agents/orchestrator.md) | | |
 | `docs/training-science.md` | The science behind the plan, the scheduler's rules and the nutrition targets, with sources and evidence levels. The scores are defined in [docs/pulse/scoring.md](docs/pulse/scoring.md) | | |

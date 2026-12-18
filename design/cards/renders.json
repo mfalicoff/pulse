@@ -1,0 +1,155 @@
+{
+  "format": 1,
+  "cards": {
+    "today": {
+      "source": "b7d2385b5d4b0d3644a6c7149cd24af095f228ff63fe6ac0f3a49b6a76713ff7",
+      "renders": {
+        "default.dark.png": "57038b42c0ab10c4c3ce4a46497cc125a2c6a999e5be32bffbc85c6ee08ea712",
+        "default.light.png": "a837011c923b8cef230f97d2493f2dd4d2c592d56dfbe379fc1efcaccbda20e1"
+      }
+    },
+    "recovery": {
+      "source": "5472d22d779595a8a677444c4437e7d94d0757d2c0ae18499d804e0f08bc4e13",
+      "renders": {
+        "default.dark.png": "1f97a3b0cfb161b0678b1a2fb9c9f211afa7bb4767243ccb8a65c5e4023df2cd",
+        "default.light.png": "021d282a0e2b8c0303f23d2543582e2309d1e6ff1882b67919c676d39a7eb826"
+      }
+    },
+    "strain": {
+      "source": "af91499d36b42d8dbecd35820912da80cfae68497ab446e907da655a1b716d77",
+      "renders": {
+        "default.dark.png": "8f325380a46772094cba89199a2121bb1367a5685743bdbe41048eb5651063e5",
+        "default.light.png": "abcaead22d2bedfd58e8c994d048689609f10b273eff636ffe3553e5142cae42"
+      }
+    },
+    "sleep": {
+      "source": "cdb408d42eb4960aacee9e142f343496ab276a02a6c724fba40456151e1a3704",
+      "renders": {
+        "default.dark.png": "23e1638b78cb7f910bce3643fe0c9e35c36c01e8585f95306f264ffee788091a",
+        "default.light.png": "fbbcd33a8d0f64eff5ae54c74a1d19aaf592150c28c565ec6968eb06de32e577"
+      }
+    },
+    "fuel": {
+      "source": "ec9ada69e000208c51448221889e7471267c72390ed1dc2ef6b777ec69a69135",
+      "renders": {
+        "default.dark.png": "031a67db920d08f41a7e341129011dab9ba638e2e4ce35864edd92f4b9419193",
+        "default.light.png": "5d1dc540da5163b060ebd1e4b0f6d2734878021fa14c803e60f0496a44fe1b53"
+      }
+    },
+    "train": {
+      "source": "a08c0f97c286caa5a51033222785c2468cd4022d4100730dda6cab1cf4d3c5e5",
+      "renders": {
+        "default.dark.png": "1999cf8609143167c32379159a9d9552a2ef6aaf79897c7eaf9a60d329136412",
+        "default.light.png": "bcdae029ea50133b192cf6977af4baac625f186c6bccc582cf93d4072618bcf9"
+      }
+    },
+    "log-routine": {
+      "source": "09d76cdd29a09ee11c6aa26c72e680f754d9eb645ddccdace6e68c6c4b900fb1",
+      "renders": {
+        "default.dark.png": "9dfcc30982dd40fb9cbe41d84353f17ed8977c891b974335738667a9a15fa4b5",
+        "default.light.png": "d85eb6f62ccd017d8d1bda4dd5fa50a11172e83d21052b2e70c57cc78545b77b",
+        "legs-not-ready.dark.png": "26a32b372446d20a66cba8cbde3512dca4b0f4aa118b6ae6716864fe90618eaa",
+        "legs-not-ready.light.png": "a0912b9299f83bf8cdbec90ea37ba473249a0682eb4683dc0f675d21b030e8b8",
+        "logged.dark.png": "1ca39cf177ac011f322a1cf4cefa5a6a374ae4c9eac1f95df4adf25e9416b18f",
+        "logged.light.png": "5bb8b34b6823fc5850476aecff89c8237f110bf5892c8a34dfb499455a6960bf"
+      }
+    },
+    "trends": {
+      "source": "e2136b6c4c1f8da9a1c2d32d2b24982008b9f1a533a9237582b6594edf66d396",
+      "renders": {
+        "default.dark.png": "94a1964f86867236cffbea0ca1c9d97f9fddca0441f40c8f258adbf5ee7eb094",
+        "default.light.png": "9d11865a1609b24c8b0c5819565dc1538e1b217c67bd783d05545e6cc91a4e3b"
+      }
+    },
+    "insight": {
+      "source": "1484bfdbfe45ce9478d16c6338e327ca87d9d08c244d1b471a9a18edf3c8a57f",
+      "renders": {
+        "default.dark.png": "cd45b801211c037516629a01b052ba736567b1be24ac2e6876ac6b8f6bc3fc1c",
+        "default.light.png": "cd4eda1225185a5581cb6fa7b0b4500b8a8e56fdf852ff6f58e7d1d786c40b85"
+      }
+    },
+    "check-in": {
+      "source": "d11afb493a5a8addb9f34c2c5d5fbbb3ec91f3245b1793e895549dbc6ec0bb9d",
+      "renders": {
+        "default.dark.png": "1c3ba60dbc78e60db60d19318cfa74de310225b80daa38e410767e2254ec4581",
+        "default.light.png": "59eda2b5e7cad5d11854a3021135153c2c37c630dad1041b10df5d04ab8456d2",
+        "plan-stands.dark.png": "53f859d0f48156c7cbb79311746fc7f9f97bc1b9af1c6aa22329765ebcc2c9fe",
+        "plan-stands.light.png": "dc91b3ffda6b82142136364953d8d7860b9a8f97599de1c3d656e76810a333fc",
+        "drinks.dark.png": "b10e44436e22d395524ad9f00d59b27f6bea4dedd2ec411a80524270c449707f",
+        "drinks.light.png": "92ff885bbc35814d686edbf69e2f59e486431e584e636ba1e1d0953a8acbe2f1",
+        "ill.dark.png": "857d29a7e4d472a46b6e2818dcd91a30e8e6feb7ecc2b1c929c9d74e745f8bce",
+        "ill.light.png": "344efa7656f3f4cb95719a813728bae36f3bd6f80892ff9d913dffdfb289087f",
+        "saved.dark.png": "046cc51730c82f588f1455455c523c4ad6d9516137d1ff2076e8bedae54aa4e5",
+        "saved.light.png": "8bf9eabfd9f31b24d40d96798965cd8fed3bd09e8d02a63adc1cd6b3bddec25e"
+      }
+    },
+    "welcome": {
+      "source": "537bca4907c6345f8d2b6e4eeb547a6627f7ad36afca3506fd899c093abcf274",
+      "renders": {
+        "default.dark.png": "12ae8ab8bf0bfc64681437d4fdb3c38b9230d721cfc786d67e48d3ec9c98392c",
+        "default.light.png": "67c6093d394093333830704832c53cbdfc82b0b042827e396eb2059ae4ba958d"
+      }
+    },
+    "connect": {
+      "source": "a8b600ed6fa325e8fdbd6acb135665beff9fbea87b0bd3e401eb75f042243674",
+      "renders": {
+        "default.dark.png": "a0cac737709e1e516224190c0845cb00f356ca9dcb7e72d7f150b98e66e11339",
+        "default.light.png": "9eb51b87c111de095c1e72b754af8db49a222fefb104dc084b8635de70c7cd66"
+      }
+    },
+    "tab-bar": {
+      "source": "80979f317b78bc91262ab4649c54a3c9510b421e791832c571ce88a878bdcd00",
+      "renders": {
+        "today.dark.png": "57339ed4f56a1ecf1070f06147a2e940ae85e814131fa51cd72c4871e6770d51",
+        "today.light.png": "dc71e0888e0ab6546a66d739f7303782494ce5eddd81da4971d45436e3c7c4fc",
+        "train.dark.png": "b30c8056cb12c4b652e236ae1e4b4d53bada395b1e1c099d0ef0321a92aed7a1",
+        "train.light.png": "da9d27d9c95ecd5691a1f7a16823718dc06307c180e2623d5222351282af1d16",
+        "fuel.dark.png": "600928379e223659875ee3951b274f4fabaeafad1d130412cfbf9128e6de600b",
+        "fuel.light.png": "ea00e035bfc3c6e3736ebf05b0c12b19bbb3bb4f0526f78362f707bd6d8f4bcd",
+        "sleep.dark.png": "0c7cd10d069433ed62feb3c9780382617aa0d8eb961630c02a4e60705a85c499",
+        "sleep.light.png": "69fef9da285461363abe078769bede73a3fc4220b47533ee01d9f5c0239078dc",
+        "trends.dark.png": "6853051a81a704096c9fcfb891aab6d8b6f6c243ae9aa5c75d7820f57157862e",
+        "trends.light.png": "7bafb69f34d83b576fdea75da4fefd08aee35c66e0e564427bc8261694b6643a"
+      }
+    },
+    "run-detail": {
+      "source": "49dd06a18a4e790b679d7200cf1714c8f01176578a0a27a5c24c7268a72d41bb",
+      "renders": {
+        "default.dark.png": "fbf3615147b5bbf9b6b2e535da286035ef1f4d3d3bacf69ccdf0e7b0ac6aa6a4",
+        "default.light.png": "5f4ed27eb21f667062e1de2c9c58abd81fd98889f51c49c763a0529d5d95d702",
+        "pace.dark.png": "21cdcee474cd6a73ae85b0713fb1f013a4eaae090681ccaa3ac9287e0e3a5ce5",
+        "pace.light.png": "81e2b25ddebed2353ddfb860d9a81cd9cce2e24db392c878065cdd481de23fba",
+        "elevation.dark.png": "89b2deae494e21ea438af4e486d3efff902ca4d8badc209919292a856301f54e",
+        "elevation.light.png": "3d64b1d9a6877d5e4e2ab21d0bf1a66c664eb10fc3bd79b51b1ff0178857b0a5"
+      }
+    },
+    "ride-detail": {
+      "source": "e11b6fd2e446af4191964ff9d5c5cfbe61b36a26c0e45b0f8476dceb369631a0",
+      "renders": {
+        "default.dark.png": "09f025faed511a02a6ca52435c2660283590b9f88574e191da99171ef1f5fe40",
+        "default.light.png": "577475d54a9bf8e275ba48b85837b36436d044e32bc9c2be16d7ea59f4f96844"
+      }
+    },
+    "zones": {
+      "source": "e7a9d9e18f9195a4ef56fddcc03b592257eb20ce86c04820a771324b9e144144",
+      "renders": {
+        "default.dark.png": "e2ec38a6781f18108a30c8fcbedab907bc49fa2a225cf3a4efe74e7b157dcea8",
+        "default.light.png": "feb7135396a3ad5a552df9ac7dff6f49392ff7d0e77931e0fea30be50cd17a56",
+        "hr-cycling.dark.png": "a36706fff5e9293e1f6d578026df761f1780799a2d5f880362c6f0470e64a017",
+        "hr-cycling.light.png": "cbdd1b7ea225697ea426c9a543b8d3b0d49ba462adcc0a16fbd55d4757e1dc50",
+        "hr-reserve.dark.png": "616448aa8fd3f0a7df3014f3e151415d5c5426e6c05663e309f50740941780a0",
+        "hr-reserve.light.png": "0ae93dd82c49de1f91b0404b1f8d68b623aeed92c0409a7a99de81fc62281bcd",
+        "pace.dark.png": "77f59002d02f7b30d437f766edf1923e08f781dc575fc71bb3163a09ca7e175e",
+        "pace.light.png": "af1f026eb29869a5c9f573729e6437b368d8bea6b8e0e3b3a80a7d64c3faf248",
+        "power.dark.png": "91bc650fd82cbd9c1f6b03d445478cd8a1e54b9faadf1f88975e866879ae5c4b",
+        "power.light.png": "6b4c60c65378bc585bba3097e317c1bc301a2f55220a9f44af49906029df4dcf",
+        "power-accepted.dark.png": "4280c02fe9d84a8a569d06e9122d030a16c50494c3eee74795399b1cb20b831e",
+        "power-accepted.light.png": "ccea232addb5f82bac909a308d977579b4fd910e628fbf68d5b79ecfae4a00d5",
+        "swim.dark.png": "4342d2879a404ba0a20f5e0d13fa170511fc5b3c24d33dc42c12c31d5027d90c",
+        "swim.light.png": "7df35dd9aee8fe1d87558e1218b76dc61a1c547033f74d9c9139929e3772000f",
+        "auto-off.dark.png": "83a999afa6031eafc8295dc77e9641982c432610361834baa09da3ea949fa363",
+        "auto-off.light.png": "846d9eeace09b485edba931bace2ca82169628116c96389c65c027729fd09c57"
+      }
+    }
+  }
+}

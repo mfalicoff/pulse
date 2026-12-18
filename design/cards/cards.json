@@ -1,0 +1,239 @@
+{
+  "format": 1,
+  "notCards": {
+    "Motion.dc.html": "The motion spec: how screens enter, fill and respond. Not a screen. Read it with design/source/design-system/Motion.md; a card shows every screen at rest, after its animations."
+  },
+  "cards": [
+    {
+      "id": "today",
+      "title": "Today",
+      "screen": "Today: the recovery hero, strain, sleep, fuel and muscle tiles, insights and the day's timeline",
+      "artboard": "Main.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1720,
+      "notes": [
+        "The recovery hero opens recovery, the strain tile opens strain, the sleep tile opens sleep.",
+        "v2 adds the plan's session of the day; that needs a change to this card first."
+      ],
+      "states": [
+        {"id": "default", "title": "Default", "description": "A green recovery morning with every source connected."}
+      ]
+    },
+    {
+      "id": "recovery",
+      "title": "Recovery detail",
+      "screen": "Recovery detail",
+      "artboard": "Recovery.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1840,
+      "notes": ["The card shows the Day range. Week, Month and 6M use the same sections over the longer range."],
+      "states": [
+        {"id": "default", "title": "Day", "description": "Today's score, what made it and the last 14 days."}
+      ]
+    },
+    {
+      "id": "strain",
+      "title": "Strain detail",
+      "screen": "Strain detail: the day's strain, activities, heart-rate zones and training load",
+      "artboard": "Strain.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1800,
+      "notes": [
+        "The card shows the Day range. Week, Month and 6M use the same sections over the longer range.",
+        "Activity rows open the workout detail for their kind: run-detail and ride-detail have cards; strength, walk or hike, swim and other workouts still need theirs."
+      ],
+      "states": [
+        {"id": "default", "title": "Day", "description": "Mid-afternoon, below target, with an evening session planned."}
+      ]
+    },
+    {
+      "id": "sleep",
+      "title": "Sleep",
+      "screen": "Sleep detail, the Sleep tab",
+      "artboard": "Sleep.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1800,
+      "notes": ["The card shows the Night range. Week, Month and 6M use the same sections over the longer range."],
+      "states": [
+        {"id": "default", "title": "Night", "description": "Last night's score, stages, tonight's need and consistency."}
+      ]
+    },
+    {
+      "id": "fuel",
+      "title": "Fuel",
+      "screen": "Fuel, the Fuel tab (v2)",
+      "artboard": "Fuel.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1800,
+      "states": [
+        {"id": "default", "title": "Default", "description": "Mid-afternoon on a high-strain day, with MacroFactor connected."}
+      ]
+    },
+    {
+      "id": "train",
+      "title": "Train",
+      "screen": "Train: muscle map, readiness list, next routine and weekly sets",
+      "artboard": "Train.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 2080,
+      "notes": [
+        "v1 shows the next routine from the user's program, not a plan. v2 adds the plan's session of the day; that needs a change to this card first.",
+        "Log as done opens log-routine."
+      ],
+      "states": [
+        {"id": "default", "title": "Default", "description": "Upper body ready, legs recovering."}
+      ]
+    },
+    {
+      "id": "log-routine",
+      "title": "Log a routine",
+      "screen": "Log a routine: match a detected strength session to a routine",
+      "artboard": "Workout.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1380,
+      "states": [
+        {"id": "default", "title": "Likely routine picked", "description": "The most likely routine is picked; readiness after it is estimated."},
+        {"id": "legs-not-ready", "title": "Routine with a warning", "description": "A routine whose muscles aren't ready is picked.", "state": {"pick": 2}},
+        {"id": "logged", "title": "Logged", "description": "After Log: the button confirms and readiness has updated.", "state": {"pick": 0, "logged": true}}
+      ]
+    },
+    {
+      "id": "trends",
+      "title": "Trends",
+      "screen": "Trends, the Trends tab: fitness, fatigue and form, VO2max, strength (v2)",
+      "artboard": "Trends.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1620,
+      "notes": ["The card shows the 3M range. 6W, 6M and 1Y use the same sections over their range."],
+      "states": [
+        {"id": "default", "title": "3M", "description": "The last 12 weeks."}
+      ]
+    },
+    {
+      "id": "insight",
+      "title": "Insight evidence sheet",
+      "screen": "Insight evidence sheet: why Pulse suggests something, over Today",
+      "artboard": "Insight.dc.html",
+      "kind": "sheet",
+      "width": 390,
+      "height": 844,
+      "notes": ["A bottom sheet over Today behind a scrim. Only the sheet must match; the screen behind it is Today's card."],
+      "states": [
+        {"id": "default", "title": "Open", "description": "The sheet for a suggested interval session."}
+      ]
+    },
+    {
+      "id": "check-in",
+      "title": "Morning check-in",
+      "screen": "Morning check-in",
+      "artboard": "CheckIn.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1240,
+      "notes": ["The cycle symptom fields, shown when cycle tracking is on, aren't designed yet. They need a change to this card before they're built."],
+      "states": [
+        {"id": "default", "title": "Sore legs", "description": "The answers as first shown: sore quads move intervals to the bike."},
+        {"id": "plan-stands", "title": "Plan stands", "description": "No soreness, good energy: the plan stands.", "state": {"sore": [0, 0, 0, 0, 0, 0]}},
+        {"id": "drinks", "title": "Alcohol", "description": "Three drinks yesterday lower recovery.", "state": {"sore": [0, 0, 0, 0, 0, 0], "drinks": 3}},
+        {"id": "ill", "title": "Feeling ill", "description": "Illness overrides the plan.", "state": {"ill": true}},
+        {"id": "saved", "title": "Saved", "description": "After Save: the button confirms.", "state": {"sent": true}}
+      ]
+    },
+    {
+      "id": "welcome",
+      "title": "Welcome",
+      "screen": "Welcome, the first screen of onboarding",
+      "artboard": "Onboarding.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 844,
+      "notes": ["Get started and I already have an account lead to the server address, sign-in and create-account screens, which still need cards."],
+      "states": [
+        {"id": "default", "title": "Default", "description": "The welcome screen."}
+      ]
+    },
+    {
+      "id": "connect",
+      "title": "Connect data sources",
+      "screen": "Connect data: sources, phone health permissions, calibration progress",
+      "artboard": "Connect.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1600,
+      "notes": ["The Garmin key entry sheet isn't on the canvas yet. It needs its own card before it's built."],
+      "states": [
+        {"id": "default", "title": "Calibrating", "description": "Every source connected, day 9 of the 14-day calibration."}
+      ]
+    },
+    {
+      "id": "tab-bar",
+      "title": "Tab bar",
+      "screen": "The floating tab bar on every tab's root screen",
+      "artboard": "TabBar.dc.html",
+      "kind": "component",
+      "width": 358,
+      "height": 72,
+      "states": [
+        {"id": "today", "title": "Today", "description": "Today is the current tab.", "props": {"active": "today"}},
+        {"id": "train", "title": "Train", "description": "Train is the current tab.", "props": {"active": "train"}},
+        {"id": "fuel", "title": "Fuel", "description": "Fuel is the current tab.", "props": {"active": "fuel"}},
+        {"id": "sleep", "title": "Sleep", "description": "Sleep is the current tab.", "props": {"active": "sleep"}},
+        {"id": "trends", "title": "Trends", "description": "Trends is the current tab.", "props": {"active": "trends"}}
+      ]
+    },
+    {
+      "id": "run-detail",
+      "title": "Run detail",
+      "screen": "Workout detail: outdoor with GPS (run)",
+      "artboard": "Activity.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 4200,
+      "notes": ["The map's tiles may differ from the card's drawn placeholder (visual-acceptance.md); the route, its colouring, the markers and the controls over the map must match."],
+      "states": [
+        {"id": "default", "title": "Route by heart rate", "description": "The route coloured by heart-rate zone."},
+        {"id": "pace", "title": "Route by pace", "description": "The route coloured by pace zone.", "state": {"mode": "pace"}},
+        {"id": "elevation", "title": "Route by elevation", "description": "The route coloured by elevation.", "state": {"mode": "ele"}}
+      ]
+    },
+    {
+      "id": "ride-detail",
+      "title": "Ride detail",
+      "screen": "Workout detail: indoor with power (ride)",
+      "artboard": "Ride.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 3620,
+      "states": [
+        {"id": "default", "title": "Default", "description": "An indoor interval ride with power from a smart trainer."}
+      ]
+    },
+    {
+      "id": "zones",
+      "title": "Training zones",
+      "screen": "Training zones, from settings",
+      "artboard": "Zones.dc.html",
+      "kind": "screen",
+      "width": 390,
+      "height": 1760,
+      "states": [
+        {"id": "default", "title": "Heart rate, running", "description": "Heart-rate zones for running, from lactate threshold."},
+        {"id": "hr-cycling", "title": "Heart rate, cycling", "description": "Cycling keeps its own threshold.", "state": {"sport": "bike"}},
+        {"id": "hr-reserve", "title": "Heart-rate reserve", "description": "Zones from heart-rate reserve.", "state": {"method": "hrr"}},
+        {"id": "pace", "title": "Run pace", "description": "Pace zones from threshold pace.", "state": {"tab": "pace"}},
+        {"id": "power", "title": "Power, FTP suggested", "description": "Power zones with a suggested FTP to accept or dismiss.", "state": {"tab": "power"}},
+        {"id": "power-accepted", "title": "Power, FTP accepted", "description": "After accepting the suggested FTP.", "state": {"tab": "power", "ftp": 292, "suggest": false}},
+        {"id": "swim", "title": "Swim", "description": "Swim zones from critical swim speed.", "state": {"tab": "swim"}},
+        {"id": "auto-off", "title": "Update from Garmin off", "description": "The Update from Garmin switch is off.", "state": {"auto": false}}
+      ]
+    }
+  ]
+}

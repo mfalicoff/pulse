@@ -1,0 +1,133 @@
+{
+  "format": 1,
+  "cards": {
+    "today": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "recovery": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "strain": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "sleep": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "fuel": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "train": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "log-routine": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "trends": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "insight": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "check-in": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "welcome": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "connect": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "tab-bar": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "run-detail": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "ride-detail": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "zones": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    }
+  }
+}

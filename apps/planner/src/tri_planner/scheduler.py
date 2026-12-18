@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 from enum import StrEnum
@@ -83,6 +86,37 @@ COMMUTE_SLACK = 10
 COMMUTE_SLACK_SHARE = 0.2
 # The most commute legs may carry, as a multiple of the easy session they replace.
 COMMUTE_OVER = 2
+
+
+@dataclass(frozen=True)
+class SolverRun:
+    """How CP-SAT runs a solve. The app's own solves use 8 workers and the wall-clock limit `solve` is given; the
+    headless planner API (`planner_api.py`) runs `DETERMINISTIC`, so the same request always gives the same week."""
+
+    workers: int = 8
+    # The search's random seed; None leaves CP-SAT's own.
+    seed: int | None = None
+    # The wall-clock limit in seconds; None: the limit `solve` is given.
+    time_limit: float | None = None
+    # A limit in CP-SAT's deterministic time, which doesn't depend on the machine or its load. None: no such limit.
+    deterministic_time: float | None = None
+
+
+# One worker and a fixed seed make the search the same every run; the deterministic time limit ends it at the same
+# point on any machine. The wall-clock limit is only a safety net far above what a week takes (well under a second).
+DETERMINISTIC = SolverRun(workers=1, seed=0, time_limit=120.0, deterministic_time=30.0)
+
+_run: ContextVar[SolverRun | None] = ContextVar("solver_run", default=None)
+
+
+@contextmanager
+def solver_run(run: SolverRun) -> Iterator[None]:
+    """Every solve inside the block, including the ones the planner details and decisions make, runs as ``run``."""
+    token = _run.set(run)
+    try:
+        yield
+    finally:
+        _run.reset(token)
 
 
 def minute_of(t: time) -> int:
@@ -1695,8 +1729,13 @@ def solve(
                 model.add(start[i] == force[i])
 
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = time_limit
-    solver.parameters.num_workers = 8
+    run = _run.get() or SolverRun()
+    solver.parameters.max_time_in_seconds = run.time_limit or time_limit
+    solver.parameters.num_workers = run.workers
+    if run.seed is not None:
+        solver.parameters.random_seed = run.seed
+    if run.deterministic_time is not None:
+        solver.parameters.max_deterministic_time = run.deterministic_time
     status = solver.solve(model)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         raise RuntimeError(f"Scheduler found no week: {solver.status_name(status)}")

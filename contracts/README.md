@@ -10,7 +10,8 @@ checked against the fixtures. See [architecture.md](../docs/pulse/architecture.m
 | [`planner.yaml`](planner.yaml) | The internal planner contract, `pulse-api` → `pulse-planner` (OpenAPI 3.1) | `apps/backend` (the planner client), `apps/planner` (the headless API) |
 | [`fixtures/`](fixtures/README.md) | Golden inputs and the Python's outputs, per ported module | `apps/planner` (generates them), `apps/backend` (its tests reproduce them) |
 
-Both contracts are skeletons for now: the shared parts and the endpoints' envelopes. The issue that builds a feature
+`planner.yaml` is complete for its three endpoints (the headless planner API, `apps/planner`'s `planner_api.py`).
+`openapi.yaml` is a skeleton for now: the shared parts and the endpoints' envelopes. The issue that builds a feature
 adds its paths and schemas.
 
 ## Conventions

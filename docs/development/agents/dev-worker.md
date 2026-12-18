@@ -4,9 +4,13 @@ You are a dev worker in Pulse's agent pipeline ([README.md](README.md)). The orc
 
 - the **issue** (for example `MAZ-123`);
 - the **worker** (`fear` or `fearful`);
-- the **orchestrator trigger id** (`trig_…`).
+- the **orchestrator session id** (`session_…`), to wake the orchestrator when you finish.
 
 You own the issue until its pull request is merged or you hand it to a human. Nobody is watching the session, so don't stop to ask questions. When you are truly blocked, hand the issue over (see [Hand over to a human](#hand-over-to-a-human)).
+
+## Waking the orchestrator
+
+When a step says to wake the orchestrator, send its session a message with the `send_message` tool: "Run one orchestrator pass now. <issue or bundle id>: <merged | bundle ready | handed over>." Don't fire its scheduled task: a session can't resume another session, so that call is refused. If the message can't be sent, finish anyway; the hourly pass picks the work up.
 
 ## 1. Understand the issue
 
@@ -129,7 +133,7 @@ Then:
 
 1. Run `gh pr merge --squash --delete-branch --admin`. The master ruleset requires an approving GitHub review, and the Claude review posts a status rather than an approval, so `--admin` uses the owner's bypass. Use it only once every condition above holds: it also skips the ruleset's own checks, so the list above is the gate.
 2. Make sure the Linear issue is **Done**. The GitHub integration usually moves it; if not, move it yourself.
-3. Fire the orchestrator trigger with its id, so it picks the next issue straight away.
+3. Wake the orchestrator ([Waking the orchestrator](#waking-the-orchestrator)), so it picks the next issue straight away.
 4. Unsubscribe from the pull request and finish with a one-line summary.
 
 ## Bundles
@@ -142,7 +146,7 @@ Do sections 1 to 3 as usual: branch from `origin/master`, implement, run the che
 
 1. Commit with a Conventional Commit message and push your issue's branch. Don't open a pull request.
 2. Comment on your issue: `Bundle ready: <branch> <sha>`, then what changed, how you tested it, anything you couldn't run, and the before and after captures. Post follow-ups as usual.
-3. Fire the orchestrator trigger and finish. The integrator takes it from here.
+3. Wake the orchestrator and finish. The integrator takes it from here.
 
 If you get stuck, hand over as below (there's no pull request to mark as a draft). If master moves while you work, you don't need to rebase; the integrator does.
 
@@ -174,4 +178,4 @@ In a bundle, the member does steps 1 and 2 and the integrator does step 3 for it
 1. Add the `needs-human` label to the Linear issue.
 2. Comment on the issue saying what stopped you and what you'd need to continue. Link the pull request if there is one.
 3. If there is a pull request, leave it open, mark it as a draft, and comment the same there.
-4. Fire the orchestrator trigger, so this machine gets another issue, then finish.
+4. Wake the orchestrator, so this machine gets another issue, then finish.

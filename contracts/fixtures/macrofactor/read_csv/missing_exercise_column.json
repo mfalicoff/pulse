@@ -1,0 +1,9 @@
+{
+  "description": "A header without an exercise column is rejected.",
+  "input": {
+    "file_base64": "ZGF0ZSxzZXRzLHJlcHMKMjAzMS0wNi0wMiwzLDUK"
+  },
+  "output": {
+    "error": "csv_without_date_or_exercise"
+  }
+}

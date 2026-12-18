@@ -1,0 +1,57 @@
+{
+  "description": "Rows without a valid date or an exercise are skipped; a date with a time keeps its day.",
+  "input": {
+    "file_base64": "ZGF0ZSxleGVyY2lzZSxyZXBzCjIwMzEtMDYtMDJUMTg6MzA6MDAsU3RlcCBVcCwxMAoyMDMxLTAyLTMwLFNxdWF0LDUKSnVuZSAzLFNxdWF0LDUKMjAzMS0wNi0wMywsNQoyMDMxLTA2LTA0LFJvdyxhYmMK"
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-04",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 1.0,
+        "leg_volume_kg": 0.0,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 180.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Step Up",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 1
+      },
+      {
+        "day": "2031-06-04",
+        "duration_s": 180.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Row",
+            "legs": false,
+            "reps": null,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 1
+      }
+    ]
+  }
+}

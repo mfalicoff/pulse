@@ -1,0 +1,143 @@
+{
+  "description": "Semicolons, the other column names, pounds, two named workouts on one day and their longest duration.",
+  "input": {
+    "file_base64": "RGF0ZTtFeGVyY2lzZSBuYW1lO1NldHM7UmVwZXRpdGlvbnM7V2VpZ2h0IChsYik7V29ya291dCBuYW1lO01pbnV0ZXMKMjAzMS0wNi0wMjtMZWcgUHJlc3M7MjsxMDszMDA7TG93ZXI7NTAKMjAzMS0wNi0wMjtMZWcgQ3VybDsyOzEyOzkwO0xvd2VyOzU1CjIwMzEtMDYtMDI7UHVsbC1VcDszOzg7O1VwcGVyOwoyMDMxLTA2LTAzO0hpcCBUaHJ1c3Q7MzsxMDsyMjU7TG93ZXI7NDAK"
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-03",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 4.0,
+        "leg_volume_kg": 3701.3,
+        "source": "workouts-csv"
+      },
+      "2031-06-03": {
+        "leg_sets": 3.0,
+        "leg_volume_kg": 3061.8,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 3300.0,
+        "name": "Lower",
+        "sets": [
+          {
+            "exercise": "Leg Press",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 136.08
+          },
+          {
+            "exercise": "Leg Press",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 136.08
+          },
+          {
+            "exercise": "Leg Curl",
+            "legs": true,
+            "reps": 12.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 40.82
+          },
+          {
+            "exercise": "Leg Curl",
+            "legs": true,
+            "reps": 12.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 40.82
+          }
+        ],
+        "volume_kg": 3701.3,
+        "working_sets": 4
+      },
+      {
+        "day": "2031-06-02",
+        "duration_s": 540.0,
+        "name": "Upper",
+        "sets": [
+          {
+            "exercise": "Pull-Up",
+            "legs": false,
+            "reps": 8.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          },
+          {
+            "exercise": "Pull-Up",
+            "legs": false,
+            "reps": 8.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          },
+          {
+            "exercise": "Pull-Up",
+            "legs": false,
+            "reps": 8.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 3
+      },
+      {
+        "day": "2031-06-03",
+        "duration_s": 2400.0,
+        "name": "Lower",
+        "sets": [
+          {
+            "exercise": "Hip Thrust",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 102.06
+          },
+          {
+            "exercise": "Hip Thrust",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 102.06
+          },
+          {
+            "exercise": "Hip Thrust",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 102.06
+          }
+        ],
+        "volume_kg": 3061.8,
+        "working_sets": 3
+      }
+    ]
+  }
+}

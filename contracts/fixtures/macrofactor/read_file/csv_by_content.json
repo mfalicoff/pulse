@@ -1,0 +1,39 @@
+{
+  "description": "Anything else is read as a CSV.",
+  "input": {
+    "file_base64": "ZGF0ZSxleGVyY2lzZQoyMDMxLTA2LTAyLFNxdWF0Cg=="
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-02",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 1.0,
+        "leg_volume_kg": 0.0,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 180.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Squat",
+            "legs": true,
+            "reps": null,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 1
+      }
+    ]
+  }
+}

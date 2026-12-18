@@ -29,6 +29,7 @@ All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs t
 | `lib/theme/motion.dart` | `context.pulseMotion`: reduced motion |
 | `lib/widgets/` | Shared widgets, such as `PulseIconView` |
 | `tool/` | The theme generator |
+| `test/design_cards/` | The golden-test harness: `testDesignCard` renders a screen at its card's size and compares it with the card's render ([design cards, golden tests](../../design/cards/README.md#golden-tests)) |
 | `assets/fonts/` | Inter and Space Grotesk, variable fonts under the SIL Open Font License, registered with the app's licences |
 | `assets/icons/` | The design system's icons, copied by the generator. Never edit them |
 
@@ -49,7 +50,7 @@ All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs t
 
 ## Rules
 
-- **Design cards.** Every screen is built from its card in `design/cards`. The goal is parity in dark and light, on a 390 pt wide phone unless the card names other sizes. Golden tests check it against the card's render. A screen, sheet, dialog or state with no card is not built: hand the issue over ([dev worker, design cards](../../docs/development/agents/dev-worker.md#design-cards)). Small additions inside a carded screen, in its style, are fine. Never approve a deviation; record one you can't close as a `follow-up`.
+- **Design cards.** Every screen is built from its card in `design/cards`. The goal is parity in dark and light, on a 390 pt wide phone unless the card names other sizes. Golden tests check it against the card's render: each screen calls `testDesignCard` for its card, with the card's invented data in every state, and `scripts/design_cards.py record` turns the captures into the verdict ([how](../../design/cards/README.md#golden-tests)). A screen, sheet, dialog or state with no card is not built: hand the issue over ([dev worker, design cards](../../docs/development/agents/dev-worker.md#design-cards)). Small additions inside a carded screen, in its style, are fine. Never approve a deviation; record one you can't close as a `follow-up`.
 - **Tokens only.** Colors, type, spacing, radii and motion come from the generated theme and the motion constants, never literals. Respect reduced motion. Dark first, light supported.
 - **Generated code.** The API client and the theme are generated; regenerate them, never edit them by hand.
 - **Offline.** The last fetched day is cached and shown with its timestamp. Writes (check-ins, routine taps) queue and retry. No scores are computed on the phone in v1.

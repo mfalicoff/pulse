@@ -11,10 +11,11 @@ them and keeps the cards' files in step. `design/cards/README.md` describes card
     uv run --script scripts/design_cards.py render [CARD ...]     # write the renders, the card pages and the lock
     uv run --script scripts/design_cards.py check                 # fail if anything is stale or invalid (CI runs it)
     uv run --script scripts/design_cards.py compare CARD STATE THEME CAPTURE.png [--diff OUT.png]
+    uv run --script scripts/design_cards.py record PLATFORM [CARD ...]   # the golden tests' captures as verdicts
 
 `render` needs Chromium and the network (the artboards load Inter and Space Grotesk from Google Fonts). It uses
 `--chromium`, `$PULSE_CHROMIUM`, `chromium` or `google-chrome` on the PATH, or Playwright's own browser, in that
-order. `check` and `compare` need neither.
+order. `check`, `compare` and `record` need neither.
 """
 
 import argparse
@@ -23,6 +24,7 @@ import json
 import os
 import shutil
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +37,8 @@ CARDS = CARDS_DIR / "cards.json"
 LOCK = CARDS_DIR / "renders.json"
 INDEX = CARDS_DIR / "README.md"
 COMPARISONS = DESIGN / "visual-comparisons.json"
+CAPTURES = DESIGN / "captures"
+GOLDEN_CAPTURES = ROOT / "apps" / "mobile" / "build" / "design_cards"
 RUNTIME = Path(__file__).resolve().parent / "design_cards" / "runtime.js"
 
 FORMAT_VERSION = 1
@@ -331,6 +335,7 @@ def check_comparisons(cards: list[dict], errors: list[str]) -> None:
         errors.append(f"{rel(COMPARISONS)}: format is not {FORMAT_VERSION}")
     entries = data.get("cards", {})
     by_id = {c["id"]: c for c in cards}
+    referenced: set[str] = set()
     for name in sorted(set(by_id) - set(entries)):
         errors.append(f"{rel(COMPARISONS)}: no entry for card {name}")
     for name in sorted(set(entries) - set(by_id)):
@@ -355,6 +360,16 @@ def check_comparisons(cards: list[dict], errors: list[str]) -> None:
                 )
             elif not capture.startswith("https://") and not (ROOT / capture).exists():
                 errors.append(f"{where}: capture {capture} doesn't exist")
+            elif not capture.startswith("https://") and c.get("state") in states and c.get("theme") in THEMES:
+                referenced.add(capture)
+                # A capture kept in the repository is checked again, so a verdict can't outlive its card's render.
+                result = compare_images(CARDS_DIR / name / render_name(c["state"], c["theme"]), ROOT / capture)
+                actual = result[-1] if result else "the wrong size"
+                if actual != c.get("verdict"):
+                    errors.append(
+                        f"{where}: capture {capture} now gives {actual}, not "
+                        f"{c.get('verdict')}; run the golden tests and scripts/design_cards.py record again"
+                    )
         for d in deviations:
             if d.get("status") not in DEVIATION_STATUSES:
                 errors.append(f"{where}: deviation status must be one of {', '.join(DEVIATION_STATUSES)}")
@@ -389,6 +404,10 @@ def check_comparisons(cards: list[dict], errors: list[str]) -> None:
                     errors.append(f"{where}: {platform} claims matches with an open follow-up deviation")
             if verdict == "deviates" and not mine:
                 errors.append(f"{where}: {platform} deviates without a comparison")
+    if CAPTURES.exists():
+        for path in sorted(CAPTURES.rglob("*")):
+            if path.is_file() and rel(path) not in referenced:
+                errors.append(f"{rel(path)}: a capture no comparison in {rel(COMPARISONS)} names; remove it")
 
 
 def cmd_check(args) -> int:
@@ -403,8 +422,34 @@ def cmd_check(args) -> int:
     return 0
 
 
-def cmd_compare(args) -> int:
+def compare_images(reference_path: Path, capture_path: Path, tolerance: int = TOLERANCE, threshold: float = THRESHOLD):
+    """Compare a capture with a card's render: (differing, total, box, mask, reference, capture, verdict).
+
+    A 2× or 3× capture is scaled down first. Returns None when the capture isn't the render's size or a whole multiple
+    of it.
+    """
     from PIL import Image, ImageChops
+
+    reference = Image.open(reference_path).convert("RGB")
+    capture = Image.open(capture_path).convert("RGB")
+    if capture.size != reference.size:
+        factor = capture.width // reference.width
+        if factor > 1 and capture.size == (reference.width * factor, reference.height * factor):
+            capture = capture.reduce(factor)
+        else:
+            return None
+    channels = ImageChops.difference(reference, capture).split()
+    mask = channels[0].point(lambda v: 255 if v > tolerance else 0)
+    for channel in channels[1:]:
+        mask = ImageChops.lighter(mask, channel.point(lambda v: 255 if v > tolerance else 0))
+    differing = mask.histogram()[255]
+    total = reference.width * reference.height
+    verdict = "matches" if differing / total <= threshold else "deviates"
+    return differing, total, mask.getbbox(), mask, reference, capture, verdict
+
+
+def cmd_compare(args) -> int:
+    from PIL import Image
 
     cards = {c["id"]: c for c in load_json(CARDS)["cards"]}
     card = cards.get(args.card)
@@ -412,38 +457,99 @@ def cmd_compare(args) -> int:
         raise SystemExit(f"unknown card {args.card}")
     if args.state not in {s["id"] for s in card["states"]}:
         raise SystemExit(f"card {args.card} has no state {args.state}")
-    reference = Image.open(CARDS_DIR / card["id"] / render_name(args.state, args.theme)).convert("RGB")
-    capture = Image.open(args.capture).convert("RGB")
-    if capture.size != reference.size:
-        factor = capture.width // reference.width
-        if factor > 1 and capture.size == (reference.width * factor, reference.height * factor):
-            capture = capture.reduce(capture.width // reference.width)
-        else:
-            print(
-                f"size {capture.width}×{capture.height} is not the card's {reference.width}×{reference.height} "
-                "(or a whole multiple of it): capture the whole scrolling content at the card's width",
-                file=sys.stderr,
-            )
-            return 1
-    diff = ImageChops.difference(reference, capture)
-    channels = diff.split()
-    mask = channels[0].point(lambda v: 255 if v > args.tolerance else 0)
-    for channel in channels[1:]:
-        mask = ImageChops.lighter(mask, channel.point(lambda v: 255 if v > args.tolerance else 0))
-    differing = mask.histogram()[255]
-    total = reference.width * reference.height
-    share = differing / total
+    reference_path = CARDS_DIR / card["id"] / render_name(args.state, args.theme)
+    result = compare_images(reference_path, args.capture, args.tolerance, args.threshold)
+    if result is None:
+        print(
+            f"size of {args.capture} is not the card's {card['width']}×{card['height']} "
+            "(or a whole multiple of it): capture the whole scrolling content at the card's width",
+            file=sys.stderr,
+        )
+        return 1
+    differing, total, bbox, mask, reference, capture, verdict = result
     if args.diff:
         overlay = Image.blend(reference, capture, 0.5).convert("L").convert("RGB")
         overlay.paste((255, 0, 64), mask=mask)
         overlay.save(args.diff)
-    bbox = mask.getbbox()
     where = f", within {bbox}" if bbox else ""
-    verdict = "matches" if share <= args.threshold else "deviates"
     print(
-        f"{args.card} {args.state} {args.theme}: {differing} of {total} pixels differ ({share:.2%}{where}): {verdict}"
+        f"{args.card} {args.state} {args.theme}: {differing} of {total} pixels differ "
+        f"({differing / total:.2%}{where}): {verdict}"
     )
     return 0 if verdict == "matches" else 1
+
+
+def cmd_record(args) -> int:
+    """Turn the golden tests' captures of one platform into verdicts in visual-comparisons.json."""
+    cards = {c["id"]: c for c in load_json(CARDS)["cards"]}
+    source = args.captures / args.platform
+    names = args.cards
+    if not names and source.is_dir():
+        names = sorted(p.name for p in source.iterdir() if p.is_dir())
+    if not names:
+        print(f"no captures under {source}: run the golden tests first (flutter test in apps/mobile)", file=sys.stderr)
+        return 1
+    data = load_json(COMPARISONS)
+    errors: list[str] = []
+    plans = []
+    for name in names:
+        card = cards.get(name)
+        if not card:
+            errors.append(f"{name}: not a card in cards.json")
+            continue
+        comparisons = []
+        for state in card["states"]:
+            for theme in THEMES:
+                capture = source / name / render_name(state["id"], theme)
+                if not capture.exists():
+                    errors.append(
+                        f"{name}: no capture of {state['id']} {theme} on {args.platform} ({capture}); "
+                        "the verdict needs every state in both themes"
+                    )
+                    continue
+                result = compare_images(CARDS_DIR / name / render_name(state["id"], theme), capture)
+                if result is None:
+                    errors.append(f"{name}: {capture} is not the card's size")
+                    continue
+                differing, total, bbox, _, _, _, verdict = result
+                print(f"{name} {state['id']} {theme} {args.platform}: {differing / total:.2%} differ: {verdict}")
+                comparisons.append((state["id"], theme, verdict, capture))
+        plans.append((name, comparisons))
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        return 1
+
+    today = date.today().isoformat()
+    for name, comparisons in plans:
+        entry = data["cards"][name]
+        target = CAPTURES / args.platform / name
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir(parents=True)
+        recorded = []
+        for state, theme, verdict, capture in comparisons:
+            kept = target / render_name(state, theme)
+            shutil.copyfile(capture, kept)
+            recorded.append(
+                {
+                    "platform": args.platform,
+                    "state": state,
+                    "theme": theme,
+                    "verdict": verdict,
+                    "capture": rel(kept),
+                    "date": today,
+                }
+            )
+        entry["comparisons"] = [c for c in entry["comparisons"] if c.get("platform") != args.platform] + recorded
+        open_deviation = any(
+            args.platform in d.get("platforms", []) and d.get("status") == "follow-up" for d in entry["deviations"]
+        )
+        all_match = all(c["verdict"] == "matches" for c in recorded)
+        entry["verdict"][args.platform] = "matches" if all_match and not open_deviation else "deviates"
+        print(f"{name} on {args.platform}: {entry['verdict'][args.platform]}")
+    COMPARISONS.write_text(dump_json(data), encoding="utf-8")
+    return 0
 
 
 def main() -> int:
@@ -464,6 +570,13 @@ def main() -> int:
     compare.add_argument("--tolerance", type=int, default=TOLERANCE)
     compare.add_argument("--threshold", type=float, default=THRESHOLD)
     compare.set_defaults(run=cmd_compare)
+    record = sub.add_parser("record", help="record the golden tests' captures of a platform as verdicts")
+    record.add_argument("platform", choices=PLATFORMS)
+    record.add_argument("cards", nargs="*", help="the cards to record (default: every card with captures)")
+    record.add_argument(
+        "--captures", type=Path, default=GOLDEN_CAPTURES, help="where the golden tests wrote their captures"
+    )
+    record.set_defaults(run=cmd_record)
     args = parser.parse_args()
     return args.run(args)
 

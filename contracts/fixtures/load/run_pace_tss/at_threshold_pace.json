@@ -1,0 +1,9 @@
+{
+  "description": "An hour at threshold pace is 100.",
+  "input": {
+    "seconds": 3600,
+    "speed_mps": 3.508771929824561,
+    "threshold_pace_s_per_km": 285
+  },
+  "output": 100.0
+}

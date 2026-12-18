@@ -1,0 +1,8 @@
+{
+  "description": "A moderate hour.",
+  "input": {
+    "intensity": "moderate",
+    "seconds": 3600
+  },
+  "output": 64.00000000000001
+}

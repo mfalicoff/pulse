@@ -1,0 +1,12 @@
+{
+  "description": "A threshold not above resting is an error.",
+  "input": {
+    "avg_hr": 140,
+    "resting_hr": 60,
+    "seconds": 600,
+    "threshold_hr": 60
+  },
+  "output": {
+    "error": "threshold_not_above_resting"
+  }
+}

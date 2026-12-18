@@ -1,0 +1,19 @@
+{
+  "description": "The sport is matched in any case.",
+  "input": {
+    "payload": [
+      {
+        "maxHeartRateUsed": 191.5,
+        "sport": "running"
+      }
+    ]
+  },
+  "output": {
+    "run": {
+      "max_hr": 191.5,
+      "resting_hr": null,
+      "threshold_hr": null,
+      "zone5_floor": null
+    }
+  }
+}

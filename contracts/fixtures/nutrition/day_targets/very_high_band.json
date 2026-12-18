@@ -1,0 +1,63 @@
+{
+  "description": "Over 4 h of training: the top band.",
+  "input": {
+    "day": "2026-06-06",
+    "raised": false,
+    "settings": null,
+    "training": {
+      "2026-06-06": [
+        {
+          "intensity": "easy",
+          "long": true,
+          "minutes": 200,
+          "name": "Long ride",
+          "race": false,
+          "sport": "bike"
+        },
+        {
+          "intensity": "moderate",
+          "long": true,
+          "minutes": 45,
+          "name": "Brick run",
+          "race": false,
+          "sport": "brick"
+        }
+      ]
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "badge": "Long-session day",
+    "band": {
+      "high": 12,
+      "key": "very-high",
+      "label": "Over 4 h of training",
+      "low": 8
+    },
+    "carbs_g": [
+      580,
+      860
+    ],
+    "carbs_g_per_kg": [
+      8,
+      12
+    ],
+    "carbs_per_kg": "8–12 g per kg",
+    "day": "2026-06-06",
+    "during_g": [
+      200,
+      300
+    ],
+    "long_day": true,
+    "protein_g": [
+      120,
+      140
+    ],
+    "protein_per_kg": "1.6–2.0 g per kg",
+    "race_day": false,
+    "raised": false,
+    "reason": "Today's long ride raises carbohydrate to 8–12 g per kg.",
+    "weight_kg": 72.0,
+    "weight_words": "72 kg"
+  }
+}

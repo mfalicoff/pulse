@@ -1,0 +1,7 @@
+{
+  "description": "Exactly 90 minutes is still 0.95.",
+  "input": {
+    "minutes": 90
+  },
+  "output": 135.375
+}

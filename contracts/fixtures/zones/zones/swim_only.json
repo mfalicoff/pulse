@@ -1,0 +1,45 @@
+{
+  "description": "Only CSS: swim zones, a dash for bike and run.",
+  "input": {
+    "settings": {
+      "swim_css_s_per_100m": 95
+    }
+  },
+  "output": [
+    {
+      "bike": "–",
+      "name": "Recovery",
+      "number": 1,
+      "run": "–",
+      "swim": "slower than 1:53"
+    },
+    {
+      "bike": "–",
+      "name": "Endurance",
+      "number": 2,
+      "run": "–",
+      "swim": "1:43–1:53"
+    },
+    {
+      "bike": "–",
+      "name": "Tempo",
+      "number": 3,
+      "run": "–",
+      "swim": "1:39–1:42"
+    },
+    {
+      "bike": "–",
+      "name": "Threshold",
+      "number": 4,
+      "run": "–",
+      "swim": "1:33–1:38"
+    },
+    {
+      "bike": "–",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "–",
+      "swim": "faster than 1:33"
+    }
+  ]
+}

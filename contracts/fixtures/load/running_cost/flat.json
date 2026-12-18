@@ -1,0 +1,7 @@
+{
+  "description": "Flat ground costs 3.6 J/kg/m.",
+  "input": {
+    "grade": 0.0
+  },
+  "output": 3.6
+}

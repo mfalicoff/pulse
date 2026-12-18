@@ -1,0 +1,13 @@
+{
+  "description": "Numbers sent as text count; zero and negatives don't.",
+  "input": {
+    "payload": [
+      {
+        "lactateThresholdHeartRateUsed": "161",
+        "maxHeartRateUsed": -1,
+        "sport": "CYCLING"
+      }
+    ]
+  },
+  "output": {}
+}

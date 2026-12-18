@@ -1,0 +1,8 @@
+{
+  "description": "An hour at threshold is 100.",
+  "input": {
+    "intensity_factor": 1.0,
+    "seconds": 3600
+  },
+  "output": 100.0
+}

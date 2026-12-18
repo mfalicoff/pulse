@@ -1,0 +1,29 @@
+{
+  "description": "A ride with an FTP scores from the FIT file's normalised power.",
+  "input": {
+    "activity": {
+      "avg_hr": 140.0,
+      "avg_power": 190.0,
+      "distance_m": 45000.0,
+      "duration_s": 5400.0,
+      "sport": "bike"
+    },
+    "effort": "moderate",
+    "fit": {
+      "distance_m": 45200.0,
+      "moving_s": 5300.0,
+      "normalized_power": 215.0
+    },
+    "thresholds": {
+      "ftp_w": 250.0,
+      "resting_hr": 52.0,
+      "run_pace_s_per_km": 285.0,
+      "swim_css_s_per_100m": 105.0,
+      "threshold_hr": 168.0
+    }
+  },
+  "output": {
+    "method": "power",
+    "tss": 110.94
+  }
+}

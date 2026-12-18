@@ -1,0 +1,12 @@
+{
+  "description": "No training: rest.",
+  "input": {
+    "today": []
+  },
+  "output": {
+    "high": 5,
+    "key": "rest",
+    "label": "Rest or under 1 h of training",
+    "low": 3
+  }
+}

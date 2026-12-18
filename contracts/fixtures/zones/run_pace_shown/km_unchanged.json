@@ -1,0 +1,8 @@
+{
+  "description": "In km the pace is unchanged.",
+  "input": {
+    "s_per_km": 285,
+    "settings": {}
+  },
+  "output": 285
+}

@@ -1,0 +1,30 @@
+{
+  "description": "The median of an even count: the mean of the middle two.",
+  "input": {
+    "past": [
+      25200.0,
+      26250.0,
+      27300.0,
+      25620.0,
+      26670.0,
+      27720.0,
+      26040.0,
+      27090.0,
+      25410.0,
+      26460.0,
+      27510.0,
+      25830.0,
+      26880.0,
+      25200.0
+    ],
+    "thresholds": {
+      "baseline_days": 28,
+      "body_battery_low": 25,
+      "hrv_sd": 1.0,
+      "min_nights": 14,
+      "resting_hr_up_bpm": 5,
+      "sleep_short_minutes": 60
+    }
+  },
+  "output": 26355.0
+}

@@ -1,0 +1,12 @@
+{
+  "description": "%g drops a trailing .0.",
+  "input": {
+    "fmt": "%g",
+    "range": [
+      6.0,
+      10.0
+    ],
+    "sep": "–"
+  },
+  "output": "6–10"
+}

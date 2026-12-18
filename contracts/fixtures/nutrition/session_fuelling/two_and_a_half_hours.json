@@ -1,0 +1,37 @@
+{
+  "description": "150 minutes: still 30–60 g, sodium.",
+  "input": {
+    "hot": false,
+    "minutes": 150,
+    "settings": null,
+    "weight_kg": 72.0
+  },
+  "output": {
+    "advice": "Start in the first 20 minutes and keep drinking, about 400–800 ml an hour.",
+    "carbs_per_hour_g": [
+      30,
+      60
+    ],
+    "carbs_total_g": [
+      80,
+      150
+    ],
+    "card": true,
+    "detail": "30–60 g carbohydrate an hour, 80–150 g in all. Start in the first 20 minutes and drink about 400–800 ml an hour. Take about 300–600 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.",
+    "fluid_ml_per_hour": [
+      400,
+      800
+    ],
+    "headline": "30–60 g carbohydrate an hour, 80–150 g in all.",
+    "heat": "",
+    "hot": false,
+    "minutes": 150,
+    "personal_fluid": false,
+    "sodium": " Take about 300–600 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.",
+    "sodium_mg_per_hour": [
+      300,
+      600
+    ],
+    "summary": "30–60 g carbohydrate an hour"
+  }
+}

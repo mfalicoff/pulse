@@ -1,0 +1,20 @@
+{
+  "description": "Only a maximum: 90% of it.",
+  "input": {
+    "resting_hr": null,
+    "settings": null,
+    "sport": "bike",
+    "zones": {
+      "bike": {
+        "max_hr": 185.0
+      }
+    }
+  },
+  "output": {
+    "ftp_w": null,
+    "resting_hr": null,
+    "run_pace_s_per_km": null,
+    "swim_css_s_per_100m": null,
+    "threshold_hr": 166.5
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "description": "A balance exactly at the limit isn't low.",
+  "input": {
+    "energy": {
+      "2026-06-01": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2200.0,
+        "limit": -500.0,
+        "training": 400.0
+      }
+    },
+    "last": "2026-06-01"
+  },
+  "output": {
+    "dated": null,
+    "last": "2026-06-01",
+    "logged": [
+      "2026-06-01"
+    ],
+    "low": [],
+    "share": "0 of the 1 days logged in the last 7"
+  }
+}

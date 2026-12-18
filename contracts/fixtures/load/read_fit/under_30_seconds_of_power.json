@@ -1,0 +1,13 @@
+{
+  "description": "Under 30 s of power: no NP from the records.",
+  "input": {
+    "fit_base64": "DiA0CBYBAAAuRklUK4lAAAAUAAT9BIYFBIYGAoQHAoQAcOkHRAAAAABAHywBAHHpB0QgAwAAQB8sAQBy6QdEQAYAAEAfLAEAc+kHRGAJAABAHywBAHTpB0SADAAAQB8sAQB16QdEoA8AAEAfLAEAdukHRMASAABAHywBAHfpB0TgFQAAQB8sAQB46QdEABkAAEAfLAEAeekHRCAcAABAHywBAHrpB0RAHwAAQB8sAQB76QdEYCIAAEAfLAEAfOkHRIAlAABAHywBAH3pB0SgKAAAQB8sAQB+6QdEwCsAAEAfLAEAf+kHROAuAABAHywBAIDpB0QAMgAAQB8sAQCB6QdEIDUAAEAfLAEAgukHREA4AABAHywBAIPpB0RgOwAAQB8sAZkP"
+  },
+  "output": {
+    "distance_m": 152.0,
+    "graded_distance_m": null,
+    "laps": [],
+    "moving_s": 19.0,
+    "normalized_power": null
+  }
+}

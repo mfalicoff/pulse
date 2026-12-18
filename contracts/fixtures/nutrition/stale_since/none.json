@@ -1,0 +1,8 @@
+{
+  "description": "No intake at all: not stale.",
+  "input": {
+    "rows": [],
+    "today": "2026-06-06"
+  },
+  "output": null
+}

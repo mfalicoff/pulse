@@ -1,0 +1,15 @@
+{
+  "description": "Loading raised, capped at its top.",
+  "input": {
+    "band": {
+      "high": 12,
+      "key": "loading",
+      "label": "Carbohydrate loading, the 2 days before a race over 90 min",
+      "low": 10
+    }
+  },
+  "output": [
+    11,
+    12
+  ]
+}

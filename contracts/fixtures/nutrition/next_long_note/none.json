@@ -1,0 +1,20 @@
+{
+  "description": "No long session: no note.",
+  "input": {
+    "day": "2026-06-01",
+    "days_ahead": 7,
+    "training": {
+      "2026-06-01": [
+        {
+          "intensity": "moderate",
+          "long": false,
+          "minutes": 30,
+          "name": "Run",
+          "race": false,
+          "sport": "run"
+        }
+      ]
+    }
+  },
+  "output": ""
+}

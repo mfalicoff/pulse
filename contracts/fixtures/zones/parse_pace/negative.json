@@ -1,0 +1,9 @@
+{
+  "description": "A sign is an error.",
+  "input": {
+    "text": "-4:45"
+  },
+  "output": {
+    "error": "invalid_pace"
+  }
+}

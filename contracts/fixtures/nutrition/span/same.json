@@ -1,0 +1,12 @@
+{
+  "description": "One number when both ends are the same.",
+  "input": {
+    "fmt": "%s",
+    "range": [
+      740,
+      740
+    ],
+    "sep": "–"
+  },
+  "output": "740"
+}

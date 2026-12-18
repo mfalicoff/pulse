@@ -1,0 +1,8 @@
+{
+  "description": "No trend.",
+  "input": {
+    "today": "2026-06-15",
+    "trend": {}
+  },
+  "output": null
+}

@@ -1,0 +1,10 @@
+{
+  "description": "An hour in the middle of the reserve.",
+  "input": {
+    "avg_hr": 130,
+    "resting_hr": 52,
+    "seconds": 3600,
+    "threshold_hr": 168
+  },
+  "output": 45.2140309155767
+}

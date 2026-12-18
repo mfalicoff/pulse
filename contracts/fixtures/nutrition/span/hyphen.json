@@ -1,0 +1,12 @@
+{
+  "description": "A hyphen for the watch.",
+  "input": {
+    "fmt": "%s",
+    "range": [
+      30,
+      60
+    ],
+    "sep": "-"
+  },
+  "output": "30-60"
+}

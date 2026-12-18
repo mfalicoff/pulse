@@ -1,0 +1,55 @@
+{
+  "description": "Race day for a sprint: no loading the day before, not a long day.",
+  "input": {
+    "day": "2026-06-07",
+    "raised": false,
+    "settings": null,
+    "training": {
+      "2026-06-07": [
+        {
+          "intensity": "hard",
+          "long": true,
+          "minutes": 75,
+          "name": "Lakeside Triathlon",
+          "race": true,
+          "sport": "race"
+        }
+      ]
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "badge": "Race day",
+    "band": {
+      "high": 7,
+      "key": "moderate",
+      "label": "About 1 h of training",
+      "low": 5
+    },
+    "carbs_g": [
+      360,
+      500
+    ],
+    "carbs_g_per_kg": [
+      5,
+      7
+    ],
+    "carbs_per_kg": "5–7 g per kg",
+    "day": "2026-06-07",
+    "during_g": [
+      40,
+      80
+    ],
+    "long_day": false,
+    "protein_g": [
+      120,
+      140
+    ],
+    "protein_per_kg": "1.6–2.0 g per kg",
+    "race_day": true,
+    "raised": false,
+    "reason": "Race day: 1–4 g per kg 1–4 h before the start, then fuel during the race.",
+    "weight_kg": 72.0,
+    "weight_words": "72 kg"
+  }
+}

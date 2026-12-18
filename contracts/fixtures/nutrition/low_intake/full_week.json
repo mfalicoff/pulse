@@ -1,0 +1,76 @@
+{
+  "description": "All 7 days logged, three well under.",
+  "input": {
+    "energy": {
+      "2026-06-01": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-02": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2000.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-03": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-04": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2000.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-05": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-06": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2000.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-07": {
+        "expenditure": 2700.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      }
+    },
+    "last": "2026-06-07"
+  },
+  "output": {
+    "dated": "3 of the 7 days to Jun 7 (Jun 2, 4 and 6)",
+    "last": "2026-06-07",
+    "logged": [
+      "2026-06-01",
+      "2026-06-02",
+      "2026-06-03",
+      "2026-06-04",
+      "2026-06-05",
+      "2026-06-06",
+      "2026-06-07"
+    ],
+    "low": [
+      "2026-06-02",
+      "2026-06-04",
+      "2026-06-06"
+    ],
+    "share": "3 of the last 7 days"
+  }
+}

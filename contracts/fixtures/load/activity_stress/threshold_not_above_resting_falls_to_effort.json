@@ -1,0 +1,20 @@
+{
+  "description": "A threshold heart rate not above resting can't score: perceived effort instead.",
+  "input": {
+    "activity": {
+      "avg_hr": 140.0,
+      "duration_s": 1800.0,
+      "sport": "run"
+    },
+    "effort": "easy",
+    "fit": null,
+    "thresholds": {
+      "resting_hr": 60.0,
+      "threshold_hr": 60.0
+    }
+  },
+  "output": {
+    "method": "effort",
+    "tss": 21.125000000000004
+  }
+}

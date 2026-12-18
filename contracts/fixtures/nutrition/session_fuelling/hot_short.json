@@ -1,0 +1,28 @@
+{
+  "description": "Forty minutes in heat: more fluid, no sodium, no card.",
+  "input": {
+    "hot": true,
+    "minutes": 40,
+    "settings": null,
+    "weight_kg": 72.0
+  },
+  "output": {
+    "advice": "Drink about 600–1000 ml an hour.",
+    "carbs_per_hour_g": null,
+    "carbs_total_g": null,
+    "card": false,
+    "detail": "Water is enough; drink about 600–1000 ml an hour. It's hot: drink from the start, and expect to go slower at the same effort.",
+    "fluid_ml_per_hour": [
+      600,
+      1000
+    ],
+    "headline": "Water is enough.",
+    "heat": " It's hot: drink from the start, and expect to go slower at the same effort.",
+    "hot": true,
+    "minutes": 40,
+    "personal_fluid": false,
+    "sodium": "",
+    "sodium_mg_per_hour": null,
+    "summary": "Under 1 h: water is enough"
+  }
+}

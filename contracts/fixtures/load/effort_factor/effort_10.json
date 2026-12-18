@@ -1,0 +1,7 @@
+{
+  "description": "A logged effort of 10 out of 10.",
+  "input": {
+    "effort": 10
+  },
+  "output": 1.0
+}

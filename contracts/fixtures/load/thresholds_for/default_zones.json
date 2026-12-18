@@ -1,0 +1,21 @@
+{
+  "description": "No zones for the sport: the default ones.",
+  "input": {
+    "resting_hr": 58.0,
+    "settings": {},
+    "sport": "swim",
+    "zones": {
+      "default": {
+        "resting_hr": 51.0,
+        "threshold_hr": 160.0
+      }
+    }
+  },
+  "output": {
+    "ftp_w": null,
+    "resting_hr": 51.0,
+    "run_pace_s_per_km": null,
+    "swim_css_s_per_100m": null,
+    "threshold_hr": 160.0
+  }
+}

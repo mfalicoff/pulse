@@ -1,0 +1,13 @@
+{
+  "description": "A swim, ride or run scored without data is easy.",
+  "input": {
+    "activity": {
+      "name": "Morning ride",
+      "sport": "bike"
+    },
+    "settings": {
+      "activities": []
+    }
+  },
+  "output": "easy"
+}

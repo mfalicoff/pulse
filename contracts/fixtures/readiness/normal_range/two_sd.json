@@ -1,0 +1,26 @@
+{
+  "description": "Two standard deviations.",
+  "input": {
+    "past": [
+      55.5,
+      61.2,
+      58.9,
+      64.0,
+      59.3,
+      62.8,
+      57.1
+    ],
+    "thresholds": {
+      "baseline_days": 28,
+      "body_battery_low": 25,
+      "hrv_sd": 2.0,
+      "min_nights": 7,
+      "resting_hr_up_bpm": 5,
+      "sleep_short_minutes": 60
+    }
+  },
+  "output": [
+    53.749411085547855,
+    65.907731771595
+  ]
+}

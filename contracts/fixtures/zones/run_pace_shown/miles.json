@@ -1,0 +1,10 @@
+{
+  "description": "In miles the pace is per mile.",
+  "input": {
+    "s_per_km": 285,
+    "settings": {
+      "distance_unit": "mi"
+    }
+  },
+  "output": 458.66304
+}

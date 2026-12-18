@@ -1,0 +1,37 @@
+{
+  "description": "An hour in heat: more fluid, sodium from an hour.",
+  "input": {
+    "hot": true,
+    "minutes": 60,
+    "settings": null,
+    "weight_kg": 72.0
+  },
+  "output": {
+    "advice": "Start in the first 20 minutes and keep drinking, about 600–1000 ml an hour.",
+    "carbs_per_hour_g": [
+      30,
+      60
+    ],
+    "carbs_total_g": [
+      30,
+      60
+    ],
+    "card": true,
+    "detail": "30–60 g carbohydrate an hour, 30–60 g in all. Start in the first 20 minutes and drink about 600–1000 ml an hour. Take about 300–700 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater. It's hot: drink from the start, and expect to go slower at the same effort.",
+    "fluid_ml_per_hour": [
+      600,
+      1000
+    ],
+    "headline": "30–60 g carbohydrate an hour, 30–60 g in all.",
+    "heat": " It's hot: drink from the start, and expect to go slower at the same effort.",
+    "hot": true,
+    "minutes": 60,
+    "personal_fluid": false,
+    "sodium": " Take about 300–700 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.",
+    "sodium_mg_per_hour": [
+      300,
+      700
+    ],
+    "summary": "30–60 g carbohydrate an hour"
+  }
+}

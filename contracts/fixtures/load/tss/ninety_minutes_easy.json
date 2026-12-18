@@ -1,0 +1,8 @@
+{
+  "description": "90 minutes at IF 0.65.",
+  "input": {
+    "intensity_factor": 0.65,
+    "seconds": 5400
+  },
+  "output": 63.375
+}

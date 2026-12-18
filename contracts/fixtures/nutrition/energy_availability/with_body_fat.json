@@ -1,0 +1,48 @@
+{
+  "description": "(intake − training) per kg of fat-free mass, averaged over the days logged.",
+  "input": {
+    "energy": {
+      "2026-06-01": {
+        "expenditure": 2800.0,
+        "from_source": true,
+        "intake": 2400.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-02": {
+        "expenditure": 2800.0,
+        "from_source": true,
+        "intake": 2450.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-03": {
+        "expenditure": 2800.0,
+        "from_source": true,
+        "intake": 2500.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-04": {
+        "expenditure": 2800.0,
+        "from_source": true,
+        "intake": 2550.0,
+        "limit": -500.0,
+        "training": 400.0
+      },
+      "2026-06-05": {
+        "expenditure": 2800.0,
+        "from_source": true,
+        "intake": 2600.0,
+        "limit": -500.0,
+        "training": 400.0
+      }
+    },
+    "last": "2026-06-07",
+    "settings": {
+      "body_fat_percent": 16.0
+    },
+    "weight_kg": 70.0
+  },
+  "output": 35.714285714285715
+}

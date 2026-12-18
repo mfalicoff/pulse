@@ -1,0 +1,12 @@
+{
+  "description": "Two ends joined by an en dash.",
+  "input": {
+    "fmt": "%s",
+    "range": [
+      700,
+      740
+    ],
+    "sep": "–"
+  },
+  "output": "700–740"
+}

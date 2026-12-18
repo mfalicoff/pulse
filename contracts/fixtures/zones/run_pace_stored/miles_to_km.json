@@ -1,0 +1,10 @@
+{
+  "description": "A pace per mile is stored per km, rounded.",
+  "input": {
+    "settings": {
+      "distance_unit": "mi"
+    },
+    "shown": 459
+  },
+  "output": 285
+}

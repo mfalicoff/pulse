@@ -1,0 +1,45 @@
+{
+  "description": "Bike heart rate zones from the threshold heart rate when there is no FTP.",
+  "input": {
+    "settings": {
+      "threshold_hr": 170
+    }
+  },
+  "output": [
+    {
+      "bike": "under 116 bpm",
+      "name": "Recovery",
+      "number": 1,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "116–140 bpm",
+      "name": "Endurance",
+      "number": 2,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "141–159 bpm",
+      "name": "Tempo",
+      "number": 3,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "160–178 bpm",
+      "name": "Threshold",
+      "number": 4,
+      "run": "–",
+      "swim": "–"
+    },
+    {
+      "bike": "over 178 bpm",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "–",
+      "swim": "–"
+    }
+  ]
+}

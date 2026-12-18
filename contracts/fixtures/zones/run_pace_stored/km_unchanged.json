@@ -1,0 +1,8 @@
+{
+  "description": "In km the stored pace is the one shown.",
+  "input": {
+    "settings": {},
+    "shown": 285
+  },
+  "output": 285
+}

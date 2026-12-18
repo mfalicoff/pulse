@@ -1,0 +1,35 @@
+{
+  "description": "A short session with a sweat test: the bottom of the range drops to zero.",
+  "input": {
+    "hot": false,
+    "minutes": 30,
+    "settings": {
+      "sweat_test": {
+        "after_kg": 71.0,
+        "before_kg": 72.0,
+        "drunk_ml": 500,
+        "minutes": 60
+      }
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "advice": "Drink about 0–1500 ml an hour, from your sweat test.",
+    "carbs_per_hour_g": null,
+    "carbs_total_g": null,
+    "card": false,
+    "detail": "Water is enough; drink about 0–1500 ml an hour, from your sweat test.",
+    "fluid_ml_per_hour": [
+      0,
+      1500
+    ],
+    "headline": "Water is enough.",
+    "heat": "",
+    "hot": false,
+    "minutes": 30,
+    "personal_fluid": true,
+    "sodium": "",
+    "sodium_mg_per_hour": null,
+    "summary": "Under 1 h: water is enough"
+  }
+}

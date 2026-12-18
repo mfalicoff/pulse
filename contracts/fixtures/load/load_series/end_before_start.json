@@ -1,0 +1,11 @@
+{
+  "description": "An end before the start is no days.",
+  "input": {
+    "daily_tss": {},
+    "end": "2026-03-01",
+    "projected_after": "2026-03-01",
+    "seed": 0.0,
+    "start": "2026-03-02"
+  },
+  "output": []
+}

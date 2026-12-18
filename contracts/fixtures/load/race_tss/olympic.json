@@ -1,0 +1,7 @@
+{
+  "description": "A 150 minute race at 0.88.",
+  "input": {
+    "minutes": 150
+  },
+  "output": 193.6
+}

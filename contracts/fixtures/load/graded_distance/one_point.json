@@ -1,0 +1,12 @@
+{
+  "description": "One point has no distance.",
+  "input": {
+    "points": [
+      [
+        0,
+        10
+      ]
+    ]
+  },
+  "output": null
+}

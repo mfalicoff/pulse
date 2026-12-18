@@ -1,0 +1,48 @@
+{
+  "description": "The same thresholds with miles: run paces per mile, the rest unchanged.",
+  "input": {
+    "settings": {
+      "distance_unit": "mi",
+      "ftp_w": 245,
+      "run_threshold_s_per_km": 285,
+      "swim_css_s_per_100m": 112
+    }
+  },
+  "output": [
+    {
+      "bike": "under 135 W",
+      "name": "Recovery",
+      "number": 1,
+      "run": "slower than 9:52",
+      "swim": "slower than 2:10"
+    },
+    {
+      "bike": "135–183 W",
+      "name": "Endurance",
+      "number": 2,
+      "run": "8:44–9:52",
+      "swim": "2:00–2:10"
+    },
+    {
+      "bike": "184–219 W",
+      "name": "Tempo",
+      "number": 3,
+      "run": "8:07–8:43",
+      "swim": "1:56–1:59"
+    },
+    {
+      "bike": "220–257 W",
+      "name": "Threshold",
+      "number": 4,
+      "run": "7:34–8:06",
+      "swim": "1:50–1:55"
+    },
+    {
+      "bike": "over 257 W",
+      "name": "VO2 max",
+      "number": 5,
+      "run": "faster than 7:34",
+      "swim": "faster than 1:50"
+    }
+  ]
+}

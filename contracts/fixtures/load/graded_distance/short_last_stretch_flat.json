@@ -1,0 +1,20 @@
+{
+  "description": "A last stretch under 20 m counts as flat.",
+  "input": {
+    "points": [
+      [
+        0,
+        10
+      ],
+      [
+        50,
+        15
+      ],
+      [
+        60,
+        30
+      ]
+    ]
+  },
+  "output": 92.8918611111111
+}

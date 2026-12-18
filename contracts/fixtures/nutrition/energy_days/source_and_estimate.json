@@ -1,0 +1,70 @@
+{
+  "description": "MacroFactor's expenditure when sent, else the resting estimate plus training.",
+  "input": {
+    "days": [
+      {
+        "calories_kcal": 2400.0,
+        "day": "2026-06-01",
+        "expenditure_kcal": 2900.0
+      },
+      {
+        "calories_kcal": 2100.0,
+        "day": "2026-06-02"
+      },
+      {
+        "calories_kcal": null,
+        "day": "2026-06-03",
+        "expenditure_kcal": 2800.0
+      },
+      {
+        "calories_kcal": 2000.0,
+        "day": "2026-06-04"
+      }
+    ],
+    "settings": {
+      "adaptation": {
+        "low_balance_kcal": 400
+      },
+      "body_weight_kg": 73.0
+    },
+    "training_kcal": {
+      "2026-06-01": 600.0,
+      "2026-06-02": 750.5
+    },
+    "trend": {
+      "2026-06-02": 71.5
+    }
+  },
+  "output": {
+    "2026-06-01": {
+      "balance": -500.0,
+      "day": "2026-06-01",
+      "expenditure": 2900.0,
+      "from_source": true,
+      "intake": 2400.0,
+      "limit": -400,
+      "low": true,
+      "training": 600.0
+    },
+    "2026-06-02": {
+      "balance": -881.3000000000002,
+      "day": "2026-06-02",
+      "expenditure": 2981.3,
+      "from_source": false,
+      "intake": 2100.0,
+      "limit": -400,
+      "low": true,
+      "training": 750.5
+    },
+    "2026-06-04": {
+      "balance": -230.80000000000018,
+      "day": "2026-06-04",
+      "expenditure": 2230.8,
+      "from_source": false,
+      "intake": 2000.0,
+      "limit": -400,
+      "low": false,
+      "training": 0.0
+    }
+  }
+}

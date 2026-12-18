@@ -1,0 +1,52 @@
+{
+  "description": "Two days before the race: loading, the race named by its weekday.",
+  "input": {
+    "day": "2026-06-05",
+    "raised": false,
+    "settings": null,
+    "training": {
+      "2026-06-07": [
+        {
+          "intensity": "hard",
+          "long": true,
+          "minutes": 330,
+          "name": "Lakeside Triathlon",
+          "race": true,
+          "sport": "race"
+        }
+      ]
+    },
+    "weight_kg": 72.0
+  },
+  "output": {
+    "badge": "Carbohydrate loading",
+    "band": {
+      "high": 12,
+      "key": "loading",
+      "label": "Carbohydrate loading, the 2 days before a race over 90 min",
+      "low": 10
+    },
+    "carbs_g": [
+      720,
+      860
+    ],
+    "carbs_g_per_kg": [
+      10,
+      12
+    ],
+    "carbs_per_kg": "10–12 g per kg",
+    "day": "2026-06-05",
+    "during_g": null,
+    "long_day": true,
+    "protein_g": [
+      120,
+      140
+    ],
+    "protein_per_kg": "1.6–2.0 g per kg",
+    "race_day": false,
+    "raised": false,
+    "reason": "Carbohydrate loading for Sunday's race: 10–12 g per kg in the 2 days before it.",
+    "weight_kg": 72.0,
+    "weight_words": "72 kg"
+  }
+}

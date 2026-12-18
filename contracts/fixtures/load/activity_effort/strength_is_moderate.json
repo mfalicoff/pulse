@@ -1,0 +1,13 @@
+{
+  "description": "Strength with no matching activity is moderate.",
+  "input": {
+    "activity": {
+      "name": "Gym",
+      "sport": "strength"
+    },
+    "settings": {
+      "activities": []
+    }
+  },
+  "output": "moderate"
+}

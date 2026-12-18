@@ -1,0 +1,12 @@
+{
+  "description": "Intake only: no trend.",
+  "input": {
+    "days": [
+      {
+        "calories_kcal": 2500.0,
+        "day": "2026-06-01"
+      }
+    ]
+  },
+  "output": {}
+}

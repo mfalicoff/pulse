@@ -1,0 +1,21 @@
+{
+  "description": "No FTP: a ride with heart rate scores from the heart rate reserve.",
+  "input": {
+    "activity": {
+      "avg_hr": 145.0,
+      "avg_power": 180.0,
+      "duration_s": 3600.0,
+      "sport": "bike"
+    },
+    "effort": "moderate",
+    "fit": null,
+    "thresholds": {
+      "resting_hr": 52.0,
+      "threshold_hr": 168.0
+    }
+  },
+  "output": {
+    "method": "heart rate",
+    "tss": 64.27615933412604
+  }
+}

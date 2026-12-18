@@ -1,0 +1,18 @@
+{
+  "description": "No body-fat percentage: none.",
+  "input": {
+    "energy": {
+      "2026-06-01": {
+        "expenditure": 2800.0,
+        "from_source": true,
+        "intake": 2400.0,
+        "limit": -500.0,
+        "training": 400.0
+      }
+    },
+    "last": "2026-06-01",
+    "settings": {},
+    "weight_kg": 70.0
+  },
+  "output": null
+}

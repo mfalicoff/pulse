@@ -1,0 +1,26 @@
+{
+  "description": "Pace uses the FIT file's moving time and distance.",
+  "input": {
+    "activity": {
+      "distance_m": 9000.0,
+      "duration_s": 3000.0,
+      "sport": "run"
+    },
+    "effort": "moderate",
+    "fit": {
+      "distance_m": 9050.0,
+      "moving_s": 2700.0
+    },
+    "thresholds": {
+      "ftp_w": 250.0,
+      "resting_hr": 52.0,
+      "run_pace_s_per_km": 285.0,
+      "swim_css_s_per_100m": 105.0,
+      "threshold_hr": 168.0
+    }
+  },
+  "output": {
+    "method": "pace",
+    "tss": 76.04630272633744
+  }
+}

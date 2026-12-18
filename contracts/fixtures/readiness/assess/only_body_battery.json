@@ -1,0 +1,75 @@
+{
+  "description": "Only body battery could be judged: the reason names it.",
+  "input": {
+    "day": "2026-03-01",
+    "history": [
+      {
+        "body_battery_high": 60,
+        "day": "2026-03-01",
+        "hrv_ms": null,
+        "resting_hr": null,
+        "sleep_seconds": null,
+        "source": "garmin"
+      }
+    ],
+    "thresholds": null
+  },
+  "output": {
+    "day": "2026-03-01",
+    "level": "green",
+    "ordered": [
+      "hrv",
+      "sleep",
+      "resting_hr",
+      "body_battery"
+    ],
+    "reason": "Body battery is normal.",
+    "signals": [
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "HRV",
+        "low": null,
+        "name": "hrv",
+        "off": false,
+        "text": "No data",
+        "value": null
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "Sleep",
+        "low": null,
+        "name": "sleep",
+        "off": false,
+        "text": "No data",
+        "value": null
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": false,
+        "label": "Resting heart rate",
+        "low": null,
+        "name": "resting_hr",
+        "off": false,
+        "text": "No data",
+        "value": null
+      },
+      {
+        "baseline": null,
+        "high": null,
+        "judged": true,
+        "label": "Body battery",
+        "low": null,
+        "name": "body_battery",
+        "off": false,
+        "text": "60 this morning",
+        "value": 60
+      }
+    ],
+    "title": "Green: ready to train"
+  }
+}

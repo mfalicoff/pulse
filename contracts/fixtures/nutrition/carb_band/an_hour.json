@@ -1,0 +1,21 @@
+{
+  "description": "60 minutes: moderate.",
+  "input": {
+    "today": [
+      {
+        "intensity": "moderate",
+        "long": false,
+        "minutes": 60,
+        "name": "Run",
+        "race": false,
+        "sport": "run"
+      }
+    ]
+  },
+  "output": {
+    "high": 7,
+    "key": "moderate",
+    "label": "About 1 h of training",
+    "low": 5
+  }
+}

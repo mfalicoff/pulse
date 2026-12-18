@@ -1,0 +1,7 @@
+{
+  "description": "Spaces around the text are ignored.",
+  "input": {
+    "text": "  1:52 "
+  },
+  "output": 112
+}

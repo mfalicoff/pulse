@@ -1,0 +1,23 @@
+{
+  "description": "Strength always uses perceived effort, whatever data it has.",
+  "input": {
+    "activity": {
+      "avg_hr": 120.0,
+      "duration_s": 2700.0,
+      "sport": "strength"
+    },
+    "effort": "moderate",
+    "fit": null,
+    "thresholds": {
+      "ftp_w": 250.0,
+      "resting_hr": 52.0,
+      "run_pace_s_per_km": 285.0,
+      "swim_css_s_per_100m": 105.0,
+      "threshold_hr": 168.0
+    }
+  },
+  "output": {
+    "method": "effort",
+    "tss": 48.00000000000001
+  }
+}

@@ -1,0 +1,30 @@
+# Caddy in front of pulse-api, reachable only on the tailnet. Copy to your Caddyfile and replace the two names:
+#   pulse.example-tailnet.ts.net  this machine's Tailscale name (`tailscale status --self`; MagicDNS and HTTPS
+#                                 certificates on in the Tailscale admin console)
+#   100.64.0.1                    this machine's Tailscale address (`tailscale ip -4`)
+# Caddy gets the certificate for a *.ts.net name from the local tailscaled by itself; its user needs access to
+# tailscaled's socket (on Linux, set TS_PERMIT_CERT_UID=caddy for tailscaled).
+#
+# The phones reach https://pulse.example-tailnet.ts.net; nothing listens on a public interface.
+
+pulse.example-tailnet.ts.net {
+	# Listen on the Tailscale interface only.
+	bind 100.64.0.1
+
+	encode zstd gzip
+
+	# Uploads (phone health batches, FIT files, MacroFactor exports) can be large.
+	request_body {
+		max_size 50MB
+	}
+
+	# compose.yaml publishes pulse-api on loopback port 8080 (PULSE_PUBLISH).
+	reverse_proxy 127.0.0.1:8080 {
+		# Each request keeps Caddy's id, so a log line here and in pulse-api match. pulse-api keeps an id of at most
+		# 64 letters, digits, - or _, and makes its own otherwise.
+		header_up X-Request-Id {http.request.uuid}
+	}
+
+	# No `log` directive: Caddy keeps no access log (it would record paths and client addresses). pulse-api logs each
+	# request with its route template and status.
+}

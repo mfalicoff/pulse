@@ -32,6 +32,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 
 | Path | What |
 | --- | --- |
+| `Dockerfile` | `pulse-api`'s image (with `sqlite3` and `curl` for the backups and the health check), built for amd64 and arm64 by `.github/workflows/images.yml` and run by `deploy/compose.yaml` ([deploy/README.md](../../deploy/README.md)) |
 | `src/main.rs` | Start-up: configuration, logger, listener, graceful shutdown on Ctrl-C and SIGTERM |
 | `src/config.rs` | `Config`, read once from environment variables and files |
 | `src/app.rs` | `AppState` (database pool, HTTP client), `routes` (every operation, recorded as it is added) and `router`: the routes, the fallbacks and the middleware |

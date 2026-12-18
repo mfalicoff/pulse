@@ -1,0 +1,9 @@
+{
+  "description": "A file in Latin-1 with an accent isn't UTF-8.",
+  "input": {
+    "file_base64": "ZGF0ZSxleGVyY2lzZQoyMDMxLTA2LTAyLETpdmVsb3Bw6Qo="
+  },
+  "output": {
+    "error": "csv_not_utf8"
+  }
+}

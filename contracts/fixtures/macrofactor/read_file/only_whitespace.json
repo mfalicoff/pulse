@@ -1,0 +1,9 @@
+{
+  "description": "A file of spaces and newlines is empty.",
+  "input": {
+    "file_base64": "IAoJCg=="
+  },
+  "output": {
+    "error": "empty_file"
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "description": "Each row is that many sets; one workout per day and name, 3 minutes a set without a duration.",
+  "input": {
+    "file_base64": "ZGF0ZSxleGVyY2lzZSxzZXRzLHJlcHMsd2VpZ2h0IChrZykKMjAzMS0wNi0wMixCYWNrIFNxdWF0LDMsNSwxMDAKMjAzMS0wNi0wMixCZW5jaCBQcmVzcywzLDgsNjAKMjAzMS0wNi0wNCxEZWFkbGlmdCwxLDUsMTQwCg=="
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-04",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 3.0,
+        "leg_volume_kg": 1500.0,
+        "source": "workouts-csv"
+      },
+      "2031-06-04": {
+        "leg_sets": 1.0,
+        "leg_volume_kg": 700.0,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 1080.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Back Squat",
+            "legs": true,
+            "reps": 5.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 100.0
+          },
+          {
+            "exercise": "Back Squat",
+            "legs": true,
+            "reps": 5.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 100.0
+          },
+          {
+            "exercise": "Back Squat",
+            "legs": true,
+            "reps": 5.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 100.0
+          },
+          {
+            "exercise": "Bench Press",
+            "legs": false,
+            "reps": 8.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 60.0
+          },
+          {
+            "exercise": "Bench Press",
+            "legs": false,
+            "reps": 8.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 60.0
+          },
+          {
+            "exercise": "Bench Press",
+            "legs": false,
+            "reps": 8.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 60.0
+          }
+        ],
+        "volume_kg": 2940.0,
+        "working_sets": 6
+      },
+      {
+        "day": "2031-06-04",
+        "duration_s": 180.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Deadlift",
+            "legs": true,
+            "reps": 5.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 140.0
+          }
+        ],
+        "volume_kg": 700.0,
+        "working_sets": 1
+      }
+    ]
+  }
+}

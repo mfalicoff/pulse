@@ -1,0 +1,32 @@
+{
+  "description": "A watch strength activity the next local day keeps this day's imported workout.",
+  "input": {
+    "activities": [
+      {
+        "source": "macrofactor",
+        "source_id": "2031-05-05#1",
+        "sport": "strength",
+        "start": "2031-05-05T19:00:00Z",
+        "utc_offset_min": -420
+      },
+      {
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "strength",
+        "start": "2031-05-06T07:30:00Z",
+        "utc_offset_min": -420
+      }
+    ],
+    "time_zone": "America/Vancouver"
+  },
+  "output": [
+    {
+      "source": "macrofactor",
+      "source_id": "2031-05-05#1"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

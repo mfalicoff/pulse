@@ -1,0 +1,28 @@
+{
+  "description": "Workouts from the CSV are imported too and dropped the same way.",
+  "input": {
+    "activities": [
+      {
+        "source": "workouts-csv",
+        "source_id": "2031-05-05#1",
+        "sport": "strength",
+        "start": "2031-05-05T19:00:00Z",
+        "utc_offset_min": -420
+      },
+      {
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "strength",
+        "start": "2031-05-05T15:00:00Z",
+        "utc_offset_min": -420
+      }
+    ],
+    "time_zone": "America/Vancouver"
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

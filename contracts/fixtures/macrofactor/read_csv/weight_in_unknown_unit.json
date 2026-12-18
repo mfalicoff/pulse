@@ -1,0 +1,9 @@
+{
+  "description": "A weight column in a unit the import doesn't know is rejected.",
+  "input": {
+    "file_base64": "ZGF0ZSxleGVyY2lzZSx3ZWlnaHQgKHN0b25lKQoyMDMxLTA2LTAyLFNxdWF0LDEwCg=="
+  },
+  "output": {
+    "error": "csv_weight_unit_unknown"
+  }
+}

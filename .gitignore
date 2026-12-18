@@ -13,3 +13,6 @@ secrets/
 
 # Local environment for uv run tri-planner (copy .env.example)
 .env
+
+# Backups made by deploy/compose.yaml
+deploy/backups/

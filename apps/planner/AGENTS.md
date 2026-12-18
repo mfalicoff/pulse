@@ -17,6 +17,7 @@ uv run ruff check . && uv run ruff format --check .
 uv lock --check                          # after changing pyproject.toml
 uv run python -m tri_planner.fixtures    # regenerate contracts/fixtures/ after changing a ported module
 uv run pulse-planner                     # serve the planner contract on PULSE_PLANNER_HOST:PULSE_PLANNER_PORT (127.0.0.1:8000)
+docker build -t pulse-planner .          # the image deploy/compose.yaml runs (Dockerfile; CI builds it for amd64 and arm64)
 uv run python -m tri_planner.planner_fixtures   # regenerate contracts/fixtures/planner/ after a change to the planner's answers
 ```
 

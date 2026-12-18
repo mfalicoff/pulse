@@ -5,7 +5,7 @@ Claude Code works through Linear issues on its own, in bundles that each ship as
 ```
 Linear Todo + agent-ready (project "Pulse")
   → Pulse orchestrator (a long-lived session on worker, woken hourly and after every merge)
-  → a bundle of up to 5 issues per pool, one member dev session per issue, in parallel on fearful (Mac) or worker and fear (Linux)
+  → a bundle per pool (up to 10 issues on Linux, up to 5 on the Mac), one member dev session per issue, in parallel: mostly on fear, overflow on worker, the Mac only for work that needs macOS
   → each member pushes its branch; one integrator session merges them into bundle/<id>
   → one pull request for the bundle
   → Claude review workflow (sets the claude-review status)
@@ -41,17 +41,17 @@ The orchestrator only picks up Todo issues labelled `agent-ready`. It skips issu
 
 | Worker | Machine | Runs |
 | --- | --- | --- |
-| `worker:fearful` | fearful, the Mac | issues labelled `ios` whose work needs Xcode, the simulators, HealthKit or entitlements, and phase 2 of two-phase issues |
+| `worker:fearful` | fearful, the Mac, **last resort** | only what can't run on Linux: iOS builds, the iOS simulators, HealthKit, signing and entitlements, and phase 2 of two-phase issues |
 | `worker:worker` | worker, Linux | everything else: backend, Flutter and Android, planner, design cards, infra |
-| `worker:fear` | fear, the larger Linux desktop, not always online | everything else, alongside worker; the heavier issue when both are free (Rust builds, Postgres tests, solver work) |
+| `worker:fear` | fear, the powerful Linux desktop, the main machine | everything that runs on Linux, first: dozens of sessions at once, Android emulators included |
 
-iOS-only work is never sent to Linux: it waits until the Mac is free and online. Flutter work that isn't iOS-specific runs on Linux even when the screen will also ship on iOS; the iOS check of the screen happens in its own `ios` issue or in phase 2. Worker and fear never work at the same time on issues that change the same screens or shared contract files.
+Linux comes first: fear takes everything it can, worker takes overflow and fear's share while fear is offline, and the Mac gets only work that needs macOS (iOS simulators and Xcode don't run on Linux). Keep iOS-only work small: put the shared Flutter, backend and Android parts in Linux issues or phase 1, so the Mac only builds, signs and checks on the simulators. iOS-only work is never sent to Linux: it waits until the Mac is free and online. Flutter work that isn't iOS-specific runs on Linux even when the screen will also ship on iOS; the iOS check of the screen happens in its own `ios` issue or in phase 2. Worker and fear never work at the same time on issues that change the same screens or shared contract files.
 
 ## Bundles
 
-Each pool (ios on fearful; everything else on worker and fear) has at most one bundle open at a time: up to 5 issues that don't clash. Two issues clash when they change the same screens or feature folder, or when both touch shared contract files: `contracts/openapi.yaml`, `contracts/planner.yaml`, `contracts/fixtures`, `apps/backend/migrations` or `design/tokens.json`. Member sessions work their issues in parallel and push branches without pull requests. When every member is ready or handed over, the orchestrator starts an integrator session that merges the branches into `bundle/<id>`, runs the checks, opens one pull request with a `Fixes` line per issue, handles the review and merges it.
+Each pool (ios on fearful; everything else on fear and worker) has at most one bundle open at a time: up to 10 issues on Linux, 5 on the Mac, none of which clash. Two issues clash when they change the same screens or feature folder, or when both touch shared contract files: `contracts/openapi.yaml`, `contracts/planner.yaml`, `contracts/fixtures`, `apps/backend/migrations` or `design/tokens.json`. Member sessions work their issues in parallel and push branches without pull requests. When every member is ready or handed over, the orchestrator starts an integrator session that merges the branches into `bundle/<id>`, runs the checks, opens one pull request with a `Fixes` line per issue, handles the review and merges it.
 
-Several sessions can run on one machine at once: fearful 2, worker 2, fear 3. Each session gets its own worktree, test database and ports, and on the Mac its own simulators.
+Sessions at once per machine: fear 20, worker 2, fearful 2. Each session gets its own worktree, test database and ports, and its own emulator or simulator.
 
 ## Ported code
 
@@ -83,5 +83,5 @@ To retry, fix whatever stopped it, remove `needs-human` and the `worker:*` label
 - The `CLAUDE_CODE_OAUTH_TOKEN` repository secret for the review workflow (`claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN`).
 - The GitHub `agent` label.
 - The Linear labels: the Platform labels above, `agent-ready`, `needs-human`, `needs-design-decision`, `design-approved`, `worker:fearful`, `worker:worker`, `worker:fear`.
-- The bridge machines online with Remote Control running in their `pulse` checkouts, each with its toolchain: Rust stable, Flutter stable with the Android SDK, uv and Python 3.12, Postgres for the database tests (or Docker/Podman); Xcode and the iOS simulators on fearful.
+- The bridge machines online with Remote Control running in their `pulse` checkouts, each with its toolchain: Rust stable, Flutter stable with the Android SDK, uv and Python 3.12, Postgres for the database tests (or Docker/Podman), Android emulators on fear; Xcode and the iOS simulators on fearful.
 - A bridge environment per machine for the `pulse` checkout; their environment ids go into the orchestrator's standing instructions.

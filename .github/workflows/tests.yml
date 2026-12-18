@@ -66,3 +66,20 @@ jobs:
       # own dependencies inline.
       - name: Check contracts
         run: uv run --script scripts/check_contracts.py
+
+  design-tokens:
+    name: Design tokens
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # design/tokens.json and design/icons/ match what scripts/design_tokens.py generates from design/source.
+      - name: Check design tokens
+        run: uv run --script scripts/design_tokens.py --check

@@ -20,7 +20,7 @@ uv run pulse-planner                     # serve the planner contract on PULSE_P
 uv run python -m tri_planner.planner_fixtures   # regenerate contracts/fixtures/planner/ after a change to the planner's answers
 ```
 
-All three must pass before you push. CI runs them in `tests.yml`. The tests include `tests/test_fixtures.py`, which fails when `contracts/fixtures/` no longer matches what the Python gives: a change to `zones.py`, `load.py`, `readiness.py` or `nutrition.py` regenerates the fixtures in the same pull request.
+All three must pass before you push. CI runs them in `tests.yml`. The tests include `tests/test_fixtures.py`, which fails when `contracts/fixtures/` no longer matches what the Python gives: a change to `zones.py`, `load.py`, `readiness.py`, `nutrition.py`, `macrofactor.py`, `watch_workouts.py`, `send_workouts.py` or the workout library they read (`workouts.py`) regenerates the fixtures in the same pull request.
 
 ## Rules
 
@@ -72,5 +72,5 @@ All three must pass before you push. CI runs them in `tests.yml`. The tests incl
 | `src/tri_planner/weather.py` | The Open-Meteo forecast (coordinates only, every 3 hours), penalties per forecast hour from the weather thresholds, heat by the "feels like" temperature included (an outdoor session takes the worst of its own hours; a threshold test, a long or a hard session weighs it double, `scheduler.weather_weight`), the week's forecast per day, and the 6 pm re-plan of the next 3 days |
 | `src/tri_planner/jobs.py` | Background jobs run inside the app (syncs, the evening re-solve, sending workouts) and their JSON status at `/api/jobs`; a job can also run as soon as it is `due`, and doesn't run on its schedule while its source is disconnected (`active`) |
 | `src/tri_planner/logs.py` | Logging that records what ran and whether it worked, never values: an exception logged by its type and where it was raised, without its message (`describe_failure`) |
-| `src/tri_planner/fixtures/` | The golden fixtures generator (`python -m tri_planner.fixtures`, `--check` to compare): invented inputs per function of `zones.py`, `load.py`, `readiness.py`, `nutrition.py` and `macrofactor.py`, run through the Python into `contracts/fixtures/<module>/`, with each module's README; `fit_file.py` writes the synthetic FIT files the tests and fixtures read, `xlsx_file.py` the synthetic MacroFactor workbooks (byte for byte the same on every run) |
+| `src/tri_planner/fixtures/` | The golden fixtures generator (`python -m tri_planner.fixtures`, `--check` to compare): invented inputs per function of `zones.py`, `load.py`, `readiness.py`, `nutrition.py`, `macrofactor.py`, `watch_workouts.py` and `send_workouts.py` (the sends against an in-memory store and a fake intervals.icu calendar), run through the Python into `contracts/fixtures/<module>/`, with each module's README; `fit_file.py` writes the synthetic FIT files the tests and fixtures read, `xlsx_file.py` the synthetic MacroFactor workbooks (byte for byte the same on every run) |
 | `tests/` | pytest; `tests/rules.py` checks every hard rule on a solved week |

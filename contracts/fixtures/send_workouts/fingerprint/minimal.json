@@ -1,0 +1,10 @@
+{
+  "description": "A small event: keys sorted, spaces after separators.",
+  "input": {
+    "event": {
+      "b": 1,
+      "name": "Run"
+    }
+  },
+  "output": "4480c5e77fb784b5dac38c0e712503be"
+}

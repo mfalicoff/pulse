@@ -1,0 +1,79 @@
+{
+  "description": "A ride wholly on the commute: to work and home, nothing in a window.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 4,
+      "indoor": false,
+      "legs": [
+        {
+          "direction": "to_work",
+          "minutes": 35,
+          "start": "07:30"
+        },
+        {
+          "direction": "home",
+          "minutes": 35,
+          "start": "17:15"
+        }
+      ],
+      "minutes": 0,
+      "session": {
+        "commute": true,
+        "id": "bike-1",
+        "minutes": 70,
+        "name": "Endurance ride",
+        "sport": "bike"
+      },
+      "shortened": false,
+      "start": "07:30",
+      "window": "Commute"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": null
+  },
+  "output": [
+    {
+      "day": "2027-03-05",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Warmup\n- 5m 96-131w easy\n\nMain set\n- 25m 96-179w easy\n\nCooldown\n- 5m 96-131w easy\n",
+        "external_id": "2027-03-01/bike-1/to_work",
+        "indoor": false,
+        "moving_time": 2100,
+        "name": "Easy ride 1/2: to work",
+        "start_date_local": "2027-03-05T07:30:00",
+        "target": "POWER",
+        "type": "Ride"
+      },
+      "key": "2027-03-01/bike-1/to_work",
+      "part": "to_work",
+      "session_id": "bike-1",
+      "week_start": "2027-03-01"
+    },
+    {
+      "day": "2027-03-05",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Warmup\n- 5m 96-131w easy\n\nMain set\n- 25m 96-179w easy\n\nCooldown\n- 5m 96-131w easy\n",
+        "external_id": "2027-03-01/bike-1/home",
+        "indoor": false,
+        "moving_time": 2100,
+        "name": "Easy ride 2/2: home",
+        "start_date_local": "2027-03-05T17:15:00",
+        "target": "POWER",
+        "type": "Ride"
+      },
+      "key": "2027-03-01/bike-1/home",
+      "part": "home",
+      "session_id": "bike-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

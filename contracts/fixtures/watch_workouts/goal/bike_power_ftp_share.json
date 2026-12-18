@@ -1,0 +1,25 @@
+{
+  "description": "A share of FTP (sweet spot).",
+  "input": {
+    "effort": {},
+    "settings": {
+      "ftp_w": 240
+    },
+    "sport": "bike",
+    "target": {
+      "ftp": [
+        0.88,
+        0.94
+      ],
+      "high": 4,
+      "low": 3,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 211,
+    "harder": 226,
+    "kind": "power",
+    "rpe": "RPE 5–8"
+  }
+}

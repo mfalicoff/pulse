@@ -1,0 +1,22 @@
+{
+  "description": "Zone 5's fast edge is open: 90% of threshold pace.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "sport": "run",
+    "target": {
+      "ftp": null,
+      "high": 5,
+      "low": 5,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 287,
+    "harder": 261,
+    "kind": "pace",
+    "rpe": "RPE 9–10"
+  }
+}

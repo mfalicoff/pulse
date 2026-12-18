@@ -1,0 +1,68 @@
+{
+  "description": "An easy ride without an FTP: heart rate from the threshold heart rate.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "bike-1",
+      "intensity": "easy",
+      "minutes": 60,
+      "name": "Easy ride",
+      "sport": "bike"
+    },
+    "settings": {
+      "threshold_hr": 168
+    }
+  },
+  "output": [
+    {
+      "name": "Easy ride",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 138,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  ]
+}

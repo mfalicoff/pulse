@@ -1,0 +1,68 @@
+{
+  "description": "A hard session in a recovery week, made steady.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 45,
+    "session": {
+      "id": "run-1",
+      "intensity": "easy",
+      "minutes": 45,
+      "name": "Tempo or hills",
+      "sport": "run"
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    }
+  },
+  "output": [
+    {
+      "name": "Tempo or hills",
+      "notes": "Recovery week: easy throughout, no hard efforts.",
+      "part": "",
+      "seconds": 2700,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 374,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "steady",
+          "metres": null,
+          "note": "",
+          "seconds": 2100
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  ]
+}

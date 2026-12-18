@@ -1,0 +1,30 @@
+{
+  "description": "Strength isn't sent: no events.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 2,
+      "indoor": true,
+      "legs": [],
+      "minutes": 45,
+      "session": {
+        "id": "strength-1",
+        "minutes": 45,
+        "name": "Strength: full body",
+        "sport": "strength"
+      },
+      "shortened": false,
+      "start": "18:00",
+      "window": "Morning"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": null
+  },
+  "output": []
+}

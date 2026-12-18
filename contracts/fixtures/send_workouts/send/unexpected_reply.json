@@ -1,0 +1,73 @@
+{
+  "description": "A create answered without an event id is a failure worded for the athlete.",
+  "input": {
+    "calendar": {
+      "answers": [
+        {
+          "no_id": true,
+          "verb": "POST"
+        }
+      ],
+      "events": [],
+      "next_id": 9001
+    },
+    "connected": true,
+    "now": "2027-03-03T06:00:00+00:00",
+    "only": null,
+    "plan": [
+      {
+        "day": "2027-03-03",
+        "event": {
+          "category": "WORKOUT",
+          "description": "Main set\n- 40m 5:32/km-7:00/km Pace easy\n",
+          "external_id": "2027-03-01/run-1",
+          "indoor": false,
+          "moving_time": 2400,
+          "name": "Easy run",
+          "start_date_local": "2027-03-03T07:00:00",
+          "target": "PACE",
+          "type": "Run"
+        },
+        "key": "2027-03-01/run-1",
+        "part": "",
+        "session_id": "run-1",
+        "week_start": "2027-03-01"
+      }
+    ],
+    "sent": [],
+    "today": "2027-03-03"
+  },
+  "output": {
+    "calls": [
+      {
+        "external_id": "2027-03-01/run-1",
+        "verb": "POST"
+      }
+    ],
+    "last_send": {
+      "at": "2027-03-03T06:00:00+00:00",
+      "error": "intervals.icu sent something unexpected back.",
+      "first": "2027-03-03",
+      "last": "2027-03-09",
+      "sent": 0,
+      "workouts": 1
+    },
+    "raised": "intervals.icu sent something unexpected back.",
+    "result": null,
+    "sent": [
+      {
+        "day": "2027-03-03",
+        "error": "intervals.icu sent something unexpected back.",
+        "event_id": null,
+        "failed_at": "2027-03-03T06:00:00+00:00",
+        "fingerprint": null,
+        "key": "2027-03-01/run-1",
+        "part": "",
+        "sent_at": null,
+        "session_id": "run-1",
+        "updated_at": null,
+        "week_start": "2027-03-01"
+      }
+    ]
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "description": "Run-walk while running is limited: run and walk repeats.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 30,
+    "session": {
+      "id": "run-1",
+      "intensity": "easy",
+      "minutes": 30,
+      "name": "Run-walk: 4 min run, 1 min walk",
+      "sport": "run"
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    }
+  },
+  "output": [
+    {
+      "name": "Run-walk: 4 min run, 1 min walk",
+      "notes": "Stop if pain builds as you go. If it's worse the next morning, make the next run shorter.",
+      "part": "",
+      "seconds": 1800,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "brisk walk",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "count": 5,
+          "steps": [
+            {
+              "goal": {
+                "easier": 420,
+                "harder": 332,
+                "kind": "pace",
+                "rpe": "RPE 1–4"
+              },
+              "kind": "active",
+              "label": "run",
+              "metres": null,
+              "note": "",
+              "seconds": 240
+            },
+            {
+              "goal": {
+                "easier": 420,
+                "harder": 375,
+                "kind": "pace",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "walk",
+              "metres": null,
+              "note": "",
+              "seconds": 60
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

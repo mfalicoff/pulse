@@ -1,0 +1,17 @@
+{
+  "description": "A planned event's fingerprint.",
+  "input": {
+    "event": {
+      "category": "WORKOUT",
+      "description": "Fuelling: 30–60 g carbohydrate an hour, 60–120 g in all. Start in the first 20 minutes and drink about 400–800 ml an hour.\n\nWarmup\n- 5m 96-131w easy\n- 10m 132-179w building\n\nMain set\n- 1h20m 132-179w steady. Cadence 85–95.\n",
+      "external_id": "2027-03-01/brick-1/bike",
+      "indoor": false,
+      "moving_time": 5700,
+      "name": "Brick: long ride then run (ride)",
+      "start_date_local": "2027-03-06T08:00:00",
+      "target": "POWER",
+      "type": "Ride"
+    }
+  },
+  "output": "a213eff66a00d2443f3573797c62e8c1"
+}

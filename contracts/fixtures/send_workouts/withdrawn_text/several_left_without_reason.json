@@ -1,0 +1,9 @@
+{
+  "description": "Several left without a reason.",
+  "input": {
+    "error": null,
+    "left": 3,
+    "removed": 0
+  },
+  "output": "3 workouts sent to intervals.icu couldn't be removed. Delete them on the intervals.icu calendar."
+}

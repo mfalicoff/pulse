@@ -1,0 +1,16 @@
+{
+  "description": "Heart rate as a share of threshold, rounded.",
+  "input": {
+    "goal": {
+      "easier": 114,
+      "harder": 139,
+      "kind": "heart_rate",
+      "rpe": ""
+    },
+    "settings": {
+      "threshold_hr": 168
+    },
+    "sport": "run"
+  },
+  "output": "68-83% LTHR"
+}

@@ -1,0 +1,94 @@
+{
+  "description": "The swim test: 400 m and 200 m time trials at fixed distances.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 50,
+    "session": {
+      "id": "swim-1",
+      "intensity": "hard",
+      "minutes": 50,
+      "name": "Swim test: 400 m and 200 m time trials (CSS)",
+      "sport": "swim"
+    },
+    "settings": {
+      "swim_css_s_per_100m": 105
+    }
+  },
+  "output": [
+    {
+      "name": "Swim test: 400 m and 200 m time trials (CSS)",
+      "notes": "",
+      "part": "",
+      "seconds": 3000,
+      "sport": "swim",
+      "steps": [
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 113,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy, with a few builds",
+          "metres": 750,
+          "note": "",
+          "seconds": 900
+        },
+        {
+          "goal": {
+            "easier": 108,
+            "harder": 97,
+            "kind": "pace",
+            "rpe": "RPE 7–10"
+          },
+          "kind": "active",
+          "label": "time trial",
+          "metres": 400,
+          "note": "Your best even effort. Note both times: your CSS per 100 m is (400 m time − 200 m time) ÷ 2, and Settings works it out from them.",
+          "seconds": 420
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": 450,
+          "note": "",
+          "seconds": 600
+        },
+        {
+          "goal": {
+            "easier": 108,
+            "harder": 97,
+            "kind": "pace",
+            "rpe": "RPE 7–10"
+          },
+          "kind": "active",
+          "label": "time trial",
+          "metres": 200,
+          "note": "Your best even effort. Note both times: your CSS per 100 m is (400 m time − 200 m time) ÷ 2, and Settings works it out from them.",
+          "seconds": 240
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": 650,
+          "note": "",
+          "seconds": 840
+        }
+      ]
+    }
+  ]
+}

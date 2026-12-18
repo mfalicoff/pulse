@@ -1,0 +1,20 @@
+{
+  "description": "No target: open, RPE 1–2.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "sport": "bike",
+    "target": null
+  },
+  "output": {
+    "easier": 0,
+    "harder": 0,
+    "kind": "open",
+    "rpe": "RPE 1–2"
+  }
+}

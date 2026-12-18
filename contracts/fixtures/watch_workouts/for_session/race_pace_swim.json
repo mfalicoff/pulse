@@ -1,0 +1,121 @@
+{
+  "description": "Easy swim with race-pace efforts at a goal's effort.",
+  "input": {
+    "effort": {
+      "bike_ftp": 0.81,
+      "run_threshold": 0.93,
+      "swim_css_plus_s": 6.5
+    },
+    "fuelling": null,
+    "minutes": 45,
+    "session": {
+      "id": "swim-1",
+      "intensity": "easy",
+      "minutes": 45,
+      "name": "Easy swim with race-pace efforts",
+      "sport": "swim"
+    },
+    "settings": {
+      "swim_css_s_per_100m": 105
+    }
+  },
+  "output": [
+    {
+      "name": "Easy swim with race-pace efforts",
+      "notes": "",
+      "part": "",
+      "seconds": 2745,
+      "sport": "swim",
+      "steps": [
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 113,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": 900,
+          "note": "",
+          "seconds": 995
+        },
+        {
+          "count": 4,
+          "steps": [
+            {
+              "goal": {
+                "easier": 112,
+                "harder": 109,
+                "kind": "pace",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "warmup",
+              "label": "build",
+              "metres": 50,
+              "note": "",
+              "seconds": 55
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 15
+            }
+          ]
+        },
+        {
+          "count": 3,
+          "steps": [
+            {
+              "goal": {
+                "easier": 114,
+                "harder": 110,
+                "kind": "pace",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "active",
+              "label": "at race pace",
+              "metres": 200,
+              "note": "",
+              "seconds": 220
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 30
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": 600,
+          "note": "",
+          "seconds": 720
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "description": "true, false, null, floats and nested objects as Python writes them.",
+  "input": {
+    "event": {
+      "indoor": true,
+      "moving_time": 2700,
+      "x": null,
+      "y": false,
+      "z": {
+        "a": "q",
+        "b": [
+          1,
+          2.5
+        ]
+      }
+    }
+  },
+  "output": "826a89989c15dc31aa29f6f5bf50478f"
+}

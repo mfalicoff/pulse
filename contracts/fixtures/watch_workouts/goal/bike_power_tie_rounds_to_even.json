@@ -1,0 +1,22 @@
+{
+  "description": "FTP 250: 137.5 W rounds to the even 138, and 187.5 W to 188, so zone 2 ends at 187.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "ftp_w": 250
+    },
+    "sport": "bike",
+    "target": {
+      "ftp": null,
+      "high": 2,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 138,
+    "harder": 187,
+    "kind": "power",
+    "rpe": "RPE 3–4"
+  }
+}

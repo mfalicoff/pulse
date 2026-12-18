@@ -1,0 +1,68 @@
+{
+  "description": "An easy ride with an FTP: one step in watts.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "bike-1",
+      "intensity": "easy",
+      "minutes": 60,
+      "name": "Easy ride",
+      "sport": "bike"
+    },
+    "settings": {
+      "ftp_w": 240
+    }
+  },
+  "output": [
+    {
+      "name": "Easy ride",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  ]
+}

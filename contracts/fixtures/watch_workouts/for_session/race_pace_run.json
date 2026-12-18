@@ -1,0 +1,73 @@
+{
+  "description": "A race-pace run at a goal's effort: a pace band either side of it.",
+  "input": {
+    "effort": {
+      "bike_ftp": 0.81,
+      "run_threshold": 0.93,
+      "swim_css_plus_s": 6.5
+    },
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "run-1",
+      "intensity": "hard",
+      "key": true,
+      "minutes": 60,
+      "name": "Race-pace run",
+      "sport": "run"
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    }
+  },
+  "output": [
+    {
+      "name": "Race-pace run",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 319,
+            "harder": 305,
+            "kind": "pace",
+            "rpe": "RPE 5–6"
+          },
+          "kind": "active",
+          "label": "at race pace",
+          "metres": null,
+          "note": "",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  ]
+}

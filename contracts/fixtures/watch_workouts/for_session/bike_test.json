@@ -1,0 +1,94 @@
+{
+  "description": "The 20-minute bike test with an FTP.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "bike-1",
+      "intensity": "hard",
+      "minutes": 60,
+      "name": "Bike test: 20-minute time trial (FTP)",
+      "sport": "bike"
+    },
+    "settings": {
+      "ftp_w": 240
+    }
+  },
+  "output": [
+    {
+      "name": "Bike test: 20-minute time trial (FTP)",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 215,
+            "kind": "power",
+            "rpe": "RPE 1–6"
+          },
+          "kind": "warmup",
+          "label": "building, with 3 × 1 min hard near the end",
+          "metres": null,
+          "note": "",
+          "seconds": 1200
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 216,
+            "harder": 360,
+            "kind": "power",
+            "rpe": "RPE 7–10"
+          },
+          "kind": "active",
+          "label": "time trial",
+          "metres": null,
+          "note": "Your best even effort. Your FTP is 95% of the average power.",
+          "seconds": 1200
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 420
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "spinning",
+          "metres": null,
+          "note": "",
+          "seconds": 480
+        }
+      ]
+    }
+  ]
+}

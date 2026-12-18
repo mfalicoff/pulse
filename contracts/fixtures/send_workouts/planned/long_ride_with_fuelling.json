@@ -1,0 +1,50 @@
+{
+  "description": "A long ride with a body weight: the fuelling sentence in its description.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 5,
+      "indoor": false,
+      "legs": [],
+      "minutes": 180,
+      "session": {
+        "id": "bike-1",
+        "long": true,
+        "minutes": 180,
+        "name": "Long ride",
+        "sport": "bike"
+      },
+      "shortened": false,
+      "start": "08:00",
+      "window": "Morning"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": 71.5
+  },
+  "output": [
+    {
+      "day": "2027-03-06",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Fuelling: 60–90 g carbohydrate an hour, 180–270 g in all. Start in the first 20 minutes and drink about 400–800 ml an hour. Above 60 g an hour, use a glucose and fructose mix. Take about 300–600 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.\n\nWarmup\n- 15m 96-131w easy\n\nMain set\n- 2h35m 132-179w steady. Cadence 85–95. Last 20 min may drift to the top of zone 2.\n\nCooldown\n- 10m 96-131w easy\n",
+        "external_id": "2027-03-01/bike-1",
+        "indoor": false,
+        "moving_time": 10800,
+        "name": "Long ride",
+        "start_date_local": "2027-03-06T08:00:00",
+        "target": "POWER",
+        "type": "Ride"
+      },
+      "key": "2027-03-01/bike-1",
+      "part": "",
+      "session_id": "bike-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

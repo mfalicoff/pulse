@@ -1,0 +1,22 @@
+{
+  "description": "Swim zones 2 to 3 from CSS.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "swim_css_s_per_100m": 105
+    },
+    "sport": "swim",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 123,
+    "harder": 109,
+    "kind": "pace",
+    "rpe": "RPE 3–6"
+  }
+}

@@ -16,7 +16,15 @@ flutter test                             # unit, widget and golden tests, and th
 dart run tool/generate_theme.dart        # after design/tokens.json changes; --check only compares
 ```
 
-All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs them on the Flutter version it pins, and builds a debug APK (`flutter build apk --debug`, which needs the Android SDK and JDK 17 or newer). On the Mac, an `ios` change also builds for iOS and runs its tests on the simulators.
+On the Mac (Xcode and its iOS simulators):
+
+```bash
+flutter build ios --debug --no-codesign  # the device build, without signing
+xcrun simctl list devices available      # pick an iPhone, then boot it
+flutter test integration_test -d <udid>  # integration_test/ on that simulator
+```
+
+All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs them on the Flutter version it pins: on Linux the checks above and a debug APK (`flutter build apk --debug`, which needs the Android SDK and JDK 17 or newer); on a macOS runner the iOS build without signing, `flutter test` (so the design-card goldens for `ios` run on macOS; their captures are the `design-cards-ios` artifact) and the integration tests on the newest iPhone simulator. Native dependencies come through Swift Package Manager; there is no Podfile. On the Mac, an `ios` change runs the Mac commands too.
 
 ## Layout
 
@@ -29,6 +37,7 @@ All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs t
 | `lib/theme/motion.dart` | `context.pulseMotion`: reduced motion |
 | `lib/widgets/` | Shared widgets, such as `PulseIconView` |
 | `tool/` | The theme generator |
+| `integration_test/` | Tests of the built app on a device or simulator: it starts, loads its bundled assets and draws in the theme. CI runs them on an iPhone simulator |
 | `test/design_cards/` | The golden-test harness: `testDesignCard` renders a screen at its card's size and compares it with the card's render ([design cards, golden tests](../../design/cards/README.md#golden-tests)) |
 | `assets/fonts/` | Inter and Space Grotesk, variable fonts under the SIL Open Font License, registered with the app's licences |
 | `assets/icons/` | The design system's icons, copied by the generator. Never edit them |

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM activity_fit_files WHERE user_id = $1 AND activity_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a9f93e6f086fb3106cf2bb85d724c859d79c428cb4e162f3cfa081bcb0eda5b7"
+}

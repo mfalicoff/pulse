@@ -15,7 +15,7 @@ Every source is optional. With none, Pulse still works from check-ins and routin
 
 - One Personal API key per user, pasted in Connect → Garmin, stored encrypted. The key expires: the app warns 14 days before, as tri-planner does.
 - First sync: 8 weeks back. Later syncs: since the last sync with 2 days of overlap. Every activity stored once per Garmin id.
-- FIT files are parsed in Rust (`fitparser`) for streams, laps and the workout views (scoring.md).
+- FIT files are parsed in Rust (`fitparser`) for streams, laps and the workout views (scoring.md): sessions (one per sport in a multisport file), laps, per-second streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses. Cadence is steps per minute on foot and revolutions per minute on a bike. The raw file is kept in the user's files folder and parsed again when the parser changes; the device's own NP, IF and TSS are kept for comparison only, since Pulse computes its own.
 - Recovery heart rate needs the HR stream after the last effort: the best data is a recording kept running for 2 minutes after the effort. Otherwise Pulse uses the all-day heart rate after the activity, sampled less often, and marks the value approximate.
 
 ## Health Connect and HealthKit

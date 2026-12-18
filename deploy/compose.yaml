@@ -20,6 +20,7 @@ services:
       - pulse-data:/data
     environment:
       PULSE_DATABASE_URL: sqlite:///data/pulse.db?mode=rwc
+      PULSE_FILES_DIR: /data/files
       PULSE_PLANNER_URL: http://pulse-planner:8000
       PULSE_LOG: ${PULSE_LOG:-info}
 

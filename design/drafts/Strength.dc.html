@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strength workout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+</style>
+</helmet>
+<div class="screen" style="height: 1880px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div class="top"><a href="Strain.dc.html" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Strain</a><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #a3aba6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/></svg>{{sources}}</span></div>
+<h1 class="h1">{{title}}</h1>
+</header>
+<div style="font-size: 14px; color: #a3aba6; margin-top: -16px">Friday 18 Dec · 6:10–7:02 pm</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{stats}}" as="k"><div style="background: #151817; border-radius: 14px; padding: 12px"><div class="num" style="font-size: 20px; line-height: 24px; font-weight: 600; color: {{k.c}}">{{k.v}}</div><div style="font-size: 12px; color: #a3aba6">{{k.u}}</div></div></sc-for>
+</div>
+
+<sc-if value="{{unlinked}}">
+<section class="card rise" style="background: #3a1820">
+<div style="display: flex; gap: 12px; align-items: flex-start"><span style="color: #ff6b7d; flex: none; margin-top: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span>
+<div><div class="t">Which routine was it?</div><div class="sub" style="margin-top: 2px">MacroFactor Workouts sent the session without its sets. Pick the routine so its sets count toward muscle readiness.</div></div></div>
+<a href="Workout.dc.html" class="cta" style="display: grid; place-items: center; background: #ff6b7d; color: #0b0d0c">Pick a routine</a>
+</section>
+</sc-if>
+
+<sc-if value="{{linked}}">
+<section class="list"><div class="row"><span class="ico" style="background: #3a1820; color: #ff6b7d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span>
+<div class="grow"><div class="t">Routine · Pull B</div><div class="sub">{{linkNote}}</div></div><a href="Workout.dc.html" style="font-size: 14px; font-weight: 600; color: #a3aba6">Change</a></div></section>
+
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Sets</div><span class="badge" style="color: {{setsFg}}; background: {{setsBg}}">{{setsBadge}}</span></div>
+<sc-for list="{{exercises}}" as="e">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid {{e.line}}">
+<div class="grow"><div style="font-weight: 600; font-size: 14px">{{e.name}}</div><div class="sub num">{{e.detail}}</div></div>
+<span class="num" style="font-weight: 600; white-space: nowrap">{{e.sets}}</span></div>
+</sc-for>
+<div class="note" style="border-top: 1px solid #2a2f2c; padding-top: 10px">{{setsFoot}}</div>
+</section>
+
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Muscle load</div><sc-if value="{{estimated}}"><span class="badge" style="color: #ffd866; background: #302d10">Estimated</span></sc-if></div>
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 72px; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: #757d78"><span>MUSCLE</span><span>READINESS NOW</span><span style="text-align: right">HARD SETS</span></div>
+<sc-for list="{{muscles}}" as="m">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 72px; gap: 10px; align-items: center">
+<span style="font-size: 13px; font-weight: 600">{{m.name}}</span>
+<div style="position: relative; height: 10px; border-radius: 999px; background: #1f2321"><div style="position: absolute; left: {{m.lo}}%; width: {{m.span}}%; top: 0; bottom: 0; border-radius: 999px; background: {{m.color}}; opacity: .35"></div><div style="position: absolute; left: calc({{m.mid}}% - 2px); width: 4px; top: -3px; bottom: -3px; border-radius: 2px; background: {{m.color}}"></div></div>
+<span class="num" style="font-size: 13px; text-align: right"><span style="color: {{m.color}}">{{m.mid}}%</span> · {{m.sets}}</span></div>
+</sc-for>
+<div class="note">{{muscleFoot}}</div>
+</section>
+</sc-if>
+
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Heart rate</div><span class="num" style="font-size: 13px; color: #a3aba6">avg 118 · max 152 bpm</span></div>
+<svg width="326" height="110" viewBox="0 0 326 110" style="display: block; max-width: 100%" aria-hidden="true">
+<sc-for list="{{hr.grid}}" as="g"><line x1="30" x2="326" y1="{{g.y}}" y2="{{g.y}}" stroke="#2a2f2c"/><text x="0" y="{{g.ty}}" font-size="11" fill="#757d78" font-family="Inter, sans-serif">{{g.t}}</text></sc-for>
+<text x="30" y="108" font-size="11" fill="#757d78" font-family="Inter, sans-serif">{{hr.x0}}</text><text x="326" y="108" text-anchor="end" font-size="11" fill="#757d78" font-family="Inter, sans-serif">{{hr.x1}}</text>
+<path d="{{hr.area}}" fill="{{hr.soft}}" stroke="none"/>
+<path d="{{hr.d}}" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
+<div style="height: 1px; background: #2a2f2c"></div>
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Heart rate zones</div><a href="Zones.dc.html" style="font-size: 13px; color: #a3aba6">threshold 171 bpm ›</a></div>
+<sc-for list="{{zones}}" as="z"><div style="display: grid; grid-template-columns: 30px minmax(0, 1fr) 92px; gap: 10px; align-items: center">
+<span style="font-size: 12px; font-weight: 700; color: {{z.c}}">{{z.z}}</span>
+<div><div style="height: 10px; border-radius: 999px; background: #1f2321; overflow: hidden"><div class="growx" style="height: 100%; width: {{z.p}}%; border-radius: 999px; background: {{z.c}}"></div></div><div style="font-size: 11px; color: #757d78; margin-top: 3px">{{z.r}}</div></div>
+<span class="num" style="text-align: right; font-size: 13px; font-weight: 600">{{z.t}} <span style="color: #757d78; font-weight: 500">{{z.p}}%</span></span></div></sc-for>
+</section>
+
+<section class="card">
+<div class="ov">Load</div>
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span>Training stress</span><span class="num" style="font-weight: 600">{{tss}}</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; border-top: 1px solid #2a2f2c; padding-top: 10px"><span>Added to today's strain</span><span class="num" style="font-weight: 600; color: #ff8a3d">+{{strain}}</span></div>
+<div class="note">{{loadNote}}</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1880}}'>
+const clock = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = String(sec % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+const zoneRows = (times, ranges) => {
+  const C = ['#757d78', '#34d399', '#e3d65a', '#ff8a3d', '#f0525a'];
+  const total = times.reduce((a, b) => a + b, 0);
+  return times.map((sec, i) => ({ z: 'Z' + (i + 1), c: C[i], r: ranges[i], p: Math.round(sec / total * 100), t: clock(sec) }));
+};
+
+// A line chart from values: y scaled into [8, h - 22], x across [30, w].
+const lineChart = (vals, lo, hi, ticks, x0, x1, soft, w = 326, h = 110) => {
+  const top = 8, bot = h - 22, X = i => 30 + (w - 30) * i / (vals.length - 1), Y = v => bot - (bot - top) * (v - lo) / (hi - lo);
+  const pts = vals.map((v, i) => X(i).toFixed(1) + ' ' + Y(v).toFixed(1));
+  return { d: 'M' + pts.join(' L'), area: soft ? 'M30 ' + bot + ' L' + pts.join(' L') + ' L' + w + ' ' + bot + ' Z' : '', soft: soft || 'none', x0, x1,
+    grid: ticks.map(t => ({ y: Y(t[0]).toFixed(1), ty: (Y(t[0]) + 4).toFixed(1), t: t[1] })) };
+};
+// Smooth invented series: a base with a few waves, deterministic.
+const series = (n, base, amp, f1, f2, drift) => Array.from({ length: n }, (_, i) => base + amp * Math.sin(i * f1) + amp * 0.5 * Math.sin(i * f2 + 1) + drift * i / n);
+
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ mode: 'template' }, this.state || {});
+    const unlinked = s.mode === 'unlinked', imported = s.mode === 'imported';
+    const band = v => v >= 67 ? '#34d399' : v >= 34 ? '#ffd866' : '#f0525a';
+    const ex = [
+      ['Weighted pull-up', '4 × 6', '+20 kg · 6, 6, 5, 5 · RIR 1–2', '4 sets'],
+      ['Chest-supported row', '4 × 10', '32 kg · 10, 10, 9, 8 · RIR 2', '4 sets'],
+      ['Face pull', '3 × 15', '18 kg · 15, 15, 14 · RIR 2', '3 sets'],
+      ['Incline curl', '3 × 12', '12 kg · 12, 11, 10 · RIR 1', '3 sets']
+    ];
+    const exercises = ex.map(([name, tpl, real, n], i) => ({ name, sets: imported ? n : tpl, detail: imported ? real : 'Template · RIR assumed 2', line: i ? '#2a2f2c' : 'transparent' }));
+    const M = [['Lats', 56, '7.6'], ['Upper back', 61, '8.1'], ['Biceps', 58, '5.4'], ['Rear delts', 72, '3.0'], ['Forearms', 81, '2.2']];
+    const muscles = M.map(([name, mid, sets]) => {
+      const w = imported ? 0 : 9;
+      return { name, mid, sets, lo: Math.max(0, mid - w), span: 2 * w, color: band(mid) };
+    });
+    const hrv = series(40, 114, 11, 0.55, 1.3, 8).map((v, i) => i < 3 ? 90 + i * 8 : v);
+    return {
+
+      title: unlinked ? 'Strength training' : 'Pull B', sources: unlinked ? 'Garmin · MacroFactor Workouts' : 'Garmin · MacroFactor Workouts',
+      stats: [
+        { v: '52:04', u: 'duration', c: '#f2f4f1' }, { v: '118', u: 'avg bpm', c: '#f2f4f1' }, { v: '310', u: 'kcal', c: '#f2f4f1' },
+        { v: unlinked ? '—' : '14', u: 'hard sets', c: '#f2f4f1' }, { v: unlinked ? '—' : imported ? '6,940' : '—', u: 'kg volume', c: '#f2f4f1' }, { v: unlinked ? '3.1' : '5.2', u: 'strain', c: '#ff8a3d' }
+      ],
+      unlinked, linked: !unlinked, estimated: !imported,
+      linkNote: imported ? 'Sets from your Workout Log import' : 'Linked by the session title',
+      setsBadge: imported ? 'From your Workout Log' : 'From the template', setsFg: imported ? '#34d399' : '#ffd866', setsBg: imported ? '#123527' : '#302d10',
+      exercises,
+      setsFoot: imported ? 'Real sets replace the template, so muscle load and strength trends are exact.' : '52 min against your usual 55 min, so sets count at 95%. Import your Workout Log to make them exact.',
+      muscles, muscleFoot: imported ? 'Hard sets weighted by how much each exercise works the muscle.' : 'Shaded range: set counts come from the template, not what you lifted.',
+      hr: lineChart(hrv, 80, 160, [[100, '100'], [140, '140']], '0:00', '52:04', null),
+      zones: zoneRows([1320, 1150, 520, 134, 0], ['< 146 bpm · recovery', '146–154 · aerobic', '155–162 · tempo', '163–171 · threshold', '172+ · VO2max']),
+      tss: unlinked ? '24' : '41', strain: unlinked ? '3.1' : '5.2',
+      loadNote: unlinked ? 'From heart rate only until a routine is picked.' : imported ? 'From your real hard sets and the session\'s length.' : 'From the template\'s hard sets and the session\'s length.'
+    };
+  }
+}
+</script>
+</body>
+</html>

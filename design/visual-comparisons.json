@@ -128,6 +128,158 @@
       },
       "comparisons": [],
       "deviations": []
+    },
+    "sign-in": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "connect-garmin-key": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "strength-detail": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "walk-detail": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "swim-detail": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "other-detail": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "routines": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "routine-edit": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "exercise-muscles": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings-account": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings-devices": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings-notifications": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings-units": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings-cycle": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings-export": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "settings-delete": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "admin": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "check-in-cycle": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
     }
   }
 }

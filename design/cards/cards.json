@@ -43,7 +43,7 @@
       "height": 1800,
       "notes": [
         "The card shows the Day range. Week, Month and 6M use the same sections over the longer range.",
-        "Activity rows open the workout detail for their kind: run-detail and ride-detail have cards; strength, walk or hike, swim and other workouts still need theirs."
+        "Activity rows open the workout detail for their kind: run-detail and ride-detail have cards; strength-detail, walk-detail, swim-detail and other-detail are the rest."
       ],
       "states": [
         {"id": "default", "title": "Day", "description": "Mid-afternoon, below target, with an evening session planned."}
@@ -138,7 +138,7 @@
       "kind": "screen",
       "width": 390,
       "height": 1240,
-      "notes": ["The cycle symptom fields, shown when cycle tracking is on, aren't designed yet. They need a change to this card before they're built."],
+      "notes": ["With cycle tracking on, the check-in adds a Cycle section: the check-in-cycle card."],
       "states": [
         {"id": "default", "title": "Sore legs", "description": "The answers as first shown: sore quads move intervals to the bike."},
         {"id": "plan-stands", "title": "Plan stands", "description": "No soreness, good energy: the plan stands.", "state": {"sore": [0, 0, 0, 0, 0, 0]}},
@@ -168,7 +168,7 @@
       "kind": "screen",
       "width": 390,
       "height": 1600,
-      "notes": ["The Garmin key entry sheet isn't on the canvas yet. It needs its own card before it's built."],
+      "notes": ["The Garmin Connect row opens the Garmin key sheet: the connect-garmin-key card."],
       "states": [
         {"id": "default", "title": "Calibrating", "description": "Every source connected, day 9 of the 14-day calibration."}
       ]
@@ -233,6 +233,352 @@
         {"id": "power-accepted", "title": "Power, FTP accepted", "description": "After accepting the suggested FTP.", "state": {"tab": "power", "ftp": 292, "suggest": false}},
         {"id": "swim", "title": "Swim", "description": "Swim zones from critical swim speed.", "state": {"tab": "swim"}},
         {"id": "auto-off", "title": "Update from Garmin off", "description": "The Update from Garmin switch is off.", "state": {"auto": false}}
+      ]
+    },
+    {
+      "id": "sign-in",
+      "title": "Sign in",
+      "screen": "Sign in, server address, create account from invite",
+      "artboard": "SignIn.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 844,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Welcome's Get started opens the server address; I already have an account does too. A reached server goes on to Sign in; Sign in's I have an invite code opens Create account. A server with no accounts yet opens Create account in its first-account state.",
+        "The keyboard is platform chrome and may cover the lower half; the fields stay above it.",
+        "The 12-character minimum is the design's proposal; the backend's password rule decides it."
+      ],
+      "states": [
+        {"id": "server", "title": "Server address", "description": "The server is reached: Continue goes on to sign in."},
+        {"id": "server-error", "title": "Server not reached", "description": "The address can't be reached from this phone.", "state": {"step": "server", "error": true}},
+        {"id": "sign-in", "title": "Sign in", "description": "Email and password for the chosen server.", "state": {"step": "signin"}},
+        {"id": "sign-in-error", "title": "Wrong email or password", "description": "Sign-in refused: both fields are marked.", "state": {"step": "signin", "error": true}},
+        {"id": "create", "title": "Create account", "description": "Joining with an invite code from the admin.", "state": {"step": "create"}},
+        {"id": "create-invalid", "title": "Invite not valid", "description": "The invite code expired or was used.", "state": {"step": "create", "error": true}},
+        {"id": "first-admin", "title": "First account", "description": "An empty server: no invite needed, and this account becomes the admin.", "state": {"step": "create", "first": true}}
+      ]
+    },
+    {
+      "id": "connect-garmin-key",
+      "title": "Garmin key",
+      "screen": "Connect data: the Garmin key entry sheet",
+      "artboard": "GarminKey.dc.html",
+      "drafted": true,
+      "kind": "sheet",
+      "width": 390,
+      "height": 844,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "A bottom sheet over Connect, opened from its Garmin Connect row. Only the sheet must match; the screen behind it is the connect card.",
+        "The key is never shown again after saving: only its last 4 characters."
+      ],
+      "states": [
+        {"id": "entry", "title": "Add a key", "description": "Pasting a Personal API key."},
+        {"id": "invalid", "title": "Key refused", "description": "Garmin didn't accept the key.", "state": {"view": "entry", "invalid": true}},
+        {"id": "saved", "title": "Connected", "description": "A saved key, shown by its last 4 characters.", "state": {"view": "saved"}},
+        {"id": "expiring", "title": "Key expiring", "description": "The key expires within 14 days: replacing it is the main action.", "state": {"view": "saved", "expiring": true}}
+      ]
+    },
+    {
+      "id": "strength-detail",
+      "title": "Strength workout",
+      "screen": "Workout detail: strength (routine, template sets, muscle load)",
+      "artboard": "Strength.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1880,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from a strength activity on Strain. Change and Pick a routine open log-routine.",
+        "Shorter states leave the rest of the card empty: the screen ends where its content does."
+      ],
+      "states": [
+        {"id": "default", "title": "From the template", "description": "Linked to a routine; sets and muscle load come from its template, so they're estimated."},
+        {"id": "imported", "title": "Real sets", "description": "A Workout Log import replaced the template with the sets lifted.", "state": {"mode": "imported"}},
+        {"id": "unlinked", "title": "No routine yet", "description": "The session isn't linked to a routine: Pick a routine opens log-routine.", "state": {"mode": "unlinked"}}
+      ]
+    },
+    {
+      "id": "walk-detail",
+      "title": "Walk or hike",
+      "screen": "Workout detail: walk / hike",
+      "artboard": "Walk.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 2000,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Sections follow run-detail. The map is a placeholder like run-detail's; map tiles may differ.",
+        "Shorter states leave the rest of the card empty: the screen ends where its content does."
+      ],
+      "states": [
+        {"id": "default", "title": "Hike with GPS", "description": "A recorded hike: map, elevation, heart rate, splits and muscle load."},
+        {"id": "no-map", "title": "Walk without GPS", "description": "A walk from the phone's health app: no map, elevation or splits.", "state": {"gps": false}}
+      ]
+    },
+    {
+      "id": "swim-detail",
+      "title": "Swim",
+      "screen": "Workout detail: swim",
+      "artboard": "Swim.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1540,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Load comes from pace against critical swim speed; wrist heart rate is shown but not used.",
+        "Shorter states leave the rest of the card empty: the screen ends where its content does."
+      ],
+      "states": [
+        {"id": "default", "title": "Pool", "description": "A pool swim with its sets, pace and pace zones against CSS."},
+        {"id": "open-water", "title": "Open water", "description": "An open-water swim with its route instead of sets.", "state": {"water": "open"}}
+      ]
+    },
+    {
+      "id": "other-detail",
+      "title": "Other workout",
+      "screen": "Workout detail: other",
+      "artboard": "OtherWorkout.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1080,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Activity type opens a picker of activity types, a system-style list.",
+        "Shorter states leave the rest of the card empty: the screen ends where its content does."
+      ],
+      "states": [
+        {"id": "default", "title": "With heart rate", "description": "Any other activity, scored from heart rate."},
+        {"id": "no-heart-rate", "title": "Without heart rate", "description": "No heart rate: the load comes from length and perceived effort, asked here.", "state": {"hr": false}}
+      ]
+    },
+    {
+      "id": "routines",
+      "title": "Routines",
+      "screen": "Routines: list",
+      "artboard": "Routines.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 980,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from Train and from Settings. A routine opens routine-edit."
+      ],
+      "states": [
+        {"id": "default", "title": "Routines", "description": "The program's routines in rotation and one outside it; one exercise still needs muscles."},
+        {"id": "empty", "title": "No routines", "description": "Before any routine is added.", "state": {"empty": true}}
+      ]
+    },
+    {
+      "id": "routine-edit",
+      "title": "Edit a routine",
+      "screen": "Routines: edit a routine",
+      "artboard": "RoutineEdit.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1380,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "An exercise opens exercise-muscles. Its sets × reps open a picker for sets and reps; drag the handle to reorder.",
+        "Add exercise opens a search of Pulse's exercise catalogue, a list in the style of this screen."
+      ],
+      "states": [
+        {"id": "default", "title": "Every exercise mapped", "description": "A routine's name, usual length, rotation and exercises."},
+        {"id": "unmapped", "title": "An exercise to map", "description": "One exercise has no muscles yet and isn't counted.", "state": {"unmapped": true}}
+      ]
+    },
+    {
+      "id": "exercise-muscles",
+      "title": "Map an exercise",
+      "screen": "Routines: map an exercise to muscles",
+      "artboard": "ExerciseMuscles.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1180,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Primary counts a full set for the muscle and secondary half a set: the design's proposal; scoring.md's muscle weights decide it."
+      ],
+      "states": [
+        {"id": "default", "title": "Picking muscles", "description": "An exercise Pulse doesn't know, with four muscles picked."}
+      ]
+    },
+    {
+      "id": "settings",
+      "title": "Settings",
+      "screen": "Settings index",
+      "artboard": "Settings.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1280,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from Today. Connect data, Training zones and Routines open their own cards."
+      ],
+      "states": [
+        {"id": "default", "title": "Admin", "description": "The admin's settings, with This server."},
+        {"id": "member", "title": "Member", "description": "Anyone else's: no This server section.", "state": {"admin": false}}
+      ]
+    },
+    {
+      "id": "settings-account",
+      "title": "Account",
+      "screen": "Settings: account",
+      "artboard": "SettingsAccount.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 900,
+      "notes": ["Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built."],
+      "states": [
+        {"id": "default", "title": "Account", "description": "Name, email, password and the server."},
+        {"id": "change-password", "title": "Change password", "description": "Changing the password in place.", "state": {"pw": true}}
+      ]
+    },
+    {
+      "id": "settings-devices",
+      "title": "Devices",
+      "screen": "Settings: devices",
+      "artboard": "SettingsDevices.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 844,
+      "notes": ["Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built."],
+      "states": [
+        {"id": "default", "title": "Devices", "description": "The devices signed in to this account."},
+        {"id": "signed-out", "title": "Device signed out", "description": "After signing one device out.", "state": {"signedOut": true}}
+      ]
+    },
+    {
+      "id": "settings-notifications",
+      "title": "Notifications",
+      "screen": "Settings: notifications",
+      "artboard": "SettingsNotifications.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1080,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Times open the platform's time picker."
+      ],
+      "states": [
+        {"id": "default", "title": "Notifications", "description": "Each v1 notification type and quiet hours."},
+        {"id": "blocked", "title": "Blocked by the phone", "description": "The phone blocks Pulse's notifications.", "state": {"osOff": true}}
+      ]
+    },
+    {
+      "id": "settings-units",
+      "title": "Units",
+      "screen": "Settings: units",
+      "artboard": "SettingsUnits.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 880,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Imperial sets every row to its imperial unit; changing a row on its own selects Custom."
+      ],
+      "states": [
+        {"id": "default", "title": "Metric", "description": "Metric units, with a preview."}
+      ]
+    },
+    {
+      "id": "settings-cycle",
+      "title": "Cycle tracking",
+      "screen": "Settings: cycle tracking",
+      "artboard": "SettingsCycle.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1180,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Delete all cycle data asks to confirm in a system dialog."
+      ],
+      "states": [
+        {"id": "default", "title": "Off", "description": "Off, as it is until the user turns it on."},
+        {"id": "on", "title": "On", "description": "On, with this cycle's phase and the source.", "state": {"on": true}}
+      ]
+    },
+    {
+      "id": "settings-export",
+      "title": "Export your data",
+      "screen": "Settings: data export",
+      "artboard": "SettingsExport.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 844,
+      "notes": ["Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built."],
+      "states": [
+        {"id": "default", "title": "Before", "description": "What the export holds."},
+        {"id": "preparing", "title": "Preparing", "description": "The server builds the export.", "state": {"step": "working"}},
+        {"id": "ready", "title": "Ready", "description": "The export is ready to download.", "state": {"step": "ready"}}
+      ]
+    },
+    {
+      "id": "settings-delete",
+      "title": "Delete account",
+      "screen": "Settings: delete account",
+      "artboard": "SettingsDelete.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 844,
+      "notes": ["Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built."],
+      "states": [
+        {"id": "default", "title": "Delete account", "description": "What's deleted, the export, and the password to confirm."},
+        {"id": "admin", "title": "The admin's account", "description": "The admin is warned the server would be left without one.", "state": {"admin": true}}
+      ]
+    },
+    {
+      "id": "admin",
+      "title": "Users and invites",
+      "screen": "Admin: users and invites",
+      "artboard": "Admin.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1260,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Only the admin sees it, from Settings. It never shows anyone's health data: names, emails, last sync and job health only."
+      ],
+      "states": [
+        {"id": "default", "title": "Users and invites", "description": "Job health, the users with their last sync, and the invites."},
+        {"id": "invite-created", "title": "Invite created", "description": "After Create invite: the new code to send.", "state": {"created": true}}
+      ]
+    },
+    {
+      "id": "check-in-cycle",
+      "title": "Morning check-in with cycle tracking",
+      "screen": "Morning check-in (with cycle symptoms when enabled)",
+      "artboard": "CheckInCycle.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1640,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "The check-in card with a Cycle section added, shown only while cycle tracking is on. Everything else is the check-in card's: its other states apply unchanged.",
+        "Logging flow here is how periods reach Pulse when cycle tracking takes period dates from the check-in."
+      ],
+      "states": [
+        {"id": "default", "title": "Luteal phase", "description": "Cycle tracking on: the phase as context, two symptoms picked."},
+        {"id": "period", "title": "Period day 1", "description": "A period logged today, with flow and symptoms.", "state": {"day": 1, "flow": 3, "sym": [0, 5]}}
       ]
     }
   ]

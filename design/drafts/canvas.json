@@ -1,0 +1,101 @@
+{
+ "format": 1,
+ "title": "Pulse screens drafted by agents",
+ "boards": {
+  "SignIn.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Sign in"
+  },
+  "GarminKey.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Garmin key"
+  },
+  "Strength.dc.html": {
+   "w": 390,
+   "h": 1880,
+   "title": "Strength workout"
+  },
+  "Walk.dc.html": {
+   "w": 390,
+   "h": 2000,
+   "title": "Walk or hike"
+  },
+  "Swim.dc.html": {
+   "w": 390,
+   "h": 1540,
+   "title": "Swim"
+  },
+  "OtherWorkout.dc.html": {
+   "w": 390,
+   "h": 1080,
+   "title": "Other workout"
+  },
+  "Routines.dc.html": {
+   "w": 390,
+   "h": 980,
+   "title": "Routines"
+  },
+  "RoutineEdit.dc.html": {
+   "w": 390,
+   "h": 1380,
+   "title": "Edit a routine"
+  },
+  "ExerciseMuscles.dc.html": {
+   "w": 390,
+   "h": 1180,
+   "title": "Map an exercise"
+  },
+  "Settings.dc.html": {
+   "w": 390,
+   "h": 1280,
+   "title": "Settings"
+  },
+  "SettingsAccount.dc.html": {
+   "w": 390,
+   "h": 900,
+   "title": "Account"
+  },
+  "SettingsDevices.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Devices"
+  },
+  "SettingsNotifications.dc.html": {
+   "w": 390,
+   "h": 1080,
+   "title": "Notifications"
+  },
+  "SettingsUnits.dc.html": {
+   "w": 390,
+   "h": 880,
+   "title": "Units"
+  },
+  "SettingsCycle.dc.html": {
+   "w": 390,
+   "h": 1180,
+   "title": "Cycle tracking"
+  },
+  "SettingsExport.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Export your data"
+  },
+  "SettingsDelete.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Delete account"
+  },
+  "Admin.dc.html": {
+   "w": 390,
+   "h": 1260,
+   "title": "Users and invites"
+  },
+  "CheckInCycle.dc.html": {
+   "w": 390,
+   "h": 1640,
+   "title": "Morning check-in with cycle tracking"
+  }
+ }
+}

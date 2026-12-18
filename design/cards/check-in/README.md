@@ -9,7 +9,7 @@
 
 ## Notes
 
-- The cycle symptom fields, shown when cycle tracking is on, aren't designed yet. They need a change to this card before they're built.
+- With cycle tracking on, the check-in adds a Cycle section: the check-in-cycle card.
 
 ## States
 

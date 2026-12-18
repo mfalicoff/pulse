@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit a routine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+</style>
+</helmet>
+<div class="screen" style="height: 1380px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div class="top"><a href="Routines.dc.html" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Routines</a></div>
+<h1 class="h1">Pull B</h1>
+</header>
+<section class="card">
+<div class="field"><span class="label">Name</span><div class="input"><span class="grow">Pull B</span></div><span class="note">Use the same name as in MacroFactor, so sessions link by themselves.</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #2a2f2c; padding-top: 12px">
+<div><div class="t">Usual length</div><div class="sub">Sets scale with session length</div></div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 40px; height: 40px; border-radius: 12px; background: #1f2321; display: grid; place-items: center; font: 600 22px Inter, sans-serif">−</span><span class="num" style="min-width: 54px; text-align: center; font-size: 20px; font-weight: 600">55<span style="font-size: 13px; color: #a3aba6; font-weight: 500"> min</span></span><span style="width: 40px; height: 40px; border-radius: 12px; background: #1f2321; display: grid; place-items: center; font: 600 22px Inter, sans-serif">+</span></div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #2a2f2c; padding-top: 12px">
+<div><div class="t">In the rotation</div><div class="sub">After Push A, before Legs A</div></div><span class="sw on"><span></span></span>
+</div>
+</section>
+<section class="sec"><div style="display: flex; justify-content: space-between; align-items: baseline"><div class="ov">Exercises</div><span style="font-size: 13px; color: #a3aba6">sets × reps</span></div>
+<div class="list">
+<sc-for list="{{exercises}}" as="e"><a href="ExerciseMuscles.dc.html" class="row">
+<span style="color: #757d78; flex: none; display: inline-flex" aria-label="Drag to reorder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></span>
+<div class="grow"><div class="t" style="font-size: 15px">{{e.name}}</div><div class="sub" style="color: {{e.mc}}">{{e.muscles}}</div></div>
+<span class="num" style="font-size: 15px; font-weight: 600; padding: 6px 10px; border-radius: 10px; background: #1f2321">{{e.sets}}</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></a></sc-for>
+<div class="row" style="color: #a3aba6; font-weight: 600"><span style="display: inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Add exercise</div>
+</div>
+</section>
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div class="ov">Hard sets per session</div><span style="font-size: 12px; color: #a3aba6">at RIR 2</span></div>
+<sc-for list="{{load}}" as="m"><div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 36px; gap: 10px; align-items: center">
+<span style="font-size: 13px; font-weight: 600">{{m.name}}</span><div style="height: 10px; border-radius: 999px; background: #1f2321"><div style="height: 100%; width: {{m.w}}%; border-radius: 999px; background: #ff6b7d"></div></div><span class="num" style="font-size: 13px; text-align: right">{{m.v}}</span></div></sc-for>
+<sc-if value="{{unmapped}}"><div class="note" style="color: #ffd866">Meadows row isn't counted until its muscles are set.</div></sc-if>
+</section>
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><a href="Routines.dc.html" class="btn primary">Save routine</a><a href="#" class="btn ghost" style="color: #f0525a">Delete routine</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ unmapped: false }, this.state || {});
+    const E = [['Weighted pull-up', 'Lats · Biceps · Upper back', '4 × 6'], ['Chest-supported row', 'Upper back · Lats · Rear delts', '4 × 10'],
+      s.unmapped ? ['Meadows row', 'Muscles not set · tap to map', '3 × 10'] : ['Meadows row', 'Lats · Upper back · Biceps', '3 × 10'],
+      ['Face pull', 'Rear delts · Upper back', '3 × 15'], ['Incline curl', 'Biceps · Forearms', '3 × 12']];
+    const exercises = E.map(([name, muscles, sets]) => ({ name, muscles, sets, mc: muscles.startsWith('Muscles not set') ? '#ffd866' : '#a3aba6' }));
+    const L = s.unmapped ? [['Upper back', 9.5], ['Lats', 8], ['Biceps', 7], ['Rear delts', 5], ['Forearms', 1.5]] : [['Upper back', 12], ['Lats', 11], ['Biceps', 8.5], ['Rear delts', 5], ['Forearms', 1.5]];
+    return { exercises, unmapped: s.unmapped, load: L.map(([name, v]) => ({ name, v, w: Math.round(v / 12 * 100) })) };
+  }
+}
+</script>
+</body>
+</html>

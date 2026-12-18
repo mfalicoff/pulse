@@ -1,0 +1,1799 @@
+{
+  "description": "The Sunday before held a hard, long session and leg strength: Monday takes no long session.",
+  "input": {
+    "day_before": {
+      "hard": true,
+      "legs": true,
+      "long": true,
+      "strength": true
+    },
+    "now": "20:00",
+    "plans": [
+      {
+        "goal": {
+          "kind": "race",
+          "plan_start": "2027-02-01",
+          "race_date": "2027-06-20",
+          "race_name": "Lakeside Olympic",
+          "race_type": "olympic"
+        },
+        "plan_id": "plan-1",
+        "week": {
+          "after_race": false,
+          "days": 7,
+          "hours": 13.0,
+          "index": 2,
+          "longest_ride": null,
+          "longest_run": null,
+          "lower_from": null,
+          "lower_why": null,
+          "phase": "Base",
+          "race_week": false,
+          "recovery": false,
+          "run_hours": null,
+          "start": "2027-02-15",
+          "test": false
+        }
+      }
+    ],
+    "settings": {
+      "activities": [
+        {
+          "id": "hockey-game",
+          "intensity": "hard",
+          "legs": true,
+          "minutes": 75,
+          "name": "Hockey game",
+          "sport": null,
+          "times": [
+            {
+              "start": "17:00:00",
+              "weekday": 3
+            }
+          ]
+        },
+        {
+          "id": "hockey-practice",
+          "intensity": "moderate",
+          "legs": true,
+          "minutes": 75,
+          "name": "Hockey practice",
+          "sport": null,
+          "times": [
+            {
+              "start": "17:00:00",
+              "weekday": 1
+            }
+          ]
+        }
+      ],
+      "adaptation": {
+        "fast_loss_percent": 1.0,
+        "fast_loss_weeks": 2,
+        "fatigue_cut_percent": 10,
+        "form_floor": -30.0,
+        "low_balance_kcal": 500,
+        "low_days": 3,
+        "ramp_per_week": 7.0,
+        "yellow_days": 2
+      },
+      "ask": {
+        "away": false,
+        "commute": false,
+        "dark": true,
+        "hard_activity": true,
+        "hard_back_to_back": true,
+        "hard_with_long": true,
+        "indoor": true,
+        "long_late": false,
+        "long_on_weekday": true,
+        "moved": false,
+        "race_week": false,
+        "shortened": true,
+        "strength": true,
+        "test": true,
+        "third_session": true,
+        "tired_legs": true
+      },
+      "body_fat_percent": null,
+      "body_weight_kg": null,
+      "changeover_minutes": 10,
+      "commute": null,
+      "custom_legs_km": {
+        "bike": 90.0,
+        "run": 21.1,
+        "swim": 1.9
+      },
+      "distance_unit": "km",
+      "easy_runs_after_dark": false,
+      "facilities": {
+        "gym": {
+          "days": {},
+          "weekdays": [
+            {
+              "end": "22:00:00",
+              "start": "05:30:00"
+            }
+          ],
+          "weekends": [
+            {
+              "end": "22:00:00",
+              "start": "05:30:00"
+            }
+          ]
+        },
+        "pool": {
+          "days": {},
+          "weekdays": [
+            {
+              "end": "08:30:00",
+              "start": "06:00:00"
+            },
+            {
+              "end": "13:30:00",
+              "start": "11:30:00"
+            }
+          ],
+          "weekends": [
+            {
+              "end": "10:00:00",
+              "start": "07:00:00"
+            }
+          ]
+        },
+        "track": {
+          "days": {},
+          "weekdays": [
+            {
+              "end": "21:00:00",
+              "start": "17:00:00"
+            }
+          ],
+          "weekends": [
+            {
+              "end": "14:00:00",
+              "start": "11:00:00"
+            }
+          ]
+        }
+      },
+      "finished_weeks": [],
+      "ftp_w": null,
+      "goal_seconds": null,
+      "gym_bikes": false,
+      "gym_treadmills": false,
+      "home_hours": {
+        "days": {},
+        "weekdays": [],
+        "weekends": []
+      },
+      "home_trainer": true,
+      "home_treadmill": false,
+      "location": null,
+      "max_hours": 15.0,
+      "max_sessions_per_day": 3,
+      "min_hours": 12.0,
+      "outdoor_ride_months": [
+        5,
+        10
+      ],
+      "penalties": {
+        "commute_bonus": 3,
+        "fast_run_after_dark": 30,
+        "hard_back_to_back": 5,
+        "hard_on_activity_day": 10,
+        "hard_with_long": 4,
+        "indoor": 1,
+        "key_after_game": 4,
+        "key_after_strength": 4,
+        "long_after_strength": 3,
+        "long_late": 2,
+        "long_on_weekday": 10,
+        "long_run_indoor": 2,
+        "moved": 1,
+        "outdoors_after_dark": 2,
+        "shortened": 3,
+        "strength_on_easy_day": 3,
+        "test_day_full": 6,
+        "test_day_switch": 4,
+        "test_not_fresh": 12,
+        "third_session": 2,
+        "tired_legs": 12
+      },
+      "plan_start": "2026-12-07",
+      "post_race": null,
+      "race_date": "2027-06-20",
+      "race_name": "Half Ironman",
+      "race_type": "70.3",
+      "readiness": {
+        "baseline_days": 28,
+        "body_battery_low": 25,
+        "hrv_sd": 1.0,
+        "min_nights": 14,
+        "resting_hr_up_bpm": 5,
+        "sleep_short_minutes": 60
+      },
+      "routine": {
+        "days": {},
+        "mode": "groups",
+        "weekdays": [
+          {
+            "end": "07:15:00",
+            "name": "Morning",
+            "start": "06:00:00"
+          },
+          {
+            "end": "13:00:00",
+            "name": "Midday",
+            "start": "12:00:00"
+          },
+          {
+            "end": "19:00:00",
+            "name": "Evening",
+            "start": "17:00:00"
+          }
+        ],
+        "weekends": [
+          {
+            "end": "12:00:00",
+            "name": "Morning",
+            "start": "07:00:00"
+          },
+          {
+            "end": "14:00:00",
+            "name": "Midday",
+            "start": "12:30:00"
+          },
+          {
+            "end": "19:00:00",
+            "name": "Evening",
+            "start": "17:00:00"
+          }
+        ]
+      },
+      "run_limit": null,
+      "run_threshold_s_per_km": null,
+      "same_building": [],
+      "show_planner_details": false,
+      "split_base": null,
+      "split_build": null,
+      "split_peak": null,
+      "starting_hours_override": null,
+      "starting_volume": null,
+      "strength_fixed": false,
+      "strength_sessions": 3,
+      "strength_split": "full_body",
+      "sweat_test": null,
+      "swim_css_s_per_100m": null,
+      "temperature_unit": "c",
+      "threshold_history": [],
+      "threshold_hr": null,
+      "thresholds_updated": null,
+      "timezone": "Europe/Lisbon",
+      "travel_minutes": {},
+      "weaker_sports": [],
+      "weather": {
+        "freezing_rain_penalty": 8,
+        "heat_feels_c": 32.0,
+        "heat_penalty": 5,
+        "rain_mm_per_hour": 1.0,
+        "rain_penalty": 3,
+        "rain_probability": 60,
+        "snow_cm_per_hour": 2.0,
+        "snow_penalty": 6,
+        "storm_penalty": 5,
+        "wind_chill_c": -25.0,
+        "wind_kmh": 40.0
+      },
+      "week_start": "monday"
+    },
+    "today": "2027-02-14",
+    "week_start": "2027-02-15"
+  },
+  "output": {
+    "cost": 17,
+    "day_after": {
+      "busy_until": 0,
+      "hard": true,
+      "hard_activity": false,
+      "legs": true,
+      "long": true,
+      "strength": true,
+      "strength_muscles": [
+        "legs",
+        "pull",
+        "push"
+      ]
+    },
+    "decisions": [
+      {
+        "cost": "A third thing in one day: Tuesday has 3 things (sessions and other activities)",
+        "dropped": false,
+        "hard": false,
+        "indoor": true,
+        "minutes": 60,
+        "name": "Strength: full body (1)",
+        "options": [
+          {
+            "activity": null,
+            "cost": "A third thing in one day: Tuesday has 3 things (sessions and other activities)",
+            "free": [],
+            "indoor": true,
+            "kind": "keep",
+            "label": "Tuesday 12:00–13:00",
+            "level": "ask",
+            "name": "",
+            "note": "Where it is now.",
+            "rules": [
+              "third_session"
+            ],
+            "session": null,
+            "start": "12:00",
+            "weekday": 1,
+            "window": "Midday"
+          },
+          {
+            "activity": null,
+            "cost": "The week loses 60 min of strength.",
+            "free": [],
+            "indoor": false,
+            "kind": "skip",
+            "label": "Skip it this week",
+            "level": "skip",
+            "name": "",
+            "note": "",
+            "rules": [],
+            "session": null,
+            "start": null,
+            "weekday": null,
+            "window": null
+          }
+        ],
+        "question": "Strength: full body (1), Tuesday 12:00",
+        "rules": [
+          "third_session"
+        ],
+        "session": "strength-1",
+        "sport": "strength",
+        "start": "12:00",
+        "weekday": 1,
+        "window": "Midday"
+      },
+      {
+        "cost": "A hard session on the long-session day: hard and long on Saturday",
+        "dropped": false,
+        "hard": true,
+        "indoor": true,
+        "minutes": 90,
+        "name": "Sweet-spot intervals",
+        "options": [
+          {
+            "activity": null,
+            "cost": "A hard session on the long-session day: hard and long on Saturday",
+            "free": [],
+            "indoor": true,
+            "kind": "keep",
+            "label": "Saturday 17:00–18:30",
+            "level": "ask",
+            "name": "",
+            "note": "Where it is now.",
+            "rules": [
+              "hard_with_long"
+            ],
+            "session": null,
+            "start": "17:00",
+            "weekday": 5,
+            "window": "Evening"
+          },
+          {
+            "activity": null,
+            "cost": "A third thing in one day: Friday has 3 things (sessions and other activities); hard days back to back: Thursday and Friday both hard; a key session the day after a hard activity: Hockey game on Thursday",
+            "free": [],
+            "indoor": true,
+            "kind": "move",
+            "label": "Friday 17:00–18:30",
+            "level": "ask",
+            "name": "",
+            "note": "Indoors.",
+            "rules": [
+              "hard_activity",
+              "hard_back_to_back",
+              "third_session"
+            ],
+            "session": null,
+            "start": "17:00",
+            "weekday": 4,
+            "window": "Evening"
+          },
+          {
+            "activity": null,
+            "cost": "A long session on a weekday; a third thing in one day: Wednesday has 3 things (sessions and other activities); tired legs: leg strength or a leg-loading activity earlier the same day or the day before: Strength: full body (1) on Tuesday, the day before Long run",
+            "free": [],
+            "indoor": false,
+            "kind": "move",
+            "label": "Long run to Wednesday 17:00–18:30",
+            "level": "ask",
+            "name": "Long run",
+            "note": "Outdoors.",
+            "rules": [
+              "long_on_weekday",
+              "third_session",
+              "tired_legs"
+            ],
+            "session": "run-1",
+            "start": "17:00",
+            "weekday": 2,
+            "window": "Evening"
+          },
+          {
+            "activity": null,
+            "cost": "The week loses 90 min of riding.",
+            "free": [],
+            "indoor": false,
+            "kind": "skip",
+            "label": "Skip it this week",
+            "level": "skip",
+            "name": "",
+            "note": "",
+            "rules": [],
+            "session": null,
+            "start": null,
+            "weekday": null,
+            "window": null
+          }
+        ],
+        "question": "Sweet-spot intervals, Saturday 17:00",
+        "rules": [
+          "hard_with_long"
+        ],
+        "session": "bike-2",
+        "sport": "bike",
+        "start": "17:00",
+        "weekday": 5,
+        "window": "Evening"
+      },
+      {
+        "cost": "Hard days back to back: Saturday and Sunday both hard",
+        "dropped": false,
+        "hard": true,
+        "indoor": true,
+        "minutes": 65,
+        "name": "Threshold intervals (CSS)",
+        "options": [
+          {
+            "activity": null,
+            "cost": "Hard days back to back: Saturday and Sunday both hard",
+            "free": [],
+            "indoor": true,
+            "kind": "keep",
+            "label": "Sunday 7:00–8:05",
+            "level": "ask",
+            "name": "",
+            "note": "Where it is now.",
+            "rules": [
+              "hard_back_to_back"
+            ],
+            "session": null,
+            "start": "7:00",
+            "weekday": 6,
+            "window": "Morning"
+          },
+          {
+            "activity": null,
+            "cost": "The week loses 65 min of swimming.",
+            "free": [],
+            "indoor": false,
+            "kind": "skip",
+            "label": "Skip it this week",
+            "level": "skip",
+            "name": "",
+            "note": "",
+            "rules": [],
+            "session": null,
+            "start": null,
+            "weekday": null,
+            "window": null
+          }
+        ],
+        "question": "Threshold intervals (CSS), Sunday 7:00",
+        "rules": [
+          "hard_back_to_back"
+        ],
+        "session": "swim-3",
+        "sport": "swim",
+        "start": "7:00",
+        "weekday": 6,
+        "window": "Morning"
+      },
+      {
+        "cost": "A hard session on the long-session day: hard and long on Sunday",
+        "dropped": false,
+        "hard": false,
+        "indoor": true,
+        "minutes": 150,
+        "name": "Long ride",
+        "options": [
+          {
+            "activity": null,
+            "cost": "A hard session on the long-session day: hard and long on Sunday",
+            "free": [],
+            "indoor": true,
+            "kind": "keep",
+            "label": "Sunday 8:15–10:45",
+            "level": "ask",
+            "name": "",
+            "note": "Where it is now.",
+            "rules": [
+              "hard_with_long"
+            ],
+            "session": null,
+            "start": "8:15",
+            "weekday": 6,
+            "window": "Morning"
+          },
+          {
+            "activity": null,
+            "cost": "A session shortened; a long session on a weekday; a third thing in one day: Friday has 3 things (sessions and other activities); a key session the day after a hard activity: Hockey game on Thursday; tired legs: leg strength or a leg-loading activity earlier the same day or the day before: Strength: full body (2) on Thursday, the day before Long ride",
+            "free": [],
+            "indoor": true,
+            "kind": "move",
+            "label": "Friday 17:00–19:00",
+            "level": "ask",
+            "name": "",
+            "note": "Indoors, shortened to 120 min.",
+            "rules": [
+              "hard_activity",
+              "long_on_weekday",
+              "shortened",
+              "third_session",
+              "tired_legs"
+            ],
+            "session": null,
+            "start": "17:00",
+            "weekday": 4,
+            "window": "Evening"
+          },
+          {
+            "activity": null,
+            "cost": "A third thing in one day: Monday has 3 things (sessions and other activities); hard days back to back: last Sunday was hard too; hard days back to back: Monday and Tuesday both hard",
+            "free": [],
+            "indoor": true,
+            "kind": "move",
+            "label": "Threshold intervals (CSS) to Monday 6:00–7:05",
+            "level": "ask",
+            "name": "Threshold intervals (CSS)",
+            "note": "At the pool.",
+            "rules": [
+              "hard_back_to_back",
+              "third_session"
+            ],
+            "session": "swim-3",
+            "start": "6:00",
+            "weekday": 0,
+            "window": "Morning"
+          },
+          {
+            "activity": null,
+            "cost": "The week loses 150 min of riding.",
+            "free": [],
+            "indoor": false,
+            "kind": "skip",
+            "label": "Skip it this week",
+            "level": "skip",
+            "name": "",
+            "note": "",
+            "rules": [],
+            "session": null,
+            "start": null,
+            "weekday": null,
+            "window": null
+          }
+        ],
+        "question": "Long ride, Sunday 8:15",
+        "rules": [
+          "hard_with_long"
+        ],
+        "session": "bike-1",
+        "sport": "bike",
+        "start": "8:15",
+        "weekday": 6,
+        "window": "Morning"
+      },
+      {
+        "cost": "A third thing in one day: Sunday has 3 things (sessions and other activities)",
+        "dropped": false,
+        "hard": false,
+        "indoor": true,
+        "minutes": 60,
+        "name": "Strength: full body (3)",
+        "options": [
+          {
+            "activity": null,
+            "cost": "A third thing in one day: Sunday has 3 things (sessions and other activities)",
+            "free": [],
+            "indoor": true,
+            "kind": "keep",
+            "label": "Sunday 17:00–18:00",
+            "level": "ask",
+            "name": "",
+            "note": "Where it is now.",
+            "rules": [
+              "third_session"
+            ],
+            "session": null,
+            "start": "17:00",
+            "weekday": 6,
+            "window": "Evening"
+          },
+          {
+            "activity": null,
+            "cost": "The week loses 60 min of strength.",
+            "free": [],
+            "indoor": false,
+            "kind": "skip",
+            "label": "Skip it this week",
+            "level": "skip",
+            "name": "",
+            "note": "",
+            "rules": [],
+            "session": null,
+            "start": null,
+            "weekday": null,
+            "window": null
+          }
+        ],
+        "question": "Strength: full body (3), Sunday 17:00",
+        "rules": [
+          "third_session"
+        ],
+        "session": "strength-3",
+        "sport": "strength",
+        "start": "17:00",
+        "weekday": 6,
+        "window": "Evening"
+      }
+    ],
+    "dropped": [],
+    "fixed": [
+      {
+        "activity": "hockey-practice",
+        "counts_as": "",
+        "day": 1,
+        "intensity": "moderate",
+        "kind": "activity",
+        "label": "Hockey practice",
+        "legs": true,
+        "long": false,
+        "minutes": 75,
+        "sport": null,
+        "start": "17:00"
+      },
+      {
+        "activity": "hockey-game",
+        "counts_as": "",
+        "day": 3,
+        "intensity": "hard",
+        "kind": "activity",
+        "label": "Hockey game",
+        "legs": true,
+        "long": false,
+        "minutes": 75,
+        "sport": null,
+        "start": "17:00"
+      }
+    ],
+    "not_kept": {},
+    "optimal": true,
+    "placements": [
+      {
+        "away": false,
+        "day": 0,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 55,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": true,
+          "eve": false,
+          "id": "bike-3",
+          "intensity": "easy",
+          "key": false,
+          "legs": false,
+          "long": false,
+          "minutes": 55,
+          "name": "Endurance ride",
+          "priority": 15,
+          "rehearsal": false,
+          "sport": "bike",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "12:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Midday",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 55,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "bike",
+              "target": "RPE 1–2",
+              "what": "6 min easy",
+              "zone": "Z1"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "bike",
+              "target": "RPE 3–4, cadence 85–95",
+              "what": "43 min steady",
+              "zone": "Z2"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "bike",
+              "target": "RPE 1–2",
+              "what": "6 min easy",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "Steady at RPE 3–4. Cadence 85–95."
+        }
+      },
+      {
+        "away": false,
+        "day": 0,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": false,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 55,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": true,
+          "eve": false,
+          "id": "run-3",
+          "intensity": "easy",
+          "key": false,
+          "legs": false,
+          "long": false,
+          "minutes": 55,
+          "name": "Easy run with strides",
+          "priority": 15,
+          "rehearsal": false,
+          "sport": "run",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 2,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "17:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Evening",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 55,
+          "note": "",
+          "steps": [
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "run",
+              "target": "RPE 3–4",
+              "what": "45 min easy",
+              "zone": "Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "run",
+              "target": "Build to zone 3, smooth",
+              "what": "5 min progressing to steady",
+              "zone": "Z3"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "run",
+              "target": "Relaxed",
+              "what": "5 min easy",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "45 min easy at RPE 3–4, then 5 min progressing to steady."
+        }
+      },
+      {
+        "away": false,
+        "day": 1,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": false,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 60,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "run-2",
+          "intensity": "hard",
+          "key": true,
+          "legs": false,
+          "long": false,
+          "minutes": 60,
+          "name": "Tempo or hills",
+          "priority": 50,
+          "rehearsal": false,
+          "sport": "run",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 2,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "06:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Morning",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 60,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "run",
+              "target": "RPE 1–4",
+              "what": "15 min building",
+              "zone": "Z1–Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "run",
+              "target": "RPE 5–6, with 2 min easy at RPE 1–2 between. Or the same efforts up a steady hill, jogging down.",
+              "what": "4 × 6 min tempo",
+              "zone": "Z3"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "run",
+              "target": "Relaxed, then stretch",
+              "what": "16 min easy",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "4 × 6 min tempo at RPE 5–6, with 2 min easy between. Or the same efforts up a steady hill, jogging down."
+        }
+      },
+      {
+        "away": false,
+        "day": 1,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 60,
+        "place": "gym",
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "strength-1",
+          "intensity": "easy",
+          "key": false,
+          "legs": true,
+          "long": false,
+          "minutes": 60,
+          "name": "Strength: full body",
+          "priority": 35,
+          "rehearsal": false,
+          "sport": "strength",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "12:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Midday",
+        "workout": {
+          "basis": "",
+          "minutes": 60,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "strength",
+              "target": "",
+              "what": "10 min mobility and activation",
+              "zone": ""
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "strength",
+              "target": "3 sets of 6–10, stopping 2 reps short of failure.",
+              "what": "Squat, Romanian deadlift, push-up or bench press, row, plank",
+              "zone": ""
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "strength",
+              "target": "",
+              "what": "5 min stretch",
+              "zone": ""
+            }
+          ],
+          "summary": "Squat, Romanian deadlift, push-up or bench press, row, plank. 3 sets of 6–10, stopping 2 reps short of failure."
+        }
+      },
+      {
+        "away": false,
+        "day": 2,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 55,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": true,
+          "eve": false,
+          "id": "bike-4",
+          "intensity": "easy",
+          "key": false,
+          "legs": false,
+          "long": false,
+          "minutes": 55,
+          "name": "Endurance ride",
+          "priority": 15,
+          "rehearsal": false,
+          "sport": "bike",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "06:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Morning",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 55,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "bike",
+              "target": "RPE 1–2",
+              "what": "6 min easy",
+              "zone": "Z1"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "bike",
+              "target": "RPE 3–4, cadence 85–95",
+              "what": "43 min steady",
+              "zone": "Z2"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "bike",
+              "target": "RPE 1–2",
+              "what": "6 min easy",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "Steady at RPE 3–4. Cadence 85–95."
+        }
+      },
+      {
+        "away": false,
+        "day": 2,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 60,
+        "place": "pool",
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "swim-2",
+          "intensity": "easy",
+          "key": false,
+          "legs": false,
+          "long": false,
+          "minutes": 60,
+          "name": "Endurance swim",
+          "priority": 25,
+          "rehearsal": false,
+          "sport": "swim",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 2,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "12:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Midday",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 60,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "swim",
+              "target": "RPE 1–4",
+              "what": "300 m easy, 4 × 50 m drill",
+              "zone": "Z1–Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "swim",
+              "target": "RPE 3–4",
+              "what": "2 × 1,000 m steady, 45 s rest",
+              "zone": "Z2"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "swim",
+              "target": "Relaxed",
+              "what": "150 m easy choice",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "2 × 1,000 m steady at RPE 3–4, 45 s rest."
+        }
+      },
+      {
+        "away": false,
+        "day": 3,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 60,
+        "place": "gym",
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "strength-2",
+          "intensity": "easy",
+          "key": false,
+          "legs": true,
+          "long": false,
+          "minutes": 60,
+          "name": "Strength: full body",
+          "priority": 35,
+          "rehearsal": false,
+          "sport": "strength",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "06:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Morning",
+        "workout": {
+          "basis": "",
+          "minutes": 60,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "strength",
+              "target": "",
+              "what": "10 min mobility and activation",
+              "zone": ""
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "strength",
+              "target": "3 sets of 6–10, stopping 2 reps short of failure.",
+              "what": "Squat, Romanian deadlift, push-up or bench press, row, plank",
+              "zone": ""
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "strength",
+              "target": "",
+              "what": "5 min stretch",
+              "zone": ""
+            }
+          ],
+          "summary": "Squat, Romanian deadlift, push-up or bench press, row, plank. 3 sets of 6–10, stopping 2 reps short of failure."
+        }
+      },
+      {
+        "away": false,
+        "day": 4,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 45,
+        "place": "pool",
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "swim-1",
+          "intensity": "easy",
+          "key": false,
+          "legs": false,
+          "long": false,
+          "minutes": 45,
+          "name": "Technique and drills",
+          "priority": 15,
+          "rehearsal": false,
+          "sport": "swim",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "06:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Morning",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 45,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "swim",
+              "target": "RPE 1–4",
+              "what": "500 m easy",
+              "zone": "Z1–Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "swim",
+              "target": "RPE 1–4. Pick 2 or 3 drills; swim each smoothly.",
+              "what": "9 × 50 m drill, 15 s rest",
+              "zone": "Z1–Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "swim",
+              "target": "RPE 3–4",
+              "what": "6 × 100 m relaxed, 15 s rest",
+              "zone": "Z2"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "swim",
+              "target": "Relaxed",
+              "what": "300 m easy choice",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "9 × 50 m drill at RPE 1–4, 15 s rest, then 6 × 100 m relaxed at RPE 3–4, 15 s rest. Pick 2 or 3 drills; swim each smoothly."
+        }
+      },
+      {
+        "away": false,
+        "day": 4,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": false,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 55,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": true,
+          "eve": false,
+          "id": "run-4",
+          "intensity": "easy",
+          "key": false,
+          "legs": false,
+          "long": false,
+          "minutes": 55,
+          "name": "Easy run with strides",
+          "priority": 15,
+          "rehearsal": false,
+          "sport": "run",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 2,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "12:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Midday",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 55,
+          "note": "",
+          "steps": [
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "run",
+              "target": "RPE 3–4",
+              "what": "45 min easy",
+              "zone": "Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "run",
+              "target": "Build to zone 3, smooth",
+              "what": "5 min progressing to steady",
+              "zone": "Z3"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "run",
+              "target": "Relaxed",
+              "what": "5 min easy",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "45 min easy at RPE 3–4, then 5 min progressing to steady."
+        }
+      },
+      {
+        "away": false,
+        "day": 5,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": false,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 90,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "run-1",
+          "intensity": "easy",
+          "key": true,
+          "legs": false,
+          "long": true,
+          "minutes": 90,
+          "name": "Long run",
+          "priority": 100,
+          "rehearsal": false,
+          "sport": "run",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "07:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Morning",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 90,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "run",
+              "target": "RPE 1–2",
+              "what": "9 min easy",
+              "zone": "Z1"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "run",
+              "target": "RPE 3–4. Keep it conversational; walk the steep hills.",
+              "what": "72 min steady",
+              "zone": "Z2"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "run",
+              "target": "Relaxed, then stretch",
+              "what": "9 min easy",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "Steady at RPE 3–4. Keep it conversational; walk the steep hills."
+        }
+      },
+      {
+        "away": false,
+        "day": 5,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 90,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "bike-2",
+          "intensity": "hard",
+          "key": true,
+          "legs": false,
+          "long": false,
+          "minutes": 90,
+          "name": "Sweet-spot intervals",
+          "priority": 50,
+          "rehearsal": false,
+          "sport": "bike",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 2,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "17:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Evening",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 90,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "bike",
+              "target": "5 min at RPE 1–2, then 10 min at RPE 3–4",
+              "what": "15 min building",
+              "zone": "Z1–Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "bike",
+              "target": "RPE 5–8, cadence 85–95, with 6 min easy at RPE 1–2 between",
+              "what": "3 × 16 min sweet spot",
+              "zone": "Z3–Z4"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "bike",
+              "target": "8 min at RPE 3–4, then 8 min spinning at RPE 1–2",
+              "what": "16 min easy",
+              "zone": "Z1–Z2"
+            }
+          ],
+          "summary": "3 × 16 min sweet spot at RPE 5–8, with 6 min easy between. Cadence 85–95."
+        }
+      },
+      {
+        "away": false,
+        "day": 6,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 65,
+        "place": "pool",
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "swim-3",
+          "intensity": "hard",
+          "key": true,
+          "legs": false,
+          "long": false,
+          "minutes": 65,
+          "name": "Threshold intervals (CSS)",
+          "priority": 50,
+          "rehearsal": false,
+          "sport": "swim",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 1,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "07:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Morning",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 65,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "swim",
+              "target": "RPE 1–4",
+              "what": "700 m easy, 4 × 50 m build",
+              "zone": "Z1–Z2"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "swim",
+              "target": "RPE 7–8",
+              "what": "12 × 100 m at CSS, 15 s rest",
+              "zone": "Z4"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "swim",
+              "target": "Relaxed",
+              "what": "500 m easy, 200 m kick",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "12 × 100 m at CSS: RPE 7–8, 15 s rest."
+        }
+      },
+      {
+        "away": false,
+        "day": 6,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 150,
+        "place": null,
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "bike-1",
+          "intensity": "easy",
+          "key": true,
+          "legs": false,
+          "long": true,
+          "minutes": 150,
+          "name": "Long ride",
+          "priority": 100,
+          "rehearsal": false,
+          "sport": "bike",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "08:15",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Morning",
+        "workout": {
+          "basis": "By feel (RPE 1–10)",
+          "minutes": 150,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "bike",
+              "target": "RPE 1–2",
+              "what": "15 min easy",
+              "zone": "Z1"
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "bike",
+              "target": "RPE 3–4. Cadence 85–95. Last 20 min may drift to the top of zone 2.",
+              "what": "2 h 05 steady",
+              "zone": "Z2"
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "bike",
+              "target": "RPE 1–2",
+              "what": "10 min easy",
+              "zone": "Z1"
+            }
+          ],
+          "summary": "Steady at RPE 3–4. Cadence 85–95. Last 20 min may drift to the top of zone 2."
+        }
+      },
+      {
+        "away": false,
+        "day": 6,
+        "first_day": null,
+        "first_minutes": null,
+        "first_start": null,
+        "indoor": true,
+        "legs": [],
+        "mark": null,
+        "mark_from": null,
+        "minutes": 60,
+        "place": "gym",
+        "run_outdoors": false,
+        "session": {
+          "commute": false,
+          "eve": false,
+          "id": "strength-3",
+          "intensity": "easy",
+          "key": false,
+          "legs": true,
+          "long": false,
+          "minutes": 60,
+          "name": "Strength: full body",
+          "priority": 35,
+          "rehearsal": false,
+          "sport": "strength",
+          "swapped_from": "",
+          "switched_from": "",
+          "test": false,
+          "trade_off": "",
+          "variant": 0,
+          "work": 0
+        },
+        "shortened": false,
+        "start": "17:00",
+        "trimmed": 0,
+        "was_day": null,
+        "was_indoor": null,
+        "was_legs": [],
+        "was_start": null,
+        "was_window": null,
+        "weather_change": null,
+        "weather_penalty": 0,
+        "weather_reason": null,
+        "window": "Evening",
+        "workout": {
+          "basis": "",
+          "minutes": 60,
+          "note": "",
+          "steps": [
+            {
+              "main": false,
+              "part": "Warm-up",
+              "sport": "strength",
+              "target": "",
+              "what": "10 min mobility and activation",
+              "zone": ""
+            },
+            {
+              "main": true,
+              "part": "Main set",
+              "sport": "strength",
+              "target": "3 sets of 6–10, stopping 2 reps short of failure.",
+              "what": "Squat, Romanian deadlift, push-up or bench press, row, plank",
+              "zone": ""
+            },
+            {
+              "main": false,
+              "part": "Cool-down",
+              "sport": "strength",
+              "target": "",
+              "what": "5 min stretch",
+              "zone": ""
+            }
+          ],
+          "summary": "Squat, Romanian deadlift, push-up or bench press, row, plank. 3 sets of 6–10, stopping 2 reps short of failure."
+        }
+      }
+    ],
+    "trade_offs": [
+      "Sat has sweet-spot intervals on the same day as the long run: Mon and Wed already have a ride; Tue, Thu and Sun already have a hard session; Fri is next to a hard day.",
+      "Sun has threshold intervals (CSS) on the same day as the long ride: Mon is next to a hard day; Tue, Thu and Sat already have a hard session; Wed and Fri already have a swim.",
+      "Hard days back to back: Sat and Sun.",
+      "Tue has 3 sessions.",
+      "Sun has 3 sessions.",
+      "Outdoor runs and rides aren't kept in daylight this week: no town is set. Set one in Settings (Location and units) and they will be."
+    ],
+    "week_start": "2027-02-15"
+  }
+}

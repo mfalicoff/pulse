@@ -1,0 +1,241 @@
+"""The headless planner API (`planner_api.py`): the contract's endpoints, their errors, determinism, the fixtures and
+the HTTP server."""
+
+import json
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+import yaml
+from jsonschema import Draft202012Validator
+
+from tri_planner import planner_fixtures
+from tri_planner.planner_api import handle, server
+from tri_planner.planner_fixtures import FIXTURES, GOAL, ROOT, settings
+
+SPEC = yaml.safe_load((ROOT / "contracts" / "planner.yaml").read_text(encoding="utf-8"))
+SCHEMAS = {
+    "solve-week": ("SolveWeekRequest", "SolveWeekResponse"),
+    "build-plan": ("BuildPlanRequest", "BuildPlanResponse"),
+    "adapt": ("AdaptRequest", "AdaptResponse"),
+}
+
+
+def validator(name: str) -> Draft202012Validator:
+    return Draft202012Validator({"$ref": f"#/components/schemas/{name}", "components": SPEC["components"]})
+
+
+def post(path: str, body) -> tuple[int, dict]:
+    return handle("POST", path, json.dumps(body).encode())
+
+
+@pytest.fixture(scope="module")
+def plan() -> dict:
+    status, out = post("/build-plan", {"today": "2027-02-01", "settings": settings(), "goal": GOAL})
+    assert status == 200
+    return out
+
+
+def week_plan(plan: dict, index: int) -> dict:
+    week = {k: v for k, v in plan["weeks"][index].items() if k not in ("sessions", "past")}
+    return {"plan_id": "p", "goal": GOAL, "week": week}
+
+
+def solve(plan: dict, index: int = 2, **fields) -> dict:
+    wp = week_plan(plan, index)
+    body = {
+        "week_start": wp["week"]["start"],
+        "today": "2027-02-01",
+        "now": "00:00",
+        "settings": settings(),
+        "plans": [wp],
+        **fields,
+    }
+    status, out = post("/solve-week", body)
+    assert status == 200, out
+    return out
+
+
+# --- Endpoints ---------------------------------------------------------------------------------------------------
+
+
+def test_healthz():
+    assert handle("GET", "/healthz", b"") == (200, {"status": "ok"})
+
+
+def test_unknown_path_and_method():
+    assert handle("GET", "/nope", b"")[0] == 404
+    assert handle("GET", "/solve-week", b"")[0] == 405
+    assert handle("POST", "/healthz", b"")[0] == 405
+
+
+def test_body_not_json():
+    status, out = handle("POST", "/adapt", b"{not json")
+    assert status == 422 and out["code"] == "invalid_request"
+
+
+def test_invalid_fields_named_never_their_values():
+    body = {"today": "2027-02-01", "settings": {"min_hours": 987.5}, "goal": GOAL}
+    status, out = post("/build-plan", body)
+    assert status == 422 and out["code"] == "invalid_request"
+    assert "settings.min_hours" in out["message"]
+    assert "987" not in out["message"]
+
+
+def test_build_plan_weeks_from_the_goal(plan):
+    weeks = plan["weeks"]
+    assert weeks[0]["start"] == "2027-02-01"
+    assert weeks[-1]["race_week"] and weeks[-1]["start"] == "2027-06-14"
+    assert all(w["sessions"] for w in weeks)
+    assert not weeks[0]["past"]
+
+
+def test_build_plan_goal_too_soon():
+    status, out = post(
+        "/build-plan", {"today": "2027-02-01", "settings": settings(), "goal": {**GOAL, "race_date": "2027-02-14"}}
+    )
+    assert status == 422 and out["code"] == "invalid_goal"
+
+
+def test_solve_week_places_the_weeks_sessions(plan):
+    out = solve(plan)
+    placed = {p["session"]["id"] for p in out["placements"]} | {d["session"]["id"] for d in out["dropped"]}
+    assert placed == {s["id"] for s in plan["weeks"][2]["sessions"]}
+    first = out["placements"][0]
+    assert first["workout"]["steps"] and first["start"].count(":") == 1
+    assert out["day_after"] is not None
+
+
+def test_solve_week_is_deterministic(plan):
+    assert solve(plan) == solve(plan)
+
+
+def test_solve_week_keeps_what_is_done(plan):
+    first = solve(plan)
+    monday = [p for p in first["placements"] if p["day"] == 0]
+    assert monday
+    done = [
+        {"id": f"a{i}", "sport": "run", "date": "2027-02-15", "start": p["start"], "minutes": 30, "session_id": sid}
+        for i, p in enumerate(monday)
+        for sid in [p["session"]["id"]]
+    ]
+    again = solve(plan, today="2027-02-16", now="12:00", previous=first["placements"], done=done)
+    kept = {p["session"]["id"]: (p["day"], p["start"]) for p in again["placements"]}
+    assert all(kept[p["session"]["id"]] == (0, p["start"]) for p in monday)
+    # Nothing new before now on Tuesday.
+    for p in again["placements"]:
+        if p["day"] == 1:
+            assert p["start"] >= "12:00"
+
+
+def test_solve_week_red_today_takes_no_new_training(plan):
+    out = solve(plan, today="2027-02-17", now="05:00", readiness=[{"date": "2027-02-17", "level": "red"}])
+    assert not [p for p in out["placements"] if p["day"] == 2]
+
+
+def test_solve_week_without_a_plan_places_nothing(plan):
+    out = solve(plan, plans=[])
+    assert out["placements"] == [] and out["cost"] == 0
+
+
+def test_solve_week_one_plan_at_most(plan):
+    wp = week_plan(plan, 2)
+    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": {}, "plans": [wp] * 2}
+    status, out = post("/solve-week", body)
+    assert status == 422 and "plans" in out["message"]
+
+
+def test_solve_week_plan_of_another_week(plan):
+    wp = week_plan(plan, 2)
+    body = {"week_start": "2027-02-08", "today": "2027-02-01", "now": "00:00", "settings": {}, "plans": [wp]}
+    assert post("/solve-week", body)[0] == 422
+
+
+def test_adapt_missed_key_session(plan):
+    out = solve(plan)
+    key = next(p for p in out["placements"] if p["session"]["key"])
+    body = {
+        "today": "2027-02-21",
+        "settings": settings(),
+        "signals": {"readiness": []},
+        "weeks": [
+            {
+                "plan": week_plan(plan, 2),
+                "placements": out["placements"],
+                "results": [{"session_id": key["session"]["id"], "status": "missed"}],
+            }
+        ],
+    }
+    status, res = post("/adapt", body)
+    assert status == 200
+    assert [(c["rule"], c["kind"], c["session_id"]) for c in res["changes"]] == [
+        ("missed", "retry", key["session"]["id"])
+    ]
+    assert res["changes"][0]["change"]["weekday"] == key["day"]
+
+
+def test_adapt_weeks_in_order(plan):
+    body = {
+        "today": "2027-02-17",
+        "settings": settings(),
+        "signals": {"readiness": []},
+        "weeks": [{"plan": week_plan(plan, 2)}, {"plan": week_plan(plan, 4)}],
+    }
+    assert post("/adapt", body)[0] == 422
+
+
+# --- Contract and fixtures ---------------------------------------------------------------------------------------
+
+
+def cases() -> list[Path]:
+    return sorted(FIXTURES.glob("*/*.json"))
+
+
+def test_every_endpoint_has_cases():
+    assert {p.parent.name for p in cases()} == set(SCHEMAS)
+
+
+@pytest.mark.parametrize("path", cases(), ids=lambda p: f"{p.parent.name}/{p.stem}")
+def test_fixture_matches_the_contract(path: Path):
+    case = json.loads(path.read_text(encoding="utf-8"))
+    request, response = SCHEMAS[path.parent.name]
+    if "error" in case["output"]:
+        return
+    validator(request).validate(case["input"])
+    validator(response).validate(case["output"])
+
+
+def test_fixtures_are_what_the_planner_answers_now():
+    """A change to the planner's rules regenerates the fixtures (`python -m tri_planner.planner_fixtures`)."""
+    expected = planner_fixtures.files()
+    assert [str(p.relative_to(ROOT)) for p in planner_fixtures.stale(expected)] == []
+
+
+# --- The server --------------------------------------------------------------------------------------------------
+
+
+def test_server_answers_over_http():
+    httpd = server("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=10) as r:
+            assert json.load(r) == {"status": "ok"}
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/build-plan",
+            data=json.dumps({"today": "2027-02-01", "settings": {}, "goal": GOAL}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as r:
+            assert r.headers["Content-Type"] == "application/json"
+            assert len(json.load(r)["weeks"]) == 20
+        bad = urllib.request.Request(f"http://127.0.0.1:{port}/adapt", data=b"[]")
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(bad, timeout=10)
+        assert e.value.code == 422
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

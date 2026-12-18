@@ -1,5 +1,5 @@
 """Logging a session by hand: done as planned, done with its time and effort, or skipped, counted like a synced
-activity (docs/design/screens/today.html log and log-details, session.html log and logged, season.html no-data).
+activity (the retired design's today.html log and log-details, session.html log and logged, season.html no-data).
 All data here is synthetic, and every test passes its own clock."""
 
 from datetime import UTC, date, datetime, time, timedelta

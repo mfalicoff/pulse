@@ -22,7 +22,7 @@ Each app has its own guide (`AGENTS.md` in its folder) with its commands and rul
 
 The milestones in [work-breakdown.md](docs/pulse/work-breakdown.md) create the folders that don't exist yet. Until then, a folder's guide describes the target. The issue that creates an app makes its commands real and updates its guide.
 
-Left over from tri-planner and not describing Pulse: `docs/design/` (the retired web pages' designs, not Pulse's cards), `docs/qa/`, `docs/ux/`, `docs/images/`, `docs/self-hosting.md`, the root `Dockerfile`, `compose.yaml` and `.env.example`. Don't build on them; their own issues retire or replace them.
+`nix develop` (the root `flake.nix`) gives a shell with every app's tools: Rust, Flutter with JDK 17 and the Android SDK, Python 3.12 and uv.
 
 ## Platforms
 

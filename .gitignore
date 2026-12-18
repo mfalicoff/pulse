@@ -8,11 +8,9 @@ __pycache__/
 data/
 *.db
 
-# Local secrets for compose.yaml
-secrets/
-
-# Local environment for uv run tri-planner (copy .env.example)
+# Local settings (deploy/.env, copied from deploy/.env.example) and secrets
 .env
+secrets/
 
 # Backups made by deploy/compose.yaml
 deploy/backups/

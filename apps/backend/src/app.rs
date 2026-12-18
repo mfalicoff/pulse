@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use axum::extract::Extension;
-use axum::routing::get;
+use axum::handler::Handler;
+use axum::routing::{MethodFilter, on};
 use axum::{Router, middleware};
 use sqlx::AnyPool;
 use sqlx::any::AnyPoolOptions;
@@ -44,14 +45,76 @@ pub enum StateError {
     Http,
 }
 
+/// Every operation `pulse-api` serves. A route is added here, and only here, so the list stays complete:
+/// `tests/contract.rs` compares it with the operations of `contracts/openapi.yaml`.
+pub fn routes() -> Routes {
+    Routes::new().get("/healthz", health::healthz).get("/readyz", health::readyz)
+}
+
 pub fn router(state: AppState) -> Router {
-    Router::new()
-        .route("/healthz", get(health::healthz))
-        .route("/readyz", get(health::readyz))
+    routes()
+        .router
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .with_state(state)
         .layer(middleware::from_fn(request_id::middleware))
+}
+
+/// One operation: a lower-case HTTP method and a route template, written as `contracts/openapi.yaml` writes them
+/// (`/api/v1/activities/{id}`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Operation {
+    pub method: &'static str,
+    pub path: &'static str,
+}
+
+/// The router being built, and the operations added to it. Axum can't list a router's routes, so each one is recorded
+/// as it is added.
+pub struct Routes {
+    router: Router<AppState>,
+    operations: Vec<Operation>,
+}
+
+impl Routes {
+    fn new() -> Self {
+        Routes { router: Router::new(), operations: Vec::new() }
+    }
+
+    /// The operations, in the order they were added.
+    pub fn operations(&self) -> &[Operation] {
+        &self.operations
+    }
+
+    fn add<H, T>(mut self, method: &'static str, filter: MethodFilter, path: &'static str, handler: H) -> Self
+    where
+        H: Handler<T, AppState>,
+        T: 'static,
+    {
+        self.operations.push(Operation { method, path });
+        // Axum merges the methods of a path added twice, and panics on a method added twice.
+        self.router = self.router.route(path, on(filter, handler));
+        self
+    }
+
+    pub fn get<H: Handler<T, AppState>, T: 'static>(self, path: &'static str, handler: H) -> Self {
+        self.add("get", MethodFilter::GET, path, handler)
+    }
+
+    pub fn post<H: Handler<T, AppState>, T: 'static>(self, path: &'static str, handler: H) -> Self {
+        self.add("post", MethodFilter::POST, path, handler)
+    }
+
+    pub fn put<H: Handler<T, AppState>, T: 'static>(self, path: &'static str, handler: H) -> Self {
+        self.add("put", MethodFilter::PUT, path, handler)
+    }
+
+    pub fn patch<H: Handler<T, AppState>, T: 'static>(self, path: &'static str, handler: H) -> Self {
+        self.add("patch", MethodFilter::PATCH, path, handler)
+    }
+
+    pub fn delete<H: Handler<T, AppState>, T: 'static>(self, path: &'static str, handler: H) -> Self {
+        self.add("delete", MethodFilter::DELETE, path, handler)
+    }
 }
 
 async fn not_found(Extension(id): Extension<RequestId>) -> ApiError {

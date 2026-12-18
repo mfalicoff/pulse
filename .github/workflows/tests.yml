@@ -72,6 +72,7 @@ jobs:
       - name: Lint
         run: cargo clippy --locked --all-targets -- -D warnings
 
+      # Includes tests/contract.rs: the handlers against contracts/openapi.yaml (operations, responses, schemas).
       - name: Tests
         run: cargo test --locked
 

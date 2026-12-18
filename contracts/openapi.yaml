@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  title: Pulse API
+  version: 0.1.0
+  summary: The contract between the Pulse app and pulse-api.
+  description: |
+    The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
+    `apps/mobile` is generated from this file and the Rust handlers are checked against it, so a change to the API
+    changes this file first, in the same pull request. Changes stay backward compatible with released app versions
+    unless the issue says otherwise. See `contracts/README.md` for the conventions every endpoint follows.
+
+    This is the skeleton: the shared parts (errors, authentication) and the process health checks. Each feature adds
+    its paths under `/api/v1` and its schemas under `components`.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /
+    description: The server the user signed in to. Paths carry the `/api/v1` prefix themselves.
+security:
+  - bearerAuth: []
+tags:
+  - name: health
+    description: Process and readiness checks for the deployment. No authentication, no user data.
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: The process is up.
+      tags: [health]
+      security: []
+      responses:
+        "200":
+          description: The process is serving requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /readyz:
+    get:
+      operationId: getReadyz
+      summary: The server can serve the API.
+      description: Ready when the database answers and `pulse-planner` is reachable.
+      tags: [health]
+      security: []
+      responses:
+        "200":
+          description: Every dependency answered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: A dependency did not answer. The body names which, never why in detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        The access token from sign-in (15 minutes), renewed with the device's refresh token. See
+        `docs/pulse/architecture.md`, "Multi-user".
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        checks:
+          type: object
+          description: Each dependency and whether it answered.
+          required: [database, planner]
+          properties:
+            database:
+              $ref: "#/components/schemas/CheckStatus"
+            planner:
+              $ref: "#/components/schemas/CheckStatus"
+          additionalProperties:
+            $ref: "#/components/schemas/CheckStatus"
+    CheckStatus:
+      type: string
+      enum: [ok, failing]
+    Error:
+      type: object
+      description: |
+        Every error response. `code` is stable and the app branches on it; `message` is for people and never holds
+        health values, keys or emails.
+      required: [code, message, request_id]
+      properties:
+        code:
+          type: string
+          description: A stable snake_case code, such as `unauthorized`, `not_found` or `invalid_request`.
+          examples: [not_found]
+        message:
+          type: string
+          description: What went wrong, in plain words.
+        request_id:
+          type: string
+          description: The request id, also in the server's logs and the `X-Request-Id` header.
+        fields:
+          type: array
+          description: For `invalid_request`, each field that was refused and why.
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: The field's JSON path, such as `zones.bike.ftp`.
+        message:
+          type: string
+  headers:
+    X-Request-Id:
+      description: The request id, as in the server's logs.
+      schema:
+        type: string
+  responses:
+    InvalidRequest:
+      description: The request was refused (`invalid_request`).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: No access token, or it expired or was revoked (`unauthorized`).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Signed in, but not allowed (`forbidden`), such as a non-admin on an admin endpoint.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Nothing there for this user (`not_found`). Another user's data is also not found, never forbidden.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

@@ -48,3 +48,21 @@ jobs:
         # One test process per CPU (pytest-xdist); each solve takes its share of the CPUs (tests/conftest.py). The
         # slowest tests are listed at the end, to see what grows.
         run: uv run pytest -n auto --durations=30
+
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Both OpenAPI files valid 3.1, and contracts/fixtures in its layout (contracts/README.md). The script pins its
+      # own dependencies inline.
+      - name: Check contracts
+        run: uv run --script scripts/check_contracts.py

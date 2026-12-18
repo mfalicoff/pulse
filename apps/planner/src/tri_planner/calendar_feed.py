@@ -18,7 +18,7 @@ rate limit gets a bare 404 or 429 that says nothing about the app. The endpoint 
 
 A reverse proxy in front hides the client's address: the app reads ``X-Forwarded-For`` only from the proxies named in
 ``TRI_PLANNER_TRUSTED_PROXIES`` (addresses or networks). A forwarded request from any other peer is refused while the
-private-networks check is on, since its real client can't be known (docs/self-hosting.md, "Apple Calendar").
+private-networks check is on, since its real client can't be known (tri-planner's self-hosting guide, "Apple Calendar").
 """
 
 from __future__ import annotations

@@ -190,7 +190,7 @@ class Card:
     part: commute_view.PartView | None = None
     whole: str | None = None
     skip: str | None = None
-    # Logging by hand (docs/design/screens/today.html, log): where the log posts, and the effort "Done as planned"
+    # Logging by hand (the retired design's today.html, log): where the log posts, and the effort "Done as planned"
     # logs; whether Today asks "Did you do it?" on this card, and whether "Done, but different" is open.
     log_url: str = ""
     link_url: str = ""
@@ -488,7 +488,7 @@ def by_window(windows: list[Window], items: list) -> list[tuple[Window, list]]:
     return sorted(rows, key=lambda r: r[0].start)
 
 
-# "Not now" on Today's "Your plan is ready" banner (docs/design/screens/states.html, no-sources).
+# "Not now" on Today's "Your plan is ready" banner (the retired design's states.html, no-sources).
 SOURCES_HINT_DISMISSED = "today.sources_hint_dismissed"
 
 
@@ -546,7 +546,7 @@ def today_view(store: Store, today: date, now: datetime | None = None, open_log:
         return view
     week, schedule = found
     view["week"] = week
-    # Your call about today's or tomorrow's sessions (docs/design/screens/decisions.html, today).
+    # Your call about today's or tomorrow's sessions (the retired design's decisions.html, today).
     from .decisions_view import for_days, open_decisions
 
     view["decisions"] = for_days(open_decisions(schedule, today.weekday()), {today.weekday(), today.weekday() + 1})
@@ -608,7 +608,7 @@ def today_view(store: Store, today: date, now: datetime | None = None, open_log:
         )
     view["slots"] = slots
     view["rest"] = not any(s.cards or s.events for s in slots)
-    # Done today but not planned: each can be linked to a planned session (docs/design/screens/today.html: unplanned).
+    # Done today but not planned: each can be linked to a planned session (the retired design's today.html: unplanned).
     view["unplanned"] = [
         {
             "name": links.activity_name(u.activity),
@@ -923,7 +923,7 @@ def _minutes_word(n: int) -> str:
     return f"{n} minute{'s' if n != 1 else ''}"
 
 
-# The session RPE scale's words (docs/design/README.md, "The effort scale"), for the chosen effort under the chips.
+# The session RPE scale's words (the retired design notes, "The effort scale"), for the chosen effort under the chips.
 EFFORT_WORDS = {
     1: "Very easy",
     2: "Easy",
@@ -1208,7 +1208,7 @@ def session_view(
     source_labels = [SOURCE_LABELS.get(s, f"From {s.title()}") for s in sorted(sources)]
     if c.result.linked:
         source_labels = [LINKED]
-    # Link an activity… (docs/design/screens/session.html: link, linked): once its day has come, with a data source.
+    # Link an activity… (the retired design's session.html: link, linked): once its day has come, with a data source.
     can_link = store.tracked_from() is not None and c.day <= today
     link_rows = None
     if link_open and can_link:
@@ -1266,7 +1266,7 @@ def session_view(
         "linked": [linked_line(settings, a) for a in c.result.activities] if c.result.linked else [],
         "compare": compare,
         "how": _how_it_went(c, pace, settings.zone()) if c.result.status else None,
-        # Log this session (docs/design/screens/session.html, log and logged): the form, shown while nothing is
+        # Log this session (the retired design's session.html, log and logged): the form, shown while nothing is
         # logged or synced or when Change opens it, filled with the log or the plan.
         "log_form": loggable and (log is None or edit_log) and link_rows is None,
         "log_values": {
@@ -1291,7 +1291,7 @@ def session_view(
     }
 
 
-# The words a session's page uses that a beginner may not know, in plain words (docs/design/README.md: a small
+# The words a session's page uses that a beginner may not know, in plain words (the retired design notes: a small
 # addition inside Session details). Each shows only when the page uses it.
 TERMS = (
     ("Key", "A session that matters most this week: the plan keeps it first and makes it up if it's missed."),

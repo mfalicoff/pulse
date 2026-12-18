@@ -283,7 +283,7 @@ def test_commute_settings_are_checked():
     assert Settings.model_validate(saved).commute == design_settings().commute
 
 
-# The pages: Week, Today and Session details with a commute (docs/design/screens/*.html, the commute states)
+# The pages: Week, Today and Session details with a commute (the retired design's pages, the commute states)
 
 
 def test_the_watch_gets_one_workout_per_part():

@@ -20,7 +20,7 @@ the training's demands.
 - **Weight**: MacroFactor's trend weight when present, otherwise a 7-day average of the weigh-ins, leaving out
   any more than 10% from their median (``OUTLIER_SHARE``). Never outside the body weights Settings accepts.
 
-``page`` builds the Nutrition page (``docs/design/screens/nutrition.html``) and ``install`` adds its route.
+``page`` builds the Nutrition page (the retired design's nutrition.html) and ``install`` adds its route.
 """
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ CARBS_PER_HOUR = (30, 60)
 LONG_CARBS_FROM_MINUTES = 150  # beyond 2.5 h: up to 90 g an hour, from glucose and fructose together
 LONG_CARBS_PER_HOUR = (60, 90)
 START_FUELLING_BY_MINUTES = 20
-# Session details shows its Fuelling card on sessions over this long (docs/design/screens/session.html).
+# Session details shows its Fuelling card on sessions over this long (the retired design's session.html).
 FUELLING_CARD_MINUTES = 90
 
 # Fluids: a starting range, replaced by a personal one after a sweat test. The personal range keeps the
@@ -706,7 +706,7 @@ def energy_availability(
 
 @dataclass(frozen=True)
 class Frame:
-    """One size of a chart, in SVG units (docs/design/screens/nutrition.html)."""
+    """One size of a chart, in SVG units (the retired design's nutrition.html)."""
 
     width: int
     height: int

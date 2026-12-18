@@ -1,0 +1,58 @@
+{
+  "description": "Run pace per mile.",
+  "input": {
+    "settings": {
+      "distance_unit": "mi",
+      "run_threshold_s_per_km": 290
+    },
+    "workout": {
+      "name": "Easy run",
+      "notes": "",
+      "part": "",
+      "seconds": 2700,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2100
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  },
+  "output": "Warmup\n- 5m 10:04/mi-11:16/mi Pace easy\n\nMain set\n- 35m 8:54/mi-11:16/mi Pace easy\n\nCooldown\n- 5m 10:04/mi-11:16/mi Pace easy\n"
+}

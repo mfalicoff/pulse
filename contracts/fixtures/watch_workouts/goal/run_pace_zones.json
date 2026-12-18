@@ -1,0 +1,22 @@
+{
+  "description": "Run pace zones 2 to 3, slow edge first.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "sport": "run",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 374,
+    "harder": 308,
+    "kind": "pace",
+    "rpe": "RPE 3–6"
+  }
+}

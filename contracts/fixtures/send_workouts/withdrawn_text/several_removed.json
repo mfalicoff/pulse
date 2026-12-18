@@ -1,0 +1,9 @@
+{
+  "description": "Several removed.",
+  "input": {
+    "error": null,
+    "left": 0,
+    "removed": 4
+  },
+  "output": "The 4 workouts sent to intervals.icu were removed from its calendar and your watch."
+}

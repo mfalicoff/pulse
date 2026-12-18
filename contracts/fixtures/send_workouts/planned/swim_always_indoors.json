@@ -1,0 +1,50 @@
+{
+  "description": "A swim is indoors whatever the placement says, its steps in metres.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 0,
+      "indoor": false,
+      "legs": [],
+      "minutes": 60,
+      "session": {
+        "id": "swim-1",
+        "intensity": "hard",
+        "minutes": 60,
+        "name": "Threshold swim (CSS)",
+        "sport": "swim"
+      },
+      "shortened": false,
+      "start": "07:00",
+      "window": "Morning"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": null
+  },
+  "output": [
+    {
+      "day": "2027-03-01",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Warmup\n- 800mtr 1:53/100m-2:15/100m Pace easy\n\n4x\n- 50mtr 1:49/100m-1:52/100m Pace build\n- 15s rest\n\n6x\n- 200mtr 1:43/100m-1:48/100m Pace at CSS\n- 20s rest\n\nCooldown\n- 600mtr 2:04/100m-2:15/100m Pace easy\n- 200mtr 2:04/100m-2:15/100m Pace kick\n",
+        "external_id": "2027-03-01/swim-1",
+        "indoor": true,
+        "moving_time": 3635,
+        "name": "Threshold swim (CSS)",
+        "start_date_local": "2027-03-01T07:00:00",
+        "target": "PACE",
+        "type": "Swim"
+      },
+      "key": "2027-03-01/swim-1",
+      "part": "",
+      "session_id": "swim-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

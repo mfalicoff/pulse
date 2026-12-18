@@ -1,0 +1,22 @@
+{
+  "description": "Zone 4 ends at its own top edge.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "ftp_w": 240
+    },
+    "sport": "bike",
+    "target": {
+      "ftp": null,
+      "high": 4,
+      "low": 4,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 216,
+    "harder": 252,
+    "kind": "power",
+    "rpe": "RPE 7–8"
+  }
+}

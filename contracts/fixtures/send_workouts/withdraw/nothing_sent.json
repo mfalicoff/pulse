@@ -1,0 +1,20 @@
+{
+  "description": "Nothing sent: nothing to remove.",
+  "input": {
+    "calendar": {
+      "events": []
+    },
+    "key_saved": true,
+    "sent": [],
+    "today": "2027-03-03"
+  },
+  "output": {
+    "calls": [],
+    "result": {
+      "error": null,
+      "left": 0,
+      "removed": 0
+    },
+    "sent": []
+  }
+}

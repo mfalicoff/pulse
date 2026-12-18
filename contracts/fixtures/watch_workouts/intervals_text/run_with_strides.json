@@ -1,0 +1,75 @@
+{
+  "description": "Strides with their walk or jog.",
+  "input": {
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "workout": {
+      "name": "Run with strides",
+      "notes": "",
+      "part": "",
+      "seconds": 3000,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 374,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2280
+        },
+        {
+          "count": 6,
+          "steps": [
+            {
+              "goal": {
+                "easier": 287,
+                "harder": 261,
+                "kind": "pace",
+                "rpe": "RPE 9–10"
+              },
+              "kind": "active",
+              "label": "strides",
+              "metres": null,
+              "note": "",
+              "seconds": 20
+            },
+            {
+              "goal": {
+                "easier": 420,
+                "harder": 375,
+                "kind": "pace",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "walk",
+              "metres": null,
+              "note": "",
+              "seconds": 60
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 240
+        }
+      ]
+    }
+  },
+  "output": "Main set\n- 38m 5:32/km-6:14/km Pace easy\n\n6x\n- 20s 4:21/km-4:47/km Pace strides\n- 1m 6:15/km-7:00/km Pace walk\n\nCooldown\n- 4m 6:15/km-7:00/km Pace easy\n"
+}

@@ -1,0 +1,10 @@
+{
+  "description": "Non-ASCII characters are hashed as \\u escapes.",
+  "input": {
+    "event": {
+      "description": "- 5m RPE 1–2 easy",
+      "name": "Café ride"
+    }
+  },
+  "output": "d88b28b22d0e03060cbfacb066e0332f"
+}

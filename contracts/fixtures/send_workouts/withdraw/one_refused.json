@@ -1,0 +1,98 @@
+{
+  "description": "A removal answered 500 is left, the others go.",
+  "input": {
+    "calendar": {
+      "answers": [
+        {
+          "event_id": "503",
+          "status": 500,
+          "verb": "DELETE"
+        }
+      ],
+      "events": [
+        "501",
+        "503",
+        "504"
+      ]
+    },
+    "key_saved": true,
+    "sent": [
+      {
+        "day": "2027-03-03",
+        "error": null,
+        "event_id": "501",
+        "failed_at": null,
+        "fingerprint": "bf0dd190bdc2e4028e23380a3a77c2eb",
+        "key": "2027-03-01/run-1",
+        "part": "",
+        "sent_at": "2027-03-02T06:00:00+00:00",
+        "session_id": "run-1",
+        "updated_at": null,
+        "week_start": "2027-03-01"
+      },
+      {
+        "day": "2027-03-06",
+        "error": null,
+        "event_id": "503",
+        "failed_at": null,
+        "fingerprint": "30ebb6c3b7dff6d29fd61c76579a9d51",
+        "key": "2027-03-01/bike-1",
+        "part": "",
+        "sent_at": "2027-03-02T06:00:00+00:00",
+        "session_id": "bike-1",
+        "updated_at": null,
+        "week_start": "2027-03-01"
+      },
+      {
+        "day": "2027-03-09",
+        "error": null,
+        "event_id": "504",
+        "failed_at": null,
+        "fingerprint": "20e161e76fe43eb191019263e22c59ba",
+        "key": "2027-03-08/run-3",
+        "part": "",
+        "sent_at": "2027-03-02T06:00:00+00:00",
+        "session_id": "run-3",
+        "updated_at": null,
+        "week_start": "2027-03-08"
+      }
+    ],
+    "today": "2027-03-03"
+  },
+  "output": {
+    "calls": [
+      {
+        "event_id": "501",
+        "verb": "DELETE"
+      },
+      {
+        "event_id": "503",
+        "verb": "DELETE"
+      },
+      {
+        "event_id": "504",
+        "verb": "DELETE"
+      }
+    ],
+    "result": {
+      "error": "intervals.icu is not answering properly (500). The next send tries again.",
+      "left": 1,
+      "removed": 2
+    },
+    "sent": [
+      {
+        "day": "2027-03-06",
+        "error": null,
+        "event_id": "503",
+        "failed_at": null,
+        "fingerprint": "30ebb6c3b7dff6d29fd61c76579a9d51",
+        "key": "2027-03-01/bike-1",
+        "part": "",
+        "sent_at": "2027-03-02T06:00:00+00:00",
+        "session_id": "bike-1",
+        "updated_at": null,
+        "week_start": "2027-03-01"
+      }
+    ]
+  }
+}

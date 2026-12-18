@@ -1,0 +1,17 @@
+{
+  "description": "A planned event's fingerprint.",
+  "input": {
+    "event": {
+      "category": "WORKOUT",
+      "description": "Warmup\n- 5m 96-131w easy\n\nMain set\n- 25m 96-179w easy\n\nCooldown\n- 5m 96-131w easy\n",
+      "external_id": "2027-03-01/bike-1/to_work",
+      "indoor": false,
+      "moving_time": 2100,
+      "name": "Easy ride 1/2: to work",
+      "start_date_local": "2027-03-05T07:30:00",
+      "target": "POWER",
+      "type": "Ride"
+    }
+  },
+  "output": "c0390dfa84c13e9afd45ca634a8e4de1"
+}

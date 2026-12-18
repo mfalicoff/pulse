@@ -1,0 +1,74 @@
+{
+  "description": "An easy run on the commute: one event per part, each at its own start, legs outdoors and easy.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 2,
+      "indoor": true,
+      "legs": [
+        {
+          "direction": "to_work",
+          "minutes": 30,
+          "start": "07:45"
+        }
+      ],
+      "minutes": 20,
+      "session": {
+        "commute": true,
+        "id": "run-1",
+        "minutes": 50,
+        "name": "Run with strides",
+        "sport": "run"
+      },
+      "shortened": false,
+      "start": "17:30",
+      "window": "Evening"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": null
+  },
+  "output": [
+    {
+      "day": "2027-03-03",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Warmup\n- 5m 6:15/km-7:00/km Pace easy\n\nMain set\n- 20m 5:32/km-7:00/km Pace easy\n\nCooldown\n- 5m 6:15/km-7:00/km Pace easy\n",
+        "external_id": "2027-03-01/run-1/to_work",
+        "indoor": false,
+        "moving_time": 1800,
+        "name": "Easy run 1/2: to work",
+        "start_date_local": "2027-03-03T07:45:00",
+        "target": "PACE",
+        "type": "Run"
+      },
+      "key": "2027-03-01/run-1/to_work",
+      "part": "to_work",
+      "session_id": "run-1",
+      "week_start": "2027-03-01"
+    },
+    {
+      "day": "2027-03-03",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Main set\n- 10m 5:32/km-6:14/km Pace easy\n\n6x\n- 20s 4:21/km-4:47/km Pace strides\n- 1m 6:15/km-7:00/km Pace walk\n\nCooldown\n- 2m 6:15/km-7:00/km Pace easy\n",
+        "external_id": "2027-03-01/run-1/window",
+        "indoor": true,
+        "moving_time": 1200,
+        "name": "Easy run 2/2: evening",
+        "start_date_local": "2027-03-03T17:30:00",
+        "target": "PACE",
+        "type": "Run"
+      },
+      "key": "2027-03-01/run-1/window",
+      "part": "window",
+      "session_id": "run-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

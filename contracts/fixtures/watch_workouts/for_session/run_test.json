@@ -1,0 +1,68 @@
+{
+  "description": "The 30-minute run test.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "run-1",
+      "intensity": "hard",
+      "minutes": 60,
+      "name": "Run test: 30-minute time trial (threshold pace)",
+      "sport": "run"
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    }
+  },
+  "output": [
+    {
+      "name": "Run test: 30-minute time trial (threshold pace)",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy, with 3 strides",
+          "metres": null,
+          "note": "",
+          "seconds": 900
+        },
+        {
+          "goal": {
+            "easier": 307,
+            "harder": 261,
+            "kind": "pace",
+            "rpe": "RPE 7–10"
+          },
+          "kind": "active",
+          "label": "time trial",
+          "metres": null,
+          "note": "Your best even effort, alone. Threshold pace is your average over the 30 minutes.",
+          "seconds": 1800
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 900
+        }
+      ]
+    }
+  ]
+}

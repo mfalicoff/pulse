@@ -1,0 +1,9 @@
+{
+  "description": "One left, with the first sentence of why.",
+  "input": {
+    "error": "intervals.icu refused the API key. Check it in Settings.",
+    "left": 1,
+    "removed": 2
+  },
+  "output": "1 workout sent to intervals.icu couldn't be removed: intervals.icu refused the API key. Delete them on the intervals.icu calendar."
+}

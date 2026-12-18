@@ -1,0 +1,22 @@
+{
+  "description": "A swim never uses heart rate: open.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "threshold_hr": 168
+    },
+    "sport": "swim",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 0,
+    "harder": 0,
+    "kind": "open",
+    "rpe": "RPE 3–6"
+  }
+}

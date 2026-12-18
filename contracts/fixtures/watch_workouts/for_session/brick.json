@@ -1,0 +1,111 @@
+{
+  "description": "A brick: a ride and a run, each its own workout, fuelling with the ride.",
+  "input": {
+    "effort": {},
+    "fuelling": {
+      "hot": true,
+      "minutes": 150,
+      "weight_kg": 64.5
+    },
+    "minutes": 150,
+    "session": {
+      "id": "brick-1",
+      "intensity": "easy",
+      "long": true,
+      "minutes": 150,
+      "name": "Brick: long ride then run",
+      "sport": "brick"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    }
+  },
+  "output": [
+    {
+      "name": "Brick: long ride then run (ride)",
+      "notes": "Fuelling: 30–60 g carbohydrate an hour, 80–150 g in all. Start in the first 20 minutes and drink about 600–1000 ml an hour. Take about 300–700 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater. It's hot: drink from the start, and expect to go slower at the same effort.",
+      "part": "bike",
+      "seconds": 7200,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "warmup",
+          "label": "building",
+          "metres": null,
+          "note": "",
+          "seconds": 600
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "steady",
+          "metres": null,
+          "note": "Cadence 85–95.",
+          "seconds": 6300
+        }
+      ]
+    },
+    {
+      "name": "Brick: long ride then run (run)",
+      "notes": "",
+      "part": "run",
+      "seconds": 1800,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 374,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "run off the bike",
+          "metres": null,
+          "note": "Change quickly, as in transition.",
+          "seconds": 1500
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "walk or jog",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  ]
+}

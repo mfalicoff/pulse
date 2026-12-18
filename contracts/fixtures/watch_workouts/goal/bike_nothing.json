@@ -1,0 +1,20 @@
+{
+  "description": "No bike threshold: open, with the zones' RPE.",
+  "input": {
+    "effort": {},
+    "settings": {},
+    "sport": "bike",
+    "target": {
+      "ftp": null,
+      "high": 4,
+      "low": 3,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 0,
+    "harder": 0,
+    "kind": "open",
+    "rpe": "RPE 5–8"
+  }
+}

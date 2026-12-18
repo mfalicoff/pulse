@@ -1,0 +1,68 @@
+{
+  "description": "A brick: a ride and a run, two events at the same start, keyed by part.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 5,
+      "indoor": false,
+      "legs": [],
+      "minutes": 120,
+      "session": {
+        "id": "brick-1",
+        "long": true,
+        "minutes": 120,
+        "name": "Brick: long ride then run",
+        "sport": "brick"
+      },
+      "shortened": false,
+      "start": "08:00",
+      "window": "Morning"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": 66.0
+  },
+  "output": [
+    {
+      "day": "2027-03-06",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Fuelling: 30–60 g carbohydrate an hour, 60–120 g in all. Start in the first 20 minutes and drink about 400–800 ml an hour.\n\nWarmup\n- 5m 96-131w easy\n- 10m 132-179w building\n\nMain set\n- 1h20m 132-179w steady. Cadence 85–95.\n",
+        "external_id": "2027-03-01/brick-1/bike",
+        "indoor": false,
+        "moving_time": 5700,
+        "name": "Brick: long ride then run (ride)",
+        "start_date_local": "2027-03-06T08:00:00",
+        "target": "POWER",
+        "type": "Ride"
+      },
+      "key": "2027-03-01/brick-1/bike",
+      "part": "bike",
+      "session_id": "brick-1",
+      "week_start": "2027-03-01"
+    },
+    {
+      "day": "2027-03-06",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Main set\n- 20m 5:32/km-6:14/km Pace run off the bike. Change quickly, as in transition.\n\nCooldown\n- 5m 6:15/km-7:00/km Pace walk or jog\n",
+        "external_id": "2027-03-01/brick-1/run",
+        "indoor": false,
+        "moving_time": 1500,
+        "name": "Brick: long ride then run (run)",
+        "start_date_local": "2027-03-06T08:00:00",
+        "target": "PACE",
+        "type": "Run"
+      },
+      "key": "2027-03-01/brick-1/run",
+      "part": "run",
+      "session_id": "brick-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

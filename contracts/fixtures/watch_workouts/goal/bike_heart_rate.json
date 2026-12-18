@@ -1,0 +1,22 @@
+{
+  "description": "Without an FTP, heart rate zones.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "threshold_hr": 168
+    },
+    "sport": "bike",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 114,
+    "harder": 157,
+    "kind": "heart_rate",
+    "rpe": "RPE 3–6"
+  }
+}

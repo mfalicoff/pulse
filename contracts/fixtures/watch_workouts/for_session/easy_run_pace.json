@@ -1,0 +1,68 @@
+{
+  "description": "An easy run with a threshold pace, in km.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 45,
+    "session": {
+      "id": "run-1",
+      "intensity": "easy",
+      "minutes": 45,
+      "name": "Easy run",
+      "sport": "run"
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    }
+  },
+  "output": [
+    {
+      "name": "Easy run",
+      "notes": "",
+      "part": "",
+      "seconds": 2700,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2100
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  ]
+}

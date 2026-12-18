@@ -1,0 +1,47 @@
+{
+  "description": "A brick's ride and run, each its own text.",
+  "input": {
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "workout": {
+      "name": "Brick: long ride then run (run)",
+      "notes": "",
+      "part": "run",
+      "seconds": 1800,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 374,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "run off the bike",
+          "metres": null,
+          "note": "Change quickly, as in transition.",
+          "seconds": 1500
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "walk or jog",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  },
+  "output": "Main set\n- 25m 5:32/km-6:14/km Pace run off the bike. Change quickly, as in transition.\n\nCooldown\n- 5m 6:15/km-7:00/km Pace walk or jog\n"
+}

@@ -1,0 +1,22 @@
+{
+  "description": "Zone 1's slow edge is open: 145% of threshold pace.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "sport": "run",
+    "target": {
+      "ftp": null,
+      "high": 2,
+      "low": 1,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 420,
+    "harder": 332,
+    "kind": "pace",
+    "rpe": "RPE 1–4"
+  }
+}

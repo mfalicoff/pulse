@@ -1,0 +1,26 @@
+{
+  "description": "Race pace without an FTP: the race's zone in heart rate.",
+  "input": {
+    "effort": {
+      "bike_ftp": 0.81,
+      "run_threshold": 0.93,
+      "swim_css_plus_s": 6.5
+    },
+    "settings": {
+      "threshold_hr": 168
+    },
+    "sport": "bike",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 3,
+      "race": true
+    }
+  },
+  "output": {
+    "easier": 139,
+    "harder": 157,
+    "kind": "heart_rate",
+    "rpe": "RPE 5–6"
+  }
+}

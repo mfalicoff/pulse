@@ -1,0 +1,17 @@
+{
+  "description": "Run pace per mile: seconds per km times 1.609344.",
+  "input": {
+    "goal": {
+      "easier": 380,
+      "harder": 331,
+      "kind": "pace",
+      "rpe": ""
+    },
+    "settings": {
+      "distance_unit": "mi",
+      "run_threshold_s_per_km": 290
+    },
+    "sport": "run"
+  },
+  "output": "8:53/mi-10:12/mi Pace"
+}

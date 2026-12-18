@@ -1,0 +1,22 @@
+{
+  "description": "Without a threshold pace, heart rate.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "threshold_hr": 168
+    },
+    "sport": "run",
+    "target": {
+      "ftp": null,
+      "high": 2,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 114,
+    "harder": 138,
+    "kind": "heart_rate",
+    "rpe": "RPE 3–4"
+  }
+}

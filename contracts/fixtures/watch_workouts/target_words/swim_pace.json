@@ -1,0 +1,16 @@
+{
+  "description": "Swim pace per 100 m.",
+  "input": {
+    "goal": {
+      "easier": 116,
+      "harder": 109,
+      "kind": "pace",
+      "rpe": ""
+    },
+    "settings": {
+      "swim_css_s_per_100m": 105
+    },
+    "sport": "swim"
+  },
+  "output": "1:49/100m-1:56/100m Pace"
+}

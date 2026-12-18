@@ -1,0 +1,88 @@
+{
+  "description": "The second version of tempo or hills.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "run-1",
+      "intensity": "hard",
+      "key": true,
+      "minutes": 60,
+      "name": "Tempo or hills",
+      "sport": "run",
+      "variant": 1
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    }
+  },
+  "output": [
+    {
+      "name": "Tempo or hills",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "building",
+          "metres": null,
+          "note": "",
+          "seconds": 900
+        },
+        {
+          "count": 2,
+          "steps": [
+            {
+              "goal": {
+                "easier": 331,
+                "harder": 308,
+                "kind": "pace",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "active",
+              "label": "tempo",
+              "metres": null,
+              "note": "Or the same efforts up a steady hill, jogging down.",
+              "seconds": 720
+            },
+            {
+              "goal": {
+                "easier": 420,
+                "harder": 375,
+                "kind": "pace",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "easy",
+              "metres": null,
+              "note": "",
+              "seconds": 180
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 900
+        }
+      ]
+    }
+  ]
+}

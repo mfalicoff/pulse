@@ -1,0 +1,117 @@
+{
+  "description": "Race-pace intervals on the bike at a goal's race effort.",
+  "input": {
+    "effort": {
+      "bike_ftp": 0.81,
+      "run_threshold": 0.93,
+      "swim_css_plus_s": 6.5
+    },
+    "fuelling": null,
+    "minutes": 90,
+    "session": {
+      "id": "bike-1",
+      "intensity": "hard",
+      "key": true,
+      "minutes": 90,
+      "name": "Race-pace intervals",
+      "sport": "bike"
+    },
+    "settings": {
+      "ftp_w": 240
+    }
+  },
+  "output": [
+    {
+      "name": "Race-pace intervals",
+      "notes": "",
+      "part": "",
+      "seconds": 5400,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "warmup",
+          "label": "building",
+          "metres": null,
+          "note": "",
+          "seconds": 600
+        },
+        {
+          "count": 3,
+          "steps": [
+            {
+              "goal": {
+                "easier": 190,
+                "harder": 199,
+                "kind": "power",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "active",
+              "label": "at race pace",
+              "metres": null,
+              "note": "",
+              "seconds": 900
+            },
+            {
+              "goal": {
+                "easier": 96,
+                "harder": 131,
+                "kind": "power",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "easy",
+              "metres": null,
+              "note": "",
+              "seconds": 300
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "spinning",
+          "metres": null,
+          "note": "",
+          "seconds": 600
+        }
+      ]
+    }
+  ]
+}

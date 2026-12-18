@@ -1,0 +1,16 @@
+{
+  "description": "Watts.",
+  "input": {
+    "goal": {
+      "easier": 168,
+      "harder": 216,
+      "kind": "power",
+      "rpe": ""
+    },
+    "settings": {
+      "ftp_w": 240
+    },
+    "sport": "bike"
+  },
+  "output": "168-216w"
+}

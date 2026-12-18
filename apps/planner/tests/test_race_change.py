@@ -1,19 +1,14 @@
 """A race changed mid-season: the save never half-applies, a session already started survives the re-plan, the weeks
 still to plan get the new race's phases, running ramps from the athlete's own running and strength cuts are said."""
 
-import html
 from dataclasses import replace
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_hard_rules, assert_phase_rules
-from signin import sign_in
-from test_app import _settings_form
 
 from tri_planner import planner
-from tri_planner.app import create_app, starting_note
 from tri_planner.plan import (
     Phase,
     Sport,
@@ -26,8 +21,7 @@ from tri_planner.plan import (
 )
 from tri_planner.planner import plan_week
 from tri_planner.service import NotApplied, ensure_solved, save_and_replan
-from tri_planner.settings import FinishedWeek, Settings, StartingVolume
-from tri_planner.setup import pattern_routine
+from tri_planner.settings import FinishedWeek, Routine, Settings, StartingVolume, Window
 from tri_planner.store import Store
 
 TZ = "America/Toronto"
@@ -36,6 +30,10 @@ MONDAY = date(2027, 1, 4)
 
 def at(hour: int, minute: int) -> datetime:
     return datetime(2027, 1, 4, hour, minute, tzinfo=ZoneInfo(TZ))
+
+
+def _w(name: str, h1: int, m1: int, h2: int, m2: int) -> Window:
+    return Window(name=name, start=time(h1, m1), end=time(h2, m2))
 
 
 def olympic() -> Settings:
@@ -48,7 +46,10 @@ def olympic() -> Settings:
         min_hours=4,
         max_hours=6,
         timezone=TZ,
-        routine=pattern_routine("work"),
+        routine=Routine(
+            weekdays=[_w("Morning", 5, 45, 8, 30), _w("Evening", 17, 30, 21, 0)],
+            weekends=[_w("Morning", 7, 0, 12, 0), _w("Evening", 16, 0, 20, 0)],
+        ),
     )
 
 
@@ -108,29 +109,6 @@ def test_a_save_whose_re_plan_fails_leaves_settings_and_weeks_as_they_were(start
     assert store.settings() == old
     assert store.schedules() == before
     assert later == []
-
-
-def test_the_settings_page_says_a_failed_save_was_not_saved(tmp_path, monkeypatch):
-    app = create_app(tmp_path / "app.db", today=lambda: date(2026, 12, 8), run_jobs=False)
-    with TestClient(app) as client:
-        sign_in(client)
-        form = _settings_form(client)
-        client.post("/settings", data=form)
-        stored = client.app.state.store.settings()
-
-        def fails(*a, **k):
-            raise RuntimeError("Scheduler found no week: INFEASIBLE")
-
-        monkeypatch.setattr(planner, "solve", fails)
-        form["max_sessions_per_day"] = "2"
-        r = client.post("/settings", data=form, follow_redirects=False)
-        assert r.status_code == 400
-        assert "the plan couldn't be re-made with this change" in html.unescape(r.text)
-        assert client.app.state.store.settings() == stored
-        # The next save works as before.
-        monkeypatch.undo()
-        r = client.post("/settings", data=form, follow_redirects=False)
-        assert r.status_code == 303
 
 
 def test_sessions_held_where_they_happened_that_break_a_rule_stay_and_the_week_is_solved_around_them():
@@ -230,23 +208,6 @@ def swimmer() -> Settings:
     )
 
 
-def test_running_ramps_from_the_athletes_own_running_at_the_top_of_the_hours_range():
-    settings = swimmer()
-    weeks = season(settings)
-    assert weeks[0].hours >= settings.min_hours
-    assert weeks[0].run_hours == 0.75
-    loading = [w for w in weeks if w.run_hours is not None and not w.recovery]
-    for a, b in zip(loading, loading[1:], strict=False):
-        assert b.run_hours <= round(max(a.run_hours * 1.1, a.run_hours + 0.25), 2)
-    assert starting_note(settings, weeks) == (
-        "The plan starts from your recent training: 6.1 h a week over the last 6 weeks. Running builds from your "
-        "45 min a week by up to 10% a week, reaching its share of the week in week 8."
-    )
-    # An own figure in Settings stands in for the measured one: no measured running to ramp from.
-    own = settings.model_copy(update={"starting_hours_override": 6.0})
-    assert all(w.run_hours is None for w in season(own))
-
-
 def test_a_week_with_fewer_strength_sessions_than_settings_says_why():
     settings = Settings(
         min_hours=4,
@@ -275,14 +236,14 @@ def test_the_default_season_keeps_the_phase_rules():
     assert_phase_rules(settings, season(settings))
 
 
-def test_the_season_page_shows_the_phases_as_they_run(tmp_path):
-    store_path = tmp_path / "app.db"
-    app = create_app(store_path, today=lambda: date(2027, 1, 5), run_jobs=False)
-    with TestClient(app) as client:
-        sign_in(client)
-        store = client.app.state.store
-        store.save_settings(sprint_then_olympic())
-        store.mark_set_up()
-        page = client.get("/season").text
-    assert "Build stopped after 3 weeks when your race changed" in page
-    assert page.count("<strong>Build</strong>") == 4  # two runs, on the desktop timeline and the phone list
+def test_running_ramps_from_the_athletes_own_running_at_the_top_of_the_hours_range():
+    settings = swimmer()
+    weeks = season(settings)
+    assert weeks[0].hours >= settings.min_hours
+    assert weeks[0].run_hours == 0.75
+    loading = [w for w in weeks if w.run_hours is not None and not w.recovery]
+    for a, b in zip(loading, loading[1:], strict=False):
+        assert b.run_hours <= round(max(a.run_hours * 1.1, a.run_hours + 0.25), 2)
+    # An own figure in Settings stands in for the measured one: no measured running to ramp from.
+    own = settings.model_copy(update={"starting_hours_override": 6.0})
+    assert all(w.run_hours is None for w in season(own))

@@ -6,13 +6,10 @@ from dataclasses import replace
 from datetime import date, time
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_daylight_rules, assert_hard_rules
-from signin import sign_in
 from test_daylight import NORTH, placed, qa, session
 from test_fresh_legs import persona
 
-from tri_planner.app import create_app, location_from_form
 from tri_planner.daylight import dark
 from tri_planner.plan import Intensity, Session, Sport, season
 from tri_planner.planner import day_before, easy_version, plan_week
@@ -227,25 +224,6 @@ def test_off_keeps_easy_runs_in_daylight_as_before():
         if p.session.sport is Sport.RUN and not p.indoor and p.minutes:
             light = day_light(s, schedule.week_start, p.day)
             assert not dark(light, minute_of(p.start), minute_of(p.start) + p.minutes), p.session.name
-
-
-def test_the_settings_switch_saves_and_a_form_without_it_keeps_the_setting(tmp_path):
-    def nowhere(name: str):
-        raise AssertionError(name)
-
-    current = Settings()
-    on = location_from_form(current, {"easy_runs_after_dark_shown": "1", "easy_runs_after_dark": "on"}, nowhere)
-    assert on["easy_runs_after_dark"] is True
-    assert location_from_form(current, {"easy_runs_after_dark_shown": "1"}, nowhere)["easy_runs_after_dark"] is False
-    assert "easy_runs_after_dark" not in location_from_form(current, {}, nowhere)
-    with TestClient(create_app(tmp_path / "t.db", today=lambda: date(2026, 12, 7), run_jobs=False)) as c:
-        html = sign_in(c).get("/settings/location").text
-        assert 'name="easy_runs_after_dark"' in html and "Easy and long runs can be outdoors after dark" in html
-        assert "Off: every run keeps to daylight when it can." in html
-        store = c.app.state.store
-        store.save_settings(store.settings().model_copy(update={"easy_runs_after_dark": True}))
-        html = c.get("/settings/location").text
-        assert 'name="easy_runs_after_dark" checked' in html and "Wear lights." in html
 
 
 def test_the_place_line_says_wear_lights_for_a_run_in_the_dark():

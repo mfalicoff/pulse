@@ -6,18 +6,14 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from fitfile import fit_file
-from signin import sign_in
 
-from tri_planner.app import create_app, goal_trend, race_estimate, thresholds_from_form
 from tri_planner.plan import Sport, season
 from tri_planner.races import (
     FULL,
     HALF,
     OLYMPIC,
     SPRINT,
-    TESTS,
     TRIATHLONS,
     SplitGroup,
     bike_watts,
@@ -26,18 +22,14 @@ from tri_planner.races import (
     goal_check,
     goal_emphasis,
     improved,
-    race_pace,
     race_pace_effort,
 )
-from tri_planner.service import ensure_solved
-from tri_planner.settings import Settings, ThresholdRecord
-from tri_planner.store import Activity, Store
+from tri_planner.settings import Settings
 from tri_planner.threshold_tests import (
     best_average,
     best_distance,
     css_from,
     ftp_from,
-    latest,
     read_test,
     run_threshold_from,
 )
@@ -180,72 +172,10 @@ def test_thresholds_improve_by_the_table_over_the_weeks_left():
     assert improved(settings, weeks, weeks[-1].start) == settings
 
 
-def test_an_out_of_reach_goal_says_so_and_suggests_a_realistic_one():
-    settings = Settings(**ATHLETE, goal_seconds=4 * 3600 + 30 * 60)
-    shown = race_estimate(settings, HALF, season(settings), TODAY)
-    assert shown["out_of_reach"] and shown["realistic"]
-    assert any(t.startswith("The bike goal of ") and "needs an FTP of about" in t for t in shown["out_of_reach"])
-    check = goal_check(HALF, settings, season(settings), TODAY)
-    assert check.realistic_seconds > settings.goal_seconds and check.realistic_seconds % 60 == 0
-
-
-def test_a_reachable_goal_has_no_warning():
-    shown = race_estimate(Settings(**ATHLETE, goal_seconds=5 * 3600 + 45 * 60), HALF, season(Settings()), TODAY)
-    assert shown["out_of_reach"] == [] and shown["realistic"] == ""
-    assert shown["targets"].startswith("swim ") and "/100 m" in shown["targets"] and " W · " in shown["targets"]
-    assert [r["goal"] for r in shown["rows"]][0] and all(r["goal"] for r in shown["rows"])
-
-
-def test_leg_goals_and_race_pace_notes_show_only_when_a_leg_is_behind():
-    on_track = race_estimate(Settings(**ATHLETE, goal_seconds=5 * 3600 + 45 * 60), HALF, season(Settings()), TODAY)
-    assert not any(r["behind"] for r in on_track["rows"]) and on_track["goal_detail"] is False
-    settings = Settings(**ATHLETE, goal_seconds=4 * 3600 + 30 * 60)
-    assert race_estimate(settings, HALF, season(settings), TODAY)["goal_detail"] is True
-
-
 # No goal: the plan as before
 
 
-def test_without_a_goal_nothing_changes():
-    settings = Settings(**ATHLETE)
-    weeks = season(settings)
-    assert goal_check(HALF, settings, weeks, TODAY) is None
-    assert goal_emphasis(HALF, settings) is None
-    assert race_pace_effort(HALF, settings, weeks, TODAY) == HALF.effort
-    assert race_pace(settings, TODAY) == HALF.effort
-    assert HALF.sport_split(settings) == HALF.suggested_split([])
-    shown = race_estimate(settings, HALF, weeks, TODAY)
-    assert shown["targets"] == "" and shown["trend"] == [] and shown["out_of_reach"] == []
-    assert all(r["goal"] == "" for r in shown["rows"])
-
-
 # The trend at each test week
-
-
-def test_trend_shows_the_estimate_at_each_test_week_from_the_thresholds_then():
-    history = [
-        ThresholdRecord(day=date(2026, 12, 8), ftp_w=220, run_threshold_s_per_km=300, swim_css_s_per_100m=118),
-        ThresholdRecord(day=date(2026, 12, 18), ftp_w=230, run_threshold_s_per_km=295, swim_css_s_per_100m=116),
-        ThresholdRecord(day=date(2027, 1, 29), ftp_w=245, run_threshold_s_per_km=285, swim_css_s_per_100m=112),
-    ]
-    settings = Settings(**ATHLETE, goal_seconds=5 * 3600 + 45 * 60, threshold_history=history)
-    trend = goal_trend(settings, HALF, season(settings), date(2027, 2, 3))
-    assert [t["label"] for t in trend] == ["Start", "Week 2", "Week 8"]
-    times = [t["time"] for t in trend]
-    assert times == sorted(times, reverse=True) and len(set(times)) == 3
-    assert all(t["words"].endswith("goal") for t in trend)
-
-
-def test_saving_thresholds_records_their_history():
-    current = Settings(**ATHLETE, thresholds_updated=date(2026, 12, 18))
-    form = {"thresholds_shown": "1", "ftp": "250", "run_pace": "4:45", "css": "1:52", "threshold_hr": ""}
-    values = thresholds_from_form(current, form, date(2027, 1, 29))
-    history = values["threshold_history"]
-    # Thresholds from before the history count from the day they were set.
-    assert [(r.day, r.ftp_w) for r in history] == [(date(2026, 12, 18), 245), (date(2027, 1, 29), 250)]
-    # Threshold heart rate alone isn't part of the estimate.
-    form = {**form, "ftp": "245", "threshold_hr": "170"}
-    assert "threshold_history" not in thresholds_from_form(current, form, date(2027, 1, 29))
 
 
 # Thresholds from synced test activities
@@ -284,41 +214,6 @@ def test_css_from_the_400_and_200_laps():
 def test_too_short_tests_give_nothing():
     test = read_test(fit_file(_samples(600, power=lambda i: 300)))
     assert ftp_from(test) is None and run_threshold_from(test) is None
-
-
-def test_settings_offer_the_synced_test_results_and_use_them(tmp_path):
-    test_week = date(2027, 1, 25)
-    today = test_week + timedelta(days=5)
-    app = create_app(tmp_path / "t.db", today=lambda: today)
-    with TestClient(app) as client:
-        sign_in(client)
-        store: Store = client.app.state.store
-        store.save_settings(store.settings().model_copy(update=ATHLETE | {"thresholds_updated": date(2026, 12, 18)}))
-        # Planned ahead, from its Monday, as weeks are: a first solve on its Saturday leaves the days before empty.
-        ensure_solved(store, test_week, through=test_week)
-        schedule = store.schedule(test_week)
-        bike = next(p for p in schedule.placements if p.session.name == TESTS[Sport.BIKE])
-        start = datetime.combine(test_week + timedelta(days=bike.day), bike.start)
-        start = start.replace(tzinfo=store.settings().zone()).astimezone(UTC)
-        ride = [
-            {"timestamp": start + timedelta(seconds=i), "power": 270 if 900 <= i < 2100 else 150}
-            for i in range(bike.minutes * 60)
-        ]
-        activity = Activity("garmin", "t1", "bike", "cycling", "Bike test", start, bike.minutes * 60)
-        store.save_activity(activity, fit_file(ride))
-
-        results = latest(store, season(store.settings()), today)
-        assert results is not None and results.values() == {"ftp_w": 256} and results.week.number == 8
-
-        page = client.get("/settings/thresholds").text
-        assert "Week 8's tests" in page and "FTP 256 W" in page and "Use these" in page
-        r = client.post("/settings/thresholds/tests", follow_redirects=False)
-        assert r.status_code == 303
-        s = store.settings()
-        assert s.ftp_w == 256 and s.thresholds_updated == today
-        assert [(r.day, r.ftp_w) for r in s.threshold_history] == [(date(2026, 12, 18), 245), (today, 256)]
-        # Used: no longer offered.
-        assert "Use these" not in client.get("/settings/thresholds").text
 
 
 def _build_sessions(settings: Settings):

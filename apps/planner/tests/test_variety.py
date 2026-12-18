@@ -1,15 +1,11 @@
 """Workout variety: versions of a session at the same load, chosen per week without repeats. All data synthetic."""
 
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
-from fastapi.testclient import TestClient
-from signin import sign_in
 
-from tri_planner.app import create_app
-from tri_planner.plan import Intensity, Phase, Sport, season, week_for
+from tri_planner.plan import Intensity, Phase, Sport, season
 from tri_planner.planner import WeekEdits, fixed_week, plan_week, week_sessions
-from tri_planner.service import week_schedule
 from tri_planner.settings import Settings
 from tri_planner.workouts import (
     LIBRARY,
@@ -134,43 +130,6 @@ def test_re_solving_keeps_the_version():
         p.session.id: p.session.variant for p in again.placements
     }
     assert any(p.session.variant for p in first.placements)
-
-
-def _upcoming_varying_session(c, today: date):
-    store = c.app.state.store
-    for monday in (today - timedelta(days=today.weekday()) + timedelta(days=7 * k) for k in range(8)):
-        week = week_for(store.settings(), monday)
-        if week is None or fixed_week(week):
-            continue
-        for p in week_schedule(store, week, today).placements:
-            if variant_count(p.session.name, p.session.sport, p.session.intensity) > 1 and week.start >= today:
-                return week, p
-    raise AssertionError("no varying session ahead")
-
-
-def test_try_another_version_changes_only_that_session(tmp_path):
-    today = date(2027, 1, 4)
-    app = create_app(tmp_path / "v.db", today=lambda: today)
-    with sign_in(TestClient(app)) as c:
-        store = c.app.state.store
-        week, p = _upcoming_varying_session(c, today)
-        before = {q.session.id: q.session.variant for q in week_schedule(store, week, today).placements}
-        page = c.get(f"/session/{week.start.isoformat()}/{p.session.id}").text
-        n = variant_count(p.session.name, p.session.sport)
-        assert "Try another version" in page and f"Version {p.session.variant + 1} of {n}, same load" in page
-        solved = store.last_solved_at()
-        r = c.post(f"/session/{week.start.isoformat()}/{p.session.id}/version", follow_redirects=False)
-        assert r.status_code == 303
-        # The week was solved again, which is what sends the changed workout to the watch (`send_workouts.due`).
-        assert store.last_solved_at() > solved
-        after = {q.session.id: q.session.variant for q in store.schedule(week.start).placements}
-        assert after[p.session.id] == (before[p.session.id] + 1) % n
-        assert {k: v for k, v in after.items() if k != p.session.id} == {
-            k: v for k, v in before.items() if k != p.session.id
-        }
-        assert store.edits(week.start).variants == {p.session.id: after[p.session.id]}
-        # A session that isn't in the week has no other version.
-        assert c.post(f"/session/{week.start.isoformat()}/strength-99/version").status_code == 404
 
 
 def test_too_short_for_the_base_a_version_that_fits_is_the_only_one():

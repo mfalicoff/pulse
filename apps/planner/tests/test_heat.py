@@ -3,17 +3,14 @@ machine's clock."""
 
 from datetime import UTC, date, datetime, time, timedelta
 
-from fastapi.testclient import TestClient
 from forecasts import forecast_json
 from rules import assert_hard_rules
-from signin import sign_in
 
 from tri_planner import nutrition as n
 from tri_planner import weather
-from tri_planner.app import create_app
 from tri_planner.plan import Intensity, Sport, season, sessions_for, week_for
 from tri_planner.planner import plan_week
-from tri_planner.scheduler import TEST_WEATHER, FixedKind, ScheduleRequest, _options
+from tri_planner.scheduler import TEST_WEATHER, ScheduleRequest, _options
 from tri_planner.service import solve_week
 from tri_planner.settings import Location, Settings, TemperatureUnit, TimeRange
 from tri_planner.store import Store
@@ -156,26 +153,6 @@ def test_heat_raises_fluids_and_brings_sodium_from_an_hour():
     )
 
 
-def test_a_hot_session_shows_heat_and_its_fuelling_on_its_details(tmp_path):
-    app = create_app(
-        tmp_path / "h.db", today=lambda: MAY, forecast_fetch=lambda lat, lon: forecast_json(MAY), now=lambda: NOW
-    )
-    store = app.state.store
-    settings = store.settings().model_copy(update={"location": PLACE, "body_weight_kg": 70})
-    store.save_settings(settings)
-    from tri_planner.service import week_schedule
-
-    # Solved before the heat was forecast, so a session is still outdoors in it (the evening re-plan moves it later).
-    schedule = week_schedule(store, week_for(settings, MAY), MAY, NOW)
-    p = next(p for p in schedule.placements if not p.indoor and p.session.sport in (Sport.RUN, Sport.BIKE))
-    weather.refresh(store, lambda lat, lon: forecast_json(MAY, bad=hot_afternoons(first=0, last=24)), FETCHED)
-    with sign_in(TestClient(app)) as c:
-        html = c.get(f"/session/{MAY.isoformat()}/{p.session.id}").text
-    assert "Heat forecast" in html and "Fine to" not in html
-    if p.minutes >= 60:
-        assert "600–1000 ml an hour" in html and "It&#39;s hot" in html
-
-
 # The race
 
 
@@ -215,30 +192,6 @@ def test_a_short_race_has_no_loading():
     assert n.day_targets(training, day - timedelta(days=1), 70).band is n.REST
     on = n.day_targets(training, day, 70)
     assert on.band is n.MODERATE and on.race_day and not on.long_day
-
-
-def test_today_on_race_day_gives_in_race_fuelling(tmp_path):
-    settings = Settings(goal_seconds=4 * 3600 + 25 * 60, body_weight_kg=68, location=PLACE)
-    race_day = settings.race_date
-    hot_race = {(race_day, h): HOT for h in range(9, 16)}
-    fetched = datetime.combine(race_day, time(4), tzinfo=UTC)
-    app = create_app(tmp_path / "r.db", today=lambda: race_day, now=lambda: fetched)
-    store = app.state.store
-    store.save_settings(settings)
-    weather.refresh(store, lambda lat, lon: forecast_json(race_day - timedelta(days=1), bad=hot_race), fetched)
-    week = season(settings)[-1]
-    race = next(f for f in plan_week(settings, week).fixed if f.kind is FixedKind.RACE)
-    with sign_in(TestClient(app)) as c:
-        html = c.get("/today").text
-    assert "Race day" in html  # the Fuelling card's badge
-    assert "540–820 <small>g</small>" in html  # 8–12 g/kg at 68 kg
-    assert "Fuel during: 60–90 g carbohydrate an hour" in html
-    assert "Eat 70–270 g carbohydrate 1–4 h before the start." in html
-    # The race runs into the hot hours (9:00–16:00): more to drink, sodium from the start, and the forecast says so.
-    start = race.start.hour * 60 + race.start.minute
-    assert start < 16 * 60 and start + race.minutes > 9 * 60
-    assert "600–1000 ml an hour" in html and "300–700 mg of sodium" in html
-    assert "Heat forecast" in html and "It&#39;s hot" in html
 
 
 def test_a_hot_session_sends_its_heat_fuelling_to_the_watch():

@@ -5,12 +5,9 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from fitfile import fit_file
-from signin import sign_in
 
 from tri_planner import load
-from tri_planner.app import create_app
 from tri_planner.load import (
     FitSummary,
     HeartRateZones,
@@ -31,7 +28,6 @@ from tri_planner.load import (
     swim_tss,
     thresholds_for,
 )
-from tri_planner.load_chart import DESKTOP, PHONE, chart, signed
 from tri_planner.plan import Intensity, season
 from tri_planner.scheduler import FixedEvent, FixedKind
 from tri_planner.settings import ActivityIntensity, OtherActivity, Settings
@@ -343,64 +339,7 @@ def day(i: int, fitness: float, fatigue: float, projected: bool) -> LoadDay:
     return LoadDay(date(2027, 3, 1) + timedelta(days=i), 0, fitness, fatigue, projected)
 
 
-def test_chart_geometry_matches_the_design_frame():
-    days = [day(i, 40 + i, 50 + i, i > 10) for i in range(31)]  # Mar 1 to Mar 31
-    c = chart(days, days[10].day, DESKTOP)
-    assert c["grid"] == [("120.8", "30"), ("65.4", "60"), ("10", "90")]  # the design's lines at 30, 60 and 90
-    assert c["fitness"].startswith("M48 ") and c["fitness_future"].endswith(f"L1092 {176.2 - 70 * 166.2 / 90:.1f}")
-    assert c["today_x"] == "396" and c["months"] == [("48", "Mar")]
-    assert c["form_floor"] == "267"
-    first = c["bars"][0]
-    assert first == {"cls": "form", "x": "47.3", "y": "234.1", "h": "11"}
-    assert c["bars"][-1]["cls"] == "form future"
-    assert len(chart(days, days[10].day, PHONE)["bars"]) == 11  # every third day on phone
-
-
-def test_chart_marks_low_form_and_clamps_bars():
-    days = [day(0, 10, 80, False), day(1, 100, 0, False)]
-    bars = chart(days, None, DESKTOP)["bars"]
-    assert bars[0]["cls"] == "form low" and float(bars[0]["h"]) == pytest.approx(278 - 234.1, abs=0.1)
-    assert float(bars[1]["y"]) == pytest.approx(176.2 + 4, abs=0.1)
-
-
-def test_chart_before_and_after_the_plan():
-    future = [day(i, 10, 10, True) for i in range(5)]
-    c = chart(future, None, DESKTOP)
-    assert c["fitness"] == "" and c["fitness_future"].startswith("M48") and c["today_x"] is None
-    past = [day(i, 10, 10, False) for i in range(5)]
-    c = chart(past, None, DESKTOP)
-    assert c["fitness"].startswith("M48") and c["fitness_future"] == ""
-
-
-def test_signed():
-    assert [signed(22.4), signed(-6.2), signed(0.3), signed(-0.4)] == ["+22", "−6", "0", "0"]
-
-
 # The Season page
-
-
-def test_season_page_shows_the_load_card(tmp_path):
-    today = date(2027, 1, 20)
-    store, _ = synthetic_store(tmp_path, today)
-    store.close()
-    client = TestClient(create_app(tmp_path / "t.db", today=lambda: today))
-    sign_in(client)
-    page = client.get("/season").text
-    assert "Fitness, fatigue and form" in page and "Training stress, daily" in page
-    assert page.count('class="fitness"') == 2 and page.count('class="fitness future"') == 2
-    assert "Projected race-day fitness" in page and "No activities synced yet" not in page
-
-
-def test_season_page_without_activities_counts_what_is_logged(tmp_path):
-    today = date(2027, 1, 20)
-    store, _ = synthetic_store(tmp_path, today, with_activities=False)
-    store.close()
-    client = TestClient(create_app(tmp_path / "t.db", today=lambda: today))
-    sign_in(client)
-    page = client.get("/season").text
-    assert "No data source, so this counts the sessions you log on Today" in page
-    assert "Sessions you haven't logged count as planned" in page and 'href="/settings/hours"' in page
-    assert "No activities synced yet" not in page
 
 
 # Grade-adjusted pace

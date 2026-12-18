@@ -2,22 +2,14 @@
 work, from a drag and from Move…; the time kept as a pin across re-plans, moved only for safety and saying so; and
 the calendar feed at that time. Synthetic data only."""
 
-import json
 import os
-import re
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, time
 
 import pytest
-from fastapi.testclient import TestClient
-from signin import sign_in
 
-from tri_planner import calendar_feed as cf
 from tri_planner import draft as drafts
-from tri_planner.app import create_app
-from tri_planner.plan import Intensity, Session, Sport, week_for
-from tri_planner.planner import Draft, DraftMove
-from tri_planner.scheduler import GRID, FixedEvent, FixedKind, Pin, Placement, Schedule, minute_of
-from tri_planner.service import after_week_edit
+from tri_planner.plan import Intensity, Session, Sport
+from tri_planner.scheduler import GRID, FixedEvent, FixedKind, Placement, Schedule, minute_of
 from tri_planner.settings import Facility, FacilityHours, Settings, Window, format_clock, parse_clock
 
 TODAY = date(2027, 1, 6)  # a Wednesday
@@ -31,37 +23,9 @@ def _one_week(one_worker):
     one_worker(int(os.environ.get("TRI_PLANNER_TEST_SEED", "0")))
 
 
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: TODAY, now=lambda: datetime(2027, 1, 6, 7, 0, tzinfo=UTC))
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-def drag_data(client) -> dict:
-    page = client.get(MONDAY).text
-    return json.loads(re.search(r'<script[^>]*id="drag-data"[^>]*>(.*?)</script>', page, re.S).group(1))
-
-
 def starts(target: dict) -> list[tuple[int, bool, str]]:
     """A drop target's quarter hours: (minute, ok, why not or what it means)."""
     return [(m, ok, text) for first, last, ok, text in target["times"] for m in range(first, last + 1, GRID)]
-
-
-def a_time(client, ok: bool = True) -> tuple[str, int, str, int]:
-    """A session and a quarter hour it can (or can't) start at elsewhere: key, day, window, minute. A start off the
-    window's own start, so it isn't one a before-or-after place gives."""
-    for key, thing in drag_data(client).items():
-        if not key.startswith("s:"):
-            continue
-        for where, t in thing["targets"].items():
-            if not t["ok"] or t.get("swap"):
-                continue
-            day, window = where.split("|", 1)
-            for m, good, _ in starts(t):
-                if good == ok and m > t["from"] + GRID:
-                    return key, int(day), window, m
-    pytest.fail(f"no {'open' if ok else 'refused'} quarter hour in the week")
 
 
 def clock(m: int) -> str:
@@ -129,103 +93,4 @@ def test_the_trip_to_the_gym_has_to_fit_the_window_too():
 # Placing at a time, from a drag and from Move…
 
 
-def test_a_drag_puts_the_session_at_the_quarter_hour_and_the_re_plan_keeps_it(client):
-    store = client.app.state.store
-    key, day, window, m = a_time(client)
-    r = client.post(
-        f"{MONDAY}/draft/move",
-        data={"key": key, "day": day, "window": window, "position": 0, "start": clock(m)},
-        follow_redirects=False,
-    )
-    assert r.status_code == 303
-    draft, schedule, _ = store.draft(WEEK)
-    move = next(x for x in draft.moves if x.key == key)
-    assert (move.weekday, move.window, minute_of(move.start), move.at_time) == (day, window, m, True)
-    sid = key.removeprefix("s:")
-    p = placed(schedule, sid)
-    assert (p.day, p.window, minute_of(p.start)) == (day, window, m) and sid not in schedule.not_kept
-    # Applied, the time is kept by the week, and a re-plan of the week keeps it.
-    week = week_for(store.settings(), WEEK)
-    drafts.apply(store, week, TODAY)
-    assert minute_of(placed(store.schedule(WEEK), sid).start) == m
-    after_week_edit(store, week, TODAY)
-    p = placed(store.schedule(WEEK), sid)
-    assert (p.day, minute_of(p.start)) == (day, m)
-    # The calendar feed has it at that time.
-    settings = store.settings()
-    (event,) = [e for e in cf.placement_events(settings, WEEK, p, settings.zone()) if not p.legs]
-    local = event.start.astimezone(settings.zone())
-    assert (local.date(), local.hour * 60 + local.minute) == (WEEK + timedelta(days=day), m)
-
-
-def test_move_offers_the_quarter_hours_and_puts_it_at_the_one_picked(client):
-    store = client.app.state.store
-    key, day, window, m = a_time(client)
-    page = client.get(MONDAY, params={"move": key, "day": day}).text
-    panel = page[page.index('id="move"') :]
-    values = re.findall(r'name="where" value="([^"]+)"', panel[: panel.index("</section>")])
-    assert f"{window}@{clock(m)}" in values
-    assert all(minute_of(parse_clock(v.split("@")[1])) % GRID == 0 for v in values)
-    r = client.post(
-        f"{MONDAY}/draft/move", data={"key": key, "day": day, "where": f"{window}@{clock(m)}"}, follow_redirects=False
-    )
-    assert r.status_code == 303
-    draft, schedule, _ = store.draft(WEEK)
-    assert minute_of(placed(schedule, key.removeprefix("s:")).start) == m
-
-
-def test_a_time_that_cant_work_is_refused_with_its_reason(client):
-    key, day, window, m = a_time(client, ok=False)
-    why = next(text for mm, ok, text in starts(drag_data(client)[key]["targets"][f"{day}|{window}"]) if mm == m)
-    r = client.post(
-        f"{MONDAY}/draft/move",
-        data={"key": key, "day": day, "window": window, "position": 0, "start": clock(m)},
-        follow_redirects=False,
-    )
-    assert r.status_code == 400 and f"not at {clock(m)}: {why}" in r.text.replace("&#39;", "'")
-    assert client.app.state.store.draft(WEEK) is None
-    # Off the quarter hour, or outside the window: not a time it offers.
-    r = client.post(
-        f"{MONDAY}/draft/move",
-        data={"key": key, "day": day, "window": window, "start": clock(m + 5)},
-        follow_redirects=False,
-    )
-    assert r.status_code == 400 and "isn't a time in the" in r.text.replace("&#39;", "'")
-
-
 # Kept as the athlete's choice, moved only for safety
-
-
-def test_an_exact_pin_holds_its_time_where_a_window_pin_may_slide(client):
-    store = client.app.state.store
-    key, day, window, m = a_time(client)
-    sid = key.removeprefix("s:")
-    week = week_for(store.settings(), WEEK)
-    shown = store.schedule(WEEK)
-    was = placed(shown, sid)
-    move = DraftMove(
-        session=sid,
-        weekday=day,
-        window=window,
-        start=time(m // 60, m % 60),
-        from_weekday=was.day,
-        from_start=was.start,
-        at_time=True,
-    )
-    assert move.pin == Pin(day, window, move.start, exact=True)
-    schedule = drafts._save(store, week, Draft(moves=[move]), TODAY)
-    assert minute_of(placed(schedule, sid).start) == m and sid not in schedule.not_kept
-
-
-def test_applied_the_time_is_the_athletes_keep_which_moves_only_for_safety(client):
-    """Applied, a time-pin becomes the week's keep at that day and time: later re-plans keep it there, and only the
-    evening weather re-plan moves it, indoors at the same time with a row saying why and Undo
-    (test_weather_moves.py, a session the athlete placed); readiness changes are the app's own, each with its row."""
-    store = client.app.state.store
-    key, day, window, m = a_time(client)
-    sid = key.removeprefix("s:")
-    client.post(f"{MONDAY}/draft/move", data={"key": key, "day": day, "window": window, "start": clock(m)})
-    week = week_for(store.settings(), WEEK)
-    drafts.apply(store, week, TODAY)
-    keep = store.edits(WEEK).kept(sid)
-    assert (keep.weekday, keep.window, minute_of(keep.start), keep.weather_ok) == (day, window, m, False)

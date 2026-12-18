@@ -16,25 +16,18 @@ place, one it drops is removed, and one that didn't change is left alone. Sessio
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
-import io
 import json
 import logging
-import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any, Protocol
-from urllib.parse import urlencode
 
 import requests
-from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse, Response
 
 from . import commute_view, nutrition, weather
-from .fit_workout import file_name, fit_file
-from .jobs import AlreadyRunning, Job, JobRunner
+from .jobs import Job
 from .plan import Sport, Week, monday_of, week_for
 from .races import race_pace
 from .scheduler import Placement, Schedule
@@ -804,151 +797,4 @@ def markers(store: Store, today: date) -> Callable[[date, Placement], Marker | N
     return marker
 
 
-@dataclass(frozen=True)
-class SettingsView:
-    how: str
-    key_last4: str | None
-    # "Last send today 6:05: 8 workouts for Feb 16–22", "Last send today 6:05: 7 of 9 workouts for Feb 16–22
-    # sent; intervals.icu turned the workout down (400)" or "Send failed today 6:05: intervals.icu refused the API key"
-    last_send: str | None
-
-
-def settings_view(store: Store, now: datetime) -> SettingsView:
-    saved = store.saved_secret(KEY_NAME)
-    last = store.state(LAST_SEND_STATE)
-    text = None
-    if last and connected(store):
-        data = json.loads(last)
-        first, end = date.fromisoformat(data["first"]), date.fromisoformat(data["last"])
-        span = (
-            f"{first:%b} {first.day}–{end.day}"
-            if first.month == end.month
-            else f"{first:%b} {first.day} – {end:%b} {end.day}"
-        )
-        n = data["workouts"]
-        ok = data.get("sent", n)  # sends recorded before the count of accepted workouts
-        error = data.get("error")
-        at = when(datetime.fromisoformat(data["at"]), now, store.settings().zone())
-        if error and ok == 0:
-            text = f"Send failed {at}: {_first_sentence(error)}"
-        elif ok < n or error:
-            reason = f"; {_first_sentence(error)}" if error else ""
-            text = f"Last send {at}: {ok} of {n} workout{'s' if n != 1 else ''} for {span} sent{reason}"
-        else:
-            text = f"Last send {at}: {n} workout{'s' if n != 1 else ''} for {span}"
-    return SettingsView(method(store), saved.last4 if saved else None, text)
-
-
 # Routes: the Settings connection, Send now and the FIT download
-
-
-def install(
-    app: FastAPI,
-    store: Store,
-    runner: JobRunner,
-    today: Callable[[], date],
-    secret_box: Callable[[], SecretBox | None],
-    connect: Connect,
-) -> None:
-    ensure_tables(store)
-
-    def box() -> SecretBox | None:
-        try:
-            return secret_box()
-        except SecretError:
-            return None
-
-    def placement(monday: date, session_id: str) -> tuple[Week, Placement]:
-        from .service import week_schedule
-
-        week = week_for(store.settings(), monday)
-        if week is not None:
-            schedule = week_schedule(store, week, today())
-            p = next((p for p in schedule.placements if p.session.id == session_id), None)
-            if p is not None and is_sent(p.session):
-                return week, p
-        raise HTTPException(404, "That session is not in the plan, or isn't a swim, ride or run.")
-
-    async def take_back() -> Withdrawn:
-        """Remove what was sent, unless a send is running (it would add back what it is sending): then try anyway
-        once it is done."""
-        for _ in range(int(WAIT_FOR_SEND_S / 0.2)):
-            if JOB not in runner.running:
-                break
-            await asyncio.sleep(0.2)
-        return await asyncio.to_thread(withdraw, store, box(), connect, today())
-
-    def saved(query: dict[str, str], done: Withdrawn) -> RedirectResponse:
-        if text := withdrawn_text(done):
-            query["watch_withdrawn"] = text
-        if done.left:
-            query["watch_left"] = "true"
-        return RedirectResponse(f"/settings/connections/watch?{urlencode(query)}", status_code=303)
-
-    @app.post("/settings/watch")
-    async def save_watch(request: Request):
-        form = await request.form()
-        how = str(form.get("how") or "")
-        try:
-            save(store, box(), how, str(form.get("key") or ""))
-        except KeyRejected as e:
-            return RedirectResponse(
-                f"/settings/connections/watch?{urlencode({'watch_error': str(e)})}", status_code=303
-            )
-        if runner.started and connected(store):
-            asyncio.get_running_loop().create_task(_run_quietly(runner))
-        # Switching to FIT files only: nothing keeps the workouts already sent up to date, so they go.
-        done = await take_back() if how == FIT_ONLY else Withdrawn()
-        return saved({"watch_saved": "true"}, done)
-
-    @app.post("/settings/watch/disconnect")
-    async def disconnect_watch():
-        done = await take_back()
-        disconnect(store)
-        return saved({"watch_disconnected": "true"}, done)
-
-    @app.post("/session/{monday}/{session_id}/send")
-    async def send_now(monday: date, session_id: str, back: str | None = Query(None, alias="from")):
-        week, p = placement(monday, session_id)
-        try:
-            await asyncio.to_thread(
-                send, store, box(), connect, today(), runner.now(), {key_of(week.start, p.session.id)}
-            )
-        except (SendError, SecretError):
-            pass  # recorded on the session; its watch card says what went wrong
-        query = f"?from={back}" if back in ("today",) else ""
-        return RedirectResponse(f"/session/{monday.isoformat()}/{session_id}{query}", status_code=303)
-
-    @app.get("/session/{monday}/{session_id}/workout.fit")
-    def download(monday: date, session_id: str) -> Response:
-        from .today import body_weight
-
-        week, p = placement(monday, session_id)
-        settings = store.settings()
-        day = week.start + timedelta(days=p.day)
-        hot = is_hot(settings, weather.current_forecast(store, settings, runner.now()), p, day, today())
-        files = [
-            (file_name(w, day.isoformat()), fit_file(w, settings, runner.now()))
-            for w in workouts_for(settings, p, day, body_weight(store, settings, today()), hot)
-        ]
-        if len(files) == 1:
-            name, data = files[0]
-            return Response(data, media_type="application/vnd.ant.fit", headers=_attachment(name))
-        # A brick is a ride and a run: one file each, in a zip.
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for name, data in files:
-                z.writestr(name, data)
-        name = files[0][0].replace("-ride.fit", ".zip")
-        return Response(out.getvalue(), media_type="application/zip", headers=_attachment(name))
-
-
-def _attachment(name: str) -> dict[str, str]:
-    return {"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"}
-
-
-async def _run_quietly(runner: JobRunner) -> None:
-    try:
-        await runner.run(JOB)
-    except AlreadyRunning:
-        pass

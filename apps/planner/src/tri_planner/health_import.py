@@ -29,17 +29,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import re
 import secrets
 import threading
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
-
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 
 from .settings import Settings
 from .store import Store
@@ -458,55 +454,6 @@ def parse(payload: object, today: date | None = None, source: str = SOURCE) -> P
 
 
 # The endpoint
-
-
-def _bearer(request: Request) -> str | None:
-    header = request.headers.get("authorization", "").strip()
-    if header.lower().startswith("bearer "):
-        return header[7:].strip() or None
-    return request.headers.get("x-api-key", "").strip() or header or None
-
-
-def install(app: FastAPI, store: Store, today: Callable[[], date]) -> None:
-    """Create the tables, open ``/api/health`` to its own token, and add the endpoint."""
-    ensure_tables(store)
-    app.state.auth.open_prefixes.append(PATH)
-
-    @app.post(PATH)
-    async def receive(request: Request) -> JSONResponse:
-        if not check_token(store, _bearer(request)):
-            return JSONResponse(
-                {"detail": "Send the token from Settings as Authorization: Bearer <token>."},
-                status_code=401,
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
-            return JSONResponse({"detail": "Too large. Send fewer days at a time."}, status_code=413)
-        body = bytearray()
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > MAX_BODY_BYTES:
-                return JSONResponse({"detail": "Too large. Send fewer days at a time."}, status_code=413)
-        try:
-            payload = json.loads(body)
-        except (ValueError, UnicodeDecodeError):
-            return JSONResponse({"detail": "Send Health Metrics as JSON."}, status_code=400)
-        day = today()
-        parsed = parse(payload, day)
-        save_days(store, parsed.days, parsed.fields)
-        delete_after(store, SOURCE, day)
-        from .service import adapt_after_sync
-
-        adapt_after_sync(store, day, request.app.state.jobs.now())
-        return JSONResponse({"days": len(parsed.days), "skipped": parsed.skipped})
-
-
-def endpoint_url(request: Request) -> str:
-    """The URL to paste into Health Auto Export, as this request reached the app (through a proxy too)."""
-    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip() or request.url.scheme
-    host = request.headers.get("x-forwarded-host", "").split(",")[0].strip() or request.headers.get("host", "")
-    return f"{proto}://{host}{PATH}"
 
 
 def last_data_text(last: datetime | None, now: datetime, tz: tzinfo) -> str | None:

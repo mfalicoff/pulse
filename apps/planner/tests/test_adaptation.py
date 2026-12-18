@@ -4,21 +4,17 @@ import json
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_hard_rules, assert_retry_rules
-from signin import sign_in
-from test_nutrition import add_days, four_weeks
 
 from tri_planner import adaptation, weather
 from tri_planner import nutrition as n
 from tri_planner.adaptation import Signals, evaluate
-from tri_planner.app import create_app
 from tri_planner.matching import Status, match_week, tracked_by_sport
 from tri_planner.plan import Sport, season, week_for
 from tri_planner.planner import BlockedTime, ChangeKind, Keep, Rule, WeekEdits, day_before, plan_week
 from tri_planner.readiness import Level, Readiness, Signal, SignalName
 from tri_planner.scheduler import Pin
-from tri_planner.service import adapt, ensure_solved, solve_week, undo
+from tri_planner.service import adapt, solve_week
 from tri_planner.settings import AdaptationThresholds, Location, Settings
 from tri_planner.store import Activity, Store
 
@@ -478,111 +474,6 @@ def red(store: Store, day: date) -> None:
     store.save_readiness(day, "red", json.dumps(Readiness(day, Level.RED, off).as_dict()))
 
 
-@pytest.fixture
-def client(tmp_path):
-    state = {"today": date(2027, 1, 19)}
-    app = create_app(tmp_path / "t.db", today=lambda: state["today"])
-    with TestClient(app) as c:
-        sign_in(c)
-        c.state = state
-        yield c
-
-
-def test_after_a_sync_red_readiness_changes_today_and_undo_puts_it_back(client):
-    store = client.app.state.store
-    settings = store.settings()
-    week = next(w for w in season(settings) if not w.recovery and w.start > settings.plan_start + timedelta(days=21))
-    ensure_solved(store, week.start, through=week.start)
-    schedule = store.schedule(week.start)
-    day = hard_day(settings, week, schedule)
-    today = week.start + timedelta(days=day)
-    client.state["today"] = today
-    hard = next(p for p in schedule.placements if p.day == day and p.session.hard)
-
-    assert adapt(store, today) == []  # nothing to act on
-    red(store, today)
-    assert adapt(store, today) == [week.start]
-    after = store.schedule(week.start)
-    now = next(p for p in after.placements if p.session.id == hard.session.id)
-    assert not now.session.hard
-    assert adapt(store, today) == []  # once
-
-    page = client.get(f"/week/{week.start.isoformat()}").text
-    assert "Changes the app made" in page and "Readiness is red." in page
-    assert f"/week/{week.start.isoformat()}/changes/readiness-{hard.session.id}/undo" in page
-    assert "i-undo" in page
-
-    # Today says what the session was, why it changed, and offers Undo (the design's low-readiness state).
-    today_page = client.get("/today").text
-    assert "Two signals are clearly off, so today's hard session is now easy." in today_page
-    assert f"Was {adaptation._lower(hard.session.name)} ({hard.minutes} min, hard). Readiness is red." in today_page
-    assert 'class="link-button">Undo</button>' in today_page and 'class="session-title" href=' in today_page
-
-    r = client.post(
-        f"/week/{week.start.isoformat()}/changes/readiness-{hard.session.id}/undo",
-        data={"back": "today"},
-        follow_redirects=False,
-    )
-    assert r.status_code == 303 and r.headers["location"] == "/today"
-    back = next(p for p in store.schedule(week.start).placements if p.session.id == hard.session.id)
-    assert back.session.hard and back.session.name == hard.session.name
-    assert store.edits(week.start).change(f"readiness-{hard.session.id}").undone
-    assert adapt(store, today) == []  # undone stays undone
-    assert "Readiness is red." not in client.get(f"/week/{week.start.isoformat()}").text
-    # A change already undone (in another tab): the week's own address says so.
-    r = client.post(f"/week/{week.start.isoformat()}/changes/nothing/undo", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/week/{week.start.isoformat()}?notice=undone"
-
-
-def test_under_fuelling_after_an_import_restores_the_banners_sentence(client):
-    store = client.app.state.store
-    today = n_today = date(2027, 2, 16)
-    client.state["today"] = today
-    ensure_solved(store, today, through=today + timedelta(days=7))
-    add_days(store, "macrofactor", four_weeks(low_days={2, 4, 6}))
-    text = client.get("/nutrition").text
-    assert "You ate well under what you burned on 3 of the last 7 days" in text
-    assert "Carbohydrate targets are raised a little" not in text
-
-    store.save_settings(store.settings().model_copy(update={"timezone": "UTC"}))
-    changed = adapt(store, n_today)
-    following = n_today - timedelta(days=n_today.weekday()) + timedelta(days=7)
-    assert following in changed
-    change = store.edits(following).change("fuelling")
-    assert change is not None and change.carbs
-    text = client.get("/nutrition").text
-    assert (
-        "More than 500 kcal under on Feb 10, 12 and 14. Carbohydrate targets are raised a little, and next "
-        "week&#39;s hours won&#39;t go up. If intake stays low for weeks, a sports dietitian can help." in text
-    )
-    page = client.get(f"/week/{following.isoformat()}").text
-    # Next week is no bigger than this one, so the hold doesn't lower it: only the carbohydrate shows.
-    assert "Carbohydrate targets raised a little" in page and "hours held at" not in page
-
-    # The QA case: Today on a day of the raised week shows a range a step above the usual one, never "740–740".
-    store.save_settings(store.settings().model_copy(update={"body_weight_kg": 74.0}))
-    for offset in range(7):
-        day = following + timedelta(days=offset)
-        client.state["today"] = day
-        raised = n.fuelling_today(store, day)
-        assert raised is not None and raised.raised
-        lo, hi = raised.carbs_g
-        assert lo < hi
-        assert raised.carbs_g_per_kg == n.raised_carbs(raised.band)
-        html = client.get("/today").text
-        assert f"{lo}–{hi} <small>g</small>" in html and raised.carbs_per_kg in html
-        assert f"{hi}–{hi}" not in html
-    client.state["today"] = n_today
-
-    undo(store, week_for(store.settings(), following), "fuelling", n_today)
-    assert "Carbohydrate targets are raised a little" not in client.get("/nutrition").text
-
-
-def test_the_settings_page_has_the_adaptation_thresholds(client):
-    text = client.get("/settings/app").text
-    assert "When the plan adapts" in text and 'name="ad_form_floor" value="-30"' in text
-
-
 def test_rules_never_touch_past_days_end_to_end(tmp_path):
     store = Store(tmp_path / "db")
     store.save_settings(Settings())
@@ -706,24 +597,3 @@ def test_a_missed_hard_session_never_goes_onto_the_long_session_day(settings):
         settings, week, edits, last_solve=second, today=friday, actuals=actuals, pinned={hard.session.id: pin}
     )
     assert next(p for p in third.placements if p.session.id == hard.session.id).day == long.day
-
-
-def test_the_week_header_and_rows_give_the_target_after_the_hours_rules(client):
-    """The QA case: "6.9 h planned of 7 h" under "Hours cut to 6.3", and a cut and a hold as two rows."""
-    store = client.app.state.store
-    today = client.state["today"]
-    following = today - timedelta(days=today.weekday())
-    week = week_for(store.settings(), following)
-    assert week is not None and not week.recovery
-    cut, held = round(week.hours * 0.8, 1), round(week.hours * 0.9, 1)
-    edits = store.edits(following)
-    edits.changes += [
-        adaptation.Change(rule=Rule.RAMP, kind=ChangeKind.HOURS, reason="Fitness rose 8.0.", hours=held),
-        adaptation.Change(rule=Rule.FATIGUE, kind=ChangeKind.HOURS, reason="Fatigue is deep.", hours=cut),
-    ]
-    store.save_edits(following, edits)
-    page = client.get(f"/week/{following.isoformat()}").text
-    assert f"h planned of {cut:g} h" in page and f"of {week.hours:g} h<" not in page
-    assert f"Hours cut to {cut:g} from {week.hours:g}" in page
-    assert "Fatigue is deep. The fast-ramp hold no longer matters." in page
-    assert "Hours held at" not in page

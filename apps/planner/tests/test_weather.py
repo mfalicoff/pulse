@@ -4,13 +4,10 @@ from datetime import UTC, date, datetime, time, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-from fastapi.testclient import TestClient
 from forecasts import EXTREME_COLD, FREEZING_RAIN, HEAVY_SNOW, RAIN, STORM, WIND, forecast_json
 from rules import assert_hard_rules
-from signin import sign_in
 
 from tri_planner import weather
-from tri_planner.app import create_app
 from tri_planner.plan import Sport, season, sessions_for, week_for
 from tri_planner.planner import plan_week
 from tri_planner.scheduler import ScheduleRequest, _options
@@ -276,52 +273,6 @@ def test_the_evening_replan_does_nothing_without_a_forecast(tmp_path):
 
 
 # In the app
-
-
-@pytest.fixture
-def weather_client(tmp_path):
-    state = {"bad": {}}
-    app = create_app(
-        tmp_path / "test.db",
-        today=lambda: MAY,
-        forecast_fetch=lambda lat, lon: forecast_json(MAY, bad=state["bad"]),
-    )
-    with TestClient(app) as c:
-        sign_in(c)
-        c.app.state.store.save_settings(located())
-        c.state = state
-        yield c
-
-
-def test_the_app_fetches_the_forecast_every_3_hours_and_replans_at_6_pm(weather_client):
-    jobs = {j["name"]: j for j in weather_client.get("/api/jobs").json()["jobs"]}
-    assert jobs["forecast"]["every_seconds"] == 3 * 3600
-    assert jobs["replan"]["at"] == "18:00"
-
-
-def test_the_week_shows_the_forecast_per_day_and_weather_changes(weather_client):
-    c = weather_client
-    r = c.get("/week/2027-05-10")
-    assert 'class="wx"' not in r.text and "None this week." in r.text
-    assert c.post("/api/jobs/forecast/run").json()["result"] == "ok"
-    r = c.get("/week/2027-05-10")
-    assert r.text.count('class="wx"') == 7 and "i-sun" in r.text and "12°" in r.text
-
-    c.state["bad"] = {MAY + timedelta(days=d): FREEZING_RAIN for d in range(4)}
-    c.post("/api/jobs/forecast/run")
-    assert c.post("/api/jobs/replan/run").json()["result"] == "ok"
-    r = c.get("/week/2027-05-10")
-    assert "0° freezing rain" in r.text and "i-rain bad" in r.text
-    assert "Changes the app made" in r.text and "Freezing rain forecast" in r.text and "is-changed" in r.text
-
-
-def test_settings_show_the_weather_source(weather_client):
-    c = weather_client
-    section = c.get("/settings/connections/weather").text.split('id="weather"')[1].split("</section>")[0]
-    assert "Open-Meteo forecast for Testville, every 3 hours." in section and "Working" not in section
-    c.post("/api/jobs/forecast/run")
-    section = c.get("/settings/connections/weather").text.split('id="weather"')[1].split("</section>")[0]
-    assert "Working" in section
 
 
 def test_a_span_that_is_one_moment_says_at_that_time():

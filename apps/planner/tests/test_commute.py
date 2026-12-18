@@ -8,7 +8,7 @@ from rules import assert_hard_rules
 
 from tri_planner.matching import Status, match_week
 from tri_planner.plan import Intensity, Session, Sport, season, sessions_for
-from tri_planner.planner import Keep, WeekEdits, day_before, plan_week, week_windows
+from tri_planner.planner import Keep, WeekEdits, day_before, plan_week
 from tri_planner.scheduler import (
     COMMUTE,
     Leg,
@@ -23,7 +23,7 @@ from tri_planner.scheduler import (
     minute_of,
     solve,
 )
-from tri_planner.settings import Commute, CommuteLegs, Direction, Routine, Settings, Window, format_clock, parse_clock
+from tri_planner.settings import Commute, CommuteLegs, Direction, Routine, Settings, Window, parse_clock
 from tri_planner.store import Activity, Store
 
 MONDAY = date(2027, 2, 15)  # February: rides stay indoors
@@ -286,136 +286,6 @@ def test_commute_settings_are_checked():
 # The pages: Week, Today and Session details with a commute (docs/design/screens/*.html, the commute states)
 
 
-@pytest.fixture
-def commute_client(tmp_path):
-    from fastapi.testclient import TestClient
-    from signin import sign_in
-
-    from tri_planner.app import create_app
-
-    # Tuesday of a week in May: bike commutes are in season.
-    app = create_app(tmp_path / "c.db", today=lambda: date(2027, 5, 4))
-    with TestClient(app) as c:
-        c = sign_in(c)
-        store = c.app.state.store
-        s = store.settings()
-        s.routine = design_settings().routine
-        s.activities = []
-        s.commute = design_settings(days=[0, 1, 2, 3], max_days=3).commute
-        s.gym_bikes = s.gym_treadmills = True  # the week these tests were written for
-        store.save_settings(s)
-        yield c
-
-
-def _on_commute(client, monday: date):
-    from tri_planner.service import week_schedule
-
-    store = client.app.state.store
-    week = next(w for w in season(store.settings()) if w.start == monday)
-    return week, week_schedule(store, week, date(2027, 5, 4))
-
-
-def test_the_week_has_commute_rows_and_a_session_in_parts(commute_client):
-    monday = date(2027, 5, 3)
-    week, schedule = _on_commute(commute_client, monday)
-    assert any(p.legs for p in schedule.placements)
-    r = commute_client.get(f"/week/{monday}")
-    assert r.status_code == 200
-    assert "To work" in r.text and "Home" in r.text and "8:30–8:45" in r.text
-    assert "Part 1 of" in r.text and "commute leg" in r.text
-    assert "No commute on Fridays" in r.text
-
-
-def test_skipping_the_commute_and_undo(commute_client):
-    monday = date(2027, 5, 3)
-    week, schedule = _on_commute(commute_client, monday)
-    day = next(p.day for p in schedule.placements if p.legs and p.day >= 1)
-    r = commute_client.post(f"/week/{monday}/commute/{day}/skip")
-    assert r.status_code == 200 and "you skipped the commute" in r.text and "Skipped" in r.text
-    store = commute_client.app.state.store
-    assert not any(p.legs and p.day == day for p in store.schedule(monday).placements)
-    assert store.edits(monday).commute_off == [day]
-    r = commute_client.post(f"/week/{monday}/changes/commute-{day}/undo")
-    assert r.status_code == 200 and "you skipped the commute" not in r.text
-    assert store.edits(monday).commute_off == []
-
-
-def test_today_and_session_details_on_a_commute_day(commute_client):
-    from dataclasses import replace
-
-    monday = date(2027, 5, 3)
-    week, schedule = _on_commute(commute_client, monday)
-    store = commute_client.app.state.store
-    # Today (Tuesday): an easy run of 40 minutes, 15 to work and 25 in the evening.
-    run = easy_run(40, "run-9")
-    legs = (Leg(Direction.TO_WORK, time(8, 30), 15),)
-    p = Placement(run, 1, "Evening", time(17, 30), 25, False, False, legs=legs)
-    schedule.placements = [q for q in schedule.placements if q.day != 1] + [p]
-    store.save_schedule(schedule)
-    r = commute_client.get("/today")
-    assert r.status_code == 200
-    assert "Commute to work" in r.text and "Part 1 of 2" in r.text and "Part 2 of 2" in r.text
-    assert "40 min: 15 to work · 25 at 17:30" in r.text and "Skip commute today" in r.text
-    assert "Transit home" in r.text and "A leg home would leave 10 min" in r.text
-    r = commute_client.get(f"/session/{monday}/run-9")
-    assert r.status_code == 200
-    assert "40 min in 2 parts" in r.text and "The parts" in r.text and "Why it&#39;s in parts" in r.text
-    # Wholly on the commute.
-    whole = replace(p, window="Commute", minutes=0, start=time(8, 30), legs=(*legs, Leg(Direction.HOME, time(17), 15)))
-    schedule.placements = [q for q in schedule.placements if q.session.id != "run-9"] + [
-        replace(whole, session=easy_run(30, "run-9"))
-    ]
-    store.save_schedule(schedule)
-    r = commute_client.get(f"/session/{monday}/run-9")
-    assert "This commute is today&#39;s whole run" in r.text
-    assert "Commute home" in commute_client.get("/today").text
-
-
-def test_a_commute_shows_each_legs_forecast_and_icy_advice_only_when_forecast(commute_client):
-    from dataclasses import replace
-
-    from forecasts import FREEZING_RAIN, forecast_json
-
-    from tri_planner import weather
-    from tri_planner.settings import Location
-
-    store = commute_client.app.state.store
-    s = store.settings()
-    s.location = Location(name="Testville", latitude=10.0, longitude=20.0)
-    store.save_settings(s)
-    today = date(2027, 5, 4)
-    monday = date(2027, 5, 10)  # next week: Monday is 6 days out, past the evening re-plan's 3 days
-    week, schedule = _on_commute(commute_client, monday)
-    run = easy_run(30, "run-9")
-    legs = (Leg(Direction.TO_WORK, time(8, 30), 15), Leg(Direction.HOME, time(17), 15))
-    p = Placement(run, 0, "Commute", time(8, 30), 0, False, False, legs=legs)
-    schedule.placements = [q for q in schedule.placements if q.day != 0] + [p]
-    store.save_schedule(schedule)
-
-    weather.refresh(store, lambda lat, lon: forecast_json(today, bad={(monday, 8): FREEZING_RAIN}))
-    html = commute_client.get(f"/session/{monday}/run-9").text
-    # Each leg's own hours: freezing rain on the way in, dry on the way home.
-    assert "0 °C at 8:30, freezing rain forecast 8:00–9:00; 12 °C at 17:00, dry." in html
-    assert "Re-planned Friday evening if it holds." in html
-    assert "No strides on the way in: the pavement may be icy." in html
-    assert "skip them if it&#39;s dark" in html  # the way home is dry
-
-    weather.refresh(store, lambda lat, lon: forecast_json(today))
-    html = commute_client.get(f"/session/{monday}/run-9").text
-    assert "12 °C at 8:30, dry; 12 °C at 17:00, dry" in html and "Re-planned" not in html
-    assert "icy" not in html and "No strides on the way in: you carry a bag." in html
-
-    # Today, on a commute day with freezing rain on the way in.
-    tuesday = replace(p, day=1)
-    week, schedule = _on_commute(commute_client, date(2027, 5, 3))
-    schedule.placements = [q for q in schedule.placements if q.day != 1] + [tuesday]
-    store.save_schedule(schedule)
-    weather.refresh(store, lambda lat, lon: forecast_json(today, bad={(today, 8): FREEZING_RAIN}))
-    html = commute_client.get("/today").text
-    assert "Freezing rain forecast 8:00–9:00 · 0 °C, feels −4" in html
-    assert "the pavement may be icy" in html
-
-
 def test_the_watch_gets_one_workout_per_part():
     from tri_planner.send_workouts import workouts_for
 
@@ -434,59 +304,6 @@ def _trip_form(usual: list[Window]) -> dict:
     for i, x in enumerate(usual):
         form |= {f"w_{i}_name": x.name, f"w_{i}_start": str(x.start), f"w_{i}_end": str(x.end), f"w_{i}_removed": "on"}
     return form
-
-
-def test_a_trip_day_has_no_commute_and_a_skipped_commute_goes_into_a_window(commute_client):
-    """The persona QA case: a work trip changes two commute days' windows (no usual window left, only a hotel
-    window), then the athlete skips another day's commute. The trip days have no commute, the skipped session goes
-    whole into a window (not onto a trip day's commute home), and the change names it and where it went."""
-    monday = date(2027, 5, 3)
-    store = commute_client.app.state.store
-    settings = store.settings()
-    for day in (2, 3):
-        r = commute_client.post(f"/week/{monday}/windows/{day}", data=_trip_form(settings.windows(day)))
-        assert r.status_code == 200
-    assert "Wednesday: no commute" in r.text and "Thursday: no commute" in r.text
-    assert "No commute this week" in r.text
-    schedule = store.schedule(monday)
-    assert not [p for p in schedule.placements if p.legs and p.day in (2, 3)]
-    edits = store.edits(monday)
-    assert edits.no_commute(settings) == {2, 3}
-    assert_hard_rules(settings, schedule, windows=week_windows(settings, edits), no_commute={2, 3})
-
-    # Skip Tuesday's commute: its session goes whole into a window, never on a trip day's commute.
-    on_tuesday = [p for p in schedule.placements if p.day == 1 and p.legs]
-    assert on_tuesday, "Tuesday's easy session should be on the commute"
-    moved = on_tuesday[0].session
-    r = commute_client.post(f"/week/{monday}/commute/1/skip")
-    assert r.status_code == 200
-    schedule = store.schedule(monday)
-    p = next(p for p in schedule.placements if p.session.id == moved.id)
-    assert not p.legs and p.minutes == moved.minutes
-    assert p.window in {w.name for w in week_windows(settings, store.edits(monday))[p.day]}
-    assert not [q for q in schedule.placements if q.legs and q.day in (1, 2, 3)]
-    # The change names the sessions that were on the commute and where they went (not some other session).
-    from tri_planner.adaptation import skip_row
-
-    was_on = [q.session.id for q in on_tuesday]
-    assert store.edits(monday).commute_skipped == {1: was_on}
-    row = skip_row(monday, schedule, 1, was_on)
-    assert row.what == "Tuesday: you skipped the commute"
-    name = moved.name[0].lower() + moved.name[1:]
-    when = format_clock(p.start) if p.day == 1 else f"{(monday + timedelta(days=p.day)):%A} at {format_clock(p.start)}"
-    assert row.why.startswith(f"The {name} is whole {'at' if p.day == 1 else 'on'} {when}, ")
-    assert row.why.count("is whole") == len(was_on)
-    assert row.why in r.text
-    assert_hard_rules(settings, schedule, windows=week_windows(settings, store.edits(monday)), no_commute={1, 2, 3})
-
-    # Undo on "Wednesday: no commute" keeps the commute that day.
-    r = commute_client.post(f"/week/{monday}/commute/2/keep")
-    assert r.status_code == 200 and "Wednesday: no commute" not in r.text and "Thursday: no commute" in r.text
-    assert store.edits(monday).commute_kept == [2]
-    assert store.edits(monday).no_commute(settings) == {1, 3}
-    # Changing Wednesday's windows again lets the rule decide again.
-    commute_client.post(f"/week/{monday}/windows/2/undo")
-    assert store.edits(monday).commute_kept == []
 
 
 def test_only_a_day_with_none_of_its_usual_windows_loses_the_commute():
@@ -508,36 +325,6 @@ def test_only_a_day_with_none_of_its_usual_windows_loses_the_commute():
     assert edits.no_commute(s) == {0, 1, 2}
     s.commute = None
     assert edits.windows_off_commute(s) == set()
-
-
-def test_a_session_wholly_on_one_leg_is_not_counted_in_parts_and_says_it_grew(commute_client):
-    from dataclasses import replace
-
-    from tri_planner.commute_view import parts
-
-    monday = date(2027, 5, 3)
-    week, schedule = _on_commute(commute_client, monday)
-    store = commute_client.app.state.store
-    # A 30-minute easy run wholly on a 40-minute leg to work: one part, and the session grows by 10 minutes.
-    leg = Leg(Direction.TO_WORK, time(8, 0), 40)
-    p = Placement(easy_run(30, "run-9"), 1, "Commute", time(8, 0), 0, False, False, legs=(leg,))
-    schedule.placements = [q for q in schedule.placements if q.day != 1] + [p]
-    store.save_schedule(schedule)
-    assert [v.label for v in parts(p)] == ["On the commute"]
-    week_page = commute_client.get(f"/week/{monday}").text
-    assert "Part 1 of 1" not in week_page and "On the commute" in week_page
-    r = commute_client.get(f"/session/{monday}/run-9")
-    assert r.status_code == 200
-    assert "in 1 parts" not in r.text and "40 min</span>" in r.text and "Part 1 ·" not in r.text
-    assert "never stretches" not in r.text
-    assert "40 minutes to work. A leg always takes its usual time, so it is 40 minutes, 10 more than planned" in r.text
-    # Two parts still count them.
-    two = replace(p, legs=(leg, Leg(Direction.HOME, time(17), 40)), session=easy_run(80, "run-9"))
-    schedule.placements = [q for q in schedule.placements if q.session.id != "run-9"] + [two]
-    store.save_schedule(schedule)
-    r = commute_client.get(f"/session/{monday}/run-9")
-    assert "80 min in 2 parts" in r.text and "Part 1 ·" in r.text and "40 minutes each way" in r.text
-    assert "never stretches" in r.text
 
 
 def qa_settings(**commute) -> Settings:
@@ -635,16 +422,3 @@ def test_a_long_commute_never_makes_a_run_longer_than_the_long_run_all_season():
             if p.legs and long_run is not None:
                 assert p.total_minutes < long_run.total_minutes, (week.number, p.session.name)
         previous = schedule
-
-
-def test_today_says_when_one_leg_is_a_little_short_of_the_run(commute_client):
-    monday = date(2027, 5, 3)
-    week, schedule = _on_commute(commute_client, monday)
-    store = commute_client.app.state.store
-    leg = Leg(Direction.TO_WORK, time(8, 0), 40)
-    p = Placement(easy_run(45, "run-9"), 1, "Commute", time(8, 0), 0, False, False, legs=(leg,))
-    schedule.placements = [q for q in schedule.placements if q.day != 1] + [p]
-    store.save_schedule(schedule)
-    r = commute_client.get(f"/session/{monday}/run-9")
-    assert r.status_code == 200
-    assert "so it is 40 minutes, 5 less than planned" in r.text

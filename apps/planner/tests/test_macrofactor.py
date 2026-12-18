@@ -6,13 +6,10 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 from openpyxl import Workbook
-from signin import sign_in
 
 from tri_planner import health_import as hi
 from tri_planner import macrofactor as mf
-from tri_planner.app import create_app
 from tri_planner.load import actual_by_day
 from tri_planner.matching import Status, match_week
 from tri_planner.plan import Intensity, Session, Sport
@@ -357,38 +354,6 @@ def test_imported_workouts_match_planned_strength_sessions(store):
 # Settings
 
 
-@pytest.fixture
-def client(tmp_path) -> TestClient:
-    return sign_in(TestClient(create_app(tmp_path / "t.db", today=lambda: date(2027, 2, 16), run_jobs=False)))
-
-
-def test_upload_from_settings(client):
-    r = client.post(
-        "/settings/macrofactor/import",
-        files={"file": ("MacroFactor-export.xlsx", export(), "application/octet-stream")},
-        follow_redirects=False,
-    )
-    assert r.status_code == 303 and r.headers["location"] == "/settings/connections/macrofactor?macrofactor=imported"
-    page = client.get(r.headers["location"]).text
-    assert "MacroFactor export" in page
-    assert "Imported 2 workouts and 2 days of nutrition." in page
-    assert "Feb 8 – Feb 10, 2 workouts" in page
-    assert len(client.app.state.store.activities("macrofactor")) == 2
-
-
-def test_upload_shows_why_a_file_was_refused(client):
-    r = client.post("/settings/macrofactor/import", files={"file": ("notes.txt", b"hello", "text/plain")})
-    assert r.status_code == 200
-    assert "Not imported: The CSV needs a header row" in r.text
-    r = client.post("/settings/macrofactor/import", data={"other": "x"})
-    assert "Not imported: Choose a file to upload." in r.text
-
-
-def test_settings_without_an_import(client):
-    page = client.get("/settings/connections/macrofactor").text
-    assert 'id="macrofactor"' in page and "Last import" not in page and "Not imported" not in page
-
-
 def test_import_skips_values_no_person_can_have_and_future_days(store):
     future = date(2027, 12, 8)
     hi.save_days(store, [hi.NutritionDay("macrofactor", future, weight_kg=60.0)], {future: {"weight_kg"}})
@@ -405,12 +370,3 @@ def test_import_skips_values_no_person_can_have_and_future_days(store):
     assert stored[D1].protein_g == 150 and stored[D2].weight_kg == pytest.approx(165.0 * LB, abs=0.01)
     assert last.days == 2 and last.skipped == 3 + 8  # three on D1, every value of the later day
     assert mf.last_import(store).skipped == last.skipped
-
-
-def test_upload_says_how_many_values_it_skipped(client):
-    days = [(D1, 2900, 165.0, 9999.0, 2600, 150, 70, 300, 9000), (D2, 2800, 165.1, None, 2500, 140, None, 290, None)]
-    data = workbook(days, LEG_DAY)
-    r = client.post("/settings/macrofactor/import", files={"file": ("export.xlsx", data, "application/octet-stream")})
-    assert "Imported 1 workout and 2 days of nutrition. Skipped 1 value no person can have, or dated after today." in (
-        r.text
-    )

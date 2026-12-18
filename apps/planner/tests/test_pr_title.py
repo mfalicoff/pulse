@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-_spec = importlib.util.spec_from_file_location("pr_title", Path(__file__).parents[1] / "scripts" / "pr_title.py")
+_spec = importlib.util.spec_from_file_location("pr_title", Path(__file__).parents[3] / "scripts" / "pr_title.py")
 pr_title = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pr_title)
 

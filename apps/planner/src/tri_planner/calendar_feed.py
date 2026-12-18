@@ -34,9 +34,6 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
-from fastapi import FastAPI, Request
-from fastapi.responses import PlainTextResponse, Response
-
 from . import commute_view
 from .plan import Session, Sport, is_past, season
 from .races import race_pace
@@ -115,12 +112,6 @@ def private_only(store: Store) -> bool:
 
 def set_private_only(store: Store, on: bool) -> None:
     store.set_state(PRIVATE_STATE, None if on else "off")
-
-
-def link(request: Request, token_: str) -> str:
-    """``webcal://host/cal/<token>.ics`` on the address the athlete reached Settings at."""
-    host = request.headers.get("x-forwarded-host", "").split(",")[0].strip() or request.headers.get("host", "")
-    return f"webcal://{host}{PREFIX}{token_}{SUFFIX}"
 
 
 # Who is asking
@@ -391,15 +382,6 @@ def fetched(store: Store) -> Fetched | None:
 # Settings, Calendar
 
 
-@dataclass(frozen=True)
-class SettingsView:
-    on: bool
-    link: str | None  # None while off, or when the server secret can't read the token
-    private_only: bool
-    # "Last fetched by a calendar today 6:58 · 112 sessions, Feb 8 – Jun 13"
-    last_fetch: str | None
-
-
 def _span(first: date, last: date) -> str:
     if (first.year, first.month) == (last.year, last.month):
         return f"{first:%b} {first.day}–{last.day}"
@@ -415,65 +397,4 @@ def fetched_text(f: Fetched | None, now: datetime, zone: tzinfo) -> str | None:
     return f"{text}, {_span(f.first, f.last)}" if f.first and f.last else text
 
 
-def settings_view(store: Store, box: SecretBox | None, request: Request, now: datetime) -> SettingsView:
-    on = is_on(store)
-    saved = token(store, box) if on else None
-    return SettingsView(
-        on=on,
-        link=link(request, saved) if saved else None,
-        private_only=private_only(store),
-        last_fetch=fetched_text(fetched(store), now, store.settings().zone()) if on else None,
-    )
-
-
 # The endpoint
-
-
-def _not_found() -> Response:
-    # The same bare answer for every refusal: nothing about the app, the token or why.
-    return PlainTextResponse("Not Found", status_code=404)
-
-
-def install(
-    app: FastAPI,
-    store: Store,
-    today: Callable[[], date],
-    now: Callable[[], datetime],
-    secret_box: Callable[[], SecretBox | None],
-    proxies: tuple[Network, ...] | None = None,
-) -> None:
-    """Open ``/cal/`` to its own token and add the feed."""
-    app.state.auth.open_prefixes.append(PREFIX)
-    proxies = trusted_proxies() if proxies is None else proxies
-    limit = RateLimit(now)
-    app.state.calendar_rate_limit = limit
-
-    def box() -> SecretBox | None:
-        try:
-            return secret_box()
-        except SecretError:
-            return None
-
-    @app.api_route(PREFIX + "{name}", methods=["GET", "HEAD"], include_in_schema=False)
-    def feed(request: Request, name: str) -> Response:
-        client = client_address(request.client.host if request.client else None, request.headers, proxies)
-        if private_only(store) and not is_private(client):
-            return _not_found()
-        if not limit.allow(str(client) if client else "?"):
-            return PlainTextResponse("Too Many Requests", status_code=429, headers={"Retry-After": "600"})
-        given = name.removesuffix(SUFFIX) if name.endswith(SUFFIX) else ""
-        if not given or not token_matches(store, box(), given):
-            return _not_found()
-        found = events(store, today())
-        at = now()
-        save_fetched(store, at, found, store.settings().zone())
-        return Response(
-            ics(found, at),
-            media_type="text/calendar; charset=utf-8",
-            headers={
-                "Cache-Control": "no-store",
-                "Content-Disposition": 'inline; filename="training.ics"',
-                "X-Content-Type-Options": "nosniff",
-                "Referrer-Policy": "no-referrer",
-            },
-        )

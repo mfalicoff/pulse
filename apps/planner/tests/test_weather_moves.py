@@ -3,13 +3,10 @@ evening re-plan's rows say. All data here is synthetic; no test reads the machin
 
 from datetime import UTC, date, datetime, time, timedelta
 
-from fastapi.testclient import TestClient
 from forecasts import FREEZING_RAIN, RAIN, forecast_json
 from rules import assert_hard_rules, assert_weather_replan_rules
-from signin import sign_in
 
 from tri_planner import nutrition, weather
-from tri_planner.app import create_app
 from tri_planner.matching import Result
 from tri_planner.plan import Sport, season, sessions_for, week_for
 from tri_planner.planner import Keep, plan_week
@@ -252,20 +249,3 @@ def test_a_ride_the_athlete_placed_goes_indoors_at_its_time_and_undo_keeps_it_ou
     assert f"{was.session.name} on {short} is outdoors despite a poor forecast, where you put it." in (
         store.schedule(MONDAY).tradeoffs
     )
-
-
-def test_a_run_the_athlete_placed_with_nowhere_indoors_stays_and_says_so(tmp_path):
-    store, settings, week, first, was = placed_setup(tmp_path, Sport.RUN, home_treadmill=False, facilities={})
-    weather.evening_replan(store, THURSDAY, EVENING)
-    after = store.schedule(MONDAY)
-    assert_hard_rules(settings, after)
-    p = next(p for p in after.placements if p.session.id == was.session.id)
-    assert (p.day, p.start, p.indoor) == (was.day, was.start, False)
-    short = ("Sat", "Sun")[was.day - 5]
-    assert f"{was.session.name} on {short} is outdoors despite a poor forecast, where you put it." in after.tradeoffs
-    # The session page promises what happens.
-    app = create_app(tmp_path / "db", today=lambda: THURSDAY, run_jobs=False, now=lambda: EVENING)
-    with sign_in(TestClient(app)) as c:
-        page = c.get(f"/session/{MONDAY.isoformat()}/{was.session.id}").text
-    assert "nowhere indoors to run then, so it stays where you put it" in page
-    assert "The app moves it" not in page

@@ -6,13 +6,10 @@ from dataclasses import replace
 from datetime import date, time
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_asks_the_athlete, assert_hard_rules
-from signin import sign_in
 from test_hard_activity_day import TODAY, WEEK, athlete
 
 from tri_planner import decisions, planner
-from tri_planner.app import create_app
 from tri_planner.plan import Intensity, Session, Sport, season
 from tri_planner.planner import plan_week
 from tri_planner.scheduler import DROP, UNSAID, Pin, ScheduleRequest, drop_cost, solve
@@ -136,122 +133,7 @@ def test_a_session_with_no_place_offers_to_free_what_was_kept_in_its_way():
     assert free.free
 
 
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: date(2027, 1, 6))
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
 MONDAY = "2027-01-04"
-
-
-def _waiting(client):
-    store = client.app.state.store
-    if store.schedule(date.fromisoformat(MONDAY)) is None:
-        client.get(f"/week/{MONDAY}")  # solved when first shown
-    return [decisions.from_dict(d) for d in store.schedule(date.fromisoformat(MONDAY)).decisions]
-
-
-def _open(client):
-    first = date(2027, 1, 6).weekday()
-    return [d for d in _waiting(client) if d.dropped or d.weekday >= first]
-
-
-def test_the_week_page_marks_the_sessions_and_groups_the_decisions(client):
-    page = client.get(f"/week/{MONDAY}").text
-    waiting = _open(client)
-    assert waiting
-    assert "Your call" in page and "Accept all as planned" in page
-    assert page.count("Decide…") == len(waiting)
-    d = waiting[0]
-    sheet = client.get(f"/week/{MONDAY}?decide={d.session}").text
-    assert 'id="decide"' in sheet and "Keep it here" in sheet and "Skip it this week" in sheet
-
-
-def test_keep_it_here_holds_it_there_and_doesnt_ask_again(client):
-    d = next(x for x in _open(client) if not x.dropped)
-    r = client.post(f"/week/{MONDAY}/decide/{d.session}", data={"choice": "keep"}, follow_redirects=False)
-    assert r.status_code == 303
-    store = client.app.state.store
-    edits = store.edits(date.fromisoformat(MONDAY))
-    assert edits.choices[-1].action == "keep" and set(edits.choices[-1].rules) == set(d.rules)
-    assert edits.kept(d.session) is not None
-    assert d.session not in {x.session for x in _waiting(client)}
-    page = client.get(f"/week/{MONDAY}").text
-    assert "You kept it here" in page and f"you kept {d.name}" in page
-    # Undo: asked again, the keep gone.
-    client.post(f"/week/{MONDAY}/choices/0/undo")
-    edits = store.edits(date.fromisoformat(MONDAY))
-    assert not edits.choices and edits.kept(d.session) is None
-
-
-def test_skip_it_takes_it_out_of_the_week(client):
-    d = next(x for x in _open(client) if not x.dropped)
-    client.post(f"/week/{MONDAY}/decide/{d.session}", data={"choice": "skip"})
-    schedule = client.app.state.store.schedule(date.fromisoformat(MONDAY))
-    assert d.session not in {p.session.id for p in schedule.placements}
-    assert d.session not in {s.id for s in schedule.dropped} | {x["session"] for x in schedule.decisions}
-    client.post(f"/week/{MONDAY}/choices/0/undo")
-    schedule = client.app.state.store.schedule(date.fromisoformat(MONDAY))
-    assert d.session in {p.session.id for p in schedule.placements}
-
-
-def test_move_it_puts_it_where_the_athlete_picked(client):
-    # Next week, every day still open.
-    monday = "2027-01-11"
-    client.get(f"/week/{monday}")
-    store = client.app.state.store
-    found = [decisions.from_dict(d) for d in store.schedule(date.fromisoformat(monday)).decisions]
-    d, o = next((x, o) for x in found for o in x.options if o.kind == "move")
-    i = [y for y in d.options if y.kind == "move"].index(o)
-    client.post(f"/week/{monday}/decide/{d.session}", data={"choice": f"move:{i}"})
-    schedule = store.schedule(date.fromisoformat(monday))
-    p = next(p for p in schedule.placements if p.session.id == d.session)
-    assert (p.day, p.window) == (o.weekday, o.window)
-    assert store.edits(date.fromisoformat(monday)).choices[-1].action == "move"
-
-
-def test_accept_all_as_planned_answers_every_decision(client):
-    n = len(_open(client))
-    r = client.post(f"/week/{MONDAY}/decide/accept-all", follow_redirects=False)
-    assert r.status_code == 303
-    edits = client.app.state.store.edits(date.fromisoformat(MONDAY))
-    assert len(edits.choices) >= n
-    assert not [d for d in _open(client) if not d.dropped]
-    # A second Accept all (another tab) says the decisions were made.
-    r = client.post(f"/week/{MONDAY}/decide/accept-all", follow_redirects=False)
-    assert r.headers["location"].endswith("notice=decided")
-
-
-def test_an_answer_for_a_decision_already_made_says_so(client):
-    r = client.post(f"/week/{MONDAY}/decide/no-such-session", data={"choice": "keep"}, follow_redirects=False)
-    assert r.headers["location"].endswith("notice=decided")
-
-
-def test_today_shows_a_decision_about_today_or_tomorrow(client):
-    days = {2, 3}  # Wednesday, January 6 and Thursday
-    here = [d for d in _open(client) if d.weekday in days]
-    page = client.get("/today").text
-    if here:
-        assert "Your call for" in page and here[0].question in page
-    else:
-        assert "Your call for" not in page
-
-
-def test_settings_switch_a_rule_to_automatic(client):
-    from test_app import _settings_form
-
-    form = {**_settings_form(client), "ask_shown": "1", "section": "rules"}
-    form.update({f"ask_{k}": "ask" for k in AskRules.model_fields})
-    form["ask_hard_back_to_back"] = "auto"
-    r = client.post("/settings", data=form, follow_redirects=False)
-    assert r.status_code == 303, r.text
-    ask = client.app.state.store.settings().ask
-    assert not ask.hard_back_to_back and ask.hard_with_long
-    assert r.headers["location"].startswith("/settings/app?saved=true")
-    page = client.get("/settings/app").text
-    assert 'name="ask_hard_back_to_back" value="auto" checked' in page
 
 
 @pytest.mark.parametrize("day", range(7))

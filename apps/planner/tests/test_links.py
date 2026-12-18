@@ -5,9 +5,6 @@ clock."""
 
 from datetime import UTC, date, datetime, time, timedelta
 
-from fastapi.testclient import TestClient
-from signin import sign_in
-
 from tri_planner import links, load
 from tri_planner.adaptation import missed_sessions
 from tri_planner.matching import Status, match_week
@@ -188,12 +185,6 @@ def test_a_session_takes_one_activity_and_a_brick_two(tmp_path):
 # The app: link and unlink from both sides
 
 
-def _client(tmp_path, today: date, now: datetime) -> TestClient:
-    from tri_planner.app import create_app
-
-    return sign_in(TestClient(create_app(tmp_path / "t.db", today=lambda: today, now=lambda: now)))
-
-
 def _solved(tmp_path, today: date):
     store = Store(tmp_path / "t.db")
     store.save_settings(Settings(plan_start=START, race_date=START + timedelta(weeks=20)))
@@ -210,81 +201,6 @@ def _first(schedule: Schedule) -> Placement:
 def rowing(day: int, hour: int, minutes: float, sid: str, monday: date) -> Activity:
     """Another sport, which no session takes by itself."""
     return activity("other", day, hour, minutes, type_key="indoor_rowing", sid=sid, monday=monday)
-
-
-def test_link_and_unlink_from_the_session(tmp_path):
-    today = START + timedelta(days=9)  # week 2's Wednesday
-    store, week, schedule = _solved(tmp_path, today)
-    monday = week.start
-    p = _first(schedule)
-    # Done the next day as another sport: automatic matching leaves the session missed, the activity not planned.
-    done = rowing(p.day + 1, 13, p.total_minutes, "instead", monday)
-    store.save_activity(done)
-    store.save_activity(activity("bike", 0, 5, 1, sid="tracked-from", monday=START))
-    assert actuals_for(store, schedule, today).session(p).status is Status.MISSED
-    store.close()
-    now = datetime.combine(today, time(12), tzinfo=UTC)
-    page = f"/session/{monday.isoformat()}/{p.session.id}"
-    with _client(tmp_path, today, now) as c:
-        missed = c.get(page).text
-        assert "Link an activity…" in missed and "?link=1" in missed
-        picker = c.get(page, params={"link": "1"}).text
-        assert "Link an activity</h3>" in picker and 'value="test:instead"' in picker and "Not planned" in picker
-        r = c.post(f"{page}/link", data={"activity": "test:instead", "back": page}, follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"] == page
-        linked = c.get(page).text
-        assert "Linked by you" in linked and "You linked" in linked and "Unlink</button>" in linked
-        assert ">Sport</td>" in linked  # another sport: no pace or distance against the plan's
-        week_html = c.get(f"/week/{monday.isoformat()}").text
-        assert "Linked</span>" in week_html and "link=test%3Ainstead" not in week_html
-        # An activity from another week, or none, is refused.
-        assert c.post(f"{page}/link", data={"activity": "test:nothing"}).status_code == 400
-        r = c.post(f"{page}/unlink", data={"back": page}, follow_redirects=False)
-        assert r.headers["location"] == page
-        assert "Linked by you" not in c.get(page).text
-        assert "link=test%3Ainstead" in c.get(f"/week/{monday.isoformat()}").text  # not planned again
-
-
-def test_link_from_an_activity_on_the_week_and_today(tmp_path):
-    today = START + timedelta(days=9)
-    store, week, schedule = _solved(tmp_path, today)
-    monday = week.start
-    p = _first(schedule)
-    done = rowing(2, 5, 30, "today", monday)  # this morning, before any session
-    store.save_activity(done)
-    store.save_activity(activity("bike", 0, 5, 1, sid="tracked-from", monday=START))
-    store.close()
-    now = datetime.combine(today, time(12), tzinfo=UTC)
-    with _client(tmp_path, today, now) as c:
-        html = c.get("/today").text
-        assert "Done but not planned" in html and "Link to a planned session…" in html
-        assert f"/week/{monday.isoformat()}?link=test:today&amp;from=today#link" in html
-        week_url = f"/week/{monday.isoformat()}"
-        assert "Link to a planned session…" in c.get(week_url).text  # the unplanned card's menu
-        panel = c.get(week_url, params={"link": "test:today", "from": "today"}).text
-        assert "to a planned session</h2>" in panel and f'value="{p.session.id}"' in panel and "Missed" in panel
-        # On a phone, the same list in a sheet (the desktop's dialog is hidden there).
-        assert 'id="sheet"' in panel and "Pick the planned session it counts as" in panel
-        # A session of today in its actions sheet: Link an activity….
-        todays = [q for q in schedule.placements if q.day == 2]
-        sheets = [c.get(week_url, params={"act": f"s:{q.session.id}"}).text for q in todays]
-        assert any("Link an activity…" in html for html in sheets if "acts-list" in html) or not any(
-            "acts-list" in html for html in sheets
-        )
-        r = c.post(
-            f"{week_url}/link",
-            data={"activity": "test:today", "session": p.session.id, "back": "today"},
-            follow_redirects=False,
-        )
-        assert r.headers["location"] == "/today"
-        assert "Done but not planned" not in c.get("/today").text
-        week_html = c.get(week_url).text
-        assert "Linked</span>" in week_html and "Unlink activity" in week_html
-        # Unlink from the week card's menu.
-        unlink = f"/session/{monday.isoformat()}/{p.session.id}/unlink"
-        r = c.post(unlink, data={"back": "week"}, follow_redirects=False)
-        assert r.headers["location"] == week_url
-        assert "Done but not planned" in c.get("/today").text
 
 
 # What reads done sessions uses the link
@@ -329,22 +245,3 @@ def test_the_missed_session_rule_does_not_make_up_a_linked_key_session(tmp_path)
     links.link(store, schedule, key_session.session.id, done, datetime.combine(today, time(12), tzinfo=UTC))
     missed = missed_sessions(week, schedule, actuals_for(store, schedule, today), edits)
     assert key_session.session.id not in {a.change.session for a in missed}
-
-
-def test_planner_details_say_done_linked_by_you(tmp_path):
-    today = START + timedelta(days=9)
-    store = Store(tmp_path / "t.db")
-    store.save_settings(Settings(plan_start=START, race_date=START + timedelta(weeks=20), show_planner_details=True))
-    ensure_solved(store, monday_of(today))
-    week = week_for(store.settings(), monday_of(today))
-    schedule = week_schedule(store, week, today)
-    p = _first(schedule)
-    store.save_activity(activity("bike", 0, 5, 1, sid="tracked-from", monday=START))
-    done = rowing(p.day + 1, 13, p.total_minutes, "instead", week.start)
-    store.save_activity(done)
-    links.link(store, schedule, p.session.id, done, datetime.combine(today, time(12), tzinfo=UTC))
-    store.close()
-    with _client(tmp_path, today, datetime.combine(today, time(12), tzinfo=UTC)) as c:
-        page = c.get(f"/week/{week.start.isoformat()}/details").text
-        assert "sessions-h" in page  # the week's stored details
-        assert "Done, linked by you</span>" in page and "Done, linked by you: Indoor rowing." in page

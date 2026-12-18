@@ -3,11 +3,8 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_hard_rules
-from signin import sign_in
 
-from tri_planner.app import create_app
 from tri_planner.plan import RAMP_MIN_STEP, RAMP_PER_WEEK, Phase, season
 from tri_planner.planner import day_before, plan_week
 from tri_planner.service import recent_volume, with_starting_volume
@@ -146,23 +143,6 @@ def test_the_figure_is_measured_when_dates_change_and_kept_otherwise(tmp_path):
     # The same dates later: the figure the plan was made from stays.
     store.save_activity(Activity("garmin", "late", "bike", "bike", "Ride", datetime(2027, 4, 30, tzinfo=UTC), 36000.0))
     assert with_starting_volume(store, moved, moved, today + timedelta(days=7)).starting_volume == moved.starting_volume
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: START + timedelta(days=2))
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-def test_the_season_page_says_where_the_plan_starts(client):
-    store = client.app.state.store
-    store.save_settings(short(4))
-    r = client.get("/season")
-    assert "The plan starts from your recent training: 4 h a week over the last 6 weeks." in r.text
-    assert "builds by up to 10% a week" in r.text
-    store.save_settings(short(None))
-    assert "recent training" not in client.get("/season").text
 
 
 # The plan's length depends only on its start and race dates

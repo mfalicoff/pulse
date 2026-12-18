@@ -4,11 +4,8 @@ import json
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
-from signin import sign_in
 
 from tri_planner import health_import as hi
-from tri_planner.app import create_app
 from tri_planner.store import Store
 
 TODAY = date(2027, 2, 16)
@@ -38,17 +35,6 @@ def store() -> Store:
     s = Store(":memory:")
     hi.ensure_tables(s)
     return s
-
-
-@pytest.fixture
-def client(tmp_path) -> TestClient:
-    return TestClient(create_app(tmp_path / "t.db", today=lambda: TODAY))
-
-
-def post(client: TestClient, body, token: str | None, **kw):
-    headers = {"Authorization": f"Bearer {token}"} if token else {}
-    data = body if isinstance(body, bytes) else json.dumps(body)
-    return client.post("/api/health", content=data, headers={"Content-Type": "application/json", **headers}, **kw)
 
 
 def parsed_days(body) -> list[hi.NutritionDay]:
@@ -177,81 +163,7 @@ def test_last_data_text():
 # The endpoint
 
 
-def test_endpoint_refuses_requests_without_the_token(client):
-    assert post(client, FULL_DAY, None).status_code == 401  # no token set yet, none sent
-    sign_in(client)
-    token = hi.new_token(client.app.state.store)
-    client.cookies.clear()
-    for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": "Basic abc"}):
-        r = client.post("/api/health", json=FULL_DAY, headers=headers)
-        assert r.status_code == 401
-        assert r.headers["www-authenticate"] == "Bearer"
-    assert hi.nutrition_days(client.app.state.store) == []
-    assert post(client, FULL_DAY, token).status_code == 200
-
-
-def test_a_session_alone_does_not_open_the_endpoint(client):
-    sign_in(client)
-    assert client.post("/api/health", json=FULL_DAY).status_code == 401
-
-
-def test_endpoint_stores_days_without_a_session(client):
-    token = hi.new_token(client.app.state.store)
-    r = post(client, FULL_DAY, token)
-    assert r.status_code == 200 and r.json() == {"days": 1, "skipped": 0}
-    [day] = hi.nutrition_days(client.app.state.store)
-    assert day.calories_kcal == 2400 and day.weight_kg == 74.2
-    # Batches with nothing we read are fine.
-    assert post(client, payload(metric("step_count", "count", (DAY, 1))), token).json() == {"days": 0, "skipped": 0}
-
-
-def test_endpoint_rejects_bad_json_and_huge_bodies(client, monkeypatch):
-    token = hi.new_token(client.app.state.store)
-    assert post(client, b"{not json", token).status_code == 400
-    assert post(client, b"\xff\xfe", token).status_code == 400
-    monkeypatch.setattr(hi, "MAX_BODY_BYTES", 100)
-    assert post(client, FULL_DAY, token).status_code == 413
-
-
-def test_other_api_paths_still_need_a_session(client):
-    assert client.get("/api/jobs").status_code == 401
-    assert client.get("/api/healthz").status_code == 401
-
-
 # Settings
-
-
-def test_settings_shows_url_and_creates_a_token_shown_once(client):
-    sign_in(client)
-    page = client.get(
-        "/settings/connections/apple-health",
-        headers={"x-forwarded-proto": "https", "x-forwarded-host": "tri.example.net"},
-    )
-    assert "Apple Health, through Health Auto Export" in page.text
-    assert "https://tri.example.net/api/health" in page.text
-    assert "Create token" in page.text and "Receiving" not in page.text
-
-    r = client.post("/settings/health/token")
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    status = hi.token_status(client.app.state.store)
-    token = r.text.split('id="health-token">')[1].split("<")[0]
-    assert token.endswith(status.last4) and hi.check_token(client.app.state.store, token)
-
-    again = client.get("/settings/connections/apple-health").text
-    assert token not in again
-    assert f"••••••••••••{status.last4}" in again and "New token" in again
-    assert "No data yet" in again
-
-    post(client, FULL_DAY, token)
-    again = client.get("/settings/connections/apple-health").text
-    assert "Receiving" in again and "Last data " in again
-
-
-def test_token_form_is_protected_from_other_sites(client):
-    sign_in(client)
-    r = client.post("/settings/health/token", headers={"Origin": "https://evil.example"})
-    assert r.status_code == 403
-    assert hi.token_status(client.app.state.store) is None
 
 
 # Values no person can have
@@ -314,33 +226,6 @@ def test_daily_ignores_impossible_values_stored_before(store):
     assert [(d.day, d.calories_kcal, d.weight_kg) for d in days] == [(date(2027, 2, 14), 2200, 61.0)]
 
 
-def test_the_endpoint_answers_how_many_points_it_skipped_and_drops_future_days(client):
-    store = client.app.state.store
-    hi.save_days(  # stored before the import skipped future days
-        store,
-        [hi.NutritionDay(hi.SOURCE, date(2027, 12, 8), calories_kcal=1e308)],
-        {date(2027, 12, 8): {"calories_kcal"}},
-    )
-    token = hi.new_token(store)
-    body = payload(
-        metric("weight_body_mass", "kg", ("2027-02-14 07:00:00 -0500", 0), ("2027-02-15 07:00:00 -0500", 61)),
-        metric("dietary_energy", "kcal", (DAY, -500), ("2027-12-08 00:00:00 -0500", 2000)),
-    )
-    r = post(client, body, token)
-    assert r.status_code == 200 and r.json() == {"days": 1, "skipped": 3}
-    assert [(d.day, d.weight_kg, d.calories_kcal) for d in hi.nutrition_days(store)] == [(date(2027, 2, 15), 61, None)]
-
-
-def test_fuelling_never_uses_an_impossible_weight(client):
-    from tri_planner import nutrition
-
-    store = client.app.state.store
-    token = hi.new_token(store)
-    weights = [("2027-02-13 07:00:00 -0500", 61), ("2027-02-14 07:00:00 -0500", 0), (DAY, 9999)]
-    post(client, payload(metric("weight_body_mass", "kg", *weights)), token)
-    assert nutrition.current_weight(nutrition.weight_trend(hi.daily(store)), store.settings(), TODAY) == 61
-
-
 # Creating a token
 
 
@@ -350,50 +235,3 @@ def token_on(page: str) -> str | None:
 
 def form_id(page: str) -> str:
     return page.split('name="request" value="')[1].split('"')[0]
-
-
-def test_a_double_click_makes_one_token_and_shows_the_one_in_force(client):
-    sign_in(client)
-    store = client.app.state.store
-    request = form_id(client.get("/settings/connections/apple-health").text)
-    first = client.post("/settings/health/token", data={"request": request}, follow_redirects=False)
-    second = client.post("/settings/health/token", data={"request": request}, follow_redirects=False)
-    # Post/redirect/get: both land on the same GET, and the URL never carries the token.
-    assert first.status_code == second.status_code == 303
-    assert (
-        first.headers["location"]
-        == second.headers["location"]
-        == f"/settings/connections/apple-health?health_token={request}"
-    )
-    page = client.get(second.headers["location"])
-    assert page.headers["cache-control"] == "no-store"
-    token = token_on(page.text)
-    assert token and hi.check_token(store, token) and token.endswith(hi.token_status(store).last4)
-    # A reload shows the same token and creates nothing.
-    again = client.get(second.headers["location"])
-    assert token_on(again.text) == token and hi.check_token(store, token)
-    # A new form, a new click: a new token, and the old page's id no longer shows the old one.
-    newer = client.post("/settings/health/token", data={"request": form_id(page.text)})
-    replaced = token_on(newer.text)
-    assert replaced and replaced != token and hi.check_token(store, replaced)
-    assert token_on(client.get(first.headers["location"]).text) is None
-
-
-def test_a_token_shows_for_a_few_minutes_only(tmp_path):
-    clock = [datetime(2027, 2, 16, 12, tzinfo=UTC)]
-    client = TestClient(create_app(tmp_path / "t.db", today=lambda: TODAY, now=lambda: clock[0]))
-    sign_in(client)
-    r = client.post("/settings/health/token", data={"request": "a" * 22}, follow_redirects=False)
-    assert token_on(client.get(r.headers["location"]).text)
-    clock[0] += hi.SHOW_TOKEN_FOR + timedelta(seconds=1)
-    page = client.get(r.headers["location"]).text
-    assert token_on(page) is None and f"••••••••••••{hi.token_status(client.app.state.store).last4}" in page
-
-
-def test_a_form_without_a_usable_id_still_makes_one_token(client):
-    sign_in(client)
-    for data in ({}, {"request": "x"}, {"request": "../../etc"}):
-        r = client.post("/settings/health/token", data=data, follow_redirects=False)
-        assert r.status_code == 303
-        shown_as = r.headers["location"].split("health_token=")[1].split("#")[0]
-        assert shown_as != data.get("request") and token_on(client.get(r.headers["location"]).text)

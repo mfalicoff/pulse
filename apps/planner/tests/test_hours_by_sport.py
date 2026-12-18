@@ -6,10 +6,7 @@ machine's clock."""
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
-from signin import sign_in
 
-from tri_planner.app import create_app
 from tri_planner.plan import Intensity, Session, Sport
 from tri_planner.scheduler import FixedEvent, FixedKind, Placement, Schedule
 from tri_planner.service import done_by_sport_by_week, done_minutes_by_week, planned_by_sport
@@ -101,22 +98,3 @@ def test_a_multisport_activity_is_a_ride_and_a_run_and_a_link_to_strength_counts
     store.link(yoga, MONDAY, "gym", now=datetime.combine(MONDAY + timedelta(days=6), time(20), tzinfo=UTC))
     done = done_by_sport_by_week(store)[MONDAY]
     assert done == pytest.approx({"bike": 90 - brick_run(90), "run": brick_run(90), "strength": 30})
-
-
-def test_the_season_page_draws_the_stacks_legend_and_table(tmp_path):
-    db = tmp_path / "app.db"
-    store = Store(db)
-    store.save_settings(Settings(plan_start=START, race_date=START + timedelta(weeks=20), timezone="UTC"))
-    store.save_activity(activity("swim", 0, 40))
-    store.save_activity(activity("strength", 3, 45))
-    today = MONDAY + timedelta(days=4)
-    noon = datetime.combine(today, time(12), tzinfo=UTC)
-    app = create_app(db, run_jobs=False, today=lambda: today, now=lambda: noon, geocode=lambda name: None)
-    with TestClient(app) as c:
-        sign_in(c)
-        html = c.get("/season").text
-    assert 'class="seg done s-swim"' in html and 'class="seg done s-strength"' in html
-    assert 'class="seg ahead s-bike"' in html  # the weeks ahead, stacked in the lighter colours
-    assert "Strength, not counted" in html and "isn't counted in them" in html
-    assert "Hours by sport, week by week" in html
-    assert "Done 40 min: swim 40 min; strength 45 min, not counted" in html

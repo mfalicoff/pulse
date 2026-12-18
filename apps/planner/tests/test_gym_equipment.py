@@ -5,20 +5,12 @@ preferred over the gym inside them, and Today, the session page and the calendar
 Synthetic data only."""
 
 from datetime import date, time
-from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
-from rules import assert_hard_rules
-from signin import sign_in
-from test_settings_rejected import changed, page_form
 
-from tri_planner import calendar_feed, setup
 from tri_planner import today as today_page
-from tri_planner.app import create_app
-from tri_planner.plan import Intensity, Session, Sport, season
+from tri_planner.plan import Intensity, Session, Sport
 from tri_planner.scheduler import ScheduleRequest, explain, indoor_place, minute_of, placement_place, solve
-from tri_planner.service import week_schedule
 from tri_planner.settings import Facility, FacilityHours, Settings, Window
 
 TODAY = date(2027, 1, 6)  # winter: rides default to indoors
@@ -26,94 +18,7 @@ MONDAY = date(2027, 1, 4)
 INDOOR_SPORTS = (Sport.RUN, Sport.BIKE, Sport.BRICK)
 
 
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: TODAY)
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-@pytest.fixture
-def fresh(tmp_path):
-    """A first run: no settings saved yet, so the setup runs."""
-    app = create_app(tmp_path / "test.db", today=lambda: TODAY)
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-def post_settings(client, unticked: tuple[str, ...] = (), path: str = "/settings/facilities", **values) -> Settings:
-    """Save the Settings page as the athlete would: its form as shown, these fields typed, these boxes unticked."""
-    form = [(k, v) for k, v in page_form(client, path) if k not in unticked]
-    data: dict[str, list[str]] = {}
-    for k, v in changed(form, **values):
-        data.setdefault(k, []).append(v)
-    r = client.post("/settings", data=data, follow_redirects=False)
-    assert r.status_code == 303, r.text[:500]
-    return client.app.state.store.settings()
-
-
-def indoor_sessions(client, weeks: int = 3):
-    store = client.app.state.store
-    s = store.settings()
-    out = []
-    for week in [w for w in season(s) if w.start >= MONDAY][:weeks]:
-        schedule = week_schedule(store, week, TODAY)
-        assert_hard_rules(s, schedule)
-        out += [(week.start, p) for p in schedule.placements if p.indoor and p.session.sport in INDOOR_SPORTS]
-    return s, out
-
-
 HOME_HOURS = [("", ""), ("7:00–21:00", ""), ("", "9:00–21:00"), ("8:00–21:00", "9:00–21:00")]
-
-
-@pytest.mark.parametrize(("weekdays", "weekends"), HOME_HOURS)
-def test_every_indoor_ride_is_on_the_trainer_whatever_home_hours_are_typed(client, weekdays, weekends):
-    """The trainer on, the gym open from 5:30 with 30 minutes to get there and nothing ticked for it: home hours left
-    empty, set for weekdays only, weekends only or both, every indoor ride is on the trainer at home, with no trip to
-    the gym, on Today, the session page and in the calendar feed."""
-    s = post_settings(client, home_weekdays=weekdays, home_weekends=weekends, travel_gym="30")
-    assert s.home_trainer and not s.gym_bikes and s.travel_to(Facility.GYM) == 30
-    for d in range(7):
-        assert s.home_on(d) != [], "an empty field never closes home training"
-    s, sessions = indoor_sessions(client)
-    rides = [(m, p) for m, p in sessions if p.session.sport in (Sport.BIKE, Sport.BRICK)]
-    assert rides, "a winter week has indoor rides"
-    for monday, p in rides:
-        name = f"{p.session.name} on day {p.day} at {p.start}"
-        assert indoor_place(s, p) is None and placement_place(s, p) is None, f"{name} is at the gym"
-        assert today_page.place(s, p)[0].startswith("Indoor trainer"), name
-        events = calendar_feed.placement_events(s, monday, p, ZoneInfo(s.timezone))
-        assert all("Indoor trainer at home" in e.description for e in events), name
-        assert not any("Gym" in e.description for e in events), name
-
-
-def test_a_ride_before_the_home_hours_moves_into_them_and_says_so(client):
-    """Weekend home hours from 9:00 and a 7:00–12:00 window: without bikes at the gym the ride starts at 9:00 or
-    later, and Trade-offs says why when the hours set its start."""
-    post_settings(client, home_weekdays="8:00–21:00", home_weekends="9:00–21:00")
-    s, sessions = indoor_sessions(client)
-    weekend = [p for _, p in sessions if p.day >= 5 and p.session.sport in (Sport.BIKE, Sport.BRICK)]
-    assert weekend
-    assert all(minute_of(p.start) >= 9 * 60 for p in weekend)
-    store = client.app.state.store
-    week = next(w for w in season(s) if w.start >= MONDAY)
-    schedule = week_schedule(store, week, TODAY)
-    notes = explain(s, schedule)
-    for p in schedule.placements:
-        if p.indoor and p.day >= 5 and p.session.sport is Sport.BIKE and p.start == time(9):
-            assert any("home training starts at 9:00" in n for n in notes)
-
-
-def test_indoor_runs_go_to_the_gym_only_with_its_treadmills(client):
-    """The treadmill goes through the same path: with no treadmill at home or at the gym, and the indoor track
-    closed, no indoor run is at the gym."""
-    store = client.app.state.store
-    track_closed = {**store.settings().facilities, Facility.TRACK: FacilityHours()}
-    store.save_settings(store.settings().model_copy(update={"facilities": track_closed}))
-    post_settings(client, unticked=("home_treadmill", "gym_treadmills"), home_weekdays="", home_weekends="")
-    s, sessions = indoor_sessions(client)
-    assert not s.home_treadmill and not s.gym_treadmills
-    assert not [p for _, p in sessions if p.session.sport is Sport.RUN]
 
 
 # The rule itself, on one window
@@ -184,45 +89,6 @@ def test_the_trip_home_from_the_gym_fits_the_window():
 
 
 # The forms
-
-
-def test_the_gym_equipment_is_saved_from_settings_and_never_assumed(client):
-    s = client.app.state.store.settings()
-    assert not s.gym_bikes and not s.gym_treadmills
-    html = client.get("/settings/facilities").text
-    assert 'name="gym_bikes"' in html and 'name="gym_treadmills"' in html
-    s = post_settings(client, gym_bikes="on")
-    assert s.gym_bikes and not s.gym_treadmills
-    assert 'name="gym_bikes" checked' in client.get("/settings/facilities").text
-    s = post_settings(client, unticked=("gym_bikes",), gym_treadmills="on")
-    assert not s.gym_bikes and s.gym_treadmills
-
-
-def test_the_same_building_chips_show_a_check_when_ticked(client):
-    s = post_settings(client, travel_pool="15", travel_gym="15", same="pool-gym")
-    assert (Facility.POOL, Facility.GYM) in s.same_building
-    html = client.get("/settings/facilities").text
-    assert '<label class="chip toggle"><input type="checkbox" name="same" value="pool-gym" checked>' in html
-
-
-def test_setup_step_5_asks_what_the_gym_has(fresh):
-    page = fresh.get("/setup/5").text
-    assert 'name="gym_bikes"' in page and 'name="gym_treadmills"' in page
-    data = {
-        "fac_switches": "1",
-        "fac_gym_on": "on",
-        "fac_gym_all": "5:30–22:00",
-        "gym_kit": "1",
-        "gym_treadmills": "on",
-        "equipment": "1",
-        "home_trainer": "on",
-        "home_weekdays": "",
-        "home_weekends": "9:00–21:00",
-    }
-    assert fresh.post("/setup/5", data=data, follow_redirects=False).status_code == 303
-    s = setup.apply(fresh.app.state.store.settings(), setup.load_draft(fresh.app.state.store))
-    assert s.gym_treadmills and not s.gym_bikes and s.home_trainer
-    assert s.home_on(0) is None and s.home_on(5) is not None
 
 
 # Stored settings

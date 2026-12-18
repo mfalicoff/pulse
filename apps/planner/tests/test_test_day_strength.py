@@ -1,20 +1,15 @@
 """Strength on a threshold test's day: switched to muscles the test doesn't use, or dropped
 (`planner.strength_versions`, `scheduler._test_day_strength`)."""
 
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_hard_rules
-from signin import sign_in
-from test_app import _settings_form
 
 from tri_planner import adaptation
-from tri_planner.app import create_app
 from tri_planner.plan import LEG_PARTS, Session, Sport, season, sessions_for
 from tri_planner.planner import WeekEdits, plan_week, strength_versions
 from tri_planner.scheduler import ScheduleRequest, solve
-from tri_planner.service import ensure_solved
 from tri_planner.settings import Routine, Settings, Window, parse_clock
 
 THURSDAY = 3
@@ -148,64 +143,6 @@ def test_every_week_of_the_default_season_keeps_test_days_free_of_the_tests_musc
         schedule = plan_week(settings, week, previous_week=previous)
         assert_hard_rules(settings, schedule)
         previous = schedule
-
-
-@pytest.fixture
-def client(tmp_path):
-    state = {"today": date(2026, 12, 7)}
-    app = create_app(tmp_path / "t.db", today=lambda: state["today"])
-    with TestClient(app) as c:
-        sign_in(c)
-        c.state = state
-        yield c
-
-
-def test_the_week_page_shows_the_switch_and_undo_restores_the_session(client):
-    # A routine with three training days: the test week's strength has to share a day with a test.
-    store = client.app.state.store
-    settings = store.settings()
-    settings.routine = Routine(
-        weekdays=[],
-        weekends=[w("Morning", "6:00", "12:00"), w("Evening", "15:00", "21:00")],
-        days={2: [w("Morning", "6:00", "12:00"), w("Evening", "15:00", "21:00")]},
-    )
-    store.save_settings(settings)
-    week = next(wk for wk in season(settings) if wk.test and wk.start >= date(2026, 12, 7))
-    client.state["today"] = week.start
-    ensure_solved(store, week.start, through=week.start)
-    schedule = store.schedule(week.start)
-    switched = [p for p in schedule.placements if p.session.switched_from]
-    assert switched, [(p.day, p.session.name) for p in schedule.placements]
-    lift = switched[0]
-    assert lift.mark == "Switched" and lift.mark_from == f"was {lift.session.switched_from}"
-    page = client.get(f"/week/{week.start.isoformat()}").text
-    day = (week.start + timedelta(days=lift.day)).strftime("%A")
-    assert f"{day}: strength switched to {lift.session.part}" in page
-    undo = f"/week/{week.start.isoformat()}/changes/muscles-{lift.session.id}/undo"
-    assert undo in page
-
-    r = client.post(undo, follow_redirects=False)
-    assert r.status_code == 303
-    assert store.edits(week.start).as_planned == [lift.session.id]
-    after = next(p for p in store.schedule(week.start).placements if p.session.id == lift.session.id)
-    assert not after.session.switched_from and after.session.name == f"Strength: {lift.session.switched_from}"
-    assert undo not in client.get(f"/week/{week.start.isoformat()}").text
-    assert client.post(undo, follow_redirects=False).headers["location"].endswith("?notice=undone")  # once
-
-
-def test_settings_saves_a_fixed_program(client):
-    store = client.app.state.store
-    page = client.get("/settings/strength").text
-    assert 'name="strength_fixed"' in page and "My program is fixed" in page
-    assert not store.settings().strength_fixed
-    form = {**_settings_form(client), "strength_fixed_shown": "1", "strength_fixed": "on"}
-    assert client.post("/settings", data=form).status_code in (200, 303)
-    assert store.settings().strength_fixed
-    # A form without the switch (setup) keeps it; the Settings page without it ticked turns it off.
-    client.post("/settings", data=_settings_form(client))
-    assert store.settings().strength_fixed
-    client.post("/settings", data={**_settings_form(client), "strength_fixed_shown": "1"})
-    assert not store.settings().strength_fixed
 
 
 def test_switched_workouts_spare_the_tests_muscles():

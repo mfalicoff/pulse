@@ -5,15 +5,10 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-import pytest
-from fastapi.testclient import TestClient
 from rules import assert_hard_rules, assert_phase_rules, assert_retry_rules, assert_season_start
-from signin import sign_in
-from test_app import _settings_form
 
 from tri_planner import adaptation, plan, weather
 from tri_planner.adaptation import Signals, carried_tests, evaluate, postponed_later
-from tri_planner.app import create_app, starting_hint, starting_note
 from tri_planner.matching import match_week
 from tri_planner.plan import (
     MIN_TEST_DAYS,
@@ -25,7 +20,7 @@ from tri_planner.plan import (
 )
 from tri_planner.planner import ChangeKind, WeekEdits, plan_week, week_sessions
 from tri_planner.readiness import Level
-from tri_planner.service import ensure_solved, next_season, season_with
+from tri_planner.service import ensure_solved, next_season
 from tri_planner.settings import FinishedWeek, PostRace, Settings
 from tri_planner.store import Store
 
@@ -114,24 +109,6 @@ def finished_mid_season() -> Settings:
     return settings.model_copy(
         update={"finished_weeks": [FinishedWeek(start=m, phase="Base", hours=4.0) for m in starts]}
     )
-
-
-def test_a_starting_figure_set_mid_season_changes_nothing_and_says_so(tmp_path):
-    without = finished_mid_season()
-    with_figure = without.model_copy(update={"starting_hours_override": 20})
-    assert own_starting_hours(with_figure) is None
-    assert season(with_figure) == season(without)
-    note = starting_note(with_figure, season(with_figure))
-    assert note is not None
-    assert "you set in Settings" not in note.split(":")[0]
-    assert "only counts before the plan's first week is over" in note
-    assert "too few weeks before the taper to reach 20 h" in note
-    hint = starting_hint(Store(tmp_path / "db"), with_figure, date(2027, 5, 3))
-    assert "only counts before the plan's first week is over" in hint
-    # Before any week is finished, the figure is where the plan starts.
-    fresh = with_figure.model_copy(update={"finished_weeks": []})
-    assert own_starting_hours(fresh) == 20
-    assert "The plan starts from the 20 h a week you set in Settings" in (starting_note(fresh, season(fresh)) or "")
 
 
 # A test postponed for low readiness
@@ -289,47 +266,11 @@ def test_long_after_the_race_the_season_starts_without_recovery_weeks():
     assert not any(w.after_race for w in season(settings))
 
 
-@pytest.fixture
-def client(tmp_path):
-    state = {"today": date(2027, 6, 14)}
-    app = create_app(tmp_path / "t.db", today=lambda: state["today"], run_jobs=False)
-    with TestClient(app) as c:
-        sign_in(c)
-        c.state = state
-        yield c
-
-
-def test_entering_the_next_race_keeps_the_finished_season_readable(client):
-    store = client.app.state.store
-    old = finished_70_3()
-    store.save_settings(old)
-    ensure_solved(store, date(2027, 6, 7), through=date(2027, 6, 7))
-    form = _settings_form(client) | {
-        "race_name": "Synthetic Olympic",
-        "race_type": "olympic",
-        "race_date": "2027-10-17",
-        "plan_start": old.plan_start.isoformat(),
-        "min_hours": "6",
-        "max_hours": "9",
-    }
-    r = client.post("/settings", data=form, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/settings?saved=true&season=new"
-    page = client.get(r.headers["location"]).text
-    assert "Saved. A new season starts Monday, June 14: 2 recovery weeks after Synthetic 70.3" in page
-    assert "Nothing you changed moves a session" not in page
-    settings = store.settings()
-    assert settings.plan_start == date(2027, 6, 14) and store.schedule(date(2027, 6, 14)) is not None
-    assert [p.race_date for p in store.past_seasons()] == [old.race_date]
-    # The finished season's weeks still open, and link across into the new season.
-    race_week = client.get("/week/2027-06-07", follow_redirects=False)
-    assert race_week.status_code == 200
-    assert 'href="/week/2027-06-14"' in race_week.text
-    assert client.get("/week/2027-01-04", follow_redirects=False).status_code == 200
-    assert 'href="/week/2027-06-07"' in client.get("/week/2027-06-14").text
-    assert season_with(store, date(2027, 1, 4))[0].race_date == old.race_date
-    # Season links to it, and shows it.
-    current = client.get("/season").text
-    assert 'href="/season?race=2027-06-13"' in current and "Synthetic Olympic" in current
-    past = client.get("/season?race=2027-06-13").text
-    assert "Synthetic 70.3" in past and 'href="/season">This season: Synthetic Olympic' in past
-    assert client.get("/season?race=2026-01-01", follow_redirects=False).status_code == 303
+def test_a_starting_figure_set_mid_season_changes_nothing():
+    without = finished_mid_season()
+    with_figure = without.model_copy(update={"starting_hours_override": 20})
+    assert own_starting_hours(with_figure) is None
+    assert season(with_figure) == season(without)
+    # Before any week is finished, the figure is where the plan starts.
+    fresh = with_figure.model_copy(update={"finished_weeks": []})
+    assert own_starting_hours(fresh) == 20

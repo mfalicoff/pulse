@@ -4,12 +4,8 @@ minimum long run (plan.season, races.triathlon_sessions, service.recent_volume).
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_hard_rules
-from signin import sign_in
-from test_app import _settings_form
 
-from tri_planner.app import create_app, starting_hint, starting_note
 from tri_planner.plan import RAMP_MIN_STEP, RAMP_PER_WEEK, RUN_RAMP_MIN_STEP, RUN_RAMP_PER_WEEK, Phase, Sport, season
 from tri_planner.planner import day_before, plan_week
 from tri_planner.races import REGISTRY, triathlon_sessions
@@ -181,43 +177,6 @@ def test_the_figure_follows_new_activities_until_the_plan_starts(tmp_path):
 # The override
 
 
-def test_the_override_replaces_the_measured_figure():
-    settings = plan(3, run=1, starting_hours_override=9)
-    weeks = season(settings)
-    assert weeks[0].hours == 9
-    assert season(plan(starting_hours_override=9))[0].hours == 9  # with no history too
-    note = starting_note(settings, weeks)
-    assert note.startswith(
-        "The plan starts from the 9 h a week you set in Settings; your synced training measured 3 h."
-    )
-
-
-def test_a_fit_athletes_own_figure_starts_prep_near_it(tmp_path):
-    # 8–12 h with Prep weeks; the sync measured 6.1 h, the athlete knows they do 8.
-    measured = StartingVolume(hours=6.1, weeks=6, before=date(2026, 11, 2))
-    settings = Settings(
-        plan_start=date(2026, 11, 2), race_date=date(2027, 5, 23), min_hours=8, max_hours=12, activities=[]
-    ).model_copy(update={"starting_volume": measured})
-    before = season(settings)
-    assert before[0].phase is Phase.PREP and [w.hours for w in before[:3]] == [6, 6.5, 7]
-    own = settings.model_copy(update={"starting_hours_override": 8.0})
-    weeks = season(own)
-    # Prep eases in an hour under it, then holds it.
-    assert [w.hours for w in weeks[:3]] == [7, 8, 8]
-    assert starting_note(own, weeks) == (
-        "The plan starts from the 8 h a week you set in Settings; your synced training measured 6.1 h."
-        " Prep eases in at 7 h in week 1 and builds to 8 h."
-    )
-    # Fitter than the range: Prep still stays at its low end.
-    assert [w.hours for w in season(own.model_copy(update={"starting_hours_override": 12.0}))[:3]] == [7, 8, 8]
-    store = Store(tmp_path / "t.db")
-    store.save_settings(own)
-    assert starting_hint(store, own, date(2026, 11, 1)).startswith(
-        "The plan starts from your own figure, 8 h a week. Measured from your synced training: 6.1 h a week."
-    )
-    assert "Fitter than that" in starting_hint(store, settings, date(2026, 11, 1))
-
-
 def test_an_override_in_range_keeps_the_plan():
     assert [w.hours for w in season(plan(3, starting_hours_override=12))] == [w.hours for w in season(plan())]
 
@@ -283,34 +242,24 @@ def test_floors_rise_with_the_distance():
 # Settings and the Season page
 
 
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: START - timedelta(days=10))
-    with TestClient(app) as c:
-        yield sign_in(c)
+def test_the_override_replaces_the_measured_figure():
+    settings = plan(3, run=1, starting_hours_override=9)
+    weeks = season(settings)
+    assert weeks[0].hours == 9
+    assert season(plan(starting_hours_override=9))[0].hours == 9  # with no history too
 
 
-def test_settings_show_the_measured_figure_and_save_the_override(client):
-    store = client.app.state.store
-    store.save_settings(plan(3, run=1))
-    page = client.get("/settings/hours").text
-    assert "Measured from your synced training: 3 h a week." in page
-    assert 'name="starting_hours_override" value=""' in page
-    form = _settings_form(client)
-    form.update(plan_start=START.isoformat(), race_date=RACE.isoformat(), min_hours="12", max_hours="15")
-    form["starting_hours_override"] = "9"
-    assert client.post("/settings", data=form, follow_redirects=False).status_code == 303
-    assert store.settings().starting_hours_override == 9
-    assert "9 h a week you set in Settings" in client.get("/season").text
-    form["starting_hours_override"] = ""
-    client.post("/settings", data=form, follow_redirects=False)
-    assert store.settings().starting_hours_override is None
-
-
-def test_the_season_page_says_why_the_range_is_out_of_reach(client):
-    store = client.app.state.store
-    short = plan(3, run=1).model_copy(update={"plan_start": date(2027, 4, 26)})
-    short = short.model_copy(update={"starting_volume": StartingVolume(hours=3, weeks=6, before=date(2027, 4, 26))})
-    store.save_settings(short)
-    text = client.get("/season").text
-    assert "too few weeks before the taper to reach 12 h" in text
+def test_a_fit_athletes_own_figure_starts_prep_near_it():
+    # 8–12 h with Prep weeks; the sync measured 6.1 h, the athlete knows they do 8.
+    measured = StartingVolume(hours=6.1, weeks=6, before=date(2026, 11, 2))
+    settings = Settings(
+        plan_start=date(2026, 11, 2), race_date=date(2027, 5, 23), min_hours=8, max_hours=12, activities=[]
+    ).model_copy(update={"starting_volume": measured})
+    before = season(settings)
+    assert before[0].phase is Phase.PREP and [w.hours for w in before[:3]] == [6, 6.5, 7]
+    own = settings.model_copy(update={"starting_hours_override": 8.0})
+    weeks = season(own)
+    # Prep eases in an hour under it, then holds it.
+    assert [w.hours for w in weeks[:3]] == [7, 8, 8]
+    # Fitter than the range: Prep still stays at its low end.
+    assert [w.hours for w in season(own.model_copy(update={"starting_hours_override": 12.0}))[:3]] == [7, 8, 8]

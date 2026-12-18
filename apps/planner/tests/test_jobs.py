@@ -1,15 +1,11 @@
 import asyncio
 import threading
-import time as clock
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from signin import sign_in
 
-from tri_planner.app import create_app
 from tri_planner.garmin import GarminSyncError
 from tri_planner.jobs import AlreadyRunning, Job, JobRunner, UnknownJob
 from tri_planner.settings import Settings
@@ -193,78 +189,6 @@ def test_an_older_jobs_table_gets_the_new_columns(tmp_path):
 
 
 # In the app
-
-
-def test_jobs_are_off_in_tests(tmp_path):
-    calls = []
-    app = create_app(tmp_path / "t.db", jobs=[Job("j", lambda: calls.append(1), every=timedelta(hours=1))])
-    with TestClient(app) as client:
-        sign_in(client)
-        body = client.get("/api/jobs").json()
-    assert body["scheduled"] is False and calls == []
-    assert body["jobs"] == [
-        {
-            "name": "j",
-            "every_seconds": 3600,
-            "at": None,
-            "running": False,
-            "last_run": None,
-            "active": True,
-            "next_run": None,
-        }
-    ]
-
-
-def test_the_default_app_syncs_garmin_and_the_forecast_replans_in_the_evening_and_sends_workouts(tmp_path):
-    with TestClient(create_app(tmp_path / "t.db")) as client:
-        sign_in(client)
-        jobs = client.get("/api/jobs").json()["jobs"]
-    assert [(j["name"], j["every_seconds"], j["at"]) for j in jobs] == [
-        ("garmin", 3600, None),
-        ("forecast", 3 * 3600, None),
-        ("replan", None, "18:00"),
-        ("send-workouts", None, "06:00"),
-    ]
-
-
-def test_run_now(tmp_path):
-    def broken() -> None:
-        raise ValueError("bad data")
-
-    app = create_app(tmp_path / "t.db", jobs=[Job("ok", noop, at=time(18)), Job("broken", broken, at=time(6))])
-    with TestClient(app) as client:
-        sign_in(client)
-        r = client.post("/api/jobs/ok/run")
-        assert r.status_code == 200 and r.json()["result"] == "ok"
-        r = client.post("/api/jobs/broken/run")
-        assert r.status_code == 200 and r.json() | {"started_at": 0, "finished_at": 0} == {
-            "name": "broken",
-            "started_at": 0,
-            "finished_at": 0,
-            "result": "failed",
-            "error": "ValueError: bad data",
-        }
-        assert client.post("/api/jobs/nope/run").status_code == 404
-        jobs = {j["name"]: j for j in client.get("/api/jobs").json()["jobs"]}
-    assert jobs["ok"]["at"] == "18:00" and jobs["ok"]["last_run"]["result"] == "ok"
-    assert jobs["broken"]["last_run"]["error"] == "ValueError: bad data"
-
-
-def test_a_test_can_turn_the_schedule_on(tmp_path):
-    ran = threading.Event()
-    app = create_app(tmp_path / "t.db", jobs=[Job("j", ran.set, every=timedelta(hours=1))], run_jobs=True)
-    with TestClient(app) as client:
-        sign_in(client)
-        assert ran.wait(5)
-        deadline = clock.monotonic() + 5
-        while (status := client.get("/api/jobs").json())["jobs"][0]["last_run"] is None:
-            assert clock.monotonic() < deadline
-            clock.sleep(0.02)
-        assert status["scheduled"] is True
-        job = status["jobs"][0]
-        started = datetime.fromisoformat(job["last_run"]["started_at"])
-        assert datetime.fromisoformat(job["next_run"]) == started + timedelta(hours=1)
-    assert not app.state.jobs.started
 
 
 def test_a_worded_failure_is_logged_with_its_message_and_any_other_without(caplog):

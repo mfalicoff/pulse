@@ -32,17 +32,12 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
-from pydantic import ValidationError
-
 from . import health_import
 from .health_import import NutritionDay
 from .plan import Intensity, Sport, monday_of
 from .planner import ChangeKind, Rule
 from .scheduler import FixedKind, Schedule
-from .settings import AdaptationThresholds, FieldError, Settings, SweatTest
+from .settings import AdaptationThresholds, Settings
 from .store import Activity, Store
 
 # --- The table: every figure in one place (docs/training-science.md, Nutrition) -------------------------------
@@ -1131,68 +1126,3 @@ def fuelling_today(store: Store, today: date) -> DayTargets | None:
         return None
     raised = monday_of(today) in raised_weeks(store)
     return day_targets(training_by_day(store.schedules().values()), today, weight, settings, raised)
-
-
-def install(app: FastAPI, store: Store, templates: Jinja2Templates, today: Callable[[], date]) -> None:
-    """Add ``GET /nutrition``, and the ``span`` filter the fuelling templates print ranges with."""
-    templates.env.filters["span"] = span
-    health_import.ensure_tables(store)
-
-    @app.get("/nutrition", response_class=HTMLResponse)
-    def nutrition_page(request: Request):
-        if not store.is_set_up():
-            return RedirectResponse("/setup", status_code=303)
-        day = today()
-        p = page(store, day)
-        training = training_by_day(store.schedules().values())
-        return templates.TemplateResponse(
-            request,
-            "nutrition.html",
-            {
-                "p": p,
-                "settings": store.settings(),
-                "long_note": next_long_note(training, day) if p.today and not p.today.long_day else "",
-            },
-        )
-
-
-def settings_from_form(form) -> dict:
-    """Body fat and the sweat test, from Settings' Location and units section. Missing fields keep their values."""
-    update: dict = {}
-    if "body_fat" in form:
-        fat = form["body_fat"].strip()
-        update["body_fat_percent"] = _number(fat, "body_fat") if fat else None
-    names = ("sweat_before", "sweat_after", "sweat_drunk", "sweat_minutes")
-    if any(n in form for n in names):
-        values = {n: (form.get(n) or "").strip() for n in names}
-        needed = ("sweat_before", "sweat_after", "sweat_minutes")
-        if not any(values.values()):
-            update["sweat_test"] = None
-        elif missing := [n for n in needed if not values[n]]:
-            raise FieldError(
-                "For the sweat test, enter your weight before and after, and how long the session was.", missing[0]
-            )
-        else:
-            numbers = {n: _number(values[n] or "0", n) for n in names}
-            try:
-                update["sweat_test"] = SweatTest(
-                    before_kg=numbers["sweat_before"],
-                    after_kg=numbers["sweat_after"],
-                    drunk_ml=int(numbers["sweat_drunk"]),
-                    minutes=int(numbers["sweat_minutes"]),
-                )
-            except ValidationError as e:
-                field = {"before_kg": "sweat_before", "after_kg": "sweat_after", "drunk_ml": "sweat_drunk"}
-                loc = e.errors()[0]["loc"]
-                raise FieldError(
-                    e.errors()[0]["msg"].removeprefix("Value error, "),
-                    field.get(str(loc[0]), "sweat_minutes") if loc else "sweat_after",
-                ) from e
-    return update
-
-
-def _number(text: str, field: str) -> float:
-    try:
-        return float(text)
-    except ValueError as e:
-        raise FieldError(f"{text} is not a number.", field) from e

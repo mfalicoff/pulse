@@ -17,8 +17,6 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta, tzinfo
 
-from fastapi import FastAPI, HTTPException
-
 from .logs import describe_failure
 from .store import JobRun, Store
 
@@ -217,21 +215,3 @@ def _describe(e: Exception) -> str:
 def jobs_enabled_by_default() -> bool:
     """Jobs run unless ``TRI_PLANNER_JOBS`` is ``0`` (the test suite sets it)."""
     return os.environ.get("TRI_PLANNER_JOBS", "1") != "0"
-
-
-def add_routes(app: FastAPI, runner: JobRunner) -> None:
-    """JSON status for every job, and "Run now"."""
-
-    @app.get("/api/jobs")
-    def job_status() -> dict:
-        return {"scheduled": runner.started, "jobs": runner.status()}
-
-    @app.post("/api/jobs/{name}/run")
-    async def run_job(name: str) -> dict:
-        try:
-            record = await runner.run(name)
-        except UnknownJob as e:
-            raise HTTPException(404, "No such job.") from e
-        except AlreadyRunning as e:
-            raise HTTPException(409, "That job is already running.") from e
-        return {"name": name, **record.as_dict()}

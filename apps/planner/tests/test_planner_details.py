@@ -1,16 +1,12 @@
 """Planner details (`planner_details.py`): the explanation of a solved week agrees with the solver itself."""
 
 from dataclasses import replace
-from datetime import date, time
+from datetime import time
 
 import pytest
-from fastapi.testclient import TestClient
-from signin import sign_in
-from test_app import _settings_form
 
 from tri_planner import planner
 from tri_planner import scheduler as sch
-from tri_planner.app import create_app
 from tri_planner.plan import Intensity, Sport, season
 from tri_planner.planner import plan_week
 from tri_planner.planner_details import Explainer, _no_option, rule_words, text, weights
@@ -217,47 +213,6 @@ def test_the_details_are_stored_with_the_week_and_go_with_a_solve_without_them(t
     store.save_schedule(schedule)
     store.delete_schedule(week.start)
     assert store.planner_details(week.start) is None
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: date(2027, 1, 6))
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-def test_the_switch_the_week_menu_and_the_exports(client):
-    monday = "2027-01-04"
-    assert "week-more" not in client.get(f"/week/{monday}").text
-    r = client.get(f"/week/{monday}/details", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].startswith(f"/week/{monday}")
-    assert client.get(f"/week/{monday}/details.json").status_code == 404
-    assert "Show planner details" in client.get("/settings/app").text
-
-    form = _settings_form(client)
-    form.update({"show_planner_details_shown": "1", "show_planner_details": "on", "section": "rules"})
-    client.post("/settings", data=form)
-    assert client.app.state.store.settings().show_planner_details
-    page = client.get(f"/week/{monday}").text
-    assert f'href="/week/{monday}/details"' in page
-    r = client.get(f"/week/{monday}/details")
-    assert r.status_code == 200 and "Planner details" in r.text and "Alternatives" in r.text
-    assert "Copy as text" in r.text
-    r = client.get(f"/week/{monday}/details.txt")
-    assert r.status_code == 200 and r.text.startswith("# Planner details: Week 5")
-    assert "attachment" in r.headers["content-disposition"]
-    data = client.get(f"/week/{monday}/details.json").json()
-    assert data["week"]["number"] == 5 and data["sessions"]
-
-    # A week planned before the switch was on: no details yet, and Re-plan this week.
-    client.app.state.store.db.execute("delete from planner_details")
-    r = client.get(f"/week/{monday}/details")
-    assert "No details for this week yet" in r.text and "Re-plan this week" in r.text
-
-    form["show_planner_details_shown"] = "1"
-    del form["show_planner_details"]
-    client.post("/settings", data=form)
-    assert not client.app.state.store.settings().show_planner_details
 
 
 def test_a_kept_session_names_its_keep_and_prices_every_other_place_without_it(one_worker):

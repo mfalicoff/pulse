@@ -3,11 +3,8 @@
 from datetime import UTC, date, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
-from signin import sign_in
 
 from tri_planner import garmin, readiness
-from tri_planner.app import create_app
 from tri_planner.readiness import Level, SignalName, assess
 from tri_planner.settings import ReadinessThresholds
 from tri_planner.store import HealthDay, Store
@@ -171,30 +168,3 @@ def test_the_garmin_sync_scores_readiness(tmp_path):
 
 
 # The Week page
-
-
-def week_client(tmp_path, today: date, rows: list[HealthDay]):
-    app = create_app(tmp_path / "w.db", today=lambda: today)
-    store = app.state.store
-    for row in rows:
-        store.save_health(row)
-    readiness.refresh(store, today - timedelta(days=7), today)
-    return sign_in(TestClient(app))
-
-
-def test_the_week_shows_a_readiness_dot_under_past_days_and_today(tmp_path):
-    today = date(2027, 2, 17)  # a Wednesday
-    rows = [*month(sleep_seconds=4 * 3600), HealthDay("garmin", today, 40.0, SLEEP, 80, 60, BB, 20)]
-    with week_client(tmp_path, today, rows) as c:
-        html = c.get("/week/2027-02-15").text
-    # Monday was green, Tuesday yellow (short sleep), today red; Thursday on has none.
-    assert html.count('class="readiness-row"') == 3
-    assert '<span class="dot dot-green" aria-hidden="true"></span>Green' in html
-    assert '<span class="dot dot-yellow" aria-hidden="true"></span>Yellow' in html
-    assert '<span class="dot dot-red" aria-hidden="true"></span>Red' in html
-    assert 'title="Yellow: take it a little easier. Sleep was short. Your other signals are normal."' in html
-
-
-def test_the_week_has_no_dots_without_health_data(tmp_path):
-    with week_client(tmp_path, date(2027, 2, 17), []) as c:
-        assert "readiness-row" not in c.get("/week/2027-02-15").text

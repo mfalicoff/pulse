@@ -1,25 +1,18 @@
 """Draft weeks: drags as strong soft pins, the reasons a pin isn't kept, apply, discard and undo."""
 
-import json
 import os
-import re
-from datetime import UTC, date, datetime, time, timedelta
-from urllib.parse import quote
+from datetime import date, datetime, time, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_hard_rules
-from signin import sign_in
 
 from tri_planner import draft as drafts
-from tri_planner import send_workouts
-from tri_planner.app import create_app, move_panel
 from tri_planner.daylight import dark
 from tri_planner.plan import Sport, season
 from tri_planner.planner import Draft, DraftMove, plan_week
 from tri_planner.scheduler import Pin, day_light, minute_of
 from tri_planner.service import week_schedule
-from tri_planner.settings import DAY_FULL, Location, Settings, format_clock
+from tri_planner.settings import DAY_FULL, Location, Settings
 from tri_planner.store import Store
 
 TODAY = date(2027, 1, 6)  # a Wednesday: Monday and Tuesday are over
@@ -271,71 +264,7 @@ def test_draft_move_is_a_draft_model_with_keys():
 # The Week page
 
 
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: TODAY)
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
 MONDAY = "/week/2027-01-04"
-
-
-def page_move(client) -> tuple[str, str, str]:
-    """Through the Week page: the first session whose Move… offers a time other than where it is (the preselected
-    one), as its key, day and place. Which sessions have one varies with where the solver put them."""
-    for key in dict.fromkeys(re.findall(r'data-move="(s:[^"]+)"', client.get(MONDAY).text)):
-        move = client.get(MONDAY, params={"move": key}).text
-        if where := re.search(r'name="where" value="([^"]+)">', move):
-            return key, re.search(r'name="day" value="(\d)"', move).group(1), where.group(1)
-    pytest.fail("no session's Move… offers another time")
-
-
-def test_week_page_drag_data_move_dialog_draft_apply_and_undo(client):
-    r = client.get(MONDAY)
-    assert 'id="drag-data"' in r.text and 'data-move="' in r.text
-    key, day, other = page_move(client)
-    r = client.get(MONDAY, params={"move": key})
-    assert "Move into draft" in r.text and "Time on " in r.text
-    # The session's own day says where it is now, not "now" (which reads as today).
-    assert " · where it is</a>" in r.text and " · now<" not in r.text
-    # The time it is at now (picked to start with) changes nothing: no draft opens.
-    where = re.search(r'name="where" value="([^"]+)" checked', r.text).group(1)
-    r = client.post(f"{MONDAY}/draft/move", data={"key": key, "day": day, "where": where}, follow_redirects=False)
-    assert r.status_code == 303 and "Changes in the draft" not in client.get(MONDAY).text
-    r = client.post(f"{MONDAY}/draft/move", data={"key": key, "day": day, "where": other}, follow_redirects=False)
-    assert r.status_code == 303 and client.app.state.store.draft(date(2027, 1, 4)) is not None
-    r = client.get(MONDAY)
-    assert "re-planned around your move<" in r.text and "Changes in the draft" in r.text
-    # One move: singular everywhere it is counted.
-    assert "1 move by you" in r.text and "around your moves" not in r.text
-    discard = client.get(MONDAY, params={"confirm": "discard"}).text
-    assert "Your 1 move and the re-plan around it are thrown away" in discard
-    assert "Compared with this week" in r.text and "This week" in r.text
-    apply = client.get(MONDAY, params={"confirm": "apply"}).text
-    # Without intervals.icu nothing goes to a watch, so Apply doesn't say workouts are updated there.
-    assert "Apply the draft" in apply and "updated on your watch" not in apply
-    store = client.app.state.store
-    send_workouts.ensure_tables(store)
-    store.save_secret(send_workouts.KEY_NAME, "test-not-a-key", "0000", None)
-    store.set_state(send_workouts.METHOD_STATE, send_workouts.INTERVALS)
-    assert "updated on your watch" in client.get(MONDAY, params={"confirm": "apply"}).text
-    assert "Discard the draft?" in client.get(MONDAY, params={"confirm": "discard"}).text
-    assert client.post(f"{MONDAY}/draft/apply", follow_redirects=False).status_code == 303
-    r = client.get(MONDAY)
-    assert "re-planned around your move" not in r.text and "You applied a draft" in r.text
-    assert client.post(f"{MONDAY}/applied/0/undo", follow_redirects=False).status_code == 303
-    assert "You applied a draft" not in client.get(MONDAY).text
-
-
-def test_week_page_refuses_a_move_into_a_past_day_and_discards(client):
-    key, day, where = page_move(client)
-    r = client.post(f"{MONDAY}/draft/move", data={"key": key, "day": 0, "window": "Morning", "position": 0})
-    assert r.status_code == 400
-    client.post(f"{MONDAY}/draft/move", data={"key": key, "day": day, "where": where})
-    assert client.app.state.store.draft(date(2027, 1, 4)) is not None
-    assert client.post(f"{MONDAY}/draft/discard", follow_redirects=False).status_code == 303
-    assert "re-planned around your move" not in client.get(MONDAY).text
 
 
 # Today: nothing goes in the part of the day that is over
@@ -439,49 +368,6 @@ def test_the_server_refuses_a_move_into_time_that_is_over(store, week):
     assert m.weekday == 2 and m.start >= time(12, 5)
 
 
-@pytest.fixture
-def evening_client(tmp_path):
-    """Wednesday at 12:02 (the athlete's time zone is UTC by default)."""
-    app = create_app(tmp_path / "test.db", today=lambda: TODAY, now=lambda: datetime(2027, 1, 6, 12, 2, tzinfo=UTC))
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-def test_move_sheet_and_drag_targets_start_today_from_now(evening_client):
-    client = evening_client
-    r = client.get(MONDAY)
-    drag = json.loads(re.search(r'<script[^>]*id="drag-data"[^>]*>(.*?)</script>', r.text, re.S).group(1))
-    key = next(k for k, v in drag.items() if k.startswith("s:") and v["targets"]["2|Midday"]["ok"])
-    morning = drag[key]["targets"]["2|Morning"]
-    assert (morning["ok"], morning["reason"], morning["slots"], morning["times"]) == (False, "Already over", [], [])
-    assert all(first >= 12 * 60 + 15 for first, *_ in drag[key]["targets"]["2|Midday"]["times"])
-    assert all(s["times"] >= "12:05" for s in drag[key]["targets"]["2|Midday"]["slots"])
-    r = client.get(MONDAY, params={"move": key, "day": 2})
-    assert "Time on Wednesday" in r.text
-    panel = r.text[r.text.index('id="move"') :]
-    panel = panel[: panel.index("</section>")]
-    assert re.search(r'<span class="t">Morning</span>.*?<span>Already over\.</span>', panel, re.S)
-    times = re.findall(r'name="where" value="Midday@(\d+:\d\d)"', panel)
-    assert times and all(t >= "12:15" for t in times)
-    # Moving into the morning is refused with the reason; the evening is fine.
-    r = client.post(f"{MONDAY}/draft/move", data={"key": key, "day": 2, "window": "Morning", "position": 0})
-    assert r.status_code == 400 and "already over" in r.text
-    r = client.post(f"{MONDAY}/draft/move", data={"key": key, "day": 2, "where": "Midday|0"}, follow_redirects=False)
-    assert r.status_code == 303
-
-
-def test_move_sheet_preselects_where_the_session_is_now(evening_client):
-    client = evening_client
-    r = client.get(MONDAY)
-    for key in re.findall(r'data-move="(s:[^"]+)"', r.text):
-        page = client.get(MONDAY, params={"move": key}).text
-        checked = re.search(r'<input[^>]*name="where"[^>]*checked>.*?</label>', page, re.S)
-        if checked and "where it is now" in page:
-            assert "where it is now" in checked.group(0)
-            return
-    pytest.fail("no session showed where it is now")
-
-
 # Daylight, the placed time and rules across days while dragging
 
 TOWN = Location(name="Test town", latitude=43.7, longitude=-79.4)
@@ -582,27 +468,6 @@ def test_the_change_list_and_apply_show_the_placed_time_not_the_pin(lit_store, l
     assert drafts.where(6, p.start) in rows[0]["what"] and "Sun 7:00" not in rows[0]["what"]
 
 
-def test_move_sheet_shows_why_a_time_is_not_in_daylight(lit_store, lit_week):
-    settings = lit_store.settings()
-    run = easy_run(lit_store, lit_week)
-    thing, found = drafts.target_list(lit_store, lit_week, TODAY, f"s:{run.session.id}")
-    dark = next(t for t in found if t.ok and t.slots[0].light)
-    panel = move_panel(settings, lit_week, thing, found, str(dark.day), drafts.first_open_day(lit_week, TODAY))
-    window = next(w for w in panel["windows"] if w["name"] == dark.window.name)
-    # The daylight note on the times it holds for, by stretch of starts, and on each time's own title.
-    assert any(w in n["text"] for n in window["notes"] for w in ("before sunrise", "after dark"))
-    assert any(w in c["title"] for c in window["times"] if c["ok"] for w in ("before sunrise", "after dark"))
-
-
-def test_drag_data_carries_each_slots_daylight_note(client):
-    r = client.get(MONDAY)
-    data = json.loads(re.search(r'<script[^>]*id="drag-data"[^>]*>(.*?)</script>', r.text, re.S).group(1))
-    slots = [s for thing in data.values() for t in thing["targets"].values() for s in t["slots"]]
-    assert slots and all("light" in s for s in slots)
-    # No town set: no daylight to speak of.
-    assert all(s["light"] == "" for s in slots)
-
-
 def movable(p):
     return drafts.Movable(f"s:{p.session.id}", p.session.name, p.day, p.start, p.minutes, p)
 
@@ -654,84 +519,6 @@ def test_a_hard_session_target_on_a_day_made_easy_for_readiness_is_refused():
 
 
 # Forms from a page left open: a draft applied or discarded in another tab, a week that is over
-
-
-def make_draft(client) -> str:
-    """A draft with one move, made through the Week page (`page_move`); its id."""
-    key, day, where = page_move(client)
-    client.post(f"{MONDAY}/draft/move", data={"key": key, "day": day, "where": where})
-    return re.search(r'name="draft" value="([^"]+)"', client.get(MONDAY).text).group(1)
-
-
-def test_a_stale_apply_or_undo_says_the_draft_was_already_applied_and_goes_to_the_week(client):
-    draft_id = make_draft(client)
-    page = client.get(MONDAY).text
-    key = re.search(
-        r'/draft/moves/0/undo"><input type="hidden" name="draft" value="[^"]+"><input type="hidden" '
-        r'name="key" value="([^"]+)"',
-        page,
-    ).group(1)
-    assert client.post(f"{MONDAY}/draft/apply", data={"draft": draft_id}, follow_redirects=False).status_code == 303
-    # Another tab's Apply of the same draft, and its Undo of a move: nothing more changes, and the week says why.
-    store = client.app.state.store
-    edits = store.edits(date(2027, 1, 4))
-    r = client.post(f"{MONDAY}/draft/apply", data={"draft": draft_id}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"{MONDAY}?notice=applied"
-    r = client.post(f"{MONDAY}/draft/moves/0/undo", data={"draft": draft_id, "key": key}, follow_redirects=False)
-    assert r.headers["location"] == f"{MONDAY}?notice=applied"
-    assert store.edits(date(2027, 1, 4)) == edits and store.draft(date(2027, 1, 4)) is None
-    page = client.get(f"{MONDAY}?notice=applied").text
-    assert "This draft was already applied, in another tab or window." in page and "Not saved" not in page
-    # A notice that isn't one says nothing.
-    assert "in another tab" not in client.get(f"{MONDAY}?notice=<b>").text
-    # The applied draft's Undo, then a stale second Undo of it.
-    r = client.post(f"{MONDAY}/applied/0/undo", data={"draft": draft_id}, follow_redirects=False)
-    assert r.headers["location"] == MONDAY
-    r = client.post(f"{MONDAY}/applied/0/undo", data={"draft": draft_id}, follow_redirects=False)
-    assert r.headers["location"] == f"{MONDAY}?notice=undone"
-
-
-def test_a_stale_form_for_a_discarded_draft_leaves_a_newer_draft_alone(client):
-    old = make_draft(client)
-    client.post(f"{MONDAY}/draft/discard", data={"draft": old})
-    new = make_draft(client)
-    assert new != old
-    for action in ("apply", "discard", "reset"):
-        r = client.post(f"{MONDAY}/draft/{action}", data={"draft": old}, follow_redirects=False)
-        assert r.headers["location"] == f"{MONDAY}?notice=discarded"
-    draft, _ = drafts.current(client.app.state.store, week_of(Settings(), TODAY), TODAY)
-    assert draft.id == new and draft.moves  # the newer draft is as it was
-    assert "it was discarded in another tab" in client.get(f"{MONDAY}?notice=discarded").text
-    # A move already undone in another tab: found by its key, not its place in the list.
-    r = client.post(f"{MONDAY}/draft/moves/0/undo", data={"draft": new, "key": "s:nothing"}, follow_redirects=False)
-    assert r.headers["location"] == f"{MONDAY}?notice=undone"
-
-
-def test_a_finished_week_is_a_record_with_no_undo_remove_or_day_edits(tmp_path):
-    week_path = "/week/2027-01-04"
-    app = create_app(tmp_path / "test.db", today=lambda: TODAY)
-    with TestClient(app) as c:
-        sign_in(c)
-        form = {"away": "1", "from": "3", "to": "4", "there_run_outdoors": "1"}
-        c.post(f"{week_path}/away/3", data=form)
-        c.post(f"{week_path}/blocked/add", data={"weekday": "5", "start": "17:00", "end": "18:00"})
-        live = c.get(week_path).text
-        assert "/away/3/undo" in live and "/blocked/0/remove" in live
-    later = create_app(tmp_path / "test.db", today=lambda: date(2027, 1, 19))
-    with TestClient(later) as c:
-        sign_in(c)
-        store = c.app.state.store
-        edits = store.edits(date(2027, 1, 4))
-        page = c.get(week_path).text
-        assert "You&#39;re away" in page  # the record stays
-        for gone in ("/away/3/undo", "/blocked/0/remove", "/activities/", "Add for this week", 'class="day-more"'):
-            assert gone not in page, gone
-        assert "This week is over. Finished weeks stay as they were." in page
-        for path in ("/away/3/undo", "/blocked/0/remove", "/activities/reset", "/windows/5", "/draft/apply"):
-            r = c.post(f"{week_path}{path}", follow_redirects=False)
-            assert r.headers["location"] == f"{week_path}?notice=over", path
-        assert store.edits(date(2027, 1, 4)) == edits
-        assert "finished weeks stay as they were" in c.get(f"{week_path}?notice=over").text
 
 
 # Why the app moved or dropped a session
@@ -935,49 +722,6 @@ def test_undo_refused_for_a_session_it_would_drop_names_the_session(store, week,
     assert store.schedule(week.start).placements == shown.placements
 
 
-def test_a_draft_with_a_move_it_could_not_keep_renders_the_week(tmp_path, monkeypatch):
-    """The design scenario's not-kept draft: a move the re-plan couldn't keep beside sessions the app moved to make
-    room. The page says where the not-kept session went and where it was (it used to fail with a server error)."""
-    import sys
-    from pathlib import Path
-
-    import time_machine
-
-    sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
-    import design_scenario
-
-    monkeypatch.setenv("TRI_PLANNER_SECRET_KEY", "synthetic-test-server-secret")
-    scenario = design_scenario.SCENARIOS["not-kept"]
-    db = tmp_path / "test.db"
-    with time_machine.travel(scenario.now, tick=False):
-        design_scenario.seed(db, "not-kept")
-        today = scenario.now.astimezone(design_scenario.TZ).date()
-        app = create_app(db, today=lambda: today, now=lambda: scenario.now, run_jobs=False)
-        with TestClient(app) as c:
-            r = sign_in(c).get("/week/2027-02-22")
-    assert r.status_code == 200
-    text = re.sub(r"\s+", " ", r.text).replace("&#39;", "'")
-    # Where the re-plan put the dropped strength: the solver can find equally good places for it, so the text is
-    # checked against the place the stored draft holds, not one tie's.
-    store = Store(db)
-    try:
-        draft, schedule, _ = store.draft(date(2027, 2, 22))
-    finally:
-        store.close()
-    move = next(m for m in draft.moves if m.session == "strength-3")
-    assert "strength-3" in schedule.not_kept
-    went = placed(schedule, "strength-3")
-    assert (went.day, went.start) != (move.weekday, move.start)
-    went_to = f"{DAY_FULL[went.day]} at {format_clock(went.start)}"
-    was_on = f"{DAY_FULL[move.from_weekday]} at {format_clock(move.from_start)}"
-    if (went.day, went.start) == (move.from_weekday, move.from_start):
-        assert f"Not kept: it stays on {was_on}." in text
-    else:
-        assert f"Not kept: it goes to {went_to} (it was on {was_on})." in text
-    assert "strength doesn't go on the day next to strength that works the same muscles" in text
-    assert "couldn't stay on" in text
-
-
 def test_undo_of_a_draft_holds_nothing_the_athlete_didnt_move(store, week):
     """Undo of an applied draft puts the sessions it moved to make room back where they were as the re-plan's
     preference, never as keeps: a keep holds a session for the whole week, and a week of them dropped a session
@@ -992,109 +736,3 @@ def test_undo_of_a_draft_holds_nothing_the_athlete_didnt_move(store, week):
 
 # Move… from a phone (the sheet's form) and the desktop dialog post the same fields: the key, the day picked and
 # "Window@H:MM". The draft puts the session there, Review says so, and Apply keeps it.
-
-
-def sheet_fields(client, key: str, day: int) -> tuple[str, list[str]]:
-    """What the phone's Move… sheet posts once ``day`` is picked: its day field and the times it offers."""
-    page = client.get(MONDAY, params={"move": key, "day": day}).text
-    form = page[page.index('<form class="sh-form"') :]
-    form = form[: form.index("</form>")]
-    posted_day = re.search(r'name="day" value="(\d)"', form).group(1)
-    return posted_day, re.findall(r'name="where" value="([^"]+)"', form)
-
-
-def sheet_days(client, key: str) -> list[int]:
-    """The days the phone's Move… sheet lets the athlete pick."""
-    page = client.get(MONDAY, params={"move": key}).text
-    return [
-        int(d)
-        for d in re.findall(rf'href="{MONDAY}\?move={re.escape(quote(key, safe=""))}&amp;day=(\d)" data-sheet', page)
-    ]
-
-
-def review_routes(client) -> list[str]:
-    page = client.get(MONDAY, params={"review": "1"}).text
-    return re.findall(r'<div class="m">([^<]*?) · ', page)
-
-
-def apply_draft(client) -> None:
-    draft = client.app.state.store.draft(date(2027, 1, 4))[0]
-    r = client.post(f"{MONDAY}/draft/apply", data={"draft": draft.id}, follow_redirects=False)
-    assert r.status_code == 303
-
-
-@pytest.fixture
-def after_nine(tmp_path):
-    """Wednesday at 9:00, in a week planned on its Monday: the morning is over, with what was planned in it (the
-    athlete's time zone is UTC by default)."""
-    store = Store(tmp_path / "test.db")
-    store.save_settings(Settings())
-    store.mark_set_up()
-    w = week_of(store.settings(), TODAY)
-    week_schedule(store, w, w.start)
-    store.close()
-    app = create_app(tmp_path / "test.db", today=lambda: TODAY, now=lambda: datetime(2027, 1, 6, 9, 0, tzinfo=UTC))
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-def test_a_session_missed_earlier_today_moves_to_the_day_picked(after_nine):
-    """The owner's report: a session earlier today, not done, moved to another day stayed where it was. Review said
-    "Thu 9:00 → Thu 9:00 · you moved it" and Apply kept it there, because the re-plan held a session that had
-    started and dropped the athlete's pin."""
-    client = after_nine
-    client.get(MONDAY)
-    store = client.app.state.store
-    missed = next(p for p in store.schedule(date(2027, 1, 4)).placements if p.day == 2 and p.start < time(9, 0))
-    key = drafts.session_key(missed)
-    day = next(d for d in sheet_days(client, key) if d > 2)
-    posted_day, times = sheet_fields(client, key, day)
-    assert posted_day == str(day) and times
-    where = times[-1]
-    r = client.post(
-        f"{MONDAY}/draft/move", data={"key": key, "day": posted_day, "where": where}, follow_redirects=False
-    )
-    assert r.status_code == 303
-    move = store.draft(date(2027, 1, 4))[0].moves[0]
-    at = time.fromisoformat(where.split("@")[1].zfill(5))
-    assert (move.weekday, move.start) == (day, at)
-    placed_at = placed(store.draft(date(2027, 1, 4))[1], missed.session.id)
-    assert (placed_at.day, placed_at.start) == (day, at)
-    assert f"{drafts.where(2, missed.start)} → {drafts.where(day, at)}" in review_routes(client)
-    apply_draft(client)
-    kept = placed(store.schedule(date(2027, 1, 4)), missed.session.id)
-    assert (kept.day, kept.start) == (day, at)
-    # A later re-solve of the week (a sync, a settings save) keeps it there.
-    again = drafts.plan(store, week_of(store.settings(), TODAY), TODAY, now=datetime(2027, 1, 6, 9, 0, tzinfo=UTC))
-    assert (placed(again, missed.session.id).day, placed(again, missed.session.id).start) == (day, at)
-
-
-def test_move_sheet_posts_the_day_and_time_picked_on_another_day_and_on_the_same_day(client):
-    """The posted fields from the phone's sheet: another day, then the same day at another time."""
-    store = client.app.state.store
-    client.get(MONDAY)
-    schedule = store.schedule(date(2027, 1, 4))
-    for p in (p for p in schedule.placements if p.day >= 2):
-        key = drafts.session_key(p)
-        page = client.get(MONDAY, params={"move": key}).text
-        days = [
-            int(d)
-            for d in re.findall(
-                rf'href="{MONDAY}\?move={re.escape(quote(key, safe=""))}&amp;day=(\d)" data-sheet', page
-            )
-        ]
-        other = next((d for d in days if d != p.day), None)
-        same = [w for w in sheet_fields(client, key, p.day)[1] if w.split("@")[1] != format_clock(p.start)]
-        if other is not None and same:
-            break
-    else:
-        pytest.fail("no session can go to another day and to another time on its own day")
-    for day, where in ((other, sheet_fields(client, key, other)[1][0]), (p.day, same[0])):
-        store.delete_draft(date(2027, 1, 4))
-        r = client.post(f"{MONDAY}/draft/move", data={"key": key, "day": day, "where": where}, follow_redirects=False)
-        assert r.status_code == 303
-        at = time.fromisoformat(where.split("@")[1].zfill(5))
-        draft, solved, _ = store.draft(date(2027, 1, 4))
-        assert [(m.weekday, m.window, m.start) for m in draft.moves if m.key == key] == [(day, where.split("@")[0], at)]
-        assert f"{drafts.where(p.day, p.start)} → {drafts.where(day, at)}" in (review_routes(client))
-        assert (placed(solved, p.session.id).day, placed(solved, p.session.id).start) == (day, at)

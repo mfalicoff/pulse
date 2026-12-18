@@ -7,12 +7,9 @@ from dataclasses import replace
 from datetime import date, time
 
 import pytest
-from fastapi.testclient import TestClient
 from rules import assert_asks_the_athlete, assert_hard_rules
-from signin import sign_in
 
 from tri_planner import decisions
-from tri_planner.app import create_app
 from tri_planner.plan import Intensity, Session, Sport
 from tri_planner.planner import AppliedDraft, Choice, DraftMove, Keep, WeekEdits
 from tri_planner.planner_details import Explainer
@@ -204,54 +201,6 @@ def test_the_one_time_clean_up_keeps_only_the_athletes_own_keeps(tmp_path):
     assert store.keeps_cleaned() == []
 
 
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(tmp_path / "test.db", today=lambda: date(2027, 1, 6))
-    with TestClient(app) as c:
-        yield sign_in(c)
-
-
-def test_let_the_planner_rearrange_this_week_clears_every_open_keep_with_undo(client):
-    monday = date(2027, 1, 11)
-    url = f"/week/{monday.isoformat()}"
-    page = client.get(url).text
-    assert "Let the planner rearrange this week" not in page  # nothing kept
-    store = client.app.state.store
-    schedule = store.schedule(monday)
-    first, second = schedule.placements[0], schedule.placements[-1]
-    edits = store.edits(monday)
-    edits.keep_session(Keep.of(first))
-    edits.keep_session(Keep.of(second))
-    edits.choices.append(Choice(session=second.session.id, action="keep", rules=["long_on_weekday"]))
-    store.save_edits(monday, edits)
-    page = client.get(url).text
-    assert "Let the planner rearrange this week" in page
-    r = client.post(f"{url}/rearrange", follow_redirects=False)
-    assert r.status_code == 303
-    edits = store.edits(monday)
-    assert not edits.keep
-    assert [c.action for c in edits.choices] == ["rearrange"]
-    page = client.get(url).text
-    assert "You let the planner rearrange the week" in page and "2 sessions you had kept in place may move" in page
-    assert "Let the planner rearrange this week" not in page
-    # Again from another tab: nothing kept any more.
-    r = client.post(f"{url}/rearrange", follow_redirects=False)
-    assert r.headers["location"].endswith("notice=rearranged")
-    # Undo puts the keeps and the answer back.
-    client.post(f"{url}/choices/0/undo")
-    edits = store.edits(monday)
-    assert {k.session for k in edits.keep} == {first.session.id, second.session.id}
-    assert [c.action for c in edits.choices] == ["keep"]
-
-
-def test_static_files_are_checked_on_every_load_so_an_upgrade_never_shows_a_blank_icon(client):
-    """The empty box before "You kept it here": a browser kept an `app.css` from before the icon existed."""
-    r = client.get("/static/app.css")
-    assert r.headers["cache-control"] == "no-cache" and ".i-user" in r.text
-    again = client.get("/static/app.css", headers={"if-none-match": r.headers["etag"]})
-    assert again.status_code == 304
-
-
 def test_the_owner_shape_keeps_every_strength_session_or_asks_week_after_week():
     """Five strength sessions, the gym open only in the morning on weekdays, a hard game midweek (synthetic): each
     week holds every strength session or asks about the one with no place, and every tired-legs cost is asked."""
@@ -314,49 +263,3 @@ FOOTBALL = OtherActivity(
     minutes=90,
     times=[ActivityTime(weekday=4, start=time(17))],
 )
-
-
-def test_skipping_the_activity_frees_the_long_session_and_undo_brings_it_back(client):
-    monday = date(2027, 1, 11)
-    url = f"/week/{monday.isoformat()}"
-    store = client.app.state.store
-    settings = store.settings()
-    store.save_settings(
-        settings.model_copy(update={"activities": [*settings.activities, FOOTBALL], "show_planner_details": True})
-    )
-    client.get(url)
-    long = next(p for p in store.schedule(monday).placements if p.session.long and p.session.sport is Sport.RUN)
-    # The long run kept on Saturday morning, the day after football.
-    edits = store.edits(monday)
-    edits.keep_session(Keep(session=long.session.id, weekday=5, window="Morning", start=time(7), indoor=False))
-    store.save_edits(monday, edits)
-    store.delete_schedule(monday)
-    client.get(url)
-    found = [decisions.from_dict(x) for x in store.schedule(monday).decisions]
-    d = next(x for x in found if x.session == long.session.id and "tired_legs" in x.rules)
-    skips = [o for o in d.options if o.kind == "skip"]
-    i = next(n for n, o in enumerate(skips) if o.activity == "football")
-    assert skips[i].label == "Skip football this week"
-    sheet = client.get(f"{url}?decide={d.session}").text
-    assert f'value="skip:{i}"' in sheet and "Skip football this week" in sheet
-
-    r = client.post(f"{url}/decide/{d.session}", data={"choice": f"skip:{i}"}, follow_redirects=False)
-    assert r.status_code == 303
-    edits = store.edits(monday)
-    assert [c.action for c in edits.choices] == ["skip_activity"]
-    assert not [o for o in edits.activities if o.activity == "football"]
-    assert store.settings().activity("football") is not None  # it stays in Settings
-    schedule = store.schedule(monday)
-    placed = next(p for p in schedule.placements if p.session.id == long.session.id)
-    assert (placed.day, placed.window) == (5, "Morning")  # the long run stays where it is, its legs fresh
-    assert not [x for x in schedule.decisions if "tired_legs" in x["rules"]]
-    page = client.get(url).text
-    assert "Friday: you skipped Football this week" in page
-    details = client.get(f"{url}/details").text
-    assert "Football 17:00 skipped by you" in details
-
-    client.post(f"{url}/choices/0/undo")
-    edits = store.edits(monday)
-    assert not edits.choices and edits.activities is None  # the usual week's activities again
-    assert any(x.session == long.session.id and "tired_legs" in x.rules for x in
-               (decisions.from_dict(y) for y in store.schedule(monday).decisions))  # fmt: skip

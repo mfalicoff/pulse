@@ -3,18 +3,13 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
-from signin import sign_in
-from test_app import _settings_form
 
 from tri_planner import adaptation
 from tri_planner import health_import as hi
 from tri_planner import nutrition as n
-from tri_planner.app import create_app
 from tri_planner.plan import Intensity, season
 from tri_planner.planner import ChangeKind, Rule, WeekEdits, plan_week
-from tri_planner.service import ensure_solved
-from tri_planner.settings import DistanceUnit, Settings, SweatTest
+from tri_planner.settings import Settings, SweatTest
 from tri_planner.store import Activity, Store
 
 TODAY = date(2027, 2, 16)  # a Tuesday
@@ -172,21 +167,6 @@ def test_the_long_session_threshold():
     assert not n.day_targets({saturday: [brick]}, saturday, 74).long_day
 
 
-def test_the_seasons_long_day_targets_follow_the_sessions_length(client):
-    store = client.app.state.store
-    store.save_settings(store.settings().model_copy(update={"body_weight_kg": 74.0}))
-    ensure_solved(store, TODAY)
-    training = n.training_by_day(store.schedules().values())
-    for day in training:
-        t = n.day_targets(training, day, 74)
-        # The race over 90 minutes makes a long day of itself and of its 2 loading days before it.
-        race = training[day] + [x for ahead in (1, 2) for x in training.get(day + timedelta(days=ahead), [])]
-        loading = any(n.loads_for(x) for x in race)
-        assert t.long_day == (loading or any(n.raises_carbs(x) for x in training[day])), day
-        if not loading:
-            assert t.band is n.carb_band(training[day]), day
-
-
 # During sessions
 
 
@@ -312,11 +292,6 @@ def test_training_calories_count_on_the_athletes_local_day():
 # The page
 
 
-@pytest.fixture
-def client(tmp_path) -> TestClient:
-    return sign_in(TestClient(create_app(tmp_path / "t.db", today=lambda: TODAY)))
-
-
 def four_weeks(low_days: set[int]) -> dict[date, dict]:
     """28 synthetic days before TODAY; ``low_days`` are days ago that are well under."""
     rows = {}
@@ -333,134 +308,7 @@ def four_weeks(low_days: set[int]) -> dict[date, dict]:
     return rows
 
 
-def test_the_page_without_data_shows_how_to_connect_and_todays_targets(client):
-    r = client.get("/nutrition")
-    assert r.status_code == 200
-    assert "No nutrition data yet" in r.text and "Add your body weight" in r.text
-    store = client.app.state.store
-    store.save_settings(store.settings().model_copy(update={"body_weight_kg": 74.0}))
-    r = client.get("/nutrition")
-    assert "With your weight from Settings (74 kg)" in r.text
-    assert "Targets still work" in r.text and "120–150" in r.text
-
-
-def test_the_page_with_four_weeks_of_data(client):
-    store = client.app.state.store
-    ensure_solved(store, TODAY)
-    add_days(store, "macrofactor", four_weeks(low_days={2, 4, 6}))
-    r = client.get("/nutrition")
-    assert r.status_code == 200, r.text
-    text = r.text
-    assert "Last 4 weeks · January 19 – February 15" in text
-    assert "From MacroFactor" in text
-    assert "You ate well under what you burned on 3 of the last 7 days" in text
-    assert "More than 500 kcal under on Feb 10, 12 and 14." in text
-    assert "a sports dietitian can help" in text
-    assert "Intake minus MacroFactor&#39;s expenditure" in text
-    assert 'class="bal low"' in text and 'class="carb' in text and 'class="wtrend"' in text
-    assert "Daily average against targets" in text and "Protein" in text and "no target" in text
-    assert "not medical advice" in text
-    # No body fat: no energy availability.
-    assert "Energy availability" not in text
-
-
-def test_weeks_of_low_intake_suggest_a_professional(client):
-    store = client.app.state.store
-    ensure_solved(store, TODAY)
-    low = {ago for ago in range(1, 29) if ago % 2 == 0}
-    add_days(store, "macrofactor", four_weeks(low_days=low))
-    text = client.get("/nutrition").text
-    assert "It has been like this for 4 weeks: a sports dietitian or your doctor can help" in text
-
-
-def test_low_energy_availability_is_a_note_not_a_limit(client):
-    store = client.app.state.store
-    store.save_settings(store.settings().model_copy(update={"body_fat_percent": 15.0}))
-    rows = four_weeks(low_days=set())
-    for values in rows.values():
-        values["calories_kcal"] = 1900
-        values["expenditure_kcal"] = None  # Apple Health sends no expenditure
-    add_days(store, "health-auto-export", rows)
-    garmin = [
-        Activity(
-            "garmin", str(i), "bike", "cycling", None, datetime(2027, 2, 9 + i, 12, tzinfo=UTC), 5400, calories=900
-        )
-        for i in range(7)
-    ]
-    for a in garmin:
-        store.save_activity(a)
-    text = client.get("/nutrition").text
-    assert "Energy availability" in text
-    assert "rough guide" in text and "not a diagnosis" in text
-    assert "Intake minus resting estimate and training" in text
-
-
-def test_the_page_is_in_the_navigation(client):
-    assert 'href="/nutrition"' in client.get("/season").text
-
-
-def test_body_fat_and_the_sweat_test_are_saved_in_settings(client):
-    form = _settings_form(client)
-    form.update(body_fat="14.5", sweat_before="74.2", sweat_after="73.4", sweat_drunk="400", sweat_minutes="75")
-    form["section"] = "location"  # Save on Location and units
-    r = client.post("/settings", data=form)
-    assert r.status_code == 200 and "Saved." in r.text
-    s = client.app.state.store.settings()
-    assert s.body_fat_percent == 14.5
-    assert s.sweat_test == SweatTest(before_kg=74.2, after_kg=73.4, drunk_ml=400, minutes=75)
-    assert "about 1.0 L an hour now" in client.get("/settings/location").text
-    form.update(body_fat="", sweat_before="", sweat_after="", sweat_drunk="", sweat_minutes="")
-    client.post("/settings", data=form)
-    s = client.app.state.store.settings()
-    assert s.body_fat_percent is None and s.sweat_test is None
-
-
-def test_a_half_entered_sweat_test_is_refused(client):
-    form = _settings_form(client)
-    form.update(sweat_before="74.2", sweat_after="", sweat_minutes="60")
-    r = client.post("/settings", data=form)
-    assert "For the sweat test" in r.text
-    assert client.app.state.store.settings().sweat_test is None
-
-
-def test_todays_fuelling_comes_from_the_solved_week(client):
-    store = client.app.state.store
-    assert n.fuelling_today(store, TODAY) is None  # no weight anywhere
-    store.save_settings(store.settings().model_copy(update={"body_weight_kg": 74.0}))
-    ensure_solved(store, TODAY)
-    training = n.training_by_day(store.schedules().values())
-    assert training, "the default season plans sessions"
-    sunday = TODAY + timedelta(days=5)
-    assert any(t.long for t in training[sunday - timedelta(days=1)] + training.get(sunday, []))
-    t = n.fuelling_today(store, TODAY)
-    assert t is not None and t.weight_kg == 74.0 and t.protein_g == (120, 150)
-
-
 # Under-fuelling on the days logged, and stale intake
-
-
-def test_only_the_days_logged_count_and_the_reason_names_them(client):
-    store = client.app.state.store
-    ensure_solved(store, TODAY)
-    rows = four_weeks(low_days={2, 4, 6})
-    for ago in (1, 3, 5, 7):  # nothing logged on four of the last 7 days
-        del rows[TODAY - timedelta(days=ago)]
-    add_days(store, "macrofactor", rows)
-    low = n.under_fuelled(store, TODAY)
-    assert low is not None and low.low == low.logged == (date(2027, 2, 10), date(2027, 2, 12), date(2027, 2, 14))
-    assert low.share() == "3 of the 3 days logged in the last 7"
-    assert low.dated() == "3 of the 3 days logged in the 7 to Feb 15 (Feb 10, 12 and 14)"
-    text = client.get("/nutrition").text
-    assert "You ate well under what you burned on 3 of the 3 days logged in the last 7" in text
-    assert "No intake logged since" not in text
-
-
-def test_too_few_low_days_among_those_logged_do_nothing(client):
-    store = client.app.state.store
-    rows = four_weeks(low_days={2, 4})
-    del rows[TODAY - timedelta(days=6)]
-    add_days(store, "macrofactor", rows)
-    assert n.under_fuelled(store, TODAY) is None
 
 
 def _export_ending(last: date, under_days: int) -> dict[date, dict]:
@@ -479,58 +327,6 @@ def _export_ending(last: date, under_days: int) -> dict[date, dict]:
     return rows
 
 
-def test_stale_intake_doesnt_act_and_the_page_asks_for_an_import(client):
-    """The persona QA case: one export, uploaded the day after its last day, then nothing for a week."""
-    store = client.app.state.store
-    store.save_settings(store.settings().model_copy(update={"timezone": "UTC"}))
-    ensure_solved(store, TODAY, through=TODAY + timedelta(days=7))
-    last = TODAY - timedelta(days=8)  # Feb 8
-    add_days(store, "macrofactor", _export_ending(last, under_days=10))
-
-    # The day after the export, its last 7 days count, and the reason names them.
-    fresh = n.under_fuelled(store, last + timedelta(days=1))
-    assert fresh is not None and fresh.dated() == "7 of the 7 days to Feb 8 (Feb 2 – Feb 8)"
-    # Three days on, still recent enough; four days on, too old to act on.
-    assert n.under_fuelled(store, last + timedelta(days=n.STALE_INTAKE_DAYS)) is not None
-    assert n.under_fuelled(store, last + timedelta(days=n.STALE_INTAKE_DAYS + 1)) is None
-
-    # A week later nothing in the last 7 days is logged: the rule doesn't act on the week-old days.
-    assert n.under_fuelled(store, TODAY) is None
-    assert adaptation.signals(store, TODAY).fuelling is None
-    text = client.get("/nutrition").text
-    assert "You ate well under" not in text
-    assert "No intake logged since Feb 8" in text
-    assert "Upload a new MacroFactor export to bring it up to date." in text
-    assert 'href="/settings/connections/macrofactor"' in text
-
-
-def test_stale_apple_health_points_to_its_sources(client):
-    store = client.app.state.store
-    add_days(store, "health-auto-export", _export_ending(TODAY - timedelta(days=5), under_days=0))
-    text = client.get("/nutrition").text
-    assert "No intake logged since Feb 11" in text and "Check that Health Auto Export is still sending" in text
-    assert 'href="/settings/connections"' in text
-
-
-def test_the_carbohydrate_card_and_the_daily_table_agree_on_a_target(client):
-    store = client.app.state.store
-    # Intake logged on days with no planned week (before the plan): neither has a target.
-    add_days(store, "macrofactor", four_weeks(low_days=set()))
-    text = client.get("/nutrition").text
-    assert "No target on the days logged" in text
-    page = n.page(store, TODAY)
-    carbs_row = next(m for m in page.macros if m["name"] == "Carbohydrate")
-    assert not carbs_row["target"] and carbs_row["text"].endswith("no target")
-    assert next(s for s in page.stats if s["label"] == "Carbohydrate")["note"] == "No target on the days logged"
-
-    # With the days planned, both have one.
-    ensure_solved(store, TODAY)
-    page = n.page(store, TODAY)
-    carbs_row = next(m for m in page.macros if m["name"] == "Carbohydrate")
-    assert carbs_row["target"]
-    assert next(s for s in page.stats if s["label"] == "Carbohydrate")["note"].startswith("Target ")
-
-
 def test_a_range_with_both_ends_the_same_prints_one_number():
     assert n.span((700, 740)) == "700–740"
     assert n.span((740, 740)) == "740"
@@ -540,33 +336,6 @@ def test_a_range_with_both_ends_the_same_prints_one_number():
     assert flat.headline == "60 g carbohydrate an hour, 120 g in all."
     assert "drink about 500 ml an hour" in flat.detail and "–" not in flat.detail
     assert flat.advice.endswith("about 500 ml an hour, from your sweat test.")
-
-
-def test_the_pages_print_a_collapsed_range_once(client, monkeypatch):
-    """Today, session details and Nutrition print "740 g", never "740–740 g"."""
-    store = client.app.state.store
-    store.save_settings(store.settings().model_copy(update={"body_weight_kg": 74.0}))
-    ensure_solved(store, TODAY)
-    flat = n.CarbBand("flat", 10, 10, "A one-number band")
-    monkeypatch.setattr(n, "carb_band", lambda today: flat)
-    monkeypatch.setattr(n, "CARBS_PER_HOUR", (60, 60))
-    monkeypatch.setattr(n, "LONG_CARBS_PER_HOUR", (60, 60))
-
-    today = client.get("/today").text
-    assert "740 <small>g</small>" in today and "740–740" not in today
-
-    week = n.monday_of(TODAY)
-    long = max(store.schedule(week).placements, key=lambda p: p.total_minutes)
-    assert long.total_minutes > n.FUELLING_CARD_MINUTES
-    session = client.get(f"/session/{week.isoformat()}/{long.session.id}").text
-    total = n.session_fuelling(long.total_minutes).carbs_total_g
-    assert total[0] == total[1]
-    assert f"{total[0]} <small>g carbs</small>" in session and f"{total[0]}–{total[0]}" not in session
-    assert "740 <small>g carbs</small>" in session and "740–740" not in session
-    assert "10 g per kg" in session and "10–10" not in session
-
-    nutrition = client.get("/nutrition").text
-    assert "740–740" not in nutrition
 
 
 def test_a_weigh_in_far_from_the_others_is_left_out_of_the_average():
@@ -592,18 +361,3 @@ def test_a_future_day_doesnt_hide_stale_intake():
         hi.NutritionDay("health-auto-export", TODAY + timedelta(days=365), calories_kcal=2400),
     ]
     assert n.stale_since(rows, TODAY) == TODAY - timedelta(days=20)
-
-
-def test_the_page_shows_body_weight_in_pounds_with_miles(client):
-    store = client.app.state.store
-    miles = {"body_weight_kg": 74.0, "distance_unit": DistanceUnit.MILES}
-    store.save_settings(store.settings().model_copy(update=miles))
-    r = client.get("/nutrition")
-    assert "With your weight from Settings (163.1 lb)" in r.text and " kg)" not in r.text
-    ensure_solved(store, TODAY)
-    add_days(store, "macrofactor", four_weeks(low_days=set()))
-    text = client.get("/nutrition").text
-    assert "<small>lb</small>" in text and " lb</text>" in text  # the 7-day weight, the chart's axis
-    assert "<small>kg</small>" not in text and " kg</" not in text
-    today = client.get("/").text
-    assert "at 163 lb</span>" in today  # Today's fuelling card

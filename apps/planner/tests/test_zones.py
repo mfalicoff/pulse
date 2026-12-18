@@ -1,9 +1,5 @@
-from datetime import date
-
 import pytest
 
-from tri_planner.app import race_estimate, threshold_fields, thresholds_from_form, thresholds_note
-from tri_planner.plan import season
 from tri_planner.races import FULL, HALF, OLYMPIC, SPRINT, custom_triathlon, estimate, flat_speed_mps
 from tri_planner.settings import DistanceUnit, Settings
 from tri_planner.zones import format_pace, parse_pace, zones
@@ -78,42 +74,3 @@ def test_longer_races_are_held_further_below_threshold():
     assert [e.swim_css_plus_s for e in efforts] == sorted(e.swim_css_plus_s for e in efforts)
     custom = custom_triathlon(1.9, 90, 21.1).effort
     assert (custom.bike_ftp, custom.run_threshold, custom.swim_css_plus_s) == (0.77, 0.9, 9)
-
-
-def test_race_estimate_rows_badge_and_notes():
-    settings = Settings(**ATHLETE, goal_seconds=6 * 3600, thresholds_updated=date(2027, 1, 30))
-    shown = race_estimate(settings, HALF, season(settings), date(2027, 1, 6))
-    assert [r["name"] for r in shown["rows"]] == ["Swim", "T1", "Bike", "T2", "Run"]
-    assert shown["rows"][0]["pace"] == "2:01 /100 m" and shown["rows"][4]["pace"] == "5:17 /km"
-    assert shown["rows"][2]["pace"].startswith("190 W · ")
-    assert shown["badge"][0] == "good" and shown["badge"][1].endswith("min under goal")
-    assert shown["source"] == " after week 8's tests"
-    assert shown["assumes"] == (
-        "the swim at CSS + 9 s, the bike at 77% of FTP on a flat course, and the run at 90% of threshold pace"
-    )
-    slow = race_estimate(Settings(**ATHLETE, goal_seconds=4 * 3600), HALF, season(Settings()), date(2027, 1, 6))
-    assert slow["badge"][0] == "warn" and "over goal" in slow["badge"][1]
-    partial = race_estimate(Settings(ftp_w=245), HALF, season(Settings()), date(2027, 1, 6))
-    assert partial["missing"] == "swim and run" and partial["rows"][0]["pace"] == "Typical"
-
-
-def test_thresholds_form_dates_a_change_and_keeps_an_unchanged_pace():
-    current = Settings(run_threshold_s_per_km=285, distance_unit=DistanceUnit.MILES)
-    shown = threshold_fields(current)
-    form = {"thresholds_shown": "1", "run_pace": shown["run_pace"], "css": "", "ftp": "", "threshold_hr": ""}
-    assert thresholds_from_form(current, form, date(2027, 1, 30))["run_threshold_s_per_km"] == 285
-    assert "thresholds_updated" not in thresholds_from_form(current, form, date(2027, 1, 30))
-    form.update({"ftp": "250", "css": "1:50"})
-    values = thresholds_from_form(current, form, date(2027, 1, 30))
-    assert values["ftp_w"] == 250 and values["swim_css_s_per_100m"] == 110
-    assert values["thresholds_updated"] == date(2027, 1, 30)
-    assert thresholds_from_form(current, {}, date(2027, 1, 30)) == {}
-    with pytest.raises(ValueError):
-        thresholds_from_form(current, {**form, "ftp": "2.5"}, date(2027, 1, 30))
-
-
-def test_thresholds_note():
-    weeks = season(Settings())
-    assert thresholds_note(Settings(), weeks) == ""
-    assert thresholds_note(Settings(ftp_w=245, thresholds_updated=date(2027, 1, 30)), weeks) == "From week 8's tests"
-    assert thresholds_note(Settings(ftp_w=245, thresholds_updated=date(2027, 2, 3)), weeks) == "Set Feb 3"

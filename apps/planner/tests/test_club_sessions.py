@@ -5,7 +5,6 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from rules import assert_hard_rules
 
-from tri_planner.app import activity_skips
 from tri_planner.matching import match_week
 from tri_planner.plan import Intensity, Phase, Sport, season
 from tri_planner.planner import (
@@ -17,7 +16,7 @@ from tri_planner.planner import (
     occurrences_for,
     plan_week,
 )
-from tri_planner.scheduler import FixedKind
+from tri_planner.scheduler import FixedKind, race_eve_events
 from tri_planner.settings import (
     ActivityIntensity,
     ActivitySport,
@@ -190,19 +189,6 @@ def test_a_long_brick_the_day_after_a_leg_loading_club_ride_is_placed_and_asked_
     assert asked, "no long session followed the club ride: the test no longer covers it"
 
 
-def test_race_week_names_a_hard_activity_the_day_before_the_race_and_offers_to_skip_it():
-    s = _club_athlete(CLUB_RIDE)
-    race_week = season(s)[-1]
-    schedule = plan_week(s, race_week)
-    assert any(
-        "Club ride on Sat is the day before the race, and hard and tires the legs" in t for t in schedule.tradeoffs
-    )
-    skips = activity_skips(s, None, schedule)
-    assert [(k["kind"], k["label"]) for k in skips] == [("eve", "Skip the club ride on Saturday")]
-    # Another week has no race the next day.
-    assert not activity_skips(s, None, plan_week(s, season(s)[3]))
-
-
 def test_an_easy_activity_the_day_before_the_race_is_not_named():
     easy = CLUB_RIDE.model_copy(update={"intensity": ActivityIntensity.EASY, "legs": False})
     s = _club_athlete(easy)
@@ -244,21 +230,13 @@ def test_the_blocking_activity_is_kept_when_the_week_is_stored(tmp_path):
     assert _schedule_from_json(_schedule_to_json(schedule)).blocked_by == schedule.blocked_by
 
 
-def test_the_week_page_shows_the_skip_and_what_an_activity_counts_as(tmp_path):
-    from fastapi.testclient import TestClient
-    from signin import sign_in
-
-    from tri_planner.app import create_app
-
-    s = _club_athlete(CLUB_RIDE, SQUAD)
-    app = create_app(tmp_path / "test.db", today=lambda: date(2027, 1, 6))
-    with TestClient(app) as client:
-        sign_in(client)
-        app.state.store.save_settings(s)
-        # Race week: the hard club ride the day before the race is offered as a skip, under Trade-offs.
-        race_week = season(s)[-1]
-        page = client.get(f"/week/{race_week.start.isoformat()}").text
-        action = f'action="/week/{race_week.start.isoformat()}/activities/'
-        assert action in page and "Skip the club ride on Saturday this week" in page
-        # The squad's cards say it counts as a swim.
-        assert "Counts as a swim" in client.get(f"/week/{season(s)[3].start.isoformat()}").text
+def test_race_week_names_a_hard_activity_the_day_before_the_race():
+    s = _club_athlete(CLUB_RIDE)
+    race_week = season(s)[-1]
+    schedule = plan_week(s, race_week)
+    assert any(
+        "Club ride on Sat is the day before the race, and hard and tires the legs" in t for t in schedule.tradeoffs
+    )
+    assert [(f.day, f.label) for f in race_eve_events(s, schedule)] == [(5, "Club ride")]
+    # Another week has no race the next day.
+    assert not race_eve_events(s, plan_week(s, season(s)[3]))

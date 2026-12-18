@@ -20,6 +20,8 @@ uv run --script scripts/design_tokens.py           # writes design/tokens.json a
 uv run --script scripts/design_tokens.py --check   # fails if they are out of date (CI runs this)
 ```
 
+Then regenerate the app's theme from the new tokens, and commit both: `cd apps/mobile && dart run tool/generate_theme.dart` writes `lib/theme/tokens.g.dart` and `assets/icons/`, and the app's `flutter test` fails while they are out of date ([apps/mobile/AGENTS.md](../apps/mobile/AGENTS.md)).
+
 A change to a colour, a size or an icon is made in the design system on claude.ai, exported over `source/`, and regenerated. A rule the brand book states only in prose (tabular figures on numerals, the uppercase overline) is set in the script.
 
 ## Token format

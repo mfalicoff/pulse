@@ -2,10 +2,19 @@ use std::process::ExitCode;
 
 use pulse_api::app::{self, AppState};
 use pulse_api::config::Config;
-use pulse_api::logging;
+use pulse_api::{db, logging};
 
+/// `pulse-api` serves the API; `pulse-api migrate` applies the migrations and exits.
 #[tokio::main]
 async fn main() -> ExitCode {
+    let migrate_only = match std::env::args().nth(1).as_deref() {
+        None => false,
+        Some("migrate") => true,
+        Some(_) => {
+            eprintln!("usage: pulse-api [migrate]");
+            return ExitCode::FAILURE;
+        }
+    };
     let config = match Config::from_env() {
         Ok(config) => config,
         Err(err) => {
@@ -26,6 +35,17 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    // The schema is brought up to date before the first request. Without a database there is nothing to serve, so a
+    // failure stops start-up and the supervisor (compose) starts it again.
+    if let Err(err) = db::migrate(&state.db).await {
+        tracing::error!(error = %db::describe_migrate_error(&err), "database migration failed");
+        return ExitCode::FAILURE;
+    }
+    tracing::info!(migrations = db::MIGRATOR.iter().count(), "database schema up to date");
+    if migrate_only {
+        return ExitCode::SUCCESS;
+    }
 
     let listener = match tokio::net::TcpListener::bind(config.bind).await {
         Ok(listener) => listener,

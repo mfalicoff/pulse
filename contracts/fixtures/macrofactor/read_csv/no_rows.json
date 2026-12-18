@@ -1,0 +1,9 @@
+{
+  "description": "A header and no usable rows is rejected.",
+  "input": {
+    "file_base64": "ZGF0ZSxleGVyY2lzZQoyMDMxLTA2LTAyLAo="
+  },
+  "output": {
+    "error": "csv_without_rows"
+  }
+}

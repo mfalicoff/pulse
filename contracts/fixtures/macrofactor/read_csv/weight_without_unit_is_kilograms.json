@@ -1,0 +1,39 @@
+{
+  "description": "A weight column without a unit is in kilograms.",
+  "input": {
+    "file_base64": "ZGF0ZSxleGVyY2lzZSx3ZWlnaHQscmVwcwoyMDMxLTA2LTAyLEZyb250IFNxdWF0LDgyLjUsNQo="
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-02",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 1.0,
+        "leg_volume_kg": 412.5,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 180.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Front Squat",
+            "legs": true,
+            "reps": 5.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": 82.5
+          }
+        ],
+        "volume_kg": 412.5,
+        "working_sets": 1
+      }
+    ]
+  }
+}

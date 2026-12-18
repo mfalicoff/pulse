@@ -1,0 +1,48 @@
+{
+  "description": "Tab-separated with a duration column.",
+  "input": {
+    "file_base64": "ZGF5CWV4ZXJjaXNlCXJlcHMJZHVyYXRpb24KMjAzMS0wNi0wMglMdW5nZQkxMgkyMAoyMDMxLTA2LTAyCUNydW5jaAkyMAkK"
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-02",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 1.0,
+        "leg_volume_kg": 0.0,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 1200.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Lunge",
+            "legs": true,
+            "reps": 12.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          },
+          {
+            "exercise": "Crunch",
+            "legs": false,
+            "reps": 20.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 2
+      }
+    ]
+  }
+}

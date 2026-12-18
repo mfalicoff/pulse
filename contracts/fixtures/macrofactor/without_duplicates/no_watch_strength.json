@@ -1,0 +1,32 @@
+{
+  "description": "Without another source's strength activity everything is kept.",
+  "input": {
+    "activities": [
+      {
+        "source": "macrofactor",
+        "source_id": "2031-05-05#1",
+        "sport": "strength",
+        "start": "2031-05-05T19:00:00Z",
+        "utc_offset_min": -420
+      },
+      {
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "run",
+        "start": "2031-05-05T14:00:00Z",
+        "utc_offset_min": -420
+      }
+    ],
+    "time_zone": "America/Vancouver"
+  },
+  "output": [
+    {
+      "source": "macrofactor",
+      "source_id": "2031-05-05#1"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

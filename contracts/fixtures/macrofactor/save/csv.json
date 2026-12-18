@@ -1,0 +1,88 @@
+{
+  "description": "A workout CSV is saved under its own source, without nutrition.",
+  "input": {
+    "earlier": [],
+    "file_base64": "ZGF0ZSxleGVyY2lzZSxzZXRzLHJlcHMsd2VpZ2h0IChrZykKMjAzMS0wNS0wNSxCYWNrIFNxdWF0LDIsNSwxMDAKMjAzMS0wNS0wNyxCZW5jaCBQcmVzcywxLDgsNjAK",
+    "now": "2031-05-20T16:00:00Z",
+    "time_zone": "America/Vancouver",
+    "today": "2031-05-20"
+  },
+  "output": {
+    "activities": [
+      {
+        "duration_s": 360.0,
+        "name": "Strength",
+        "source": "workouts-csv",
+        "source_id": "2031-05-05#1",
+        "sport": "strength",
+        "start": "2031-05-05T19:00:00Z",
+        "type_key": "strength_training",
+        "utc_offset_min": -420
+      },
+      {
+        "duration_s": 180.0,
+        "name": "Strength",
+        "source": "workouts-csv",
+        "source_id": "2031-05-07#1",
+        "sport": "strength",
+        "start": "2031-05-07T19:00:00Z",
+        "type_key": "strength_training",
+        "utc_offset_min": -420
+      }
+    ],
+    "last_import": {
+      "at": "2031-05-20T16:00:00Z",
+      "days": 0,
+      "first": "2031-05-05",
+      "last": "2031-05-07",
+      "skipped": 0,
+      "source": "workouts-csv",
+      "text": "Last import May 20: May 5 – May 7, 2 workouts",
+      "workouts": 2
+    },
+    "nutrition_days": [],
+    "strength_days": [
+      {
+        "day": "2031-05-05",
+        "leg_sets": 2.0,
+        "leg_volume_kg": 1000.0,
+        "source": "workouts-csv"
+      }
+    ],
+    "strength_sets": [
+      {
+        "exercise": "Back Squat",
+        "position": 0,
+        "reps": 5.0,
+        "rir": null,
+        "set_type": null,
+        "source": "workouts-csv",
+        "warmup": false,
+        "weight_kg": 100.0,
+        "workout_id": "2031-05-05#1"
+      },
+      {
+        "exercise": "Back Squat",
+        "position": 1,
+        "reps": 5.0,
+        "rir": null,
+        "set_type": null,
+        "source": "workouts-csv",
+        "warmup": false,
+        "weight_kg": 100.0,
+        "workout_id": "2031-05-05#1"
+      },
+      {
+        "exercise": "Bench Press",
+        "position": 0,
+        "reps": 8.0,
+        "rir": null,
+        "set_type": null,
+        "source": "workouts-csv",
+        "warmup": false,
+        "weight_kg": 60.0,
+        "workout_id": "2031-05-07#1"
+      }
+    ]
+  }
+}

@@ -33,6 +33,7 @@ Outside the repository:
 | 2026-12-18 | App in **Flutter**, Android and iOS from day one | One codebase; Health Connect and HealthKit both reachable |
 | 2026-12-18 | **Multi-user** per server | Unlike tri-planner, several people share one instance |
 | 2026-12-18 | **SQLite** now, **Postgres** later | sqlx supports both; SQL stays portable (architecture.md) |
+| 2026-12-18 | Instants stored as **`BIGINT` Unix milliseconds** (UTC); one sqlx `Any` code path, queries checked at compile time against SQLite and tested on both databases | Integers read and compare the same on SQLite and Postgres through the `Any` driver; sqlx's compile-time check covers one database only |
 | 2026-12-18 | Server reached through **Caddy behind Tailscale** | Private network; nothing exposed to the internet |
 | 2026-12-18 | Scoring engine **built on tri-planner's model** (TSS load, readiness baselines) | One engine, already tested against the science doc |
 | 2026-12-18 | Garmin through Garmin's official **Personal API**, one key per user | What tri-planner uses; no unofficial library |
@@ -42,3 +43,4 @@ Outside the repository:
 | 2026-12-18 | Swimming plans out of scope (swim stays inside triathlon plans only) | Not enough domain knowledge to design them yet |
 | 2026-12-18 | Menstrual cycle tracking included, opt-in | scoring.md |
 | 2026-12-18 | **Local notifications** only for now; no push service | Simplest: no Firebase or Apple push key. Server events can arrive late on iOS; server push can be added later (notifications.md) |
+| 2026-12-18 | Design cards are **rendered from the canvas** by `scripts/design_cards.py`, every state in dark and light; the **light theme is derived from the tokens** | The canvas draws dark only; each token has a light value and the brand book states the light theme's one structural rule (card hairlines), so a light drawing per screen would only repeat them. A light screen the tokens can't fix is a design decision for a human (design/cards/README.md) |

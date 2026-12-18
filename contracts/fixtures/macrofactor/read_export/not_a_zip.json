@@ -1,0 +1,9 @@
+{
+  "description": "A file that starts like a zip but isn't one can't be opened.",
+  "input": {
+    "file_base64": "UEsDBCBub3QgYSB6aXA="
+  },
+  "output": {
+    "error": "not_a_workbook"
+  }
+}

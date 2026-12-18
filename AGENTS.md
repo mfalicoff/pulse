@@ -12,12 +12,13 @@ Each app has its own guide (`AGENTS.md` in its folder) with its commands and rul
 | `apps/mobile` | The Flutter app, Android and iOS from one codebase | `mobile` (Linux, Android), `ios` (the Mac) | [apps/mobile/AGENTS.md](apps/mobile/AGENTS.md) |
 | `apps/planner` | tri-planner's planning code (Python, OR-Tools CP-SAT), run headless as `pulse-planner` behind the internal planner contract until it is ported | `planner` | [apps/planner/AGENTS.md](apps/planner/AGENTS.md) |
 | `contracts/` | `openapi.yaml` (the `/api/v1` contract), `planner.yaml` (the internal planner contract) and `fixtures/` (inputs and Python outputs that a Rust port must reproduce) | `backend`, `planner` | [contracts/README.md](contracts/README.md), [fixtures](contracts/fixtures/README.md) |
-| `design/` | The Pulse design system exported for Flutter (`tokens.json`, icons) and the design cards in `design/cards`, one per screen, the target each screen must match | `design` | its README |
+| `design/` | The Pulse design system exported for Flutter (`tokens.json`, icons) and the design cards in `design/cards`, one per screen, the target each screen must match ([visual acceptance](design/visual-acceptance.md)) | `design` | its README |
 | `deploy/` | The compose file, a Caddyfile example and the backup scripts | `infra` | |
+| `spikes/` | Throwaway spikes, each with a README of its findings. Not production code: nothing in `apps/` depends on them and CI doesn't build them | | |
 | `docs/pulse/` | Pulse's design docs | | |
 | `docs/development/agents/` | The agent pipeline: [README](docs/development/agents/README.md), [dev worker](docs/development/agents/dev-worker.md), [reviewer](docs/development/agents/reviewer.md), [orchestrator](docs/development/agents/orchestrator.md) | | |
 | `docs/training-science.md` | The science behind the plan, the scheduler's rules and the nutrition targets, with sources and evidence levels. The scores are defined in [docs/pulse/scoring.md](docs/pulse/scoring.md) | | |
-| `.github/workflows/` | CI: `tests.yml` (the planner's lint, format check and tests, the backend's `cargo fmt`, `clippy` and tests, the contracts check, `scripts/check_contracts.py`, and the design tokens check, `scripts/design_tokens.py --check`), `pr-title.yml` (Conventional Commit titles, checked by `scripts/pr_title.py`) and `claude-review.yml` (the review) | `infra` | |
+| `.github/workflows/` | CI: `tests.yml` (the planner's lint, format check and tests, the backend's `cargo fmt`, `clippy` and tests, the contracts check, `scripts/check_contracts.py`, the design tokens check, `scripts/design_tokens.py --check`, and the design cards check, `scripts/design_cards.py check`), `pr-title.yml` (Conventional Commit titles, checked by `scripts/pr_title.py`) and `claude-review.yml` (the review) | `infra` | |
 
 The milestones in [work-breakdown.md](docs/pulse/work-breakdown.md) create the folders that don't exist yet. Until then, a folder's guide describes the target. The issue that creates an app makes its commands real and updates its guide.
 
@@ -45,6 +46,7 @@ cd apps/planner && uv sync && uv run pytest -n auto && uv run ruff check . && uv
 cd apps/backend && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 cd apps/mobile && dart format --set-exit-if-changed . && flutter analyze && flutter test
 uv run --script scripts/check_contracts.py     # from the root, after a change to contracts/
+uv run --script scripts/design_cards.py check   # from the root, after a change to design/ (render: design/cards/README.md)
 uv run --script scripts/design_tokens.py       # from the root, after a new export to design/source/
 ```
 

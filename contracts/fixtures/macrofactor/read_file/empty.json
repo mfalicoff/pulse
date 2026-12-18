@@ -1,0 +1,9 @@
+{
+  "description": "An empty file is rejected.",
+  "input": {
+    "file_base64": ""
+  },
+  "output": {
+    "error": "empty_file"
+  }
+}

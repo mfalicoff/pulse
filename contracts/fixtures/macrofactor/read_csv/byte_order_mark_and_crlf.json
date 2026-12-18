@@ -1,0 +1,48 @@
+{
+  "description": "A UTF-8 byte order mark and Windows line endings read the same.",
+  "input": {
+    "file_base64": "77u/ZGF0ZSxleGVyY2lzZSxzZXRzLHJlcHMNCjIwMzEtMDYtMDIsR29ibGV0IFNxdWF0LDIsMTANCg=="
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-02",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 2.0,
+        "leg_volume_kg": 0.0,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 360.0,
+        "name": "Strength",
+        "sets": [
+          {
+            "exercise": "Goblet Squat",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          },
+          {
+            "exercise": "Goblet Squat",
+            "legs": true,
+            "reps": 10.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 2
+      }
+    ]
+  }
+}

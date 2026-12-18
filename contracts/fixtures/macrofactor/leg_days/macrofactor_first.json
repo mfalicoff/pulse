@@ -1,0 +1,54 @@
+{
+  "description": "On a day both sources have, MacroFactor's figures win; a day only the CSV has keeps the CSV's.",
+  "input": {
+    "strength_days": [
+      {
+        "day": "2031-05-05",
+        "leg_sets": 3,
+        "leg_volume_kg": 300.0,
+        "source": "workouts-csv"
+      },
+      {
+        "day": "2031-05-05",
+        "leg_sets": 4.5,
+        "leg_volume_kg": 1694.3,
+        "source": "macrofactor"
+      },
+      {
+        "day": "2031-05-06",
+        "leg_sets": 6,
+        "leg_volume_kg": 720.0,
+        "source": "workouts-csv"
+      },
+      {
+        "day": "2031-05-07",
+        "leg_sets": 2,
+        "leg_volume_kg": 1000.0,
+        "source": "macrofactor"
+      },
+      {
+        "day": "2031-05-07",
+        "leg_sets": 5,
+        "leg_volume_kg": null,
+        "source": "workouts-csv"
+      }
+    ]
+  },
+  "output": {
+    "2031-05-05": {
+      "leg_sets": 4.5,
+      "leg_volume_kg": 1694.3,
+      "source": "macrofactor"
+    },
+    "2031-05-06": {
+      "leg_sets": 6.0,
+      "leg_volume_kg": 720.0,
+      "source": "workouts-csv"
+    },
+    "2031-05-07": {
+      "leg_sets": 2.0,
+      "leg_volume_kg": 1000.0,
+      "source": "macrofactor"
+    }
+  }
+}

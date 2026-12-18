@@ -1,0 +1,4 @@
+# sqlx's query macros read the query cache in `.sqlx` and never a live database, even when DATABASE_URL is set.
+# `scripts/sqlx-prepare.sh` overrides this to regenerate the cache.
+[env]
+SQLX_OFFLINE = "true"

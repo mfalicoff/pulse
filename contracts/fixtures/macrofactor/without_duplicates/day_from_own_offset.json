@@ -1,0 +1,50 @@
+{
+  "description": "The day is local by each activity's own offset, else by the time zone.",
+  "input": {
+    "activities": [
+      {
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "strength",
+        "start": "2031-05-06T03:30:00Z",
+        "utc_offset_min": -420
+      },
+      {
+        "source": "macrofactor",
+        "source_id": "2031-05-05#1",
+        "sport": "strength",
+        "start": "2031-05-05T12:00:00Z",
+        "utc_offset_min": null
+      },
+      {
+        "source": "garmin",
+        "source_id": "g2",
+        "sport": "strength",
+        "start": "2031-05-07T03:30:00Z",
+        "utc_offset_min": null
+      },
+      {
+        "source": "macrofactor",
+        "source_id": "2031-05-06#1",
+        "sport": "strength",
+        "start": "2031-05-06T19:00:00Z",
+        "utc_offset_min": -420
+      }
+    ],
+    "time_zone": "UTC"
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g2"
+    },
+    {
+      "source": "macrofactor",
+      "source_id": "2031-05-06#1"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 """The golden fixtures a Rust port must reproduce, generated from the Python in this package.
 
-Each module here (``zones``, ``load``, ``readiness``, ``nutrition``) names the functions it covers, a runner per
-function that calls the Python with a case's ``input`` and returns its ``output`` as JSON, and the cases themselves.
+Each module here (``zones``, ``load``, ``readiness``, ``nutrition``, ``macrofactor``) names the functions it covers, a
+runner per function that calls the Python with a case's ``input`` and returns its ``output`` as JSON, and the cases
+themselves.
 The output is computed from the input alone, so the input is everything the Rust needs.
 
 Every input is invented: no real person's activities, heart rate, sleep, weight or food. Nothing reads a clock, a
@@ -92,9 +93,9 @@ def dump(value: object) -> str:
 
 
 def modules() -> list[ModuleType]:
-    from . import load, nutrition, readiness, zones
+    from . import load, macrofactor, nutrition, readiness, zones
 
-    return [zones, load, readiness, nutrition]
+    return [zones, load, readiness, nutrition, macrofactor]
 
 
 def readme(module: ModuleType) -> str:

@@ -1,0 +1,7 @@
+{
+  "description": "No rows, no leg days.",
+  "input": {
+    "strength_days": []
+  },
+  "output": {}
+}

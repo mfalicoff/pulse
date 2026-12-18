@@ -32,3 +32,24 @@ def test_every_function_has_described_cases():
             assert function.cases, function.name
             for case in function.cases:
                 assert case.description.endswith("."), (function.name, case.name)
+
+
+def test_xlsx_writer_reads_back_with_openpyxl():
+    import io
+    from datetime import date, datetime
+
+    from openpyxl import load_workbook
+
+    from tri_planner.fixtures.xlsx_file import xlsx_file
+
+    rows = [["Date", "Name", "Value", "Flag"], [date(2031, 5, 5), "A & <b>", 2.5, True], [None, None, 7]]
+    data = xlsx_file([("First", rows), ("Second", [["Only"]])])
+    assert data == xlsx_file([("First", rows), ("Second", [["Only"]])])
+    book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    assert book.sheetnames == ["First", "Second"]
+    read = list(book["First"].iter_rows(values_only=True))
+    assert read == [
+        ("Date", "Name", "Value", "Flag"),
+        (datetime(2031, 5, 5), "A & <b>", 2.5, True),
+        (None, None, 7, None),
+    ]

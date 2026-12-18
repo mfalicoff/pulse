@@ -1,0 +1,75 @@
+{
+  "description": "Quoted fields keep their commas; workouts come sorted by day, then name.",
+  "input": {
+    "file_base64": "ZGF0ZSx3b3Jrb3V0LGV4ZXJjaXNlLHJlcHMKMjAzMS0wNi0wNSwiUHVsbCwgaGVhdnkiLENoaW4tVXAsNgoyMDMxLTA2LTAyLEIsU3F1YXQsNQoyMDMxLTA2LTAyLEEsRGVhZGxpZnQsNQo="
+  },
+  "output": {
+    "first": "2031-06-02",
+    "last": "2031-06-05",
+    "legs": {
+      "2031-06-02": {
+        "leg_sets": 2.0,
+        "leg_volume_kg": 0.0,
+        "source": "workouts-csv"
+      }
+    },
+    "nutrition": null,
+    "source": "workouts-csv",
+    "workouts": [
+      {
+        "day": "2031-06-02",
+        "duration_s": 180.0,
+        "name": "A",
+        "sets": [
+          {
+            "exercise": "Deadlift",
+            "legs": true,
+            "reps": 5.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 1
+      },
+      {
+        "day": "2031-06-02",
+        "duration_s": 180.0,
+        "name": "B",
+        "sets": [
+          {
+            "exercise": "Squat",
+            "legs": true,
+            "reps": 5.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 1
+      },
+      {
+        "day": "2031-06-05",
+        "duration_s": 180.0,
+        "name": "Pull, heavy",
+        "sets": [
+          {
+            "exercise": "Chin-Up",
+            "legs": false,
+            "reps": 6.0,
+            "rir": null,
+            "set_type": null,
+            "warmup": false,
+            "weight_kg": null
+          }
+        ],
+        "volume_kg": 0.0,
+        "working_sets": 1
+      }
+    ]
+  }
+}

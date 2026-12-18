@@ -1,0 +1,31 @@
+{
+  "description": "Each day's leg sets and volume, by day.",
+  "input": {
+    "strength_days": [
+      {
+        "day": "2031-05-07",
+        "leg_sets": 2,
+        "leg_volume_kg": null,
+        "source": "macrofactor"
+      },
+      {
+        "day": "2031-05-05",
+        "leg_sets": 4.5,
+        "leg_volume_kg": 1694.3,
+        "source": "macrofactor"
+      }
+    ]
+  },
+  "output": {
+    "2031-05-05": {
+      "leg_sets": 4.5,
+      "leg_volume_kg": 1694.3,
+      "source": "macrofactor"
+    },
+    "2031-05-07": {
+      "leg_sets": 2.0,
+      "leg_volume_kg": null,
+      "source": "macrofactor"
+    }
+  }
+}

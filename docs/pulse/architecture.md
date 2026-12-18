@@ -39,7 +39,7 @@ Port order, each step done only when the Rust version matches the Python one on 
 1. **Formulas with no state:** zones (`zones.py`), activity TSS and FIT summaries (`load.py`), workout metrics (NP, IF, TSS, decoupling), readiness baselines and assessment (`readiness.py`), nutrition targets (`nutrition.py`). These are needed in Rust for v1 anyway.
 2. **Workout library:** `workouts.py`, `watch_workouts.py`, `fit_workout.py`, and sending to intervals.icu (`send_workouts.py`).
 3. **Plan building:** `plan.py`, `races.py`, `adaptation.py`, then the v2 plan types (plans.md).
-4. **The weekly scheduler last:** `scheduler.py`, `planner.py`, `draft.py`, `decisions.py`. The CP-SAT model moves to Rust only after a spike shows the `cp_sat` crate (Rust bindings to OR-Tools CP-SAT) solves a real week with the same result, and `tests/rules.py` is ported as the acceptance check. If the bindings fall short, the scheduler stays in Python behind the planner contract, indefinitely.
+4. **The weekly scheduler last:** `scheduler.py`, `planner.py`, `draft.py`, `decisions.py`. The CP-SAT model moves to Rust only after a spike shows the `cp_sat` crate (Rust bindings to OR-Tools CP-SAT) solves a real week with the same result, and `tests/rules.py` is ported as the acceptance check. If the bindings fall short, the scheduler stays in Python behind the planner contract, indefinitely. The spike ([spikes/cp-sat-week](../../spikes/cp-sat-week/README.md)) found they don't: on the Python scheduler's own models for invented weeks, the crate returns the same status, objective and assignment. A port still needs its own model builder (the crate's has no intervals, no-overlap or cumulative) and OR-Tools in the backend's images and CI.
 
 Parity: for each ported module, `contracts/fixtures/<module>/` holds inputs and the Python outputs; a Rust test asserts equality (with stated tolerances for floats). Python is deleted only after the Rust version has run in production for two weeks without a fixture difference.
 
@@ -57,8 +57,8 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 
 ## Storage
 
-- sqlx with compile-time checked queries and migrations in `apps/backend/migrations`.
-- **Postgres-ready rule:** SQL only in the common subset (no `INSERT OR REPLACE`, use `ON CONFLICT`; timestamps as UTC ISO strings or integers through one type; no SQLite-only functions). CI runs the migration and repository tests on both SQLite and Postgres from the first milestone, so switching is a configuration change.
+- sqlx with compile-time checked queries and migrations in `apps/backend/migrations`. One code path for both databases (sqlx's `Any` pool); queries are checked at compile time against the SQLite schema, and Postgres is covered by running every migration and repository test on it too.
+- **Postgres-ready rule:** SQL only in the common subset (no `INSERT OR REPLACE`, use `ON CONFLICT`; instants as `BIGINT` Unix milliseconds in UTC, the one timestamp type; no SQLite-only functions). A lint (`apps/backend/tests/portable_sql.rs`) enforces it. CI runs the migration and repository tests on both SQLite and Postgres from the first milestone, so switching is a configuration change.
 - Times: instants in UTC; each activity and health day keeps its local date and UTC offset (as tri-planner does), so a time-zone change never moves history.
 - Raw files (FIT, imports) on disk under a per-user folder, referenced from the database; included in backups.
 

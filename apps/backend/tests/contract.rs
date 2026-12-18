@@ -1,0 +1,437 @@
+//! The handlers against `contracts/openapi.yaml`, the contract the app's Dart client is generated from. Drift fails the
+//! build:
+//!
+//! - the router's operations (`pulse_api::app::routes`) and the contract's are the same set, method and path template;
+//! - every response the contract documents is served by an exchange below, and each exchange matches the contract: a
+//!   documented status, the documented headers and a body valid against the response's schema. A request body is
+//!   checked against the operation's `requestBody` schema too;
+//! - the fallbacks' bodies (unknown path, wrong method) are the contract's `Error`.
+//!
+//! A new endpoint adds one exchange per documented response to `exchanges`.
+
+use std::collections::BTreeSet;
+
+use axum::body::Body;
+use axum::http::{HeaderMap, Request, StatusCode, header};
+use axum::routing::get;
+use axum::{Json, Router};
+use http_body_util::BodyExt;
+use pulse_api::app::{AppState, router, routes};
+use pulse_api::config::Config;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+const METHODS: [&str; 8] = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+
+/// A parsed OpenAPI 3.1 document and the checks of an exchange against it.
+struct Contract {
+    doc: Value,
+}
+
+/// One request and its response, as the router served it.
+struct Exchange {
+    method: String,
+    uri: String,
+    request_body: Option<Value>,
+    status: StatusCode,
+    headers: HeaderMap,
+    body: Option<Value>,
+}
+
+impl Contract {
+    fn load() -> Self {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/openapi.yaml");
+        Self::parse(&std::fs::read_to_string(path).expect("contracts/openapi.yaml is readable"))
+    }
+
+    fn parse(yaml: &str) -> Self {
+        let doc: Value = serde_norway::from_str(yaml).expect("the contract is valid YAML");
+        Contract { doc }
+    }
+
+    /// Every (method, path template) the contract documents.
+    fn operations(&self) -> BTreeSet<(String, String)> {
+        let mut ops = BTreeSet::new();
+        for (path, item) in self.doc["paths"].as_object().into_iter().flatten() {
+            for method in METHODS {
+                if item.get(method).is_some() {
+                    ops.insert((method.to_owned(), path.clone()));
+                }
+            }
+        }
+        ops
+    }
+
+    /// Every (method, path template, status) the contract documents.
+    fn responses(&self) -> BTreeSet<(String, String, String)> {
+        let mut all = BTreeSet::new();
+        for (method, path) in self.operations() {
+            for status in self.doc["paths"][&path][&method]["responses"].as_object().into_iter().flatten().map(|r| r.0)
+            {
+                all.insert((method.clone(), path.clone(), status.clone()));
+            }
+        }
+        all
+    }
+
+    /// The path template a request path falls under. A literal segment wins over a parameter, as OpenAPI says.
+    fn template(&self, uri: &str) -> Option<String> {
+        let path = uri.split('?').next().unwrap_or(uri);
+        let segments: Vec<&str> = path.split('/').collect();
+        let mut best: Option<(usize, &String)> = None;
+        for template in self.doc["paths"].as_object().into_iter().flatten().map(|p| p.0) {
+            let parts: Vec<&str> = template.split('/').collect();
+            if parts.len() != segments.len() {
+                continue;
+            }
+            let mut literals = 0;
+            let fits = parts.iter().zip(&segments).all(|(t, s)| {
+                if t.starts_with('{') && t.ends_with('}') {
+                    !s.is_empty()
+                } else {
+                    literals += 1;
+                    t == s
+                }
+            });
+            if fits && best.is_none_or(|(n, _)| literals > n) {
+                best = Some((literals, template));
+            }
+        }
+        best.map(|(_, t)| t.clone())
+    }
+
+    /// Follows a `$ref` inside the document; anything else is returned as is.
+    fn deref<'a>(&'a self, value: &'a Value) -> &'a Value {
+        match value.get("$ref").and_then(Value::as_str).and_then(|r| r.strip_prefix('#')) {
+            Some(pointer) => self.deref(self.doc.pointer(pointer).unwrap_or(&Value::Null)),
+            None => value,
+        }
+    }
+
+    /// Validates `instance` against the schema at `pointer` (a JSON pointer into the document).
+    fn validate(&self, pointer: &str, instance: &Value) -> Result<(), String> {
+        // The document itself is the schema root, so its `#/components/...` references resolve; its OpenAPI keys
+        // are unknown keywords to JSON Schema, and ignored.
+        let mut root = self.doc.clone();
+        root["$ref"] = json!(format!("#{}", fragment(pointer)));
+        let validator = jsonschema::options()
+            .with_draft(jsonschema::Draft::Draft202012)
+            .build(&root)
+            .unwrap_or_else(|e| panic!("the schema at {pointer} doesn't compile: {e}"));
+        let errors: Vec<String> =
+            validator.iter_errors(instance).map(|e| format!("{} at {}", e, e.instance_path())).collect();
+        if errors.is_empty() { Ok(()) } else { Err(errors.join("; ")) }
+    }
+
+    /// Checks one exchange against the contract and returns the documented response it matched
+    /// (method, path template, status key).
+    fn check(&self, ex: &Exchange) -> Result<(String, String, String), String> {
+        let what = format!("{} {}", ex.method.to_uppercase(), ex.uri);
+        let template = self.template(&ex.uri).ok_or_else(|| format!("{what}: no path in the contract"))?;
+        let op_pointer = format!("/paths/{}/{}", escape(&template), ex.method);
+        let op = self.doc.pointer(&op_pointer).ok_or_else(|| format!("{what}: {template} has no {}", ex.method))?;
+
+        let request_body = op.get("requestBody").map(|b| self.deref(b));
+        match (&ex.request_body, request_body) {
+            (Some(body), Some(spec)) => {
+                if spec.pointer("/content/application~1json/schema").is_none() {
+                    return Err(format!("{what}: the request body isn't JSON in the contract"));
+                }
+                let pointer =
+                    format!("{}/content/application~1json/schema", self.pointer_of(&op_pointer, "requestBody"));
+                self.validate(&pointer, body).map_err(|e| format!("{what}: request body: {e}"))?;
+            }
+            (Some(_), None) => return Err(format!("{what}: sends a body the contract doesn't take")),
+            (None, Some(spec)) if spec["required"] == json!(true) => {
+                return Err(format!("{what}: the contract requires a request body"));
+            }
+            (None, _) => {}
+        }
+
+        let code = ex.status.as_str().to_owned();
+        let class = format!("{}XX", &code[..1]);
+        let status = [code, class, "default".to_owned()]
+            .into_iter()
+            .find(|s| op["responses"].get(s).is_some())
+            .ok_or_else(|| format!("{what}: status {} isn't documented", ex.status))?;
+        let response_pointer = self.pointer_of(&op_pointer, &format!("responses/{status}"));
+        let response = self.doc.pointer(&response_pointer).unwrap_or(&Value::Null);
+
+        for (name, _) in response["headers"].as_object().into_iter().flatten() {
+            if !ex.headers.contains_key(name.as_str()) {
+                return Err(format!("{what}: no {name} header"));
+            }
+        }
+
+        match (response.pointer("/content/application~1json/schema"), &ex.body) {
+            (Some(_), Some(body)) => {
+                let content_type = ex.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+                if !content_type.starts_with("application/json") {
+                    return Err(format!("{what}: content type {content_type:?}, the contract says application/json"));
+                }
+                self.validate(&format!("{response_pointer}/content/application~1json/schema"), body)
+                    .map_err(|e| format!("{what} {}: {e}", ex.status))?;
+            }
+            (Some(_), None) => return Err(format!("{what} {}: no body, the contract documents one", ex.status)),
+            (None, Some(_)) => return Err(format!("{what} {}: a body the contract doesn't document", ex.status)),
+            (None, None) if response.get("content").is_some() => {
+                return Err(format!("{what} {}: the contract documents a body that isn't JSON", ex.status));
+            }
+            (None, None) => {}
+        }
+        Ok((ex.method.clone(), template, status))
+    }
+
+    /// The JSON pointer of `child` (slash-separated keys) under `parent`, through a `$ref` where `child` is one.
+    fn pointer_of(&self, parent: &str, child: &str) -> String {
+        let mut pointer = parent.to_owned();
+        for key in child.split('/') {
+            pointer = format!("{pointer}/{}", escape(key));
+            let value = self.doc.pointer(&pointer).unwrap_or(&Value::Null);
+            if let Some(target) = value.get("$ref").and_then(Value::as_str).and_then(|r| r.strip_prefix('#')) {
+                pointer = target.to_owned();
+            }
+        }
+        pointer
+    }
+}
+
+/// A JSON pointer as a URI fragment: anything a fragment can't hold (the braces of `{id}`) percent-encoded.
+fn fragment(pointer: &str) -> String {
+    pointer
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' | b':' | b'@' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// Escapes a JSON pointer token.
+fn escape(token: &str) -> String {
+    token.replace('~', "~0").replace('/', "~1")
+}
+
+// ---- The server ----
+
+fn app(planner_url: &str) -> Router {
+    let config = Config::load(|name| match name {
+        "PULSE_DATABASE_URL" => Some("sqlite::memory:".to_owned()),
+        "PULSE_PLANNER_URL" => Some(planner_url.to_owned()),
+        "PULSE_READY_TIMEOUT_MS" => Some("500".to_owned()),
+        _ => None,
+    })
+    .unwrap();
+    router(AppState::from_config(&config).unwrap())
+}
+
+/// A stand-in for `pulse-planner` that answers `/healthz`, on a free local port.
+async fn fake_planner() -> String {
+    let app = Router::new().route("/healthz", get(|| async { Json(json!({ "status": "ok" })) }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{addr}")
+}
+
+/// A local address nothing listens on.
+async fn closed_port() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    drop(listener);
+    format!("http://{addr}")
+}
+
+async fn send(app: &Router, method: &str, uri: &str, request_body: Option<Value>) -> Exchange {
+    let req = Request::builder().method(method.to_uppercase().as_str()).uri(uri);
+    let req = match &request_body {
+        Some(b) => req
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::to_vec(b).unwrap()))
+            .unwrap(),
+        None => req.body(Body::empty()).unwrap(),
+    };
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let headers = res.headers().clone();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let body = if bytes.is_empty() { None } else { Some(serde_json::from_slice(&bytes).expect("a JSON body")) };
+    Exchange { method: method.to_owned(), uri: uri.to_owned(), request_body, status, headers, body }
+}
+
+/// One exchange per response the contract documents.
+async fn exchanges() -> Vec<Exchange> {
+    let up = app(&fake_planner().await);
+    let planner_down = app(&closed_port().await);
+    vec![
+        send(&up, "get", "/healthz", None).await,
+        send(&up, "get", "/readyz", None).await,
+        send(&planner_down, "get", "/readyz", None).await,
+    ]
+}
+
+#[test]
+fn the_router_serves_exactly_the_contracts_operations() {
+    let contract = Contract::load();
+    let routes = routes();
+    let served: BTreeSet<(String, String)> =
+        routes.operations().iter().map(|op| (op.method.to_owned(), op.path.to_owned())).collect();
+    let documented = contract.operations();
+
+    let undocumented: Vec<_> = served.difference(&documented).collect();
+    let unserved: Vec<_> = documented.difference(&served).collect();
+    assert!(undocumented.is_empty(), "routes missing from contracts/openapi.yaml: {undocumented:?}");
+    assert!(unserved.is_empty(), "operations in contracts/openapi.yaml with no route: {unserved:?}");
+}
+
+#[tokio::test]
+async fn every_documented_response_is_served_and_matches_the_contract() {
+    let contract = Contract::load();
+    let mut errors = Vec::new();
+    let mut covered = BTreeSet::new();
+    for ex in exchanges().await {
+        match contract.check(&ex) {
+            Ok(hit) => {
+                covered.insert(hit);
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+    assert!(errors.is_empty(), "responses that don't match contracts/openapi.yaml:\n{}", errors.join("\n"));
+    let missing: Vec<_> = contract.responses().difference(&covered).cloned().collect();
+    assert!(missing.is_empty(), "documented responses no exchange in tests/contract.rs serves: {missing:?}");
+}
+
+#[tokio::test]
+async fn the_fallbacks_answer_with_the_contracts_error() {
+    let contract = Contract::load();
+    let app = app(&closed_port().await);
+    for (method, uri, status) in
+        [("get", "/api/v1/nothing", StatusCode::NOT_FOUND), ("post", "/healthz", StatusCode::METHOD_NOT_ALLOWED)]
+    {
+        let ex = send(&app, method, uri, None).await;
+        assert_eq!(ex.status, status, "{method} {uri}");
+        let body = ex.body.expect("an error body");
+        contract.validate("/components/schemas/Error", &body).unwrap_or_else(|e| panic!("{method} {uri}: {e}"));
+    }
+}
+
+// ---- The checker itself, on a small contract ----
+
+const SAMPLE: &str = r##"
+openapi: 3.1.0
+info: { title: Sample, version: 0.0.0 }
+paths:
+  /things/{id}:
+    get:
+      responses:
+        "200":
+          description: A thing.
+          headers:
+            X-Request-Id: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /things/mine:
+    put:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Thing" }
+      responses:
+        "204": { description: Saved. }
+components:
+  schemas:
+    Thing:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [a, b] }
+  responses:
+    NotFound:
+      description: Not found.
+      content:
+        application/json:
+          schema: { type: object, required: [code], properties: { code: { type: string } } }
+"##;
+
+fn exchange(method: &str, uri: &str, request: Option<Value>, status: u16, body: Option<Value>) -> Exchange {
+    let mut headers = HeaderMap::new();
+    headers.insert("x-request-id", "id".parse().unwrap());
+    if body.is_some() {
+        headers.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
+    }
+    Exchange {
+        method: method.to_owned(),
+        uri: uri.to_owned(),
+        request_body: request,
+        status: StatusCode::from_u16(status).unwrap(),
+        headers,
+        body,
+    }
+}
+
+#[test]
+fn the_checker_lists_operations_and_responses() {
+    let c = Contract::parse(SAMPLE);
+    let ops: Vec<_> = c.operations().into_iter().collect();
+    assert_eq!(ops, [("get".into(), "/things/{id}".into()), ("put".into(), "/things/mine".into())]);
+    assert_eq!(c.responses().len(), 3);
+}
+
+#[test]
+fn the_checker_prefers_a_literal_segment_to_a_parameter() {
+    let c = Contract::parse(SAMPLE);
+    assert_eq!(c.template("/things/mine").as_deref(), Some("/things/mine"));
+    assert_eq!(c.template("/things/42?x=1").as_deref(), Some("/things/{id}"));
+    assert_eq!(c.template("/things"), None);
+}
+
+#[test]
+fn the_checker_accepts_matching_exchanges() {
+    let c = Contract::parse(SAMPLE);
+    let ok = exchange("get", "/things/1", None, 200, Some(json!({ "name": "x", "kind": "a" })));
+    assert_eq!(c.check(&ok).unwrap(), ("get".into(), "/things/{id}".into(), "200".into()));
+    let not_found = exchange("get", "/things/1", None, 404, Some(json!({ "code": "not_found" })));
+    assert!(c.check(&not_found).is_ok());
+    let saved = exchange("put", "/things/mine", Some(json!({ "name": "x" })), 204, None);
+    assert!(c.check(&saved).is_ok());
+}
+
+#[test]
+fn the_checker_refuses_drift() {
+    let c = Contract::parse(SAMPLE);
+    // Each case, and a part of the reason it must be refused for.
+    let cases = [
+        ("required", exchange("get", "/things/1", None, 200, Some(json!({ "kind": "a" })))),
+        ("is not one of", exchange("get", "/things/1", None, 200, Some(json!({ "name": "x", "kind": "c" })))),
+        ("isn't documented", exchange("get", "/things/1", None, 500, Some(json!({ "code": "x" })))),
+        ("is not of type", exchange("get", "/things/1", None, 404, Some(json!({ "code": 1 })))),
+        ("no path in the contract", exchange("get", "/other", None, 200, None)),
+        ("has no delete", exchange("delete", "/things/1", None, 200, None)),
+        ("no body", exchange("get", "/things/1", None, 200, None)),
+        ("doesn't document", exchange("put", "/things/mine", Some(json!({ "name": "x" })), 204, Some(json!({})))),
+        ("request body:", exchange("put", "/things/mine", Some(json!({ "name": 3 })), 204, None)),
+        ("requires a request body", exchange("put", "/things/mine", None, 204, None)),
+        ("doesn't take", exchange("get", "/things/1", Some(json!({})), 404, Some(json!({ "code": "x" })))),
+    ];
+    for (reason, ex) in cases {
+        match c.check(&ex) {
+            Ok(_) => panic!("accepted, expected refused for {reason:?}"),
+            Err(e) => assert!(e.contains(reason), "refused for {e:?}, expected {reason:?}"),
+        }
+    }
+
+    let mut no_header = exchange("get", "/things/1", None, 200, Some(json!({ "name": "x" })));
+    no_header.headers.remove("x-request-id");
+    assert!(c.check(&no_header).unwrap_err().contains("no X-Request-Id header"));
+
+    let mut not_json = exchange("get", "/things/1", None, 200, Some(json!({ "name": "x" })));
+    not_json.headers.insert(header::CONTENT_TYPE, "text/plain".parse().unwrap());
+    assert!(c.check(&not_json).unwrap_err().contains("content type"));
+}

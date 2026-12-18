@@ -50,3 +50,7 @@ uv run --script scripts/check_contracts.py   # from the repository root
 
 It validates both files as OpenAPI 3.1 and the layout of `fixtures/` ([fixtures/README.md](fixtures/README.md)). CI runs
 it on every pull request (`tests.yml`, "Contracts").
+
+The backend's `tests/contract.rs` checks `pulse-api` against `openapi.yaml`: the router serves exactly the contract's
+operations, and every documented response is served and matches its schema, headers and request body. It runs with
+`cargo test` in `apps/backend` (`tests.yml`, "Backend").

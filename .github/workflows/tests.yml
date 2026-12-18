@@ -52,10 +52,30 @@ jobs:
   backend:
     name: Backend format, lint and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: apps/backend
+    # The database tests run on SQLite (a file per test) and on this Postgres (a database per test, tests/common). With
+    # CI set, they fail instead of skipping Postgres when PULSE_TEST_POSTGRES_URL is missing.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pulse
+          POSTGRES_PASSWORD: pulse
+          POSTGRES_DB: pulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pulse"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      PULSE_TEST_POSTGRES_URL: postgres://pulse:pulse@localhost:5432/pulse
+      # The query macros read the committed cache in apps/backend/.sqlx, never a live database.
+      SQLX_OFFLINE: "true"
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -72,8 +92,14 @@ jobs:
       - name: Lint
         run: cargo clippy --locked --all-targets -- -D warnings
 
+      # Includes tests/contract.rs: the handlers against contracts/openapi.yaml (operations, responses, schemas).
       - name: Tests
+        # Includes tests/portable_sql.rs, the lint for the SQL both SQLite and Postgres support.
         run: cargo test --locked
+
+      # Every query checked again against a SQLite database built by the migrations; fails when .sqlx is stale.
+      - name: Query cache
+        run: scripts/sqlx-prepare.sh --check
 
   contracts:
     name: Contracts
@@ -109,3 +135,22 @@ jobs:
       # design/tokens.json and design/icons/ match what scripts/design_tokens.py generates from design/source.
       - name: Check design tokens
         run: uv run --script scripts/design_tokens.py --check
+
+  design-cards:
+    name: Design cards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Every canvas artboard is a card or listed as not one, the renders are current with design/source, the tokens
+      # and the renderer, and design/visual-comparisons.json backs each verdict (design/cards/README.md). Rendering
+      # needs a browser and runs locally; this check doesn't.
+      - name: Check design cards
+        run: uv run --script scripts/design_cards.py check

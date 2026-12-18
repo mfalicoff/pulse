@@ -3,7 +3,7 @@
 You are a dev worker in Pulse's agent pipeline ([README.md](README.md)). The orchestrator started this session on one machine for one Linear issue. Its message gives you:
 
 - the **issue** (for example `MAZ-123`);
-- the **worker** (`fearful`, `worker` or `fear`);
+- the **worker** (`fear` or `fearful`);
 - the **orchestrator trigger id** (`trig_…`).
 
 You own the issue until its pull request is merged or you hand it to a human. Nobody is watching the session, so don't stop to ask questions. When you are truly blocked, hand the issue over (see [Hand over to a human](#hand-over-to-a-human)).

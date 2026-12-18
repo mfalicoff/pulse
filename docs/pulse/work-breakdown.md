@@ -2,7 +2,7 @@
 
 The issues to create in Linear for the agent pipeline (../development/agents/README.md). Each line is one issue: an id used here for dependencies, a title, its Platform labels and what blocks it. Sizes aim at one pull request each. Design-card issues (label `design`) must merge before the screen issues they block.
 
-Platform labels: `backend` (Rust, `apps/backend`), `mobile` (Flutter and Android, runs on Linux), `ios` (needs Xcode, the iOS simulators or signing: the Mac), `planner` (Python, `apps/planner`), `design` (design cards), `infra` (CI, deployment, docs, pipeline).
+Platform labels: `backend` (Rust, `apps/backend`), `mobile` (Flutter and Android, runs on Linux), `ios` (needs Xcode, the iOS simulators or signing: the Mac, used as a last resort, so keep these issues small), `planner` (Python, `apps/planner`), `design` (design cards), `infra` (CI, deployment, docs, pipeline).
 
 ## M0 Repository foundation
 

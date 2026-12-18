@@ -131,7 +131,7 @@ Merge only when **all** of the following are true for the latest commit on the b
 
 Then:
 
-1. Run `gh pr merge --squash --delete-branch --admin`. The master ruleset requires an approving GitHub review, and the Claude review posts a status rather than an approval, so `--admin` uses the owner's bypass. Use it only once every condition above holds: it also skips the ruleset's own checks, so the list above is the gate.
+1. Run `gh pr merge --squash --delete-branch`. Never add `--admin` or otherwise bypass a check: master has no ruleset that needs it, and the list above is the gate. If GitHub refuses the merge, hand the issue over with the reason.
 2. Make sure the Linear issue is **Done**. The GitHub integration usually moves it; if not, move it yourself.
 3. Wake the orchestrator ([Waking the orchestrator](#waking-the-orchestrator)), so it picks the next issue straight away.
 4. Unsubscribe from the pull request and finish with a one-line summary.

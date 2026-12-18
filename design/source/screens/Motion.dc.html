@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.fill{animation:fill 900ms cubic-bezier(.34,1.4,.64,1) both}
+@keyframes fill{from{stroke-dashoffset:100}}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.draw{stroke-dasharray:1200;animation:draw 900ms cubic-bezier(0,0,0,1) both}
+@keyframes draw{from{stroke-dashoffset:1200}}
+.grow{transform-origin:bottom;animation:grow 320ms cubic-bezier(0,0,0,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@property --n{syntax:'<integer>';inherits:false;initial-value:0}
+.cnt::after{content:counter(n)}
+@keyframes m-ring{0%{stroke-dashoffset:100}35%,85%{stroke-dashoffset:18}100%{stroke-dashoffset:100}}
+@keyframes m-count{0%{--n:0}30%,85%{--n:82}100%{--n:0}}
+@keyframes m-expand{0%,15%{transform:scale(.6);opacity:.4}45%,85%{transform:scale(1);opacity:1}100%{transform:scale(.6);opacity:.4}}
+@keyframes m-fadein{0%,40%{opacity:0}55%,85%{opacity:1}100%{opacity:0}}
+@keyframes m-scrim{0%,10%{opacity:0}25%,80%{opacity:1}95%,100%{opacity:0}}
+@keyframes m-sheet{0%,10%{transform:translateY(100%)}25%,80%{transform:translateY(0)}95%,100%{transform:translateY(100%)}}
+@keyframes m-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.96)}}
+@keyframes m-rise{0%{opacity:0;transform:translateY(12px)}12%,85%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes m-tab{0%,15%{transform:translateX(0)}20%,35%{transform:translateX(58px)}40%,55%{transform:translateX(116px)}60%,75%{transform:translateX(174px)}80%,95%{transform:translateX(232px)}100%{transform:translateX(0)}}
+@keyframes m-track{0%{background:#2a2f2c}50%{background:#34d399}}
+@keyframes m-knob{0%,40%{transform:translateX(0)}50%,90%{transform:translateX(26px)}100%{transform:translateX(0)}}
+@keyframes m-check{0%,40%{background:#1f2321;color:#757d78;transform:scale(1)}50%{background:#ff6b7d;color:#0b0d0c;transform:scale(1.12)}58%,90%{background:#ff6b7d;color:#0b0d0c;transform:scale(1)}100%{background:#1f2321;color:#757d78}}
+@media (prefers-reduced-motion:reduce){.cnt::after{content:'82'}}
+@media (prefers-reduced-motion:reduce){.fill,.rise,.draw,.grow,.growx,.anim{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 1330px; height: 1420px; box-sizing: border-box; background: #0b0d0c; color: #f2f4f1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; padding: 40px; display: flex; flex-direction: column; gap: 24px; overflow: hidden">
+<header><div class="ov">Pulse</div><h1 style="margin: 4px 0 0; font-size: 32px; line-height: 38px; font-weight: 700">Motion</h1><div style="font-size: 15px; color: #a3aba6; margin-top: 6px">Live loops of every transition in the app, with the tokens they use.</div></header>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px"><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="64" fill="none" stroke="#1f2321" stroke-width="14"/><circle class="anim" cx="75" cy="75" r="64" fill="none" stroke="#34d399" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="100" transform="rotate(-90 75 75)" style="animation: m-ring 3s cubic-bezier(0.34, 1.4, 0.64, 1) infinite"/></svg>
+<div class="num anim" style="position: absolute; font-size: 44px; font-weight: 600; color: #34d399; counter-reset: n var(--n); animation: m-count 3s cubic-bezier(0, 0, 0, 1) infinite"><span class="cnt"></span></div></div>
+<div style="font-size: 17px; font-weight: 600">Ring fill + count-up</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">Scores land from zero on first view of the day. The ring overshoots a little and settles; the number counts with it.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-reveal 900ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-spring</span></div></section><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 60px; height: 60px; border-radius: 14px; background: #1f2321; display: grid; place-items: center; font: 600 16px 'Space Grotesk'; color: #ff8a3d">14.2</div><span style="color: #757d78">→</span>
+<div style="width: 80px; height: 110px; border-radius: 18px; background: #1f2321; opacity: .7"></div><span style="color: #757d78">→</span>
+<div class="anim" style="width: 100px; height: 180px; border-radius: 22px; background: #1f2321; position: relative; overflow: hidden; transform-origin: top left; animation: m-expand 3s cubic-bezier(0.2, 0, 0, 1) infinite"><div style="position: absolute; top: 12px; left: 12px; font: 600 18px 'Space Grotesk'; color: #ff8a3d">14.2</div><div class="anim" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 60px; border-radius: 8px; background: #3a2212; animation: m-fadein 3s infinite"></div></div></div></div>
+<div style="font-size: 17px; font-weight: 600">Card to detail</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">A score tile grows into its detail screen. The number stays in place; the content behind fades in last.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-base 320ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-standard</span></div></section><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><div style="width: 150px; height: 200px; border-radius: 22px; background: #151817; border: 1px solid #2a2f2c; position: relative; overflow: hidden">
+<div style="margin: 18px 12px; height: 70px; border-radius: 12px; background: #123527"></div>
+<div class="anim" style="position: absolute; inset: 0; background: rgba(0,0,0,.6); animation: m-scrim 3s cubic-bezier(0, 0, 0, 1) infinite"></div>
+<div class="anim" style="position: absolute; left: 0; right: 0; bottom: 0; height: 130px; border-radius: 18px 18px 0 0; background: #1f2321; animation: m-sheet 3s cubic-bezier(0, 0, 0, 1) infinite"><div style="width: 24px; height: 3px; border-radius: 2px; background: #2a2f2c; margin: 8px auto"></div><div style="margin: 8px 12px; height: 10px; width: 80px; border-radius: 4px; background: #2a2f2c"></div><div style="margin: 8px 12px; height: 10px; width: 100px; border-radius: 4px; background: #2a2f2c"></div></div></div></div>
+<div style="font-size: 17px; font-weight: 600">Bottom sheet</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">Evidence and pickers slide up over a dimmed screen. Drag down or tap the scrim to close.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-base 320ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-enter</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">scrim 60%</span></div></section><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><svg width="120" height="190" viewBox="0 0 120 190" aria-hidden="true">
+<circle cx="60" cy="20" r="14" fill="#1f2321"/><rect x="38" y="38" width="44" height="66" rx="18" fill="#1f2321"/>
+<rect x="18" y="42" width="14" height="56" rx="7" fill="#1f2321"/><rect x="88" y="42" width="14" height="56" rx="7" fill="#1f2321"/>
+<rect class="anim" x="40" y="108" width="18" height="70" rx="9" fill="#ff6b7d" style="transform-box: fill-box; transform-origin: center; animation: m-pulse 4s cubic-bezier(0.2, 0, 0, 1) infinite"/>
+<rect class="anim" x="62" y="108" width="18" height="70" rx="9" fill="#ff6b7d" style="transform-box: fill-box; transform-origin: center; animation: m-pulse 4s cubic-bezier(0.2, 0, 0, 1) infinite"/></svg></div>
+<div style="font-size: 17px; font-weight: 600">Muscle pulse</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">Muscles under 50% readiness breathe slowly on the body map so they are found at a glance.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-ambient 4000ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-standard</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">opacity .55–1</span></div></section><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><div style="display: flex; flex-direction: column; gap: 10px; width: 260px"><div class="anim" style="height: 50px; border-radius: 14px; background: #1f2321; display: flex; align-items: center; gap: 10px; padding: 0 12px; animation: m-rise 3s cubic-bezier(0, 0, 0, 1) 0ms infinite"><span style="width: 10px; height: 10px; border-radius: 50%; background: #34d399"></span><span style="height: 8px; width: 150px; border-radius: 4px; background: #2a2f2c"></span></div><div class="anim" style="height: 50px; border-radius: 14px; background: #1f2321; display: flex; align-items: center; gap: 10px; padding: 0 12px; animation: m-rise 3s cubic-bezier(0, 0, 0, 1) 80ms infinite"><span style="width: 10px; height: 10px; border-radius: 50%; background: #e3d65a"></span><span style="height: 8px; width: 120px; border-radius: 4px; background: #2a2f2c"></span></div><div class="anim" style="height: 50px; border-radius: 14px; background: #1f2321; display: flex; align-items: center; gap: 10px; padding: 0 12px; animation: m-rise 3s cubic-bezier(0, 0, 0, 1) 160ms infinite"><span style="width: 10px; height: 10px; border-radius: 50%; background: #8fa8ff"></span><span style="height: 8px; width: 170px; border-radius: 4px; background: #2a2f2c"></span></div></div></div>
+<div style="font-size: 17px; font-weight: 600">Insight stagger</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">Cards enter one after another, 80 ms apart, rising 12 px. Never more than 5 in a stagger.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-base 320ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">stagger 80ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-enter</span></div></section><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><div style="width: 300px; height: 64px; border-radius: 22px; background: #151817; position: relative; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; justify-items: center; color: #757d78">
+<div class="anim" style="position: absolute; left: 6px; top: 8px; width: 48px; height: 48px; border-radius: 14px; background: #1f2321; animation: m-tab 5s cubic-bezier(0.34, 1.4, 0.64, 1) infinite"></div>
+<span style="position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/></svg></span><span style="position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span><span style="position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9.5 7.5c0-1.5 1-2 1-3.5M14 7.5c0-1.5 1-2 1-3.5"/></svg></span><span style="position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span style="position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M5 15l4-5 4 3 6-7"/></svg></span></div></div>
+<div style="font-size: 17px; font-weight: 600">Tab indicator</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">The active pill slides between tabs with a small spring. Icons change colour on arrival.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-base 320ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-spring</span></div></section><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><div style="width: 300px"><svg width="300" height="150" viewBox="0 0 300 150" style="display: block; max-width: 100%" aria-hidden="true"><rect x="28" y="8.0" width="266" height="76.2" rx="4" fill="#123527"/><line x1="28" x2="300" y1="99.5" y2="99.5" stroke="#2a2f2c"/><text x="0" y="103.5" font-size="11" fill="#757d78" font-family="Inter, sans-serif">60</text><line x1="28" x2="300" y1="38.5" y2="38.5" stroke="#2a2f2c"/><text x="0" y="42.5" font-size="11" fill="#757d78" font-family="Inter, sans-serif">80</text><path class="draw" d="M28.0 93.4 L52.2 105.6 L76.4 87.3 L100.5 96.5 L124.7 78.1 L148.9 69.0 L173.1 81.2 L197.3 62.9 L221.5 53.8 L245.6 56.8 L269.8 41.6 L294.0 32.4" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="294.0" cy="32.4" r="5" fill="#34d399" stroke="#151817" stroke-width="2"/></svg></div></div>
+<div style="font-size: 17px; font-weight: 600">Chart draw</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">Lines draw left to right once when a chart scrolls into view. The end dot appears at the end.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-reveal 900ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-enter</span></div></section><section style="background: #151817; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="height: 220px; border-radius: 14px; background: #0b0d0c; position: relative; overflow: hidden; display: grid; place-items: center"><div style="display: flex; flex-direction: column; gap: 20px; align-items: center">
+<div class="anim" style="width: 64px; height: 38px; border-radius: 999px; padding: 4px; box-sizing: border-box; animation: m-track 2.4s steps(1) infinite"><div class="anim" style="width: 30px; height: 30px; border-radius: 50%; background: #f2f4f1; animation: m-knob 2.4s cubic-bezier(0.34, 1.4, 0.64, 1) infinite"></div></div>
+<div class="anim" style="width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; animation: m-check 2.4s cubic-bezier(0.34, 1.4, 0.64, 1) infinite"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div></div></div>
+<div style="font-size: 17px; font-weight: 600">Toggle and set check</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 20px">Switches and completed sets snap with a spring and fill with the domain colour.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">dur-quick 200ms</span><span style="font: 500 12px ui-monospace, Menlo, monospace; color: #a3aba6; background: #1f2321; padding: 4px 8px; border-radius: 8px">ease-spring</span></div></section><section style="background: transparent; border: 1.5px dashed #2a2f2c; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 17px; font-weight: 600">Rules</div>
+<div style="font-size: 14px; color: #a3aba6; line-height: 21px">Motion explains a change, it never decorates. One reveal per screen per day: scores animate the first time you open the app, then show still.<br><br>With reduce motion on, every animation here is replaced by an instant change and loops stop.<br><br>Nothing moves for longer than 900 ms except the muscle pulse, which is off when reduce motion is on.</div></section></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1330, "height": 1420}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

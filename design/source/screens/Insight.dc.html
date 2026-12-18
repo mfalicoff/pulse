@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Insight evidence</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.fill{animation:fill 900ms cubic-bezier(.34,1.4,.64,1) both}
+@keyframes fill{from{stroke-dashoffset:100}}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.draw{stroke-dasharray:1200;animation:draw 900ms cubic-bezier(0,0,0,1) both}
+@keyframes draw{from{stroke-dashoffset:1200}}
+.grow{transform-origin:bottom;animation:grow 320ms cubic-bezier(0,0,0,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@keyframes fade{from{opacity:0}}
+@keyframes slide{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.fill,.rise,.draw,.grow,.growx,.anim{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #0b0d0c; color: #f2f4f1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; padding: 0; display: flex; flex-direction: column; gap: 24px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; inset: 0; padding: 56px 16px; box-sizing: border-box">
+<div class="ov">Friday 18 December</div><div style="font-size: 28px; line-height: 34px; font-weight: 700; margin-top: 4px">Today</div>
+<div style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px"><div style="background: #151817; border-radius: 22px; padding: 14px"><div class="ov">Recovery</div><div class="num" style="font-size: 32px; line-height: 40px; font-weight: 600; color: #34d399; margin-top: 6px">82</div><div style="font-size: 12px; color: #a3aba6">Ready to push</div></div><div style="background: #151817; border-radius: 22px; padding: 14px"><div class="ov">Strain</div><div class="num" style="font-size: 32px; line-height: 40px; font-weight: 600; color: #ff8a3d; margin-top: 6px">6.8</div><div style="font-size: 12px; color: #a3aba6">Target 14–18</div></div></div>
+</div>
+<a href="Main.dc.html" aria-label="Close" class="anim" style="position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); animation: fade 320ms cubic-bezier(0, 0, 0, 1) both"></a><div class="anim" style="position: absolute; left: 0; right: 0; bottom: 0; background: #151817; border-radius: 32px 32px 0 0; padding: 12px 20px 28px; box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 14px; animation: slide 320ms cubic-bezier(0, 0, 0, 1) both">
+<div style="width: 36px; height: 4px; border-radius: 2px; background: #2a2f2c; margin: 0 auto 4px"></div>
+<div><div class="ov">Why this suggestion</div><div style="font-size: 22px; line-height: 28px; font-weight: 600; margin-top: 4px">Good day for intervals</div><div style="font-size: 15px; line-height: 22px; color: #a3aba6; margin-top: 4px">5 × 4 min in Zone 4 on the bike takes you from 6.8 to about 15 strain without loading your quads.</div></div>
+<div style="background: #1f2321; border-radius: 14px"><div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px"><div><div style="font-weight: 600; font-size: 14px">Recovery</div><div style="font-size: 12px; color: #a3aba6">green · HRV +0.9 SD</div></div><span class="num" style="font-weight: 600; color: #34d399">82</span></div><div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-top: 1px solid #2a2f2c"><div><div style="font-weight: 600; font-size: 14px">Form</div><div style="font-size: 12px; color: #a3aba6">fresh enough for intensity</div></div><span class="num" style="font-weight: 600; color: #34d399">+4</span></div><div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-top: 1px solid #2a2f2c"><div><div style="font-weight: 600; font-size: 14px">Legs</div><div style="font-size: 12px; color: #a3aba6">cycling over running</div></div><span class="num" style="font-weight: 600; color: #ffd866">31–48%</span></div><div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-top: 1px solid #2a2f2c"><div><div style="font-weight: 600; font-size: 14px">Glycogen</div><div style="font-size: 12px; color: #a3aba6">eat 100 g carbs by 4:30</div></div><span class="num" style="font-weight: 600; color: #ffd866">62%</span></div></div>
+<div><div class="ov" style="margin-bottom: 6px">Recovery · 14 days</div><svg width="350" height="92" viewBox="0 0 350 92" style="display: block; max-width: 100%" aria-hidden="true"><rect x="28" y="8.0" width="316" height="30.2" rx="4" fill="#123527"/><line x1="28" x2="350" y1="69.3" y2="69.3" stroke="#2a2f2c"/><text x="0" y="73.3" font-size="11" fill="#757d78" font-family="Inter, sans-serif">33</text><line x1="28" x2="350" y1="38.2" y2="38.2" stroke="#2a2f2c"/><text x="0" y="42.2" font-size="11" fill="#757d78" font-family="Inter, sans-serif">67</text><text x="28.0" y="88" text-anchor="start" font-size="11" fill="#757d78" font-family="Inter, sans-serif">5 Dec</text><text x="344.0" y="88" text-anchor="end" font-size="11" fill="#757d78" font-family="Inter, sans-serif">Today</text><path class="draw" d="M28.0 34.5 L52.3 40.9 L76.6 64.7 L100.9 49.1 L125.2 36.3 L149.5 31.8 L173.8 42.7 L198.2 46.4 L222.5 39.1 L246.8 33.6 L271.1 30.9 L295.4 36.3 L319.7 31.8 L344.0 24.5" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="344.0" cy="24.5" r="5" fill="#34d399" stroke="#151817" stroke-width="2"/></svg></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><a href="Main.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; box-sizing: border-box; border: 0; border-radius: 14px; background: #1f2321; color: #f2f4f1; font: 600 15px/22px Inter, sans-serif; width: 100%">Not today</a><a href="Main.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; box-sizing: border-box; border: 0; border-radius: 14px; background: #f2f4f1; color: #0b0d0c; font: 600 15px/22px Inter, sans-serif; width: 100%">Add to plan</a></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

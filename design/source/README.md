@@ -1,0 +1,16 @@
+# Design source
+
+A raw export of Pulse's two design artifacts on claude.ai, committed so that agent sessions, which can't open those artifacts, can build from them. Treat it as read-only input: don't edit files here by hand. When a design changes, export it again over this folder.
+
+| Folder | Exported from | What it holds |
+| --- | --- | --- |
+| `design-system/` | Design system "Pulse" (<https://claude.ai/artifact/9or6qGRkNHgmzPY4gPqrWn>) | `tokens.json` (colours in a dark and a light theme, type, spacing, radii, shadow, durations, easing), the brand book `README.md`, `Motion.md`, the 14 components (`components/<Name>/README.md` and `preview.html`, styled by `components/bundle.css`), the 16 icons in `assets/Icons/`, and the system's index `design-system.json` |
+| `screens/` | Canvas "Pulse app screens" (<https://claude.ai/artifact/VaMmQhmqjkeCe2mEw1hbDg>) | One `.dc.html` file per artboard (the designed v1 and v2 screens, the motion spec and the tab bar) and `canvas.json`, which gives each artboard's title and size |
+
+Notes for building from it:
+
+- `tokens.json` lists every token family as `{"tokens": [{"name", "value", "usage"}]}`. A colour's `value` holds one entry per theme (`dark` first: Pulse is dark first). `design/tokens.json` (M0-5) is generated from this file, not copied by hand.
+- The artboards are self-contained HTML with inline styles and invented sample data. They load `./support.js`, the canvas runtime, which isn't exported, so open them for their markup and values rather than in a browser. `product-scope.md` maps each artboard to a screen.
+- The icons are 24px stroke SVGs drawn with `currentColor`.
+
+Exported on 2026-12-18 from design-system version 1797623327-8942 and canvas version 1797630961-bff6.

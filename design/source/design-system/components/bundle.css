@@ -1,0 +1,135 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+/* ---------- base ---------- */
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 22px; -webkit-font-smoothing: antialiased; }
+.pu-stage { padding: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
+.pu-num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.pu-overline { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+.pu-muted { color: var(--ink-muted); }
+.pu-label { font-size: 13px; line-height: 18px; font-weight: 500; }
+.t-recovery { color: var(--recovery); } .t-strain { color: var(--strain); } .t-sleep { color: var(--sleep); } .t-fuel { color: var(--fuel); } .t-muscle { color: var(--muscle); }
+.t-high { color: var(--state-high); } .t-mid { color: var(--state-mid); } .t-low { color: var(--state-low); }
+
+/* ---------- card ---------- */
+.pu-card { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--space-4); box-sizing: border-box; }
+[data-theme="light"] .pu-card { box-shadow: inset 0 0 0 1px var(--line); }
+
+/* ---------- score ring ---------- */
+.pu-ring { position: relative; display: inline-grid; place-items: center; }
+.pu-ring svg { display: block; transform: rotate(-90deg); }
+.pu-ring .track { fill: none; stroke: var(--surface-2); }
+.pu-ring .arc { fill: none; stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--val, 0)); animation: pu-ring-fill var(--dur-reveal) var(--ease-spring) both; }
+.pu-ring .arc.recovery { stroke: var(--recovery); } .pu-ring .arc.strain { stroke: var(--strain); } .pu-ring .arc.sleep { stroke: var(--sleep); } .pu-ring .arc.fuel { stroke: var(--fuel); } .pu-ring .arc.muscle { stroke: var(--muscle); }
+.pu-ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.pu-ring .value { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.03em; }
+.pu-ring.xl .value { font-size: 64px; line-height: 64px; }
+.pu-ring.md .value { font-size: 22px; line-height: 26px; }
+.pu-ring .glow { position: absolute; inset: 14%; border-radius: 50%; background: var(--recovery); opacity: .14; filter: blur(28px); animation: pu-breathe var(--dur-ambient) ease-in-out infinite; }
+@keyframes pu-ring-fill { from { stroke-dashoffset: 100; } }
+@keyframes pu-breathe { 50% { transform: scale(1.06); opacity: .22; } }
+
+/* ---------- strain gauge (270°) ---------- */
+.pu-gauge { position: relative; display: inline-grid; place-items: center; }
+.pu-gauge svg { display: block; transform: rotate(135deg); }
+.pu-gauge .track { fill: none; stroke: var(--surface-2); stroke-linecap: round; stroke-dasharray: 75 100; }
+.pu-gauge .arc { fill: none; stroke: var(--strain); stroke-linecap: round; stroke-dasharray: calc(var(--val) * 75 / 21) 100; animation: pu-gauge-fill var(--dur-reveal) var(--ease-spring) both; }
+.pu-gauge .target { fill: none; stroke: var(--strain); stroke-opacity: .35; stroke-dasharray: 0 calc(var(--lo) * 75 / 21) calc((var(--hi) - var(--lo)) * 75 / 21) 100; }
+.pu-gauge .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+@keyframes pu-gauge-fill { from { stroke-dasharray: 0 100; } }
+
+/* ---------- metric card ---------- */
+.pu-metric { width: 168px; display: grid; gap: var(--space-1); }
+.pu-metric .row { display: flex; align-items: baseline; gap: var(--space-1); }
+.pu-metric .v { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -.01em; }
+.pu-metric .u { font-size: 13px; color: var(--ink-muted); }
+.pu-delta { font-size: 13px; line-height: 18px; font-weight: 500; display: inline-flex; align-items: center; gap: 2px; }
+.pu-metric svg.spark { width: 100%; height: 32px; margin-top: var(--space-1); overflow: visible; }
+.spark .band { fill: var(--surface-2); } .spark .line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .spark .dot { stroke: var(--surface-1); stroke-width: 2; }
+
+/* ---------- insight card ---------- */
+.pu-insight { display: grid; grid-template-columns: 36px 1fr; gap: var(--space-3); max-width: 360px; animation: pu-rise var(--dur-base) var(--ease-enter) both; }
+.pu-insight .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; }
+.pu-insight .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pu-insight h4 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+.pu-insight p { margin: 2px 0 0; color: var(--ink-muted); font-size: 15px; line-height: 22px; }
+.pu-insight .why { margin-top: var(--space-2); font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
+@keyframes pu-rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---------- chips & badges ---------- */
+.pu-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--ink); font: 500 13px/18px var(--font-sans); border: 0; transition: background var(--dur-quick) var(--ease-standard); }
+.pu-chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.pu-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font: 600 12px/16px var(--font-sans); }
+.pu-badge.recovery { background: var(--recovery-soft); color: var(--recovery); } .pu-badge.strain { background: var(--strain-soft); color: var(--strain); } .pu-badge.sleep { background: var(--sleep-soft); color: var(--sleep); } .pu-badge.fuel { background: var(--fuel-soft); color: var(--fuel); } .pu-badge.muscle { background: var(--muscle-soft); color: var(--muscle); }
+.pu-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* ---------- buttons ---------- */
+.pu-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-5); border-radius: var(--radius-md); border: 0; font: 600 15px/22px var(--font-sans); cursor: pointer; transition: transform var(--dur-instant) var(--ease-standard), background var(--dur-quick) var(--ease-standard); }
+.pu-btn:active { transform: scale(.97); }
+.pu-btn:focus-visible, .pu-chip:focus-visible, .pu-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pu-btn.primary { background: var(--ink); color: var(--bg); }
+.pu-btn.accent { background: var(--recovery); color: var(--on-accent); }
+.pu-btn.secondary { background: var(--surface-2); color: var(--ink); }
+.pu-btn.ghost { background: transparent; color: var(--ink); }
+.pu-btn.icon { width: 48px; padding: 0; }
+.pu-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- segmented control ---------- */
+.pu-seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-2); border-radius: var(--radius-md); padding: 4px; }
+.pu-seg .ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 10px; background: var(--surface-1); transform: translateX(calc(100% * var(--i))); transition: transform var(--dur-quick) var(--ease-standard); }
+[data-theme="dark"] .pu-seg .ind, :root .pu-seg .ind { background: var(--surface-3); }
+[data-theme="light"] .pu-seg .ind { background: var(--surface-1); box-shadow: 0 1px 2px rgba(18,21,19,.08); }
+.pu-seg button { position: relative; z-index: 1; height: 32px; padding: 0 var(--space-4); border: 0; background: none; color: var(--ink-muted); font: 500 13px/18px var(--font-sans); cursor: pointer; }
+.pu-seg button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+
+/* ---------- list row ---------- */
+.pu-list { background: var(--surface-1); border-radius: var(--radius-lg); overflow: hidden; width: 360px; }
+[data-theme="light"] .pu-list { box-shadow: inset 0 0 0 1px var(--line); }
+.pu-row { display: grid; grid-template-columns: 40px 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); }
+.pu-row + .pu-row { border-top: 1px solid var(--line); }
+.pu-row .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; }
+.pu-row .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pu-row .t { font-weight: 600; } .pu-row .s { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.pu-row .end { text-align: right; }
+
+/* ---------- macro bars ---------- */
+.pu-macros { display: grid; gap: var(--space-3); width: 320px; }
+.pu-macro .top { display: flex; justify-content: space-between; font-size: 13px; line-height: 18px; margin-bottom: 6px; }
+.pu-macro .bar { height: 8px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+.pu-macro .fill { height: 100%; width: var(--pct); border-radius: inherit; transform-origin: left; animation: pu-grow var(--dur-base) var(--ease-enter) both; }
+@keyframes pu-grow { from { transform: scaleX(0); } }
+
+/* ---------- tab bar ---------- */
+.pu-tabbar { display: grid; grid-template-columns: repeat(5, 1fr); width: 360px; padding: 8px 8px 12px; box-sizing: border-box; background: var(--surface-1); border-radius: 28px; box-shadow: var(--shadow-sheet); }
+.pu-tab { display: grid; justify-items: center; gap: 2px; padding-top: 4px; color: var(--ink-muted); font: 500 11px/14px var(--font-sans); background: none; border: 0; }
+.pu-tab .pill { width: 52px; height: 30px; border-radius: var(--radius-pill); display: grid; place-items: center; transition: background var(--dur-quick) var(--ease-standard); }
+.pu-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pu-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.pu-tab[aria-selected="true"] .pill { background: var(--surface-3); }
+
+/* ---------- bottom sheet ---------- */
+.pu-sheet-wrap { position: relative; width: 360px; height: 360px; border-radius: 28px; overflow: hidden; background: var(--bg); }
+.pu-sheet-wrap .scrim { position: absolute; inset: 0; background: var(--scrim); animation: pu-fade var(--dur-base) var(--ease-enter) both; }
+.pu-sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface-1); border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: var(--space-3) var(--space-5) var(--space-6); box-shadow: var(--shadow-sheet); animation: pu-slide var(--dur-base) var(--ease-enter) both; }
+.pu-sheet .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); margin: 0 auto var(--space-4); }
+@keyframes pu-fade { from { opacity: 0; } }
+@keyframes pu-slide { from { transform: translateY(100%); } }
+
+/* ---------- muscle map ---------- */
+.pu-body .m { transition: fill var(--dur-quick) var(--ease-standard); }
+.pu-body .none { fill: var(--surface-3); }
+.pu-body .high { fill: var(--state-high); }
+.pu-body .mid { fill: var(--state-mid); }
+.pu-body .low { fill: var(--state-low); animation: pu-pulse var(--dur-ambient) ease-in-out 2; }
+.pu-body .shell { fill: var(--surface-2); }
+@keyframes pu-pulse { 50% { opacity: .6; } }
+
+/* ---------- charts ---------- */
+.pu-chart text { font: 500 11px var(--font-sans); fill: var(--ink-faint); }
+.pu-chart .grid { stroke: var(--line); stroke-width: 1; }
+.pu-chart .draw { stroke-dasharray: 1000; stroke-dashoffset: 0; animation: pu-draw var(--dur-reveal) var(--ease-enter) both; }
+@keyframes pu-draw { from { stroke-dashoffset: 1000; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pu-ring .arc, .pu-ring .glow, .pu-gauge .arc, .pu-insight, .pu-macro .fill, .pu-sheet, .pu-sheet-wrap .scrim, .pu-body .low, .pu-chart .draw { animation: none !important; }
+  .pu-btn, .pu-chip, .pu-seg .ind, .pu-tab .pill, .pu-body .m { transition: none !important; }
+}

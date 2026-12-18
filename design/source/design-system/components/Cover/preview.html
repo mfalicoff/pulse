@@ -1,0 +1,48 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pulse</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; }
+  .rec { fill:var(--recovery); } .str { fill:var(--strain); } .slp { fill:var(--sleep); } .fue { fill:var(--fuel); } .mus { fill:var(--muscle); }
+  .blk { rx:var(--radius-lg); }
+  .pill { rx:var(--radius-lg); }
+  .arc { fill:none; stroke:var(--bg); stroke-linecap:round; }
+  .words { position:absolute; left:var(--space-6); bottom:var(--space-6); max-width:440px; }
+  .name { margin:0; font-family:var(--font-display); font-size:120px; line-height:.92; font-weight:600; letter-spacing:-.04em; color:var(--ink); }
+  .tag { margin:var(--space-2) 0 0 6px; font-size:14px; line-height:20px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      recovery 176x288 slab bled off the top (the hero score, largest) · strain 120x120 · sleep 120x120 · muscle 44x44 disc · fuel 152x44 pill bled off the right edge — five domain colours, about 35% of 960x288
+  arrangement one tall recovery slab with satellites in a 2-row grid, bottoms flush at space-6 above the edge, space-4 gutters
+  pattern     score rings, from "Rings for 0–100 scores; arc gauge (270°) for Strain": three arcs cut out of the blocks in bg, each a score at its value (82, 52 of 270°, 64)
+  scales      sides in space-4 multiples; gutters space-4; corners radius-lg; disc and pill rx radius-lg (half of 44); arc strokes 14 and 10
+-->
+<rect class="rec blk" x="0" y="-24" width="176" height="288" rx="22"/>
+<rect class="str blk" x="192" y="8" width="120" height="120" rx="22"/>
+<rect class="slp blk" x="192" y="144" width="120" height="120" rx="22"/>
+<rect class="mus pill" x="328" y="160" width="44" height="44" rx="22"/>
+<rect class="fue pill" x="328" y="220" width="168" height="44" rx="22"/>
+<circle class="arc" cx="88" cy="160" r="54" stroke-width="14" pathLength="100" stroke-dasharray="82 100" transform="rotate(-90 88 160)"/>
+<circle class="arc" cx="252" cy="68" r="34" stroke-width="10" pathLength="100" stroke-dasharray="52 100" transform="rotate(135 252 68)"/>
+<circle class="arc" cx="252" cy="204" r="34" stroke-width="10" pathLength="100" stroke-dasharray="64 100" transform="rotate(-90 252 204)"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Pulse</h1>
+<p class="tag">Train, recover and eat by your own baseline.</p>
+</div>
+</div>
+</body>
+</html>

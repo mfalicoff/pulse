@@ -1,0 +1,87 @@
+# Architecture
+
+## Components
+
+```
+ Flutter app (Android, iOS)
+   │  HTTPS /api/v1 (OpenAPI contract)            reads Health Connect / HealthKit on the phone
+   ▼
+ Caddy (TLS)  ── on the Tailscale network only
+   ▼
+ pulse-api  (Rust: axum, tokio, sqlx)
+   ├─ accounts, devices, sessions
+   ├─ sync jobs: Garmin Personal API per user, intervals.icu sends
+   ├─ ingest: phone health uploads, MacroFactor imports, routine taps, check-ins
+   ├─ engine: load (TSS), recovery, strain, sleep, fuel, muscle readiness, zones, workout metrics
+   ├─ push: notification queue and delivery
+   └─ planner client ──HTTP/JSON (internal)──▶ pulse-planner (Python, tri-planner's planner, stateless)
+   ▼
+ SQLite (Postgres later)
+```
+
+| Path | What | Language |
+| --- | --- | --- |
+| `apps/backend` | `pulse-api`, the only service the app talks to; owns every table | Rust |
+| `apps/mobile` | The Flutter app | Dart |
+| `apps/planner` | tri-planner's planning code (`plan`, `races`, `scheduler`, `planner`, `adaptation`, `workouts`, `watch_workouts`), run headless behind an internal JSON API | Python |
+| `contracts/openapi.yaml` | The `/api/v1` contract; the Dart client is generated from it, the Rust handlers are checked against it | OpenAPI 3.1 |
+| `contracts/planner.yaml` | The internal planner contract | OpenAPI 3.1 |
+| `contracts/fixtures/` | Golden inputs and outputs shared by Python and Rust while code is ported | JSON |
+| `design/` | Pulse tokens exported for Flutter (`tokens.json` → generated `ThemeData`), design cards (screens) | |
+| `deploy/` | Compose file, Caddyfile example, backup scripts | |
+
+## Rust first, ported gradually
+
+From the first milestone, `pulse-api` owns the data, the syncs, the scores and the API. tri-planner's Python stops storing anything: it becomes `pulse-planner`, a stateless service that `pulse-api` calls with everything a solve needs.
+
+Port order, each step done only when the Rust version matches the Python one on the golden fixtures:
+
+1. **Formulas with no state:** zones (`zones.py`), activity TSS and FIT summaries (`load.py`), workout metrics (NP, IF, TSS, decoupling), readiness baselines and assessment (`readiness.py`), nutrition targets (`nutrition.py`). These are needed in Rust for v1 anyway.
+2. **Workout library:** `workouts.py`, `watch_workouts.py`, `fit_workout.py`, and sending to intervals.icu (`send_workouts.py`).
+3. **Plan building:** `plan.py`, `races.py`, `adaptation.py`, then the v2 plan types (plans.md).
+4. **The weekly scheduler last:** `scheduler.py`, `planner.py`, `draft.py`, `decisions.py`. The CP-SAT model moves to Rust only after a spike shows the `cp_sat` crate (Rust bindings to OR-Tools CP-SAT) solves a real week with the same result, and `tests/rules.py` is ported as the acceptance check. If the bindings fall short, the scheduler stays in Python behind the planner contract, indefinitely.
+
+Parity: for each ported module, `contracts/fixtures/<module>/` holds inputs and the Python outputs; a Rust test asserts equality (with stated tolerances for floats). Python is deleted only after the Rust version has run in production for two weeks without a fixture difference.
+
+tri-planner's web pages (FastAPI templates) are retired in the fork: they assume one user and their own SQLite. A desktop planning view, if wanted later, is a Flutter web build of the same app.
+
+## Multi-user
+
+- **Accounts:** email + password (Argon2id). Sign-up is by invite: the first account created on an empty server is the admin; the admin creates invite codes. Optional OIDC later.
+- **Devices and sessions:** sign-in on the phone returns a short-lived access token (15 min) and a refresh token per device, stored in the Keychain / Keystore. Refresh tokens rotate on use; a reused one revokes the device. The account page lists devices and can revoke them.
+- **Isolation:** every row a user owns carries `user_id`; every query in `pulse-api` goes through a repository layer that takes the authenticated user, so no handler builds unscoped SQL. Tests seed two users and assert one never sees the other's data, endpoint by endpoint.
+- **Secrets per user:** each user's Garmin Personal API key and intervals.icu key are encrypted with the server key (`PULSE_SECRET_KEY`, from a file), shown only by their last 4 characters, never logged or returned.
+- **Jobs per user:** the Garmin sync, score refresh, sends and notifications run per user on a shared scheduler with a per-user lock, staggered so many users don't sync at the same minute.
+- **Deleting an account** deletes every row and file of that user, and the export (JSON + FIT files) is available before.
+- **Admin** sees users, last sync and job health, never anyone's health data.
+
+## Storage
+
+- sqlx with compile-time checked queries and migrations in `apps/backend/migrations`.
+- **Postgres-ready rule:** SQL only in the common subset (no `INSERT OR REPLACE`, use `ON CONFLICT`; timestamps as UTC ISO strings or integers through one type; no SQLite-only functions). CI runs the migration and repository tests on both SQLite and Postgres from the first milestone, so switching is a configuration change.
+- Times: instants in UTC; each activity and health day keeps its local date and UTC offset (as tri-planner does), so a time-zone change never moves history.
+- Raw files (FIT, imports) on disk under a per-user folder, referenced from the database; included in backups.
+
+## The planner contract (internal)
+
+`pulse-api` → `pulse-planner`, JSON over HTTP on localhost or the compose network, never exposed.
+
+- `POST /solve-week`: settings (windows, facilities, other activities, strength routines with their muscles), the active plans (plans.md) and their phase for the week, recent load and readiness per day, done activities, week edits and pins, forecast. Returns sessions with day, time, place, workout version, targets, and the explanation (drops, trade-offs, decisions to ask).
+- `POST /build-plan`: a plan's goal and inputs → its phases and weekly targets.
+- `POST /adapt`: signals (missed key sessions, red days, ramp, under-fuelling) → week changes with their reasons.
+- Stateless and deterministic (fixed solver seed and worker count), so the same request gives the same answer and fixtures can capture it.
+
+## The app
+
+- Flutter, one codebase, iOS and Android from day one. State with Riverpod; navigation with go_router; API client generated from `contracts/openapi.yaml`.
+- The `health` package (or platform channels where it falls short) reads Health Connect and HealthKit; a background task uploads new samples (WorkManager on Android, BGTaskScheduler on iOS, plus on every app open).
+- Theme generated from the Pulse design system's `tokens.json`: dark first, light supported; motion tokens as `Duration`/`Curve` constants; reduced motion respected.
+- Offline: the app caches the last fetched day and shows it with its timestamp; writes (check-ins, routine taps) queue and retry. No offline score computation in v1.
+
+## Deployment
+
+- One compose stack: `pulse-api`, `pulse-planner`, the database volume. Caddy and Tailscale are the operator's, in front.
+- Images built in CI for amd64 and arm64.
+- Health checks: `/healthz` (process), `/readyz` (database, planner reachable).
+- Logs as JSON with a request id; no health values, keys or emails in logs.
+- Backups: nightly SQLite backup (`VACUUM INTO`) plus the files folder; a restore drill documented.

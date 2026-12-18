@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log a routine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.fill{animation:fill 900ms cubic-bezier(.34,1.4,.64,1) both}
+@keyframes fill{from{stroke-dashoffset:100}}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.draw{stroke-dasharray:1200;animation:draw 900ms cubic-bezier(0,0,0,1) both}
+@keyframes draw{from{stroke-dashoffset:1200}}
+.grow{transform-origin:bottom;animation:grow 320ms cubic-bezier(0,0,0,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+
+@media (prefers-reduced-motion:reduce){.fill,.rise,.draw,.grow,.growx,.anim{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 1380px; box-sizing: border-box; background: #0b0d0c; color: #f2f4f1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; padding: 48px 16px 32px; display: flex; flex-direction: column; gap: 24px; overflow: hidden">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px">
+<a href="Train.dc.html" style="display: inline-flex; align-items: center; gap: 2px; height: 44px; font-size: 15px; font-weight: 500; color: #a3aba6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Train</a>
+
+</div>
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em">Log a routine</h1>
+</header>
+<section class="rise" style="background: #151817; border-radius: 22px; padding: 16px; display: flex; gap: 12px; align-items: flex-start">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #3a2212; color: #ff8a3d; display: grid; place-items: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg></span>
+<div style="flex: 1"><div class="ov">Detected from Garmin</div><div style="font-weight: 600; margin-top: 4px">Strength training · 6:10–7:02 pm</div><div style="font-size: 13px; color: #a3aba6">52 min · avg HR 118 · 310 kcal</div></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<div class="ov">Which routine was it?</div>
+<div role="radiogroup" aria-label="Routine" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{routines}}" as="r" hint-placeholder-count="4">
+<button type="button" role="radio" aria-checked="{{r.checked}}" onClick="{{r.pick}}" style="display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; border-radius: 18px; background: #151817; border: 2px solid {{r.border}}; color: #f2f4f1; font: inherit; cursor: pointer; transition: border-color 200ms cubic-bezier(0.34, 1.4, 0.64, 1)">
+<span style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {{r.ring}}; display: grid; place-items: center; flex: none"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{r.dot}}"></span></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{r.name}}</span><span style="display: block; font-size: 13px; color: #a3aba6">{{r.sub}}</span></span>
+<span style="font-size: 12px; font-weight: 600; color: {{r.tagFg}}; background: {{r.tagBg}}; padding: 4px 10px; border-radius: 999px">{{r.tag}}</span>
+</button>
+</sc-for></div>
+</section>
+<section style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div class="ov">From the template</div><span style="font-size: 12px; color: #757d78">RIR assumed 2</span></div>
+<sc-for list="{{exercises}}" as="e" hint-placeholder-count="4">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{e.name}}</span><span class="num" style="color: #a3aba6">{{e.sets}}</span></div>
+</sc-for>
+<div style="font-size: 13px; color: #757d78; border-top: 1px solid #2a2f2c; padding-top: 10px">52 min against your usual {{usual}} min, so sets count at {{scale}}%.</div>
+</section>
+<section style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Readiness after this session</div><span style="font-size: 12px; font-weight: 600; color: #ffd866; background: #302d10; padding: 4px 10px; border-radius: 999px">Estimated</span></div>
+<sc-for list="{{muscles}}" as="m" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 48px; gap: 10px; align-items: center">
+<span style="font-size: 13px; font-weight: 600">{{m.name}}</span>
+<div style="position: relative; height: 10px; border-radius: 999px; background: #1f2321"><div style="position: absolute; left: {{m.lo}}%; width: {{m.span}}%; top: 0; bottom: 0; border-radius: 999px; background: {{m.color}}; opacity: .35; transition: left 320ms cubic-bezier(0.2, 0, 0, 1), width 320ms cubic-bezier(0.2, 0, 0, 1)"></div><div style="position: absolute; left: calc({{m.mid}}% - 2px); width: 4px; top: -3px; bottom: -3px; border-radius: 2px; background: {{m.color}}; transition: left 320ms cubic-bezier(0.2, 0, 0, 1)"></div></div>
+<span class="num" style="font-size: 13px; text-align: right; color: {{m.color}}">{{m.mid}}%</span></div>
+</sc-for>
+<div style="font-size: 13px; color: #757d78">Shaded range: set counts come from the template, not what you lifted.</div>
+</section>
+<div style="flex: 1"></div>
+<button type="button" onClick="{{log}}" style="height: 52px; border: 0; border-radius: 999px; background: {{btnBg}}; color: #0b0d0c; font: 600 16px Inter, sans-serif; cursor: pointer; transition: background 200ms">{{btnText}}</button>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: -12px"><button type="button" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; box-sizing: border-box; border: 0; border-radius: 14px; background: transparent; color: #f2f4f1; font: 600 15px/22px Inter, sans-serif; width: 100%">Something else</button><a href="Main.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; box-sizing: border-box; border: 0; border-radius: 14px; background: transparent; color: #f2f4f1; font: 600 15px/22px Inter, sans-serif; width: 100%">Not a workout</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ pick: 0, logged: false }, this.state || {});
+    const R = [
+      { name: 'Pull B', sub: 'Last done 5 days ago · usual 55 min', tag: 'Likely', usual: 55,
+        ex: [['Weighted pull-up', '4 × 6'], ['Chest-supported row', '4 × 10'], ['Face pull', '3 × 15'], ['Incline curl', '3 × 12']],
+        mus: [['Lats', 88, 4], ['Upper back', 92, 4], ['Biceps', 90, 3.5]] },
+      { name: 'Push A', sub: 'Last done 3 days ago · usual 50 min', tag: 'Also likely', usual: 50,
+        ex: [['Bench press', '4 × 6'], ['Overhead press', '3 × 8'], ['Cable fly', '3 × 12'], ['Triceps pushdown', '3 × 12']],
+        mus: [['Chest', 74, 4], ['Front delts', 66, 3.5], ['Triceps', 70, 3]] },
+      { name: 'Legs A', sub: 'Last done Wednesday · usual 60 min', tag: 'Legs not ready', usual: 60,
+        ex: [['Back squat', '4 × 5'], ['Romanian deadlift', '3 × 8'], ['Leg press', '3 × 12'], ['Calf raise', '4 × 12']],
+        mus: [['Quads', 31, 4], ['Glutes', 29, 3.5], ['Hamstrings', 36, 3]] },
+      { name: 'Full body', sub: 'Travel routine · usual 40 min', tag: 'Rare', usual: 40,
+        ex: [['Goblet squat', '3 × 10'], ['Push-up', '3 × 15'], ['Dumbbell row', '3 × 10'], ['Plank', '3 × 45 s']],
+        mus: [['Quads', 31, 2], ['Chest', 74, 2], ['Lats', 88, 2]] }
+    ];
+    const r = R[s.pick];
+    const scale = Math.max(70, Math.min(130, Math.round(52 / r.usual * 100)));
+    const band = v => v >= 80 ? '#34d399' : v >= 40 ? '#ffd866' : '#f0525a';
+    const routines = R.map((x, i) => {
+      const on = i === s.pick;
+      const warn = x.tag === 'Legs not ready';
+      return { name: x.name, sub: x.sub, tag: x.tag, checked: on ? 'true' : 'false', border: on ? '#ff6b7d' : 'transparent', ring: on ? '#ff6b7d' : '#757d78', dot: on ? '#ff6b7d' : 'transparent',
+        tagFg: warn ? '#f0525a' : i < 2 ? '#34d399' : '#a3aba6', tagBg: warn ? '#3a1820' : i < 2 ? '#123527' : '#1f2321',
+        pick: () => this.setState({ pick: i, logged: false }) };
+    });
+    const muscles = r.mus.map(([name, before, sets]) => {
+      const F = sets * 0.85 * scale / 100;
+      const mid = Math.round(before * Math.exp(-F / 8));
+      const lo = Math.max(0, mid - 9), hi = Math.min(100, mid + 9);
+      return { name, mid, lo, span: hi - lo, color: band(mid) };
+    });
+    return { routines, exercises: r.ex.map(([name, sets]) => ({ name, sets })), usual: r.usual, scale, muscles,
+      btnBg: s.logged ? '#34d399' : '#ff6b7d', btnText: s.logged ? r.name + ' logged · readiness updated' : 'Log ' + r.name,
+      log: () => this.setState({ pick: s.pick, logged: true }) };
+  }
+}
+</script>
+</body>
+</html>

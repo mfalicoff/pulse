@@ -1,0 +1,207 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-18T19:55:00Z"
+ },
+ "title": "Pulse app screens",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1720,
+   "title": "Today",
+   "is_interactive": true
+  },
+  "Recovery.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1840,
+   "title": "Recovery detail",
+   "is_interactive": true
+  },
+  "Strain.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1800,
+   "title": "Strain detail",
+   "is_interactive": true
+  },
+  "Sleep.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1800,
+   "title": "Sleep",
+   "is_interactive": true
+  },
+  "Fuel.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1800,
+   "title": "Fuel",
+   "is_interactive": true
+  },
+  "Train.dc.html": {
+   "x": 0,
+   "y": 2200,
+   "w": 390,
+   "h": 2080,
+   "title": "Train \u00b7 muscle readiness",
+   "is_interactive": true
+  },
+  "Workout.dc.html": {
+   "x": 470,
+   "y": 2200,
+   "w": 390,
+   "h": 1380,
+   "title": "Log a routine",
+   "is_interactive": true
+  },
+  "Trends.dc.html": {
+   "x": 940,
+   "y": 2200,
+   "w": 390,
+   "h": 1620,
+   "title": "Trends \u00b7 fitness",
+   "is_interactive": true
+  },
+  "Insight.dc.html": {
+   "x": 1410,
+   "y": 2200,
+   "w": 390,
+   "h": 844,
+   "title": "Insight evidence sheet",
+   "is_interactive": true
+  },
+  "CheckIn.dc.html": {
+   "x": 1880,
+   "y": 2200,
+   "w": 390,
+   "h": 1240,
+   "title": "Morning check-in",
+   "is_interactive": true
+  },
+  "Onboarding.dc.html": {
+   "x": 0,
+   "y": 4680,
+   "w": 390,
+   "h": 844,
+   "title": "Onboarding",
+   "is_interactive": true
+  },
+  "Connect.dc.html": {
+   "x": 470,
+   "y": 4680,
+   "w": 390,
+   "h": 1600,
+   "title": "Connect data sources",
+   "is_interactive": true
+  },
+  "Motion.dc.html": {
+   "x": 940,
+   "y": 4680,
+   "w": 1330,
+   "h": 1420,
+   "title": "Motion spec"
+  },
+  "TabBar.dc.html": {
+   "x": 0,
+   "y": 5600,
+   "w": 358,
+   "h": 72,
+   "title": "Tab bar component",
+   "is_interactive": true
+  },
+  "Activity.dc.html": {
+   "x": 0,
+   "y": 6780,
+   "w": 390,
+   "h": 4200,
+   "title": "Run detail \u00b7 GPS",
+   "is_interactive": true
+  },
+  "Ride.dc.html": {
+   "x": 470,
+   "y": 6780,
+   "w": 390,
+   "h": 3620,
+   "title": "Ride detail \u00b7 indoor, power",
+   "is_interactive": true
+  },
+  "Zones.dc.html": {
+   "x": 940,
+   "y": 6780,
+   "w": 390,
+   "h": 1760,
+   "title": "Training zones",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Recovery.dc.html",
+  "Strain.dc.html",
+  "Sleep.dc.html",
+  "Fuel.dc.html",
+  "Train.dc.html",
+  "Workout.dc.html",
+  "Trends.dc.html",
+  "Insight.dc.html",
+  "CheckIn.dc.html",
+  "Onboarding.dc.html",
+  "Connect.dc.html",
+  "Motion.dc.html",
+  "Activity.dc.html",
+  "Ride.dc.html",
+  "Zones.dc.html",
+  "TabBar.dc.html"
+ ],
+ "notes": {
+  "row1": {
+   "x": 0,
+   "y": -300,
+   "text": "Daily scores",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "row2": {
+   "x": 0,
+   "y": 1920,
+   "text": "Training, trends and guidance",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "row3": {
+   "x": 0,
+   "y": 4400,
+   "text": "Setup, motion and components",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "row4": {
+   "x": 0,
+   "y": 6500,
+   "text": "Workout detail and zones",
+   "kind": "title1",
+   "maxW": 2270
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Pulse",
+   "namespace": "pulse",
+   "artifact": "https://claude.ai/artifact/9or6qGRkNHgmzPY4gPqrWn",
+   "version": null,
+   "copiedAt": "2026-12-18T19:55:00Z"
+  }
+ ]
+}

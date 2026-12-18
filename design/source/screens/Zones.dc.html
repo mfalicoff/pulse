@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training zones</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.fill{animation:fill 900ms cubic-bezier(.34,1.4,.64,1) both}
+@keyframes fill{from{stroke-dashoffset:100}}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.draw{stroke-dasharray:1200;animation:draw 900ms cubic-bezier(0,0,0,1) both}
+@keyframes draw{from{stroke-dashoffset:1200}}
+.grow{transform-origin:bottom;animation:grow 320ms cubic-bezier(0,0,0,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+
+@media (prefers-reduced-motion:reduce){.fill,.rise,.draw,.grow,.growx,.anim{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 1760px; box-sizing: border-box; background: #0b0d0c; color: #f2f4f1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; padding: 48px 16px 32px; display: flex; flex-direction: column; gap: 24px; overflow: hidden">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 2px; height: 44px; font-size: 15px; font-weight: 500; color: #a3aba6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Settings</a>
+
+</div>
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em">Training zones</h1>
+</header>
+<div style="font-size: 14px; color: #a3aba6; margin-top: -16px">Zones drive the colours, time-in-zone, strain and the suggestions. Set them from your own thresholds.</div>
+<div role="group" aria-label="Zone type" style="display: flex; gap: 4px; background: #151817; border-radius: 14px; padding: 4px; overflow-x: auto">
+<sc-for list="{{tabs}}" as="o" hint-placeholder-count="4"><button type="button" aria-pressed="{{o.pressed}}" onClick="{{o.pick}}" style="flex: 1; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: {{o.bg}}; color: {{o.fg}}; font: 600 13px Inter, sans-serif; white-space: nowrap; cursor: pointer; transition: background 200ms cubic-bezier(0.34, 1.4, 0.64, 1)">{{o.t}}</button></sc-for></div>
+<section style="display: {{showHr}}; flex-direction: column; gap: 16px">
+<div role="group" aria-label="Sport" style="display: flex; gap: 4px; background: #151817; border-radius: 14px; padding: 4px; overflow-x: auto">
+<sc-for list="{{sports}}" as="o" hint-placeholder-count="4"><button type="button" aria-pressed="{{o.pressed}}" onClick="{{o.pick}}" style="flex: 1; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: {{o.bg}}; color: {{o.fg}}; font: 600 13px Inter, sans-serif; white-space: nowrap; cursor: pointer; transition: background 200ms cubic-bezier(0.34, 1.4, 0.64, 1)">{{o.t}}</button></sc-for></div>
+<div style="font-size: 13px; color: #757d78; margin-top: -8px">Heart rate runs a few beats lower on the bike, so each sport keeps its own threshold.</div>
+<div style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div class="ov">Method</div>
+<div role="radiogroup" aria-label="Zone method" style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{methods}}" as="m" hint-placeholder-count="5">
+<button type="button" role="radio" aria-checked="{{m.checked}}" onClick="{{m.pick}}" style="display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1.5px solid {{m.border}}; background: #1f2321; color: #f2f4f1; font: inherit; cursor: pointer">
+<span style="width: 20px; height: 20px; border-radius: 50%; border: 2px solid {{m.ring}}; display: grid; place-items: center; flex: none"><span style="width: 9px; height: 9px; border-radius: 50%; background: {{m.dot}}"></span></span>
+<span><span style="display: block; font-weight: 600; font-size: 14px">{{m.t}}</span><span style="display: block; font-size: 12px; color: #a3aba6">{{m.d}}</span></span></button>
+</sc-for></div></div>
+<div style="background: #151817; border-radius: 22px; padding: 4px 16px 8px"><div class="ov" style="padding: 12px 0 4px">Thresholds</div><div style="display: flex; flex-direction: column">
+<sc-for list="{{hrThr}}" as="r" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid {{r.line}}">
+<div><div style="font-weight: 600">{{r.k}}</div><div style="font-size: 12px; color: #757d78">{{r.src}}</div></div>
+<span class="num" style="font-size: 17px; font-weight: 600">{{r.v}}</span>
+<span style="width: 32px; height: 32px; border-radius: 10px; background: #1f2321; display: grid; place-items: center; color: #a3aba6" aria-label="Edit {{r.k}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></div>
+</sc-for></div></div>
+<div style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; justify-content: space-between"><div class="ov">{{hrTitle}}</div><span style="font-size: 12px; color: #757d78">bpm</span></div><div style="display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5"><div style="flex: {{z.w}}; background: {{z.c}}; transition: flex 320ms cubic-bezier(0.2, 0, 0, 1)"></div></sc-for></div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid #2a2f2c">
+<span style="font-size: 13px; font-weight: 700; color: {{z.c}}">{{z.z}}</span><span style="font-size: 14px; color: #a3aba6">{{z.name}}</span><span class="num" style="font-size: 15px; font-weight: 600">{{z.range}}</span></div>
+</sc-for></div></div>
+</section>
+<section style="display: {{showPace}}; flex-direction: column; gap: 16px">
+<div style="background: #151817; border-radius: 22px; padding: 4px 16px 8px"><div class="ov" style="padding: 12px 0 4px">Running threshold</div><div style="display: flex; flex-direction: column">
+<sc-for list="{{paceThr}}" as="r" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid {{r.line}}">
+<div><div style="font-weight: 600">{{r.k}}</div><div style="font-size: 12px; color: #757d78">{{r.src}}</div></div>
+<span class="num" style="font-size: 17px; font-weight: 600">{{r.v}}</span>
+<span style="width: 32px; height: 32px; border-radius: 10px; background: #1f2321; display: grid; place-items: center; color: #a3aba6" aria-label="Edit {{r.k}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></div>
+</sc-for></div></div>
+<div style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; justify-content: space-between"><div class="ov">Pace zones · % of threshold pace</div><span style="font-size: 12px; color: #757d78">/km</span></div><div style="display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5"><div style="flex: {{z.w}}; background: {{z.c}}; transition: flex 320ms cubic-bezier(0.2, 0, 0, 1)"></div></sc-for></div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid #2a2f2c">
+<span style="font-size: 13px; font-weight: 700; color: {{z.c}}">{{z.z}}</span><span style="font-size: 14px; color: #a3aba6">{{z.name}}</span><span class="num" style="font-size: 15px; font-weight: 600">{{z.range}}</span></div>
+</sc-for></div></div>
+</section>
+<section style="display: {{showPower}}; flex-direction: column; gap: 16px">
+<div style="display: {{showSuggest}}; gap: 12px; align-items: flex-start; background: #123527; border-radius: 18px; padding: 14px">
+<span style="color: #34d399; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M5 15l4-5 4 3 6-7"/></svg></span>
+<div style="flex: 1"><div style="font-weight: 600">Suggested FTP: 292 W</div><div style="font-size: 13px; line-height: 18px; color: #a3aba6">From Tuesday's 5-minute best of 331 W and your 20-minute best of 281 W in the last 90 days.</div>
+<div style="display: flex; gap: 8px; margin-top: 10px"><button type="button" onClick="{{acceptFtp}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #34d399; color: #0b0d0c; font: 600 13px Inter, sans-serif; cursor: pointer">Use 292 W</button><button type="button" onClick="{{dismissFtp}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #1f2321; color: #f2f4f1; font: 600 13px Inter, sans-serif; cursor: pointer">Keep 285 W</button></div></div></div>
+<div style="background: #151817; border-radius: 22px; padding: 4px 16px 8px"><div class="ov" style="padding: 12px 0 4px">Cycling threshold</div><div style="display: flex; flex-direction: column">
+<sc-for list="{{powerThr}}" as="r" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid {{r.line}}">
+<div><div style="font-weight: 600">{{r.k}}</div><div style="font-size: 12px; color: #757d78">{{r.src}}</div></div>
+<span class="num" style="font-size: 17px; font-weight: 600">{{r.v}}</span>
+<span style="width: 32px; height: 32px; border-radius: 10px; background: #1f2321; display: grid; place-items: center; color: #a3aba6" aria-label="Edit {{r.k}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></div>
+</sc-for></div></div>
+<div style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; justify-content: space-between"><div class="ov">Power zones · Coggan, % of FTP</div><span style="font-size: 12px; color: #757d78">watts</span></div><div style="display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5"><div style="flex: {{z.w}}; background: {{z.c}}; transition: flex 320ms cubic-bezier(0.2, 0, 0, 1)"></div></sc-for></div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid #2a2f2c">
+<span style="font-size: 13px; font-weight: 700; color: {{z.c}}">{{z.z}}</span><span style="font-size: 14px; color: #a3aba6">{{z.name}}</span><span class="num" style="font-size: 15px; font-weight: 600">{{z.range}}</span></div>
+</sc-for></div></div>
+</section>
+<section style="display: {{showSwim}}; flex-direction: column; gap: 16px">
+<div style="background: #151817; border-radius: 22px; padding: 4px 16px 8px"><div class="ov" style="padding: 12px 0 4px">Swim threshold</div><div style="display: flex; flex-direction: column">
+<sc-for list="{{swimThr}}" as="r" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid {{r.line}}">
+<div><div style="font-weight: 600">{{r.k}}</div><div style="font-size: 12px; color: #757d78">{{r.src}}</div></div>
+<span class="num" style="font-size: 17px; font-weight: 600">{{r.v}}</span>
+<span style="width: 32px; height: 32px; border-radius: 10px; background: #1f2321; display: grid; place-items: center; color: #a3aba6" aria-label="Edit {{r.k}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></div>
+</sc-for></div></div>
+<div style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; justify-content: space-between"><div class="ov">Swim pace zones · from CSS</div><span style="font-size: 12px; color: #757d78">/100 m</span></div><div style="display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5"><div style="flex: {{z.w}}; background: {{z.c}}; transition: flex 320ms cubic-bezier(0.2, 0, 0, 1)"></div></sc-for></div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid #2a2f2c">
+<span style="font-size: 13px; font-weight: 700; color: {{z.c}}">{{z.z}}</span><span style="font-size: 14px; color: #a3aba6">{{z.name}}</span><span class="num" style="font-size: 15px; font-weight: 600">{{z.range}}</span></div>
+</sc-for></div></div>
+</section>
+<div style="background: #151817; border-radius: 22px; padding: 4px 16px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0">
+<div><div style="font-weight: 600">Update from Garmin</div><div style="font-size: 13px; color: #a3aba6">When the watch detects a new max HR, LTHR or FTP, ask before changing zones</div></div>
+<button type="button" role="switch" aria-checked="{{autoPressed}}" aria-label="Update from Garmin" onClick="{{toggleAuto}}" style="width: 52px; height: 32px; border: 0; border-radius: 999px; background: {{autoTrack}}; padding: 3px; cursor: pointer; flex: none"><span style="display: block; width: 26px; height: 26px; border-radius: 50%; background: #f2f4f1; transform: translateX({{autoX}}px); transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1)"></span></button></div>
+<div style="font-size: 12px; color: #757d78; padding-bottom: 12px; border-top: 1px solid #2a2f2c; padding-top: 10px">Past workouts keep the zones they were recorded with, so changing zones never rewrites history.</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ tab: 'hr', sport: 'run', method: 'lthr', ftp: 285, suggest: true, auto: true }, this.state || {});
+    const set = p => this.setState(Object.assign({}, s, p));
+    const Z = ['#757d78', '#34d399', '#e3d65a', '#ff8a3d', '#f0525a', '#ff6b7d', '#c9a3f5'];
+    const opt = (list, cur, key) => list.map(([k, t]) => ({ t, pressed: k === cur ? 'true' : 'false', bg: k === cur ? '#f2f4f1' : 'transparent', fg: k === cur ? '#0b0d0c' : '#a3aba6', pick: () => set({ [key]: k }) }));
+    const tabs = opt([['hr', 'Heart rate'], ['pace', 'Run pace'], ['power', 'Power'], ['swim', 'Swim']], s.tab, 'tab');
+    const sports = opt([['run', 'Running'], ['bike', 'Cycling'], ['other', 'Other']], s.sport, 'sport');
+    const maxHr = s.sport === 'bike' ? 184 : 191, rest = 50, lthr = s.sport === 'bike' ? 166 : s.sport === 'run' ? 172 : 169;
+    const M = [
+      ['lthr', '% of lactate threshold HR', 'Friel. Best when LTHR is known from a test or the watch'],
+      ['hrr', '% of heart-rate reserve', 'Karvonen. Uses max and resting HR'],
+      ['max', '% of max HR', 'Simple; Garmin default'],
+      ['garmin', 'Use Garmin zones', 'Whatever is set on the watch'],
+      ['custom', 'Custom', 'Type each boundary yourself']];
+    const methods = M.map(([k, t, d]) => { const on = k === s.method; return { t, d, checked: on ? 'true' : 'false', border: on ? '#f2f4f1' : 'transparent', ring: on ? '#f2f4f1' : '#757d78', dot: on ? '#f2f4f1' : 'transparent', pick: () => set({ method: k }) }; });
+    const names5 = ['Recovery', 'Aerobic base', 'Tempo', 'Threshold', 'VO2max'];
+    let edges;
+    if (s.method === 'lthr') edges = [0.81, 0.85, 0.90, 0.95, 1.0, 1.06].map(f => Math.round(lthr * f));
+    else if (s.method === 'hrr') edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map(f => Math.round(rest + f * (maxHr - rest)));
+    else if (s.method === 'max' || s.method === 'garmin') edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map(f => Math.round(f * maxHr));
+    else edges = [120, 145, 156, 164, 172, 191];
+    const mk = (n, i, lo, hi, txt, nm) => ({ z: 'Z' + (i + 1), c: Z[i], w: Math.max(1, hi - lo), range: txt, name: nm });
+    let zones;
+    if (s.tab === 'hr') zones = names5.map((nm, i) => mk(5, i, edges[i], edges[i + 1], i === 4 ? edges[4] + '+' : edges[i] + '–' + (edges[i + 1] - 1), nm));
+    const fmt = x => Math.floor(x / 60) + ':' + String(Math.round(x % 60)).padStart(2, '0');
+    if (s.tab === 'pace') {
+      const tp = 260, f = [1.29, 1.14, 1.06, 0.99, 0.9];
+      const b = f.map(x => Math.round(tp * x));
+      zones = names5.map((nm, i) => mk(5, i, 0, 10, i === 0 ? 'slower than ' + fmt(b[0]) : i === 4 ? 'faster than ' + fmt(b[3]) : fmt(b[i]) + '–' + fmt(b[i - 1]), nm));
+    }
+    if (s.tab === 'power') {
+      const P = [0, 0.56, 0.76, 0.91, 1.06, 1.21, 1.51, 2].map(x => Math.round(x * s.ftp));
+      const nm7 = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Neuromuscular'];
+      zones = nm7.map((nm, i) => mk(7, i, P[i], P[i + 1], i === 0 ? '< ' + P[1] : i === 6 ? P[6] + '+' : P[i] + '–' + (P[i + 1] - 1), nm));
+    }
+    if (s.tab === 'swim') {
+      const css = 105, off = [15, 8, 3, -2, -6];
+      zones = ['Easy', 'Aerobic', 'Tempo', 'CSS', 'Fast'].map((nm, i) => mk(5, i, 0, 10, i === 0 ? 'slower than ' + fmt(css + 10) : fmt(css + off[i] - 3) + '–' + fmt(css + off[i] + 2), nm));
+    }
+    const rows = list => list.map((r, i) => ({ k: r[0], v: r[1], src: r[2], line: i ? '#2a2f2c' : 'transparent' }));
+    return {
+      tabs, sports, methods, zones,
+      showHr: s.tab === 'hr' ? 'flex' : 'none', showPace: s.tab === 'pace' ? 'flex' : 'none', showPower: s.tab === 'power' ? 'flex' : 'none', showSwim: s.tab === 'swim' ? 'flex' : 'none',
+      hrTitle: ({ run: 'Running', bike: 'Cycling', other: 'Other sports' })[s.sport] + ' heart-rate zones',
+      hrThr: rows([['Lactate threshold HR', lthr + ' bpm', s.sport === 'run' ? 'Detected by Garmin on 12 Nov' : s.sport === 'bike' ? 'From a 20-min test on 3 Oct' : 'Running LTHR minus 3 bpm'],
+                   ['Max heart rate', maxHr + ' bpm', s.sport === 'bike' ? 'Highest seen on the bike, 90 days' : 'Highest seen in your runs, 12 months'],
+                   ['Resting heart rate', rest + ' bpm', '7-day average from sleep · updates itself']]),
+      paceThr: rows([['Threshold pace', '4:20 /km', 'From your 10 km race on 8 Nov'], ['Critical speed', '3.9 m/s', 'Estimated from runs, 90 days']]),
+      powerThr: rows([['FTP', s.ftp + ' W', s.ftp === 285 ? 'Ramp test on 3 Oct' : 'Suggested from your power curve'], ['Weight', '78.4 kg', 'From Garmin Index scale'], ['W/kg', (s.ftp / 78.4).toFixed(2), 'FTP per kg']]),
+      swimThr: rows([['Critical swim speed', '1:45 /100 m', 'From a 400 m + 200 m test on 21 Sep']]),
+      showSuggest: s.suggest && s.ftp === 285 ? 'flex' : 'none',
+      acceptFtp: () => set({ ftp: 292, suggest: false }), dismissFtp: () => set({ suggest: false }),
+      autoPressed: s.auto ? 'true' : 'false', autoTrack: s.auto ? '#34d399' : '#2a2f2c', autoX: s.auto ? 20 : 0, toggleAuto: () => set({ auto: !s.auto })
+    };
+  }
+}
+</script>
+</body>
+</html>

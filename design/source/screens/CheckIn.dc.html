@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morning check-in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.fill{animation:fill 900ms cubic-bezier(.34,1.4,.64,1) both}
+@keyframes fill{from{stroke-dashoffset:100}}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.draw{stroke-dasharray:1200;animation:draw 900ms cubic-bezier(0,0,0,1) both}
+@keyframes draw{from{stroke-dashoffset:1200}}
+.grow{transform-origin:bottom;animation:grow 320ms cubic-bezier(0,0,0,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+
+@media (prefers-reduced-motion:reduce){.fill,.rise,.draw,.grow,.growx,.anim{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 1240px; box-sizing: border-box; background: #0b0d0c; color: #f2f4f1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; padding: 48px 16px 32px; display: flex; flex-direction: column; gap: 24px; overflow: hidden">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 2px; height: 44px; font-size: 15px; font-weight: 500; color: #a3aba6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Today</a>
+
+</div>
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em">Morning check-in</h1>
+</header>
+<div class="rise" style="font-size: 15px; color: #a3aba6; margin-top: -8px">Thirty seconds. These feed muscle readiness and today's recovery, and they teach Pulse what your numbers mean.</div>
+<section style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 17px; font-weight: 600">Soreness</div><span style="font-size: 12px; color: #757d78">none · light · sore · very</span></div>
+<sc-for list="{{regions}}" as="r" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center">
+<span style="font-size: 14px; font-weight: 600">{{r.name}}</span>
+<div role="group" aria-label="{{r.name}} soreness" style="display: flex; gap: 4px; background: #1f2321; border-radius: 12px; padding: 3px">
+<sc-for list="{{r.levels}}" as="l" hint-placeholder-count="4"><button type="button" aria-label="{{l.aria}}" aria-pressed="{{l.pressed}}" onClick="{{l.pick}}" style="flex: 1; height: 36px; border: 0; border-radius: 10px; background: {{l.bg}}; color: {{l.fg}}; font: 600 13px Inter, sans-serif; cursor: pointer; transition: background 200ms cubic-bezier(0.34, 1.4, 0.64, 1)">{{l.t}}</button></sc-for>
+</div></div>
+</sc-for>
+</section>
+<section style="background: #151817; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 17px; font-weight: 600">Energy</div><span style="font-size: 13px; color: #a3aba6">{{energyLabel}}</span></div>
+<div role="group" aria-label="Energy" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{energy}}" as="e" hint-placeholder-count="5">
+<button type="button" aria-label="Energy {{e.n}} of 5" aria-pressed="{{e.pressed}}" onClick="{{e.pick}}" style="height: 56px; border: 0; border-radius: 14px; background: {{e.bg}}; color: {{e.fg}}; font: 600 22px 'Space Grotesk', sans-serif; cursor: pointer; transform: scale({{e.scale}}); transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1), background 200ms">{{e.n}}</button>
+</sc-for></div>
+</section>
+<section style="background: #151817; border-radius: 22px; padding: 4px 16px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #2a2f2c">
+<div><div style="font-weight: 600">Alcohol yesterday</div><div style="font-size: 13px; color: #a3aba6">{{drinksNote}}</div></div>
+<div style="display: flex; align-items: center; gap: 10px"><button type="button" aria-label="Fewer drinks" onClick="{{less}}" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: #1f2321; color: #f2f4f1; font: 600 22px Inter, sans-serif; cursor: pointer">−</button><span class="num" aria-live="polite" style="min-width: 20px; text-align: center; font-size: 22px; font-weight: 600">{{drinks}}</span><button type="button" aria-label="More drinks" onClick="{{more}}" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: #1f2321; color: #f2f4f1; font: 600 22px Inter, sans-serif; cursor: pointer">+</button></div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0">
+<div><div style="font-weight: 600">Feeling ill</div><div style="font-size: 13px; color: #a3aba6">Pauses strain targets and intensity suggestions</div></div>
+<button type="button" role="switch" aria-checked="{{illPressed}}" aria-label="Feeling ill" onClick="{{toggleIll}}" style="width: 52px; height: 32px; border: 0; border-radius: 999px; background: {{illTrack}}; padding: 3px; cursor: pointer; flex: none; transition: background 200ms"><span style="display: block; width: 26px; height: 26px; border-radius: 50%; background: #f2f4f1; transform: translateX({{illX}}px); transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1)"></span></button>
+</div>
+</section>
+<section style="background: {{outBg}}; border-radius: 22px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; transition: background 320ms">
+<span style="color: {{outFg}}; flex: none; margin-top: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></span>
+<div><div style="font-weight: 600">{{outTitle}}</div><div style="font-size: 14px; color: #a3aba6; margin-top: 2px">{{outBody}}</div></div>
+</section>
+<button type="button" onClick="{{submit}}" style="height: 52px; border: 0; border-radius: 999px; background: {{subBg}}; color: #0b0d0c; font: 600 16px Inter, sans-serif; cursor: pointer; transition: background 200ms">{{subText}}</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ sore: [2, 1, 0, 0, 1, 0], energy: 4, drinks: 0, ill: false, sent: false }, this.state || {});
+    const set = p => this.setState(Object.assign({}, s, p, { sent: false }));
+    const names = ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Back', 'Chest & arms'];
+    const lv = ['None', 'Light', 'Sore', 'Very'];
+    const col = ['#34d399', '#ffd866', '#ff8a3d', '#f0525a'];
+    const regions = names.map((name, i) => ({ name, levels: lv.map((t, k) => {
+      const on = s.sore[i] === k;
+      return { t, aria: name + ': ' + t, pressed: on ? 'true' : 'false', bg: on ? col[k] : 'transparent', fg: on ? '#0b0d0c' : '#a3aba6',
+        pick: () => { const a = s.sore.slice(); a[i] = k; set({ sore: a }); } };
+    }) }));
+    const eLab = ['', 'Drained', 'Low', 'Okay', 'Good', 'Great'];
+    const energy = [1, 2, 3, 4, 5].map(n => ({ n, pressed: s.energy === n ? 'true' : 'false', bg: s.energy === n ? '#f2f4f1' : '#1f2321', fg: s.energy === n ? '#0b0d0c' : '#a3aba6', scale: s.energy === n ? 1.06 : 1, pick: () => set({ energy: n }) }));
+    const legs = Math.max(s.sore[0], s.sore[1], s.sore[2]);
+    let outTitle, outBody, bad = false;
+    if (s.ill) { outTitle = 'Rest day suggested'; outBody = 'Illness overrides the plan. Strain target drops to light movement and intervals move to later in the week.'; bad = true; }
+    else if (s.drinks >= 3) { outTitle = 'Recovery adjusted down'; outBody = s.drinks + ' drinks usually lowers your HRV for a night or two. Keep intervals, cut one rep.'; bad = true; }
+    else if (legs >= 2) { outTitle = 'Intervals on the bike, not a run'; outBody = 'Sore legs slow quad and hamstring recovery. Cycling keeps eccentric load low.'; }
+    else if (s.energy <= 2) { outTitle = 'Energy is low despite green recovery'; outBody = 'Pulse will check yesterday\'s carbs and sleep timing before suggesting intensity.'; bad = true; }
+    else { outTitle = 'Plan stands'; outBody = 'Your answers agree with your recovery of 82. Intervals are on for this afternoon.'; }
+    return {
+      regions, energy, energyLabel: eLab[s.energy],
+      drinks: s.drinks, drinksNote: s.drinks === 0 ? 'None' : s.drinks + (s.drinks === 1 ? ' standard drink' : ' standard drinks'),
+      less: () => set({ drinks: Math.max(0, s.drinks - 1) }), more: () => set({ drinks: Math.min(12, s.drinks + 1) }),
+      illPressed: s.ill ? 'true' : 'false', illTrack: s.ill ? '#f0525a' : '#2a2f2c', illX: s.ill ? 20 : 0, toggleIll: () => set({ ill: !s.ill }),
+      outTitle, outBody, outBg: bad ? '#302d10' : '#123527', outFg: bad ? '#ffd866' : '#34d399',
+      subBg: s.sent ? '#34d399' : '#f2f4f1', subText: s.sent ? 'Saved · see you tomorrow' : 'Save check-in',
+      submit: () => this.setState(Object.assign({}, s, { sent: true }))
+    };
+  }
+}
+</script>
+</body>
+</html>

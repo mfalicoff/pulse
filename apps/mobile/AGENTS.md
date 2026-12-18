@@ -4,20 +4,42 @@ Guide for the Flutter app. Read the root [AGENTS.md](../../AGENTS.md) first; its
 
 One Flutter codebase for Android and iOS, with the same features on both. State is Riverpod and navigation go_router. The API client is generated from `contracts/openapi.yaml`, and the theme is generated from `design/tokens.json`. It reads Health Connect (Android) and HealthKit (iOS) through the `health` package, or platform channels where that falls short. A background task (WorkManager on Android, BGTaskScheduler on iOS, and every app open) uploads new samples to `pulse-api`. Notifications are local: the app raises them itself ([notifications.md](../../docs/pulse/notifications.md)). See [architecture.md, "The app"](../../docs/pulse/architecture.md#the-app).
 
-The Flutter project issue creates this app. Until then this guide describes the target, and that issue makes the commands below real and updates them.
-
 ## Commands
 
-Run from `apps/mobile`:
+Flutter 3.50 or newer (Dart 3.14). Run from `apps/mobile`:
 
 ```bash
 flutter pub get
 dart format --set-exit-if-changed .
 flutter analyze
-flutter test                             # unit, widget and golden tests
+flutter test                             # unit, widget and golden tests, and the generated-theme check
+dart run tool/generate_theme.dart        # after design/tokens.json changes; --check only compares
 ```
 
 All of them must pass before you push. On the Mac, an `ios` change also builds for iOS and runs its tests on the simulators.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `lib/main.dart`, `lib/app.dart` | Entry point, the `ProviderScope`, `PulseApp` (`MaterialApp.router`) and `themeModeProvider` (follows the system until a setting changes it) |
+| `lib/router.dart` | `routerProvider`, the go_router routes. Each screen issue adds its route |
+| `lib/theme/tokens.g.dart` | Generated from `design/tokens.json`: `PulseColors` and `PulseShadows` (theme extensions, dark and light), `PulseTextStyle`, `PulseFonts`, `PulseSpacing`, `PulseRadius`, `PulseDurations`, `PulseCurves` and `PulseIcon`. Never edit it |
+| `lib/theme/pulse_theme.dart` | `pulseTheme(brightness)`: the `ThemeData` built from the tokens, `context.pulseColors`, `context.pulseShadows`, and the screen push transition |
+| `lib/theme/motion.dart` | `context.pulseMotion`: reduced motion |
+| `lib/widgets/` | Shared widgets, such as `PulseIconView` |
+| `tool/` | The theme generator |
+| `assets/fonts/` | Inter and Space Grotesk, variable fonts under the SIL Open Font License, registered with the app's licences |
+| `assets/icons/` | The design system's icons, copied by the generator. Never edit them |
+
+## Theme and motion
+
+- Material is imported from `package:material_ui/material_ui.dart`, as Flutter's template does now.
+- Read colours with `context.pulseColors.<token>` and shadows with `context.pulseShadows`, never `Colors.*` or a hex. A domain colour stays in its domain; read each token's doc comment, which is its usage rule from the design system.
+- Text: `PulseTextStyle.<name>.style` with a colour from `pulseColors`. Show text through `PulseTextStyle.<name>.text(value)` so the overline is in capitals. The theme's `textTheme` maps the stock Material slots to the same styles.
+- Sizes: `PulseSpacing.space4`, `PulseRadius.lg`. Icons: `PulseIconView(PulseIcon.heart)`, drawn in the ambient icon colour unless given one.
+- Motion: durations from `PulseDurations` and curves from `PulseCurves`, through `context.pulseMotion`. Under reduced motion (Remove animations on Android, Reduce Motion on iOS) `duration()` is instant unless you pass the pattern's reduced variant, `curve()` is linear, and `ambient` is false, so loops (the hero glow, the muscle pulse, the sync spinner) don't run. Each pattern's reduced variant is in [Motion.md](../../design/source/design-system/Motion.md). Screen pushes rise and fade over `dur-base` and only fade under reduced motion; theme changes are instant under reduced motion.
+- The generator reads only `design/tokens.json` (format 1). A new token kind or shape changes `tool/theme_generator.dart` and the tests in `test/theme/`.
 
 ## Platforms
 

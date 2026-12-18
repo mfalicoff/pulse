@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT activity_id FROM activity_fit_files WHERE user_id = $1 AND parser_version < $2 ORDER BY activity_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "activity_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "activity_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6649b364113b8f28d438f43a1e66dde549ab82e4ff19d3d89635cb6b259c1826"
+}

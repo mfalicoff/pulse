@@ -18,6 +18,9 @@ pub const DEFAULT_PLANNER_URL: &str = "http://pulse-planner:8000";
 pub const DEFAULT_LOG: &str = "info";
 /// The default time each readiness check gets, in milliseconds.
 pub const DEFAULT_READY_TIMEOUT_MS: u64 = 2000;
+/// The default files folder (raw FIT files and imports, one folder per user): `files` in the working directory, next
+/// to the default database. Compose sets `/data/files`, on the volume the backups copy.
+pub const DEFAULT_FILES_DIR: &str = "files";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -31,6 +34,8 @@ pub struct Config {
     pub log: String,
     /// `PULSE_READY_TIMEOUT_MS`: how long each `/readyz` check may take.
     pub ready_timeout: Duration,
+    /// `PULSE_FILES_DIR`: the folder for raw files (FIT files, imports), one folder per user inside it.
+    pub files_dir: PathBuf,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -81,7 +86,16 @@ impl Config {
                 .ok_or_else(|| invalid("PULSE_READY_TIMEOUT_MS", "a whole number of milliseconds above 0"))?,
         };
 
-        Ok(Config { bind, database_url, planner_url, log, ready_timeout: Duration::from_millis(ready_timeout) })
+        let files_dir = PathBuf::from(get("PULSE_FILES_DIR")?.unwrap_or_else(|| DEFAULT_FILES_DIR.to_owned()));
+
+        Ok(Config {
+            bind,
+            database_url,
+            planner_url,
+            log,
+            ready_timeout: Duration::from_millis(ready_timeout),
+            files_dir,
+        })
     }
 }
 
@@ -123,6 +137,7 @@ mod tests {
         assert_eq!(config.planner_url, DEFAULT_PLANNER_URL);
         assert_eq!(config.log, DEFAULT_LOG);
         assert_eq!(config.ready_timeout, Duration::from_millis(DEFAULT_READY_TIMEOUT_MS));
+        assert_eq!(config.files_dir, PathBuf::from(DEFAULT_FILES_DIR));
     }
 
     #[test]
@@ -133,6 +148,7 @@ mod tests {
             ("PULSE_PLANNER_URL", "http://localhost:8000/"),
             ("PULSE_LOG", "debug"),
             ("PULSE_READY_TIMEOUT_MS", "500"),
+            ("PULSE_FILES_DIR", "/data/files"),
         ])
         .unwrap();
         assert_eq!(config.bind, "127.0.0.1:9000".parse().unwrap());
@@ -140,6 +156,7 @@ mod tests {
         assert_eq!(config.planner_url, "http://localhost:8000");
         assert_eq!(config.log, "debug");
         assert_eq!(config.ready_timeout, Duration::from_millis(500));
+        assert_eq!(config.files_dir, PathBuf::from("/data/files"));
     }
 
     #[test]

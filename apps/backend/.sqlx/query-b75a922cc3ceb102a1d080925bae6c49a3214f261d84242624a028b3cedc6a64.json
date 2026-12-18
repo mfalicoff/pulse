@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO activity_fit_files\n            (user_id, activity_id, file_path, file_size, parser_version, start_at, utc_offset_s, local_date, sport,\n             parsed, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n         ON CONFLICT (user_id, activity_id) DO UPDATE SET\n            file_path = excluded.file_path, file_size = excluded.file_size,\n            parser_version = excluded.parser_version, start_at = excluded.start_at,\n            utc_offset_s = excluded.utc_offset_s, local_date = excluded.local_date, sport = excluded.sport,\n            parsed = excluded.parsed, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 12
+    },
+    "nullable": []
+  },
+  "hash": "b75a922cc3ceb102a1d080925bae6c49a3214f261d84242624a028b3cedc6a64"
+}

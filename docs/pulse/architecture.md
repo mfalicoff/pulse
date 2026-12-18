@@ -57,8 +57,8 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 
 ## Storage
 
-- sqlx with compile-time checked queries and migrations in `apps/backend/migrations`.
-- **Postgres-ready rule:** SQL only in the common subset (no `INSERT OR REPLACE`, use `ON CONFLICT`; timestamps as UTC ISO strings or integers through one type; no SQLite-only functions). CI runs the migration and repository tests on both SQLite and Postgres from the first milestone, so switching is a configuration change.
+- sqlx with compile-time checked queries and migrations in `apps/backend/migrations`. One code path for both databases (sqlx's `Any` pool); queries are checked at compile time against the SQLite schema, and Postgres is covered by running every migration and repository test on it too.
+- **Postgres-ready rule:** SQL only in the common subset (no `INSERT OR REPLACE`, use `ON CONFLICT`; instants as `BIGINT` Unix milliseconds in UTC, the one timestamp type; no SQLite-only functions). A lint (`apps/backend/tests/portable_sql.rs`) enforces it. CI runs the migration and repository tests on both SQLite and Postgres from the first milestone, so switching is a configuration change.
 - Times: instants in UTC; each activity and health day keeps its local date and UTC offset (as tri-planner does), so a time-zone change never moves history.
 - Raw files (FIT, imports) on disk under a per-user folder, referenced from the database; included in backups.
 

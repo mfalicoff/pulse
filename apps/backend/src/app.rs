@@ -6,9 +6,9 @@ use axum::extract::Extension;
 use axum::routing::get;
 use axum::{Router, middleware};
 use sqlx::AnyPool;
-use sqlx::any::AnyPoolOptions;
 
 use crate::config::Config;
+use crate::db;
 use crate::error::ApiError;
 use crate::health;
 use crate::request_id::{self, RequestId};
@@ -25,12 +25,7 @@ impl AppState {
     /// Builds the state from the configuration. Nothing connects yet: the database pool opens its first connection on
     /// first use, so the server starts (and `/healthz` answers) while a dependency is still coming up.
     pub fn from_config(config: &Config) -> Result<Self, StateError> {
-        sqlx::any::install_default_drivers();
-        let db = AnyPoolOptions::new()
-            .max_connections(5)
-            .acquire_timeout(config.ready_timeout)
-            .connect_lazy(&config.database_url)
-            .map_err(|_| StateError::Database)?;
+        let db = db::connect_lazy(&config.database_url, config.ready_timeout).map_err(|_| StateError::Database)?;
         let http = reqwest::Client::builder().timeout(config.ready_timeout).build().map_err(|_| StateError::Http)?;
         Ok(AppState { db, http, planner_url: config.planner_url.clone(), ready_timeout: config.ready_timeout })
     }

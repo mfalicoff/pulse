@@ -105,3 +105,74 @@ fn the_database_name_is_replaced() {
     assert_eq!(with_database("postgres://u@h/pulse?sslmode=disable", "t1"), "postgres://u@h/t1?sslmode=disable");
     assert_eq!(with_database("postgres://u@h", "t1"), "postgres://u@h/t1");
 }
+
+/// The router on `pool`, for HTTP tests that need a database. The planner address is never called, and no endpoint
+/// these tests call writes to the files folder, so it points at a folder that doesn't exist.
+pub fn app(pool: &AnyPool) -> axum::Router {
+    pulse_api::app::router(pulse_api::app::AppState {
+        db: pool.clone(),
+        http: reqwest::Client::new(),
+        planner_url: "http://127.0.0.1:9".to_owned(),
+        ready_timeout: Duration::from_millis(500),
+        files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
+    })
+}
+
+/// Sends one request through `app`, with `Authorization: Bearer <token>` when a token is given. Returns the status and
+/// the JSON body (`Null` when empty).
+pub async fn call(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    token: Option<&str>,
+    body: Option<serde_json::Value>,
+) -> (axum::http::StatusCode, serde_json::Value) {
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let mut req = Request::builder().method(method).uri(uri);
+    if let Some(token) = token {
+        req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let req = match body {
+        Some(body) => req
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::to_vec(&body).unwrap()))
+            .unwrap(),
+        None => req.body(Body::empty()).unwrap(),
+    };
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let body = if bytes.is_empty() { serde_json::Value::Null } else { serde_json::from_slice(&bytes).unwrap() };
+    (status, body)
+}
+
+/// Signs up `email` (an invented address) with a fixed invented password, with `invite` when given. Returns the
+/// session body; panics unless the server created the account.
+pub async fn sign_up(app: &axum::Router, email: &str, invite: Option<&str>) -> serde_json::Value {
+    let mut body = serde_json::json!({ "email": email, "password": PASSWORD, "device_name": "Test phone" });
+    if let Some(code) = invite {
+        body["invite_code"] = code.into();
+    }
+    let (status, session) = call(app, "POST", "/api/v1/auth/register", None, Some(body)).await;
+    assert_eq!(status, axum::http::StatusCode::CREATED, "{session}");
+    session
+}
+
+/// A new invite code from the admin whose access token is `admin_token`.
+pub async fn invite(app: &axum::Router, admin_token: &str) -> String {
+    let (status, invite) = call(app, "POST", "/api/v1/admin/invites", Some(admin_token), None).await;
+    assert_eq!(status, axum::http::StatusCode::CREATED, "{invite}");
+    invite["code"].as_str().unwrap().to_owned()
+}
+
+/// The password every test account uses. Invented.
+pub const PASSWORD: &str = "invented-password-1";
+
+/// A string field of a JSON body.
+pub fn text(body: &serde_json::Value, key: &str) -> String {
+    body[key].as_str().unwrap_or_else(|| panic!("no {key} in {body}")).to_owned()
+}

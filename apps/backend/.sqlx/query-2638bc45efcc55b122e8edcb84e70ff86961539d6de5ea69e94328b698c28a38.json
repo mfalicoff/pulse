@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE invites SET used_by = $1, used_at = $2\n             WHERE code_hash = $3 AND used_at IS NULL AND expires_at > $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "2638bc45efcc55b122e8edcb84e70ff86961539d6de5ea69e94328b698c28a38"
+}

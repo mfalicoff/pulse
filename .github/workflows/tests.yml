@@ -92,6 +92,7 @@ jobs:
       - name: Lint
         run: cargo clippy --locked --all-targets -- -D warnings
 
+      # Includes tests/contract.rs: the handlers against contracts/openapi.yaml (operations, responses, schemas).
       - name: Tests
         # Includes tests/portable_sql.rs, the lint for the SQL both SQLite and Postgres support.
         run: cargo test --locked

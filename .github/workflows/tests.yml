@@ -198,6 +198,73 @@ jobs:
       - name: Build APK
         run: flutter build apk --debug
 
+  ios:
+    name: iOS build and tests
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The runner image ships Xcode and the iOS simulators. The app's native dependencies come through Swift Package
+      # Manager, so there is no CocoaPods step.
+      - name: Set up Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # A device build without signing: it proves the app compiles and links for iPhone without depending on signing
+      # or provisioning, which are human-only changes.
+      - name: Build for iOS
+        run: flutter build ios --debug --no-codesign
+
+      # Unit, widget and golden tests on macOS. The design-card goldens compare each screen as iOS draws it
+      # (TargetPlatform.iOS) with its card; the captures are uploaded below for scripts/design_cards.py record.
+      - name: Tests
+        run: flutter test
+
+      - name: Upload iOS design card captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-cards-ios
+          path: apps/mobile/build/design_cards/ios/
+          if-no-files-found: ignore
+
+      # The first available iPhone simulator on the newest iOS runtime the image has.
+      - name: Boot an iPhone simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | contains(".iOS-")) | .key as $runtime
+              | .value[] | select(.name | startswith("iPhone")) | {runtime: $runtime, udid}]
+            | sort_by(.runtime | split("-")[1:] | map(tonumber)) | last | .udid')
+          if [ -z "$udid" ] || [ "$udid" = null ]; then
+            echo "No iPhone simulator available" >&2
+            exit 1
+          fi
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      # The app built for the simulator and run there: integration_test/ checks it starts, loads its bundled assets and
+      # draws in the generated theme.
+      - name: Integration tests on the simulator
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+        run: flutter test integration_test -d "$SIMULATOR"
+
   design-tokens:
     name: Design tokens
     runs-on: ubuntu-latest

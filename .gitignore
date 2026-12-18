@@ -11,8 +11,5 @@ data/
 # Local secrets for compose.yaml
 secrets/
 
-# Design parity captures (scripts/design_parity.py)
-build/
-
 # Local environment for uv run tri-planner (copy .env.example)
 .env

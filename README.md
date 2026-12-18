@@ -28,13 +28,14 @@ docker compose up -d --build     # http://<server>:8000, then finish the setup
 
 ## How it works
 
+The planner's code is in `apps/planner/src/tri_planner` and runs headless; its web pages are retired.
+
 - `plan.py`: phases (Prep, Base, Build, Peak, Taper), weekly hours with a recovery week every fourth week, and
   each week's sessions.
 - `scheduler.py`: OR-Tools CP-SAT model. Hard rules are constraints; soft rules are penalties; any session can be
   dropped at a cost equal to its priority, so a week always solves and lists what it gave up.
 - `planner.py`: builds a week's request from settings, that week's edits and the previous Sunday. Days already
   past keep their sessions.
-- `app.py`, `templates/`: FastAPI with server-rendered pages.
 
 [AGENTS.md](AGENTS.md) maps every module. The science behind the plan, with sources, is in
 [docs/training-science.md](docs/training-science.md).

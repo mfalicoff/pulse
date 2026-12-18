@@ -1,0 +1,25 @@
+{
+  "description": "With a pace and a heart rate, pace.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "sport": "run",
+    "target": {
+      "ftp": null,
+      "high": 2,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 374,
+    "harder": 332,
+    "kind": "pace",
+    "rpe": "RPE 3–4"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Race pace: the goal's share of FTP, 2% either side.",
+  "input": {
+    "effort": {
+      "bike_ftp": 0.81,
+      "run_threshold": 0.93,
+      "swim_css_plus_s": 6.5
+    },
+    "settings": {
+      "ftp_w": 240
+    },
+    "sport": "bike",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 3,
+      "race": true
+    }
+  },
+  "output": {
+    "easier": 190,
+    "harder": 199,
+    "kind": "power",
+    "rpe": "RPE 5–6"
+  }
+}

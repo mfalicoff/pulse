@@ -1,0 +1,22 @@
+{
+  "description": "Zones 2 to 3 in watts.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "ftp_w": 240
+    },
+    "sport": "bike",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 2,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 132,
+    "harder": 215,
+    "kind": "power",
+    "rpe": "RPE 3–6"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A planned event's fingerprint.",
+  "input": {
+    "event": {
+      "category": "WORKOUT",
+      "description": "Warmup\n- 6m easy, RPE 1–2\n\nMain set\n- 48m easy, RPE 1–4\n\nCooldown\n- 6m easy, RPE 1–2\n",
+      "external_id": "2027-03-01/bike-1",
+      "indoor": true,
+      "moving_time": 3600,
+      "name": "Easy ride",
+      "start_date_local": "2027-03-02T12:00:00",
+      "target": "AUTO",
+      "type": "Ride"
+    }
+  },
+  "output": "212e5be39e2fb6d86fb81b1b7784a78c"
+}

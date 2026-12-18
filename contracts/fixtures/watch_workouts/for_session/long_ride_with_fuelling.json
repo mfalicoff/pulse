@@ -1,0 +1,76 @@
+{
+  "description": "A long ride with the fuelling sentence in its notes.",
+  "input": {
+    "effort": {},
+    "fuelling": {
+      "hot": false,
+      "minutes": 180,
+      "weight_kg": 70.0
+    },
+    "minutes": 180,
+    "session": {
+      "id": "bike-1",
+      "intensity": "easy",
+      "long": true,
+      "minutes": 180,
+      "name": "Long ride",
+      "sport": "bike"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    }
+  },
+  "output": [
+    {
+      "name": "Long ride",
+      "notes": "Fuelling: 60–90 g carbohydrate an hour, 180–270 g in all. Start in the first 20 minutes and drink about 400–800 ml an hour. Above 60 g an hour, use a glucose and fructose mix. Take about 300–600 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater.",
+      "part": "",
+      "seconds": 10800,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 900
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "steady",
+          "metres": null,
+          "note": "Cadence 85–95. Last 20 min may drift to the top of zone 2.",
+          "seconds": 9300
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 600
+        }
+      ]
+    }
+  ]
+}

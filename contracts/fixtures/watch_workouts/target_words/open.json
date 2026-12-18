@@ -1,0 +1,14 @@
+{
+  "description": "An open target has no words.",
+  "input": {
+    "goal": {
+      "easier": 0,
+      "harder": 0,
+      "kind": "open",
+      "rpe": "RPE 3–4"
+    },
+    "settings": {},
+    "sport": "bike"
+  },
+  "output": ""
+}

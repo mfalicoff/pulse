@@ -1,0 +1,118 @@
+{
+  "description": "The third version of an endurance swim.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 45,
+    "session": {
+      "id": "swim-1",
+      "intensity": "easy",
+      "minutes": 45,
+      "name": "Endurance swim",
+      "sport": "swim",
+      "variant": 2
+    },
+    "settings": {
+      "swim_css_s_per_100m": 105
+    }
+  },
+  "output": [
+    {
+      "name": "Endurance swim",
+      "notes": "",
+      "part": "",
+      "seconds": 2760,
+      "sport": "swim",
+      "steps": [
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 113,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": 250,
+          "note": "",
+          "seconds": 310
+        },
+        {
+          "count": 4,
+          "steps": [
+            {
+              "goal": {
+                "easier": 135,
+                "harder": 113,
+                "kind": "pace",
+                "rpe": "RPE 1–4"
+              },
+              "kind": "warmup",
+              "label": "drill",
+              "metres": 50,
+              "note": "",
+              "seconds": 65
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 15
+            }
+          ]
+        },
+        {
+          "count": 2,
+          "steps": [
+            {
+              "goal": {
+                "easier": 123,
+                "harder": 113,
+                "kind": "pace",
+                "rpe": "RPE 3–4"
+              },
+              "kind": "active",
+              "label": "steady",
+              "metres": 800,
+              "note": "",
+              "seconds": 936
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 45
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy choice",
+          "metres": 150,
+          "note": "",
+          "seconds": 168
+        }
+      ]
+    }
+  ]
+}

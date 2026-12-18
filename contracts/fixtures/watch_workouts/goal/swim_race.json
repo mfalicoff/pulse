@@ -1,0 +1,26 @@
+{
+  "description": "Race pace: CSS plus the goal's seconds, 2 s either side; 113.5 and 109.5 round to the even 114, 110.",
+  "input": {
+    "effort": {
+      "bike_ftp": 0.81,
+      "run_threshold": 0.93,
+      "swim_css_plus_s": 6.5
+    },
+    "settings": {
+      "swim_css_s_per_100m": 105
+    },
+    "sport": "swim",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 3,
+      "race": true
+    }
+  },
+  "output": {
+    "easier": 114,
+    "harder": 110,
+    "kind": "pace",
+    "rpe": "RPE 5–6"
+  }
+}

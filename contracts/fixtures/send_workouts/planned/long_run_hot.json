@@ -1,0 +1,50 @@
+{
+  "description": "A long run in the heat: more to drink, and sodium.",
+  "input": {
+    "hot": true,
+    "placement": {
+      "day": 6,
+      "indoor": false,
+      "legs": [],
+      "minutes": 100,
+      "session": {
+        "id": "run-1",
+        "long": true,
+        "minutes": 100,
+        "name": "Long run",
+        "sport": "run"
+      },
+      "shortened": false,
+      "start": "07:15",
+      "window": "Morning"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": 58.0
+  },
+  "output": [
+    {
+      "day": "2027-03-07",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Fuelling: 30–60 g carbohydrate an hour, 50–100 g in all. Start in the first 20 minutes and drink about 600–1000 ml an hour. Take about 300–700 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater. It's hot: drink from the start, and expect to go slower at the same effort.\n\nWarmup\n- 10m 6:15/km-7:00/km Pace easy\n\nMain set\n- 1h20m 5:32/km-6:14/km Pace steady. Keep it conversational; walk the steep hills.\n\nCooldown\n- 10m 6:15/km-7:00/km Pace easy\n",
+        "external_id": "2027-03-01/run-1",
+        "indoor": false,
+        "moving_time": 6000,
+        "name": "Long run",
+        "start_date_local": "2027-03-07T07:15:00",
+        "target": "PACE",
+        "type": "Run"
+      },
+      "key": "2027-03-01/run-1",
+      "part": "",
+      "session_id": "run-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+name: Images
+
+# pulse-api and pulse-planner images for amd64 and arm64, each built natively on its own runner, and the restore drill
+# (deploy/drill.sh) on amd64. Nothing is published: publishing images is a release step, which a human decides.
+
+on:
+  pull_request:
+    paths:
+      - apps/backend/**
+      - apps/planner/**
+      - deploy/**
+      - .github/workflows/images.yml
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.image }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [pulse-api, pulse-planner]
+        arch: [amd64, arm64]
+        include:
+          - image: pulse-api
+            context: apps/backend
+          - image: pulse-planner
+            context: apps/planner
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+          outputs: type=cacheonly
+
+  drill:
+    name: Restore drill (amd64)
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # The same builds as above, from their cache, loaded into the local engine under the names compose.yaml uses.
+      - name: Build pulse-api
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/backend
+          load: true
+          tags: localhost/pulse/pulse-api:drill
+          cache-from: type=gha,scope=pulse-api-amd64
+
+      - name: Build pulse-planner
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/planner
+          load: true
+          tags: localhost/pulse/pulse-planner:drill
+          cache-from: type=gha,scope=pulse-planner-amd64
+
+      - name: Restore drill
+        env:
+          PULSE_IMAGE_PREFIX: localhost/pulse
+          PULSE_VERSION: drill
+        run: deploy/drill.sh

@@ -1,0 +1,44 @@
+{
+  "description": "No thresholds: open targets, so the event's target is AUTO.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 1,
+      "indoor": true,
+      "legs": [],
+      "minutes": 60,
+      "session": {
+        "id": "bike-1",
+        "minutes": 60,
+        "name": "Easy ride",
+        "sport": "bike"
+      },
+      "shortened": false,
+      "start": "12:00",
+      "window": "Morning"
+    },
+    "settings": {},
+    "week_start": "2027-03-01",
+    "weight_kg": null
+  },
+  "output": [
+    {
+      "day": "2027-03-02",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Warmup\n- 6m easy, RPE 1–2\n\nMain set\n- 48m easy, RPE 1–4\n\nCooldown\n- 6m easy, RPE 1–2\n",
+        "external_id": "2027-03-01/bike-1",
+        "indoor": true,
+        "moving_time": 3600,
+        "name": "Easy ride",
+        "start_date_local": "2027-03-02T12:00:00",
+        "target": "AUTO",
+        "type": "Ride"
+      },
+      "key": "2027-03-01/bike-1",
+      "part": "",
+      "session_id": "bike-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

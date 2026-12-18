@@ -1,0 +1,66 @@
+{
+  "description": "An easy ride without thresholds: open targets with the perceived effort.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "bike-1",
+      "intensity": "easy",
+      "minutes": 60,
+      "name": "Easy ride",
+      "sport": "bike"
+    },
+    "settings": {}
+  },
+  "output": [
+    {
+      "name": "Easy ride",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+# Pulse on one server: `docker compose up -d` from this folder. The guide, with backups and the restore drill, is
+# deploy/README.md. Caddy and Tailscale are the operator's, in front (Caddyfile.example).
+name: pulse
+
+services:
+  # The only service the app talks to: the API, the syncs and the scores. Its database and files are on pulse-data.
+  pulse-api:
+    image: ${PULSE_IMAGE_PREFIX:-localhost/pulse}/pulse-api:${PULSE_VERSION:-local}
+    build: ../apps/backend
+    restart: unless-stopped
+    init: true
+    depends_on:
+      pulse-planner:
+        condition: service_healthy
+    ports:
+      # Loopback only: Caddy on the same host proxies to it. Never publish it on a public interface.
+      - "${PULSE_PUBLISH:-127.0.0.1:8080}:8080"
+    volumes:
+      # /data/pulse.db (the SQLite database) and /data/files (the raw files: FIT, imports). Backed up together.
+      - pulse-data:/data
+    environment:
+      PULSE_DATABASE_URL: sqlite:///data/pulse.db?mode=rwc
+      PULSE_PLANNER_URL: http://pulse-planner:8000
+      PULSE_LOG: ${PULSE_LOG:-info}
+
+  # The planner (contracts/planner.yaml), reachable only by pulse-api on this stack's network. It stores nothing.
+  pulse-planner:
+    image: ${PULSE_IMAGE_PREFIX:-localhost/pulse}/pulse-planner:${PULSE_VERSION:-local}
+    build: ../apps/planner
+    restart: unless-stopped
+    init: true
+
+  # The nightly backup (backup.sh): VACUUM INTO of the database plus the files folder, one archive a night in
+  # ./backups, the last PULSE_BACKUP_KEEP kept. Runs on pulse-api's image, which carries sqlite3.
+  pulse-backup:
+    image: ${PULSE_IMAGE_PREFIX:-localhost/pulse}/pulse-api:${PULSE_VERSION:-local}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      pulse-api:
+        condition: service_healthy
+    entrypoint: ["sh", "/usr/local/bin/pulse-backup"]
+    command: ["nightly"]
+    healthcheck:
+      disable: true
+    volumes:
+      - pulse-data:/data
+      # Must exist and be writable by uid 10001 (deploy/README.md, "Install").
+      - ${PULSE_BACKUP_DIR:-./backups}:/backups
+      - ./backup.sh:/usr/local/bin/pulse-backup:ro
+    environment:
+      PULSE_BACKUP_AT: ${PULSE_BACKUP_AT:-03:30}
+      PULSE_BACKUP_KEEP: ${PULSE_BACKUP_KEEP:-14}
+
+volumes:
+  pulse-data:

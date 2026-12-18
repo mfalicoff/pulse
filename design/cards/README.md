@@ -10,7 +10,8 @@ Cards are made from the screens canvas exported to [`design/source/screens`](../
 | `<card>/README.md` | The card's page: notes, and every state in dark and light side by side. Generated |
 | `<card>/<state>.<theme>.png` | The renders, at 1× (one pixel per logical pixel), the size of the artboard. Generated |
 | `renders.json` | What each card's renders were made from (a hash of the artboard, its imports, the card's entry, the renderer and the tokens) and the hash of each render. Generated |
-| [`../visual-comparisons.json`](../visual-comparisons.json) | Each card's verdict on Android and iOS, the captures behind it and its deviations. Updated by the issue that builds or changes the screen |
+| [`../visual-comparisons.json`](../visual-comparisons.json) | Each card's verdict on Android and iOS, the captures behind it and its deviations. Updated by the issue that builds or changes the screen, with `record` |
+| `../captures/<platform>/<card>/<state>.<theme>.png` | The golden tests' captures behind the verdicts, kept by `record`. Generated |
 
 ## Commands
 
@@ -20,13 +21,38 @@ From the repository root:
 uv run --script scripts/design_cards.py render [CARD ...]   # after a new canvas export or a change to cards.json
 uv run --script scripts/design_cards.py check               # CI runs this
 uv run --script scripts/design_cards.py compare CARD STATE THEME capture.png --diff diff.png
+uv run --script scripts/design_cards.py record PLATFORM [CARD ...]  # after the golden tests, to record the verdicts
 ```
 
 `render` needs Chromium and the network (the artboards load Inter and Space Grotesk from Google Fonts). It uses `--chromium PATH`, `$PULSE_CHROMIUM`, `chromium` or `google-chrome` on the PATH, or Playwright's own browser. It rewrites the named cards' renders and pages, `renders.json` and the index below.
 
-`check` needs no browser. It fails when an artboard on the canvas is neither a card nor in `notCards`, when a card's size isn't its artboard's, when a card's renders are stale (its artboard, an import, its entry, the renderer or the tokens changed since they were made), when a render was changed by hand, when a page or this index is out of date, and when [`visual-comparisons.json`](../visual-comparisons.json) breaks its rules (below).
+`check` needs no browser. It fails when an artboard on the canvas is neither a card nor in `notCards`, when a card's size isn't its artboard's, when a card's renders are stale (its artboard, an import, its entry, the renderer or the tokens changed since they were made), when a render was changed by hand, when a page or this index is out of date, and when [`visual-comparisons.json`](../visual-comparisons.json) breaks its rules (below). It compares every capture kept in `design/captures` with its card again, so a verdict fails the check once its card's render changes, and it fails on a capture no comparison names.
 
-`compare` is the parity check for one appearance: it compares a capture of the built screen with the card's render, pixel by pixel. A pixel differs when a colour channel is more than 24 away; the screen matches when at most 0.5% of its pixels differ (`--tolerance` and `--threshold` change them). It prints the share and the box the differences fall in, and `--diff` writes the capture with the differing pixels in red. The capture is the whole scrolling content at the card's width with no status bar, at 1× or a whole multiple of it (a 2× or 3× capture is scaled down). Platform chrome and the other "may differ" items in [visual-acceptance.md](../visual-acceptance.md) are left out of the capture or masked to the card. The Flutter golden tests compare against the same renders.
+`compare` is the parity check for one appearance: it compares a capture of the built screen with the card's render, pixel by pixel. A pixel differs when a colour channel is more than 24 away; the screen matches when at most 0.5% of its pixels differ (`--tolerance` and `--threshold` change them). It prints the share and the box the differences fall in, and `--diff` writes the capture with the differing pixels in red. The capture is the whole scrolling content at the card's width with no status bar, at 1× or a whole multiple of it (a 2× or 3× capture is scaled down). Platform chrome and the other "may differ" items in [visual-acceptance.md](../visual-acceptance.md) are left out of the capture or masked to the card. The Flutter golden tests make the same comparison (below).
+
+`record` turns the golden tests' captures of one platform (`android` or `ios`) into verdicts. For each card it is given, or every card the tests captured, it needs a capture of every state in both themes; it compares each one with the card again, keeps it in `design/captures`, replaces that platform's comparisons in `visual-comparisons.json`, and sets the platform's verdict: `matches` when every comparison matches and no `follow-up` deviation is open on that platform, else `deviates`. It never adds or changes a deviation.
+
+## Golden tests
+
+A screen proves parity with Flutter golden tests in `apps/mobile/test`, built on [`apps/mobile/test/design_cards/design_cards.dart`](../../apps/mobile/test/design_cards/design_cards.dart):
+
+```dart
+import '../design_cards/design_cards.dart';
+
+void main() {
+  testDesignCard('log-routine', (state) => LogRoutineScreen(
+    data: switch (state.state) {
+      'legs-not-ready' => sampleLegsNotReady,
+      'logged' => sampleLogged,
+      _ => sampleDefault,
+    },
+  ));
+}
+```
+
+`testDesignCard` makes one test per state, theme and platform (Android and iOS as the target platform). Each pumps the screen with the card's invented data inside Pulse's theme, at the card's size at 1× with no system padding, with the design system's fonts loaded and reduced motion on, so it settles at rest as the card shows it. It captures the whole content, compares it with the card's render as `compare` does (same tolerance and threshold), writes the capture to `apps/mobile/build/design_cards/<platform>/<card>/<state>.<theme>.png` (and `<state>.<theme>.diff.png` when it differs), and fails when it deviates. A deviation recorded for the card on that platform in `visual-comparisons.json` (a `follow-up` or an approved one) turns the failure into a printed difference, so a recorded deviation doesn't break the build.
+
+The renders come from the canvas, never from the app, so there is nothing to `--update-goldens`: when a screen differs, the screen changes. With the tests passing, `record` the platform's captures (`android` on Linux; the Mac records `ios` when it verifies the screen on the simulators), and commit `design/captures` with `visual-comparisons.json`.
 
 ## How a render is made
 

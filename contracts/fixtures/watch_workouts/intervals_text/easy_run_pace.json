@@ -1,0 +1,57 @@
+{
+  "description": "Run pace per km, the faster edge first.",
+  "input": {
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "workout": {
+      "name": "Easy run",
+      "notes": "",
+      "part": "",
+      "seconds": 2700,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2100
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  },
+  "output": "Warmup\n- 5m 6:15/km-7:00/km Pace easy\n\nMain set\n- 35m 5:32/km-7:00/km Pace easy\n\nCooldown\n- 5m 6:15/km-7:00/km Pace easy\n"
+}

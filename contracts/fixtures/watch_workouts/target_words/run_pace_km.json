@@ -1,0 +1,16 @@
+{
+  "description": "Run pace per km, faster edge first.",
+  "input": {
+    "goal": {
+      "easier": 380,
+      "harder": 331,
+      "kind": "pace",
+      "rpe": ""
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "sport": "run"
+  },
+  "output": "5:31/km-6:20/km Pace"
+}

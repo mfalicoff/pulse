@@ -1,0 +1,17 @@
+{
+  "description": "A planned event's fingerprint.",
+  "input": {
+    "event": {
+      "category": "WORKOUT",
+      "description": "Main set\n- 20m 5:32/km-6:14/km Pace run off the bike. Change quickly, as in transition.\n\nCooldown\n- 5m 6:15/km-7:00/km Pace walk or jog\n",
+      "external_id": "2027-03-01/brick-1/run",
+      "indoor": false,
+      "moving_time": 1500,
+      "name": "Brick: long ride then run (run)",
+      "start_date_local": "2027-03-06T08:00:00",
+      "target": "PACE",
+      "type": "Run"
+    }
+  },
+  "output": "fc05cb9f4f572b782cd55fcff1b6dc43"
+}

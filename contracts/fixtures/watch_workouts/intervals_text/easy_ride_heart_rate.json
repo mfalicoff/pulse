@@ -1,0 +1,57 @@
+{
+  "description": "Heart rate as a share of threshold heart rate: \"% LTHR\".",
+  "input": {
+    "settings": {
+      "threshold_hr": 168
+    },
+    "workout": {
+      "name": "Easy ride",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 138,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  },
+  "output": "Warmup\n- 6m 55-67% LTHR easy\n\nMain set\n- 48m 55-82% LTHR easy\n\nCooldown\n- 6m 55-67% LTHR easy\n"
+}

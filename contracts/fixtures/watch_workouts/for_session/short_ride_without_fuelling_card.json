@@ -1,0 +1,75 @@
+{
+  "description": "An hour's ride: fuelling given, but no Fuelling card, so nothing in the notes.",
+  "input": {
+    "effort": {},
+    "fuelling": {
+      "hot": false,
+      "minutes": 60,
+      "weight_kg": 70.0
+    },
+    "minutes": 60,
+    "session": {
+      "id": "bike-1",
+      "intensity": "easy",
+      "minutes": 60,
+      "name": "Endurance ride",
+      "sport": "bike"
+    },
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    }
+  },
+  "output": [
+    {
+      "name": "Endurance ride",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "steady",
+          "metres": null,
+          "note": "Cadence 85–95.",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  ]
+}

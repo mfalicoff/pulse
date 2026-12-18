@@ -1,0 +1,119 @@
+{
+  "description": "Swim steps in metres (\"mtr\"), paces per 100 m.",
+  "input": {
+    "settings": {
+      "swim_css_s_per_100m": 105
+    },
+    "workout": {
+      "name": "Threshold swim (CSS)",
+      "notes": "",
+      "part": "",
+      "seconds": 3635,
+      "sport": "swim",
+      "steps": [
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 113,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": 800,
+          "note": "",
+          "seconds": 923
+        },
+        {
+          "count": 4,
+          "steps": [
+            {
+              "goal": {
+                "easier": 112,
+                "harder": 109,
+                "kind": "pace",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "warmup",
+              "label": "build",
+              "metres": 50,
+              "note": "",
+              "seconds": 55
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 15
+            }
+          ]
+        },
+        {
+          "count": 6,
+          "steps": [
+            {
+              "goal": {
+                "easier": 108,
+                "harder": 103,
+                "kind": "pace",
+                "rpe": "RPE 7–8"
+              },
+              "kind": "active",
+              "label": "at CSS",
+              "metres": 200,
+              "note": "",
+              "seconds": 210
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 20
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": 600,
+          "note": "",
+          "seconds": 752
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "kick",
+          "metres": 200,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  },
+  "output": "Warmup\n- 800mtr 1:53/100m-2:15/100m Pace easy\n\n4x\n- 50mtr 1:49/100m-1:52/100m Pace build\n- 15s rest\n\n6x\n- 200mtr 1:43/100m-1:48/100m Pace at CSS\n- 20s rest\n\nCooldown\n- 600mtr 2:04/100m-2:15/100m Pace easy\n- 200mtr 2:04/100m-2:15/100m Pace kick\n"
+}

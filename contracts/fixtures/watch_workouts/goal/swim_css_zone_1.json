@@ -1,0 +1,22 @@
+{
+  "description": "Swim zone 1's slow edge: CSS + 30 s.",
+  "input": {
+    "effort": {},
+    "settings": {
+      "swim_css_s_per_100m": 105
+    },
+    "sport": "swim",
+    "target": {
+      "ftp": null,
+      "high": 1,
+      "low": 1,
+      "race": false
+    }
+  },
+  "output": {
+    "easier": 135,
+    "harder": 124,
+    "kind": "pace",
+    "rpe": "RPE 1–2"
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "description": "The same swim without a CSS: the library's metres at its reference CSS, open targets.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 60,
+    "session": {
+      "id": "swim-1",
+      "intensity": "hard",
+      "key": true,
+      "minutes": 60,
+      "name": "Threshold swim (CSS)",
+      "sport": "swim"
+    },
+    "settings": {}
+  },
+  "output": [
+    {
+      "name": "Threshold swim (CSS)",
+      "notes": "",
+      "part": "",
+      "seconds": 3635,
+      "sport": "swim",
+      "steps": [
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": 600,
+          "note": "",
+          "seconds": 795
+        },
+        {
+          "count": 4,
+          "steps": [
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "warmup",
+              "label": "build",
+              "metres": 50,
+              "note": "",
+              "seconds": 62
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 15
+            }
+          ]
+        },
+        {
+          "count": 6,
+          "steps": [
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": "RPE 7–8"
+              },
+              "kind": "active",
+              "label": "at CSS",
+              "metres": 200,
+              "note": "",
+              "seconds": 240
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 20
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": 500,
+          "note": "",
+          "seconds": 642
+        },
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "kick",
+          "metres": 200,
+          "note": "",
+          "seconds": 330
+        }
+      ]
+    }
+  ]
+}

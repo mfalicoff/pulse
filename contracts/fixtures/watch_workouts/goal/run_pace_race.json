@@ -1,0 +1,26 @@
+{
+  "description": "Race pace: threshold pace over the goal's share, 2% either side.",
+  "input": {
+    "effort": {
+      "bike_ftp": 0.81,
+      "run_threshold": 0.93,
+      "swim_css_plus_s": 6.5
+    },
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "sport": "run",
+    "target": {
+      "ftp": null,
+      "high": 3,
+      "low": 3,
+      "race": true
+    }
+  },
+  "output": {
+    "easier": 319,
+    "harder": 305,
+    "kind": "pace",
+    "rpe": "RPE 5–6"
+  }
+}

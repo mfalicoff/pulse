@@ -1,0 +1,113 @@
+{
+  "description": "Sweet-spot intervals without an FTP: the zones in heart rate.",
+  "input": {
+    "effort": {},
+    "fuelling": null,
+    "minutes": 75,
+    "session": {
+      "id": "bike-1",
+      "intensity": "hard",
+      "key": true,
+      "minutes": 75,
+      "name": "Sweet-spot intervals",
+      "sport": "bike"
+    },
+    "settings": {
+      "threshold_hr": 168
+    }
+  },
+  "output": [
+    {
+      "name": "Sweet-spot intervals",
+      "notes": "",
+      "part": "",
+      "seconds": 4500,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 114,
+            "harder": 138,
+            "kind": "heart_rate",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "warmup",
+          "label": "building",
+          "metres": null,
+          "note": "",
+          "seconds": 600
+        },
+        {
+          "count": 3,
+          "steps": [
+            {
+              "goal": {
+                "easier": 139,
+                "harder": 176,
+                "kind": "heart_rate",
+                "rpe": "RPE 5–8"
+              },
+              "kind": "active",
+              "label": "sweet spot",
+              "metres": null,
+              "note": "Cadence 85–95.",
+              "seconds": 720
+            },
+            {
+              "goal": {
+                "easier": 92,
+                "harder": 113,
+                "kind": "heart_rate",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "easy",
+              "metres": null,
+              "note": "",
+              "seconds": 240
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 114,
+            "harder": 138,
+            "kind": "heart_rate",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 240
+        },
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "spinning",
+          "metres": null,
+          "note": "",
+          "seconds": 480
+        }
+      ]
+    }
+  ]
+}

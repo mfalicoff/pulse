@@ -1,0 +1,46 @@
+{
+  "description": "Only a threshold heart rate: the event's target is HR.",
+  "input": {
+    "hot": false,
+    "placement": {
+      "day": 1,
+      "indoor": false,
+      "legs": [],
+      "minutes": 40,
+      "session": {
+        "id": "run-1",
+        "minutes": 40,
+        "name": "Easy run",
+        "sport": "run"
+      },
+      "shortened": false,
+      "start": "12:00",
+      "window": "Morning"
+    },
+    "settings": {
+      "threshold_hr": 168
+    },
+    "week_start": "2027-03-01",
+    "weight_kg": null
+  },
+  "output": [
+    {
+      "day": "2027-03-02",
+      "event": {
+        "category": "WORKOUT",
+        "description": "Warmup\n- 5m 55-67% LTHR easy\n\nMain set\n- 30m 55-82% LTHR easy\n\nCooldown\n- 5m 55-67% LTHR easy\n",
+        "external_id": "2027-03-01/run-1",
+        "indoor": false,
+        "moving_time": 2400,
+        "name": "Easy run",
+        "start_date_local": "2027-03-02T12:00:00",
+        "target": "HR",
+        "type": "Run"
+      },
+      "key": "2027-03-01/run-1",
+      "part": "",
+      "session_id": "run-1",
+      "week_start": "2027-03-01"
+    }
+  ]
+}

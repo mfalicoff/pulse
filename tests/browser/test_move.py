@@ -28,8 +28,11 @@ def sheet_days(page, base: str, key: str) -> list[int]:
 
 
 def offered_times(page, base: str, key: str, day: int) -> list[str]:
-    """The times Move… offers on ``day`` ("Evening@17:15"), as its form posts them."""
+    """The times Move… offers on ``day`` ("Evening@17:15"), as its form posts them; none on a day it doesn't offer
+    (the sheet then stays on its days)."""
     html = page.request.get(f"{base}/week/{MONDAY}?move={quote(key, safe='')}&day={day}").text()
+    if '<form class="sh-form"' not in html:
+        return []
     form = html[html.index('<form class="sh-form"') :]
     return re.findall(r'name="where" value="([^"]+)"', form[: form.index("</form>")])
 
@@ -54,6 +57,8 @@ def move_through_the_page(page, base: str, key: str, day: int, where: str, phone
         go(page, summary.locator("xpath=..").locator('[role="menuitem"]', has_text="Move…"))
         panel = page.locator("#move")
         go(page, panel.locator(f'a.chip[href$="day={day}#move"]'))
+        # The page under a phone's sheet goes inert; the desktop's dialog never does (WebKit once ran the script first).
+        assert panel.evaluate("e => !e.closest('[inert]')"), "the Move… dialog is inert"
         panel.locator(f'label.q:has(input[value="{where}"])').click()
         go(page, panel.locator("button", has_text="Move into draft"))
 
@@ -121,6 +126,10 @@ def test_move_to_another_time_the_same_day(target, fresh, capture):
     try:
         for p in candidates(fresh.store):
             key = f"s:{p.session.id}"
+            # The solved week varies between solves: only a session whose own day Move… still offers (one that
+            # started before the fixed now, say, isn't) can go to another time on it.
+            if p.day not in sheet_days(page, fresh.base, key):
+                continue
             times = [
                 w for w in offered_times(page, fresh.base, key, p.day) if not w.endswith(f"@{format_clock(p.start)}")
             ]
@@ -142,7 +151,7 @@ def started(seeded_db, tmp_path):
     first = min((p for p in store.schedule(WEEK).placements if p.day == WEDNESDAY), key=lambda p: p.start)
     store.close()
     now = datetime.combine(WEEK + timedelta(days=WEDNESDAY), first.start, tzinfo=UTC) + timedelta(minutes=15)
-    with serve(_make_app(db, now=now)) as instance:
+    with serve(_make_app(db, today=now.date(), now=now)) as instance:
         yield instance, first
 
 

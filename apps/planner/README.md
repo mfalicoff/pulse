@@ -9,3 +9,5 @@ uv sync
 uv run pytest -n auto
 uv run ruff check . && uv run ruff format --check .
 ```
+
+[AGENTS.md](AGENTS.md) maps every module and lists the planner's rules.

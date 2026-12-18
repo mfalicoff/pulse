@@ -37,7 +37,7 @@ The planner's code is in `apps/planner/src/tri_planner` and runs headless; its w
 - `planner.py`: builds a week's request from settings, that week's edits and the previous Sunday. Days already
   past keep their sessions.
 
-[AGENTS.md](AGENTS.md) maps every module. The science behind the plan, with sources, is in
+[apps/planner/AGENTS.md](apps/planner/AGENTS.md) maps every module; the root [AGENTS.md](AGENTS.md) maps Pulse's repository. The science behind the plan, with sources, is in
 [docs/training-science.md](docs/training-science.md).
 
 ## Develop

@@ -136,6 +136,7 @@ pub fn app(pool: &AnyPool) -> axum::Router {
         ready_timeout: Duration::from_millis(500),
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,
+        garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
     })
 }
 

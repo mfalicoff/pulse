@@ -32,6 +32,8 @@ uuid = { version = "1.29.3", features = ["v4"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 tempfile = "3"
 tokio-util = { version = "0.7", features = ["io"] }
+# Account exports are written as a ZIP (`src/account_data/export.rs`), and
+# Garmin sends an activity's original file in a ZIP (`src/garmin.rs`).
 zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]

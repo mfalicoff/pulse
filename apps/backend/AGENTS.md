@@ -43,6 +43,8 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/db.rs` | The pool, the migrations, `now_ms()` and the checked query macros `query!`, `query_as!`, `query_scalar!` |
 | `src/server_settings.rs` | Server-wide settings (key and value), the first repository |
 | `src/fit.rs` | FIT parsing with `fitparser`: an activity's sessions, laps, per-record streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses, as `ParsedFit`. `PARSER_VERSION` goes up whenever its output changes |
+| `src/garmin.rs` | The Garmin Personal API client (`Garmin`, in `AppState`): the key exchanged for a bearer token kept in memory per key, the activity list, FIT files out of their ZIP, the daily metrics (HRV, sleep, resting HR, body battery, stress, steps, SpO2, VO2 max) and heart rate zones. Errors (`GarminError`) carry a status at most and map to job error codes (`key_expired`, `key_rejected`, `rate_limited`, …) |
+| `src/garmin/parse.rs` | Garmin's JSON read as tri-planner's `garmin.py` reads it: activities (`Activity`), days (`DailyMetrics`), heart rate zones |
 | `src/activity_files.rs` | Each user's FIT files: the raw file under `PULSE_FILES_DIR/<user_id>/fit/`, the parsed JSON in `activity_fit_files`; save, read, re-parse after a parser change, delete one or all of a user's |
 | `src/secret_box.rs` | The server key (`ServerKey`) and the encryption of each user's secrets: XChaCha20-Poly1305, the user id and kind as associated data, stored as `v1:<key id>:<base64>` ([architecture.md, "Secrets per user"](../../docs/pulse/architecture.md#multi-user)) |
 | `src/user_secrets.rs` | Each user's secrets (Garmin, intervals.icu) in `user_secrets`: store, list by last 4, reveal for a job, delete one or all of a user's |
@@ -63,6 +65,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/api.rs` | HTTP tests through the router (no listener) |
 | `tests/db.rs` | Migrations and repositories, on SQLite and Postgres |
 | `tests/fit.rs`, `tests/activity_files.rs` | FIT parsing and the FIT file store, on synthetic FIT files |
+| `tests/garmin.rs` | The Garmin client against a fake Garmin on a local port, with invented keys, tokens and data: the token cache, paging, FIT downloads, daily metrics, errors |
 | `tests/common/fit_writer.rs` | A small FIT encoder that writes invented activities for the tests (`fitparser` only reads). Tests never use a real recording |
 | `tests/common/` | Fresh migrated databases per test: a SQLite file, and a Postgres database when `PULSE_TEST_POSTGRES_URL` is set |
 | `tests/portable_sql.rs` | The portable SQL lint over `migrations/` and the SQL strings in `src/` |
@@ -90,6 +93,7 @@ Every setting `X` comes from the variable `PULSE_X`, or from the file `PULSE_X_F
 | `PULSE_READY_TIMEOUT_MS` | `2000` | How long each `/readyz` check, and the database's connection wait, may take |
 | `PULSE_FILES_DIR` | `files` | The raw files folder (FIT files, imports), one folder per user inside it. Compose sets `/data/files`, which the backups copy. The account export writes its archive to an unnamed temporary file here |
 | `PULSE_SECRET_KEY_FILE` | unset | The server key file: 32 random bytes as base64 (`openssl rand -base64 32`). Only the `_FILE` form is read; setting `PULSE_SECRET_KEY` itself is refused. A malformed or unreadable file stops start-up; a missing one leaves the key unset, and storing or reading a user's secret answers `NotConfigured`. Compose mounts it from `deploy/secrets`, outside the backups |
+| `PULSE_GARMIN_URL` | `https://personal.connectapi.garmin.com` | The Garmin Personal API's address. Only tests point it elsewhere |
 
 A new setting goes in `Config`, this table and its tests.
 

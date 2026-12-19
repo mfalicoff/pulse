@@ -14,6 +14,7 @@ use crate::auth::handlers as auth;
 use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
+use crate::garmin::Garmin;
 use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
@@ -30,6 +31,8 @@ pub struct AppState {
     pub files_dir: PathBuf,
     /// The server key (`PULSE_SECRET_KEY_FILE`) that encrypts each user's secrets; `None` when it isn't configured.
     pub secret_key: Option<ServerKey>,
+    /// The Garmin Personal API client, with the bearer tokens it holds in memory.
+    pub garmin: Garmin,
 }
 
 impl AppState {
@@ -45,6 +48,7 @@ impl AppState {
             ready_timeout: config.ready_timeout,
             files_dir: config.files_dir.clone(),
             secret_key: config.secret_key.clone(),
+            garmin: Garmin::new(&config.garmin_url).map_err(|_| StateError::Http)?,
         })
     }
 }

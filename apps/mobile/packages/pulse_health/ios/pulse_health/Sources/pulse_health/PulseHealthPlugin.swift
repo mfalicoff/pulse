@@ -5,9 +5,10 @@ import UIKit
 /// The iOS side of the `pulse/health` channel (see `lib/pulse_health.dart`): reads HealthKit.
 ///
 /// Each type is read with an `HKAnchoredObjectQuery`, which returns what was added and deleted after an anchor.
-/// Anchors are JSON: `{"anchor": the archived HKQueryAnchor}`, plus `"since"` while the first read is still paging
+/// Anchors are JSON: `{"anchor": the archived HKQueryAnchor, "v": its version}`, plus `"since"` while the first read is still paging
 /// through the records that start from `since_ms`. After that, reads take everything added after the anchor, whatever
 /// its date, so a back-dated record isn't missed. HealthKit has no edit: a changed record is a deletion and a new one.
+/// Food is read from food correlations and from nutrient samples written with no correlation (`FoodGroups.swift`).
 /// Nothing here logs values.
 public class PulseHealthPlugin: NSObject, FlutterPlugin {
   private let store = HKHealthStore()
@@ -94,16 +95,20 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
     var anchor: HKQueryAnchor?
     var since: Double? = sinceMs
     if let raw {
-      guard let state = Anchor.decode(raw) else { return done(.failure(.anchorExpired)) }
+      // A food anchor from before uncorrelated nutrient samples were read would skip the ones already there: the
+      // window is read again instead.
+      guard let state = Anchor.decode(raw), !kind.groupsNutrients || state.version >= 2 else {
+        return done(.failure(.anchorExpired))
+      }
       anchor = state.anchor
       since = state.since
     }
-    let predicate = since.map {
+    let window = since.map {
       HKQuery.predicateForSamples(
         withStart: Date(timeIntervalSince1970: $0 / 1000), end: nil, options: .strictStartDate)
     }
     let query = HKAnchoredObjectQuery(
-      type: kind.queryType, predicate: predicate, anchor: anchor, limit: Self.pageSize
+      queryDescriptors: kind.descriptors(within: window), anchor: anchor, limit: Self.pageSize
     ) { _, samples, deleted, next, error in
       if let error { return done(.failure(HealthError(error))) }
       guard let next, let encoded = Anchor(anchor: next, since: nil).encode() else {
@@ -114,13 +119,68 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
       let hasMore = samples.count + deleted.count >= Self.pageSize
       // The first read keeps its window until it has paged through it.
       let nextAnchor = hasMore && since != nil ? Anchor(anchor: next, since: since).encode() ?? encoded : encoded
-      done(
-        .success([
-          "samples": samples.compactMap(toSample),
-          "deleted_record_ids": deleted.map { $0.uuid.uuidString },
-          "anchor": nextAnchor,
-          "has_more": hasMore,
+      let deletedIds = deleted.map { $0.uuid.uuidString }
+      if !kind.groupsNutrients {
+        return done(
+          .success([
+            "samples": samples.compactMap(toSample),
+            "deleted_record_ids": deletedIds,
+            "anchor": nextAnchor,
+            "has_more": hasMore,
+          ]))
+      }
+      self.foods(changed: samples.compactMap(nutrientPart), deleted: deletedIds) { foods in
+        switch foods {
+        case .failure(let error): done(.failure(error))
+        case .success(let foods):
+          done(
+            .success([
+              "samples": samples.compactMap(toSample) + foods.samples,
+              "deleted_record_ids": deletedIds + foods.deleted,
+              "anchor": nextAnchor,
+              "has_more": hasMore,
+            ]))
+        }
+      }
+    }
+    store.execute(query)
+  }
+
+  /// The foods made of uncorrelated nutrient samples (`FoodGroups.swift`) that a page touched, each read again whole
+  /// from HealthKit: its entry, or its record id to delete once no member is left.
+  private func foods(
+    changed: [NutrientPart],
+    deleted ids: [String],
+    _ done: @escaping (Result<(samples: [[String: Any]], deleted: [String]), HealthError>) -> Void
+  ) {
+    let index = FoodIndex.shared
+    index.remember(changed.map { ($0.id, $0.key) })
+    let keys = Set(changed.map(\.key)).union(index.keys(for: ids))
+    if keys.isEmpty { return done(.success(([], []))) }
+    // Each food's instant, give or take a millisecond; the parts are then matched to their food exactly.
+    let instants = NSCompoundPredicate(
+      orPredicateWithSubpredicates: keys.map {
+        HKQuery.predicateForSamples(
+          withStart: $0.start.addingTimeInterval(-0.001), end: $0.start.addingTimeInterval(0.001),
+          options: .strictStartDate)
+      })
+    let descriptors = nutrients.map {
+      HKQueryDescriptor(
+        sampleType: HKQuantityType($0.type),
+        predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
+          HKQuery.predicateForObjectsWithNoCorrelation(), instants,
         ]))
+    }
+    let query = HKSampleQuery(queryDescriptors: descriptors, limit: HKObjectQueryNoLimit) { _, samples, error in
+      if let error { return done(.failure(HealthError(error))) }
+      let parts = (samples ?? []).compactMap(nutrientPart).filter { keys.contains($0.key) }
+      index.remember(parts.map { ($0.id, $0.key) })
+      var out: [[String: Any]] = []
+      var gone: [String] = []
+      for key in keys.sorted(by: { ($0.startMs, $0.origin) < ($1.startMs, $1.origin) }) {
+        if let food = foodSample(key, parts) { out.append(food) } else { gone.append(key.recordId) }
+      }
+      done(.success((out, gone)))
     }
     store.execute(query)
   }
@@ -130,14 +190,19 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
 
 /// The channel's anchor: an archived `HKQueryAnchor`, and the first read's window while it is still paging.
 private struct Anchor {
+  /// 2 since food is also read from uncorrelated nutrient samples (`HealthKind.groupsNutrients`). An anchor without a
+  /// version is 1.
+  static let version = 2
+
   let anchor: HKQueryAnchor
   let since: Double?
+  var version: Int = Anchor.version
 
   func encode() -> String? {
     guard let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) else {
       return nil
     }
-    var json: [String: Any] = ["anchor": data.base64EncodedString()]
+    var json: [String: Any] = ["anchor": data.base64EncodedString(), "v": version]
     if let since { json["since"] = since }
     guard let out = try? JSONSerialization.data(withJSONObject: json) else { return nil }
     return String(data: out, encoding: .utf8)
@@ -150,7 +215,9 @@ private struct Anchor {
       let data = Data(base64Encoded: base64),
       let anchor = try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
     else { return nil }
-    return Anchor(anchor: anchor, since: (json["since"] as? NSNumber)?.doubleValue)
+    return Anchor(
+      anchor: anchor, since: (json["since"] as? NSNumber)?.doubleValue,
+      version: (json["v"] as? NSNumber)?.intValue ?? 1)
   }
 }
 

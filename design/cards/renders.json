@@ -427,6 +427,42 @@
         "default.dark.png": "58bca0455f0e224382bb25901086ac1e5286eed2a10b1ed497a631fce7f018f5",
         "default.light.png": "153a38a3d013552215dd3a185936b43264bef6dfdf8d180506fc149f8c0eb280"
       }
+    },
+    "correlations": {
+      "source": "193cd94d4765cb43ff6963f53636c3268da6b171e0a1c73e466ae5dec788bbc7",
+      "renders": {
+        "default.dark.png": "c97ed3f5fb34ffc830942d385702cc40603da9bc389b7b368e30b0812c299156",
+        "default.light.png": "7df004032725c02e77832ccb4993608d6d6a8d8ad3ac3f627c49ff8f4ad147f0",
+        "early.dark.png": "96badf4c46d1d649e37886ba5b8a4c5d600b03b8bdd6b51592c1d7006b8c284c",
+        "early.light.png": "3a60f3b00f89eeee306c3fa5cc0f8b4c5099fbd80d28e97db1a69b4ccb3c7da5"
+      }
+    },
+    "correlation": {
+      "source": "e798cfbc568ce11fc220fbfae982c63b4b5013e31b0d394ad183bc0f6c770d38",
+      "renders": {
+        "default.dark.png": "9cf07ec111abdf0d3d71f982bbab9001cd8a8f5de8de2c7026b7a454f9242867",
+        "default.light.png": "3e9f7e19b41cdc0a2fef1a2a598368529a69bda44598081e7ce3ace28550a682"
+      }
+    },
+    "insights": {
+      "source": "3d0c58730cdf224631c00fd3c6a79bdeaa6c2ad423421095b0a2ae4f5857e6b1",
+      "renders": {
+        "default.dark.png": "ff939f44ca74eac62955c688d88b87332ee3eba09f077a44a01f16cd10202c1c",
+        "default.light.png": "565d13da7d33fb4645b73f95fbd025256a230523ac7e056ffe30649e9d838f92",
+        "empty.dark.png": "7e2766aee0309a9de8195e78d926582b723abafeafac4442ea967eda9c16cc72",
+        "empty.light.png": "005ad965a33f6095a7509e8159fcb2eb75dd628da3823b537afb353a6e771227"
+      }
+    },
+    "inbox": {
+      "source": "148f6e949433de8ef500e10418da8ff576b4fb85d117496144eb8bbdeb1a8c4b",
+      "renders": {
+        "default.dark.png": "33dd273e469f2a1673d0d2cdca95cf3de3c29e5259083a13e5dd87845a6b918b",
+        "default.light.png": "fd5a3fe0f5de823b59b1ff67e658b4170bd64e76f844227222fc05fa440e50a5",
+        "answered.dark.png": "154513b7fd13b35026f53c880401d703aff484209cc8c5c82096fbbb88fe0903",
+        "answered.light.png": "6226d5f43060628ef0a278da991195490f0ddc7fc3759c146f0bc0981062ed85",
+        "empty.dark.png": "2f9e50fe5cb57b0f2d0a3faac85601b03bc35e9a27a8fdf71ac0cffed182d10e",
+        "empty.light.png": "90656b83a48341ea0beb54be485ab9c157d6740c7b4b45654f53407e5d917d24"
+      }
     }
   }
 }

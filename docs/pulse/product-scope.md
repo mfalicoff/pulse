@@ -40,9 +40,9 @@ Android and iOS from day one, the same features on both. Designs live in the scr
 
 | Screen | Card status |
 | --- | --- |
-| Learned correlations ("What your data shows") in full, with evidence | **Needs design** (Trends has the summary card) |
-| Insight history and feedback ("useful / not useful") | **Needs design** |
-| Notification inbox | **Needs design** |
+| Learned correlations ("What your data shows") in full, with evidence | Drafted: [list](../../design/cards/correlations/README.md), [one pattern's evidence](../../design/cards/correlation/README.md) (Trends has the summary card) |
+| Insight history and feedback ("useful / not useful") | Drafted: [card](../../design/cards/insights/README.md) |
+| Notification inbox | Drafted: [card](../../design/cards/inbox/README.md) |
 
 ## Not in scope
 

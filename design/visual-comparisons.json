@@ -528,6 +528,38 @@
       },
       "comparisons": [],
       "deviations": []
+    },
+    "correlations": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "correlation": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "insights": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "inbox": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
     }
   }
 }

@@ -9,6 +9,8 @@
 //!
 //! A new endpoint adds one exchange per documented response to `exchanges`.
 
+mod common;
+
 use std::collections::BTreeSet;
 
 use axum::body::Body;
@@ -402,7 +404,7 @@ async fn exchanges() -> Vec<Exchange> {
     // Jobs: one that failed after an earlier success, so every optional field is served, and one never run.
     {
         use pulse_api::jobs::repo::{self, RunStatus};
-        let scope = pulse_api::scope::UserScope::system(admin_id);
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
         let (t0, next) = (1_800_000_000_000, 1_800_003_600_000);
         repo::schedule(&up_db, &scope, "garmin_sync", t0).await.unwrap();
         repo::started(&up_db, &scope, "garmin_sync", t0).await.unwrap();
@@ -534,6 +536,38 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "get", "/api/v1/check-ins?from=2026-03-31&to=2026-03-01", None).await);
     all.push(send(&up, "get", "/api/v1/check-ins?from=2026-03-01&to=2026-03-31", None).await);
 
+    // Garmin: the server without a server key refuses to store a key; on one with a key and a fake Garmin, every
+    // answer before and after connecting.
+    let garmin_key =
+        json!({ "key": common::fake_garmin::jwt(chrono::Utc::now().timestamp() + 90 * 86_400, "invented") });
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+    {
+        let (garmin, garmin_url) = common::fake_garmin::start().await;
+        let garmin_files = tempfile::tempdir().unwrap();
+        let g = common::fake_garmin::app(&up_db, garmin_files.path(), &garmin_url);
+        all.push(send_as(&g, admin_auth, "get", "/api/v1/garmin", None).await);
+        all.push(send(&g, "get", "/api/v1/garmin", None).await);
+        all.push(send_as(&g, admin_auth, "post", "/api/v1/garmin/sync", None).await);
+        all.push(send(&g, "post", "/api/v1/garmin/sync", None).await);
+        all.push(send_as(&g, admin_auth, "delete", "/api/v1/garmin/key", None).await);
+        all.push(send(&g, "delete", "/api/v1/garmin/key", None).await);
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(json!({ "key": "short" }))).await);
+        all.push(send(&g, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+        garmin.lock().unwrap().refuse_key = Some(401);
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+        garmin.lock().unwrap().refuse_key = Some(503);
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+        garmin.lock().unwrap().refuse_key = None;
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key)).await);
+        let scope = pulse_api::scope::UserScope::system(admin_id);
+        pulse_api::garmin::store::finish_sync(&up_db, &scope, "2026-10-23", "2026-12-20", 1_800_000_000_000)
+            .await
+            .unwrap();
+        all.push(send_as(&g, admin_auth, "get", "/api/v1/garmin", None).await);
+        all.push(send_as(&g, admin_auth, "post", "/api/v1/garmin/sync", None).await);
+        all.push(send_as(&g, admin_auth, "delete", "/api/v1/garmin/key", None).await);
+    }
+
     // The account export and delete, last: the admin exports (with everything above), the member deletes their account,
     // after a refused password and an empty one; the admin can't delete theirs while the member is there.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/me/export", None).await);
@@ -585,10 +619,67 @@ async fn every_documented_response_is_served_and_matches_the_contract() {
 #[tokio::test]
 async fn the_exports_json_is_the_contracts_account_export() {
     let contract = Contract::load();
-    let (app, _dir) = app(&closed_port().await).await;
+    let (app, pool, _dir) = app_with_db(&closed_port().await).await;
     let signup = json!({ "email": "export@example.com", "password": "invented-pass-1", "device_name": "Phone" });
     let session = send(&app, "post", "/api/v1/auth/register", Some(signup)).await;
     let token = field(&session, "/access_token");
+    // A Garmin activity with every field and a day with every metric, and their sparse counterparts.
+    {
+        use pulse_api::garmin::store::{self, GarminActivity};
+        let scope = pulse_api::scope::UserScope::system(field(&session, "/account/id"));
+        let full = GarminActivity {
+            garmin_id: 1,
+            type_key: "running".into(),
+            sport: "run".into(),
+            name: Some("Invented run".into()),
+            start_at: 1_772_416_800_000,
+            utc_offset_min: Some(60),
+            local_date: "2026-03-02".into(),
+            duration_s: 1800.0,
+            distance_m: Some(5000.0),
+            avg_hr: Some(140.0),
+            max_hr: Some(170.0),
+            avg_power: Some(250.0),
+            max_power: Some(400.0),
+            calories: Some(400.0),
+            fit_file: "stored".into(),
+        };
+        let sparse = GarminActivity {
+            garmin_id: 2,
+            name: None,
+            utc_offset_min: None,
+            distance_m: None,
+            avg_hr: None,
+            max_hr: None,
+            avg_power: None,
+            max_power: None,
+            calories: None,
+            fit_file: "none".into(),
+            ..full.clone()
+        };
+        store::save_activity(&pool, &scope, &full, 1).await.unwrap();
+        store::save_activity(&pool, &scope, &sparse, 1).await.unwrap();
+        let mut day = pulse_api::garmin::DailyMetrics::empty("2026-03-02".parse().unwrap());
+        day.hrv_ms = Some(60.0);
+        day.sleep_seconds = Some(27_000);
+        day.sleep_score = Some(80);
+        day.sleep_deep_seconds = Some(5_000);
+        day.sleep_light_seconds = Some(15_000);
+        day.sleep_rem_seconds = Some(6_000);
+        day.sleep_awake_seconds = Some(1_000);
+        day.resting_hr = Some(50);
+        day.body_battery_high = Some(90);
+        day.body_battery_low = Some(20);
+        day.stress_avg = Some(30);
+        day.steps = Some(9_000);
+        day.spo2_avg = Some(96.0);
+        day.vo2max_run = Some(50.0);
+        day.vo2max_bike = Some(48.0);
+        store::save_day(&pool, &scope, &day, 1).await.unwrap();
+        let mut sparse_day = pulse_api::garmin::DailyMetrics::empty("2026-03-03".parse().unwrap());
+        sparse_day.steps = Some(100);
+        store::save_day(&pool, &scope, &sparse_day, 1).await.unwrap();
+    }
     let invite = send_as(&app, Some(&token), "post", "/api/v1/admin/invites", None).await;
     assert_eq!(invite.status, StatusCode::CREATED);
     // A sample of each shape: an instant, a span with values, and a kind without values.
@@ -619,6 +710,8 @@ async fn the_exports_json_is_the_contracts_account_export() {
     let json: Value = serde_json::from_reader(archive.by_name("pulse-export.json").unwrap()).unwrap();
     assert_eq!(json["health_samples"].as_array().unwrap().len(), 3, "{json}");
     assert_eq!(json["invites"].as_array().unwrap().len(), 1, "{json}");
+    assert_eq!(json["garmin_activities"].as_array().unwrap().len(), 2, "{json}");
+    assert_eq!(json["garmin_days"].as_array().unwrap().len(), 2, "{json}");
     contract.validate("/components/schemas/AccountExport", &json).unwrap_or_else(|e| panic!("{e}\n{json}"));
 }
 

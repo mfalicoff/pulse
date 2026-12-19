@@ -1,0 +1,194 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT garmin_id, type_key, sport, name, start_at, utc_offset_min, local_date, duration_s, distance_m, avg_hr,\n                max_hr, avg_power, max_power, calories, fit_file\n         FROM garmin_activities WHERE user_id = $1 ORDER BY start_at, garmin_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "garmin_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "garmin_id"
+          }
+        }
+      },
+      {
+        "name": "type_key",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "type_key"
+          }
+        }
+      },
+      {
+        "name": "sport",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "sport"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "start_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "start_at"
+          }
+        }
+      },
+      {
+        "name": "utc_offset_min",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "utc_offset_min"
+          }
+        }
+      },
+      {
+        "name": "local_date",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "local_date"
+          }
+        }
+      },
+      {
+        "name": "duration_s",
+        "ordinal": 7,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "duration_s"
+          }
+        }
+      },
+      {
+        "name": "distance_m",
+        "ordinal": 8,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "distance_m"
+          }
+        }
+      },
+      {
+        "name": "avg_hr",
+        "ordinal": 9,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "avg_hr"
+          }
+        }
+      },
+      {
+        "name": "max_hr",
+        "ordinal": 10,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "max_hr"
+          }
+        }
+      },
+      {
+        "name": "avg_power",
+        "ordinal": 11,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "avg_power"
+          }
+        }
+      },
+      {
+        "name": "max_power",
+        "ordinal": 12,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "max_power"
+          }
+        }
+      },
+      {
+        "name": "calories",
+        "ordinal": 13,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "calories"
+          }
+        }
+      },
+      {
+        "name": "fit_file",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_activities",
+            "name": "fit_file"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "5376486731c80aedb00786234bb04af551e293cf88a6f9fcd43c505dffff727f"
+}

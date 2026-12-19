@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO garmin_sync (user_id, history_from, synced_through, last_synced_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5)\n         ON CONFLICT (user_id) DO UPDATE SET\n            history_from = CASE\n                WHEN garmin_sync.history_from IS NULL OR excluded.history_from < garmin_sync.history_from\n                THEN excluded.history_from ELSE garmin_sync.history_from END,\n            synced_through = excluded.synced_through,\n            last_synced_at = excluded.last_synced_at,\n            updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "8a28c56830547cc4b08d1fb6a8768b42c8d814fdd6a5465777b4639359ab2e97"
+}

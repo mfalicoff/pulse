@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO garmin_sync (user_id, key_expires_at, updated_at) VALUES ($1, $2, $3)\n         ON CONFLICT (user_id) DO UPDATE SET key_expires_at = excluded.key_expires_at, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "5df5c6ec637ced0fe67806212830e35e8ed0b9be719665ff16f4c3d4b12ecafb"
+}

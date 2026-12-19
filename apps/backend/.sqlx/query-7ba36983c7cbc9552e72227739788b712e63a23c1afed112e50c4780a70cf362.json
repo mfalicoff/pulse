@@ -1,0 +1,206 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,\n                sleep_rem_seconds, sleep_awake_seconds, resting_hr, body_battery_high, body_battery_low, stress_avg,\n                steps, spo2_avg, vo2max_run, vo2max_bike\n         FROM garmin_days WHERE user_id = $1 ORDER BY local_date",
+  "describe": {
+    "columns": [
+      {
+        "name": "local_date",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "local_date"
+          }
+        }
+      },
+      {
+        "name": "hrv_ms",
+        "ordinal": 1,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "hrv_ms"
+          }
+        }
+      },
+      {
+        "name": "sleep_seconds",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_seconds"
+          }
+        }
+      },
+      {
+        "name": "sleep_score",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_score"
+          }
+        }
+      },
+      {
+        "name": "sleep_deep_seconds",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_deep_seconds"
+          }
+        }
+      },
+      {
+        "name": "sleep_light_seconds",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_light_seconds"
+          }
+        }
+      },
+      {
+        "name": "sleep_rem_seconds",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_rem_seconds"
+          }
+        }
+      },
+      {
+        "name": "sleep_awake_seconds",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_awake_seconds"
+          }
+        }
+      },
+      {
+        "name": "resting_hr",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "resting_hr"
+          }
+        }
+      },
+      {
+        "name": "body_battery_high",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "body_battery_high"
+          }
+        }
+      },
+      {
+        "name": "body_battery_low",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "body_battery_low"
+          }
+        }
+      },
+      {
+        "name": "stress_avg",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "stress_avg"
+          }
+        }
+      },
+      {
+        "name": "steps",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "steps"
+          }
+        }
+      },
+      {
+        "name": "spo2_avg",
+        "ordinal": 13,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "spo2_avg"
+          }
+        }
+      },
+      {
+        "name": "vo2max_run",
+        "ordinal": 14,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "vo2max_run"
+          }
+        }
+      },
+      {
+        "name": "vo2max_bike",
+        "ordinal": 15,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "vo2max_bike"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "7ba36983c7cbc9552e72227739788b712e63a23c1afed112e50c4780a70cf362"
+}

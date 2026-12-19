@@ -17,6 +17,7 @@ use crate::db;
 use crate::error::ApiError;
 use crate::exercises::handlers as exercises;
 use crate::garmin::Garmin;
+use crate::garmin::handlers as garmin;
 use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
@@ -96,6 +97,10 @@ pub fn routes() -> Routes {
         .get("/api/v1/check-ins", check_ins::list_check_ins)
         .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
         .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
+        .get("/api/v1/garmin", garmin::get_garmin)
+        .put("/api/v1/garmin/key", garmin::put_garmin_key)
+        .delete("/api/v1/garmin/key", garmin::delete_garmin_key)
+        .post("/api/v1/garmin/sync", garmin::request_garmin_sync)
 }
 
 pub fn router(state: AppState) -> Router {

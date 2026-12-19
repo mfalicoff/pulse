@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT history_from, synced_through, last_synced_at, key_expires_at FROM garmin_sync WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "history_from",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_sync",
+            "name": "history_from"
+          }
+        }
+      },
+      {
+        "name": "synced_through",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_sync",
+            "name": "synced_through"
+          }
+        }
+      },
+      {
+        "name": "last_synced_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_sync",
+            "name": "last_synced_at"
+          }
+        }
+      },
+      {
+        "name": "key_expires_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_sync",
+            "name": "key_expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "fdb30b8fe5672aabeb317096ae9934f591cdc9ef9b1bd3de19393c917b75f942"
+}

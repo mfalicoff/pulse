@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO garmin_activities\n            (user_id, garmin_id, type_key, sport, name, start_at, utc_offset_min, local_date, duration_s, distance_m,\n             avg_hr, max_hr, avg_power, max_power, calories, fit_file, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)\n         ON CONFLICT (user_id, garmin_id) DO UPDATE SET\n            type_key = excluded.type_key, sport = excluded.sport, name = excluded.name, start_at = excluded.start_at,\n            utc_offset_min = excluded.utc_offset_min, local_date = excluded.local_date,\n            duration_s = excluded.duration_s, distance_m = excluded.distance_m, avg_hr = excluded.avg_hr,\n            max_hr = excluded.max_hr, avg_power = excluded.avg_power, max_power = excluded.max_power,\n            calories = excluded.calories, fit_file = excluded.fit_file, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 18
+    },
+    "nullable": []
+  },
+  "hash": "c804cf001d15e05a72a5308565e0a1c951100aba9fe11fce735719fd5f9053e3"
+}

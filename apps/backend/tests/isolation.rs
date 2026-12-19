@@ -15,7 +15,7 @@ use std::pin::Pin;
 
 use axum::Router;
 use axum::http::StatusCode;
-use common::{PASSWORD, TestUser, TwoUsers, call};
+use common::{PASSWORD, TestUser, TwoUsers, call, call_with};
 use pulse_api::app::{Operation, routes};
 use pulse_api::jobs::repo::{self as jobs, RunStatus};
 use serde_json::{Value, json};
@@ -84,6 +84,9 @@ fn cases() -> Vec<Case> {
         isolated_with_db!("get", "/api/v1/jobs", jobs_list_only_the_users_own),
         isolated_with_db!("get", "/api/v1/admin/jobs", only_the_admin_sees_job_health_and_no_health_data),
         isolated!("post", "/api/v1/health/samples", health_samples_reach_only_the_users_own),
+        isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
+        isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
+        isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
     ]
 }
 
@@ -336,5 +339,62 @@ async fn health_samples_reach_only_the_users_own(app: Router, users: TwoUsers, k
         assert_eq!((status, &result["deleted"]), (StatusCode::OK, &json!(1)), "{kind}: {result}");
         assert_eq!(resend_weight(&app, owner, owner_kg).await, "unchanged", "{kind}: the other's record is untouched");
         assert_eq!(resend_weight(&app, actor, actor_kg).await, "stored", "{kind}: the actor's own was deleted");
+    }
+}
+
+/// Saves `user`'s check-in for `date` with `energy`, sending `key` as its `Idempotency-Key`; returns the answer.
+async fn put_check_in(app: &Router, user: &TestUser, date: &str, key: &str, energy: i64) -> (StatusCode, Value) {
+    let body = json!({ "utc_offset_min": 0, "energy": energy, "cycle": { "symptoms": ["cramps"] } });
+    let uri = format!("/api/v1/check-ins/{date}");
+    call_with(app, "PUT", &uri, token(user), &[("Idempotency-Key", key)], Some(body)).await
+}
+
+/// The energy of `user`'s check-in for `date`, or `None` when they have none.
+async fn energy_on(app: &Router, user: &TestUser, date: &str) -> Option<i64> {
+    let (status, check_in) = call(app, "GET", &format!("/api/v1/check-ins/{date}"), token(user), None).await;
+    match status {
+        StatusCode::OK => check_in["energy"].as_i64(),
+        StatusCode::NOT_FOUND => None,
+        _ => panic!("unexpected answer {status} {check_in}"),
+    }
+}
+
+async fn check_ins_and_their_keys_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same day and the same key from two users are two writes: B's is applied, not taken for a repeat of A's.
+    assert_eq!(put_check_in(&app, &a, "2026-03-02", "shared-key", 2).await.0, StatusCode::OK, "{kind}");
+    let (status, saved) = put_check_in(&app, &b, "2026-03-02", "shared-key", 5).await;
+    assert_eq!((status, &saved["energy"]), (StatusCode::OK, &json!(5)), "{kind}: {saved}");
+    assert_eq!(energy_on(&app, &a, "2026-03-02").await, Some(2), "{kind}: B's write left A's day alone");
+    assert_eq!(energy_on(&app, &b, "2026-03-02").await, Some(5), "{kind}");
+
+    // A key one user used on another day is still new to the other.
+    assert_eq!(put_check_in(&app, &a, "2026-03-03", "a-only-key", 3).await.0, StatusCode::OK, "{kind}");
+    assert_eq!(put_check_in(&app, &b, "2026-03-04", "a-only-key", 4).await.0, StatusCode::OK, "{kind}");
+    assert_eq!(energy_on(&app, &b, "2026-03-03").await, None, "{kind}");
+    assert_eq!(energy_on(&app, &a, "2026-03-04").await, None, "{kind}");
+}
+
+async fn a_check_in_is_read_only_by_its_user(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_check_in(&app, &b, "2026-03-02", "b-key", 4).await;
+    // The admin is no exception: B's day is not found for A.
+    assert_eq!(energy_on(&app, &a, "2026-03-02").await, None, "{kind}");
+    put_check_in(&app, &a, "2026-03-05", "a-key", 1).await;
+    assert_eq!(energy_on(&app, &b, "2026-03-05").await, None, "{kind}");
+    assert_eq!(energy_on(&app, &b, "2026-03-02").await, Some(4), "{kind}");
+}
+
+async fn check_in_lists_show_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_check_in(&app, &a, "2026-03-01", "a-key", 1).await;
+    put_check_in(&app, &b, "2026-03-02", "b-key", 4).await;
+    for (user, date) in [(&a, "2026-03-01"), (&b, "2026-03-02")] {
+        let uri = "/api/v1/check-ins?from=2026-01-01&to=2026-12-31";
+        let (status, list) = call(&app, "GET", uri, token(user), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {list}");
+        let dates: Vec<&str> =
+            list["check_ins"].as_array().unwrap().iter().map(|c| c["date"].as_str().unwrap()).collect();
+        assert_eq!(dates, [date], "{kind}");
     }
 }

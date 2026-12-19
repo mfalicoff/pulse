@@ -262,9 +262,24 @@ async fn send(app: &Router, method: &str, uri: &str, request_body: Option<Value>
 
 /// [`send`] with `Authorization: Bearer <token>` when a token is given.
 async fn send_as(app: &Router, token: Option<&str>, method: &str, uri: &str, request_body: Option<Value>) -> Exchange {
+    send_with(app, token, method, uri, &[], request_body).await
+}
+
+/// [`send_as`] with extra request headers.
+async fn send_with(
+    app: &Router,
+    token: Option<&str>,
+    method: &str,
+    uri: &str,
+    headers: &[(&str, &str)],
+    request_body: Option<Value>,
+) -> Exchange {
     let mut req = Request::builder().method(method.to_uppercase().as_str()).uri(uri);
     if let Some(token) = token {
         req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    for (name, value) in headers {
+        req = req.header(*name, *value);
     }
     let req = match &request_body {
         Some(b) => req
@@ -397,6 +412,30 @@ async fn exchanges() -> Vec<Exchange> {
     let empty_deletion = json!({ "source": "healthkit", "samples": [], "deleted_record_ids": [""] });
     all.push(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(empty_deletion)).await);
     all.push(send(&up, "post", "/api/v1/health/samples", Some(batch)).await);
+
+    // Check-ins: one saved with every answer, read and listed; one for a day that hasn't started; a key reused on another day; no token.
+    let check_in = json!({
+        "utc_offset_min": 60,
+        "soreness": { "quads": "sore", "hamstrings": "light", "glutes": "none", "calves": "none", "back": "very",
+                      "chest_arms": "none" },
+        "energy": 4, "alcohol_drinks": 2, "ill": false,
+        "cycle": { "period_flow": "spotting", "symptoms": ["cramps", "poor_sleep"] },
+    });
+    let keyed = |key: &'static str| vec![("idempotency-key", key)];
+    let uri = "/api/v1/check-ins/2026-03-02";
+    all.push(send_with(&up, admin_auth, "put", uri, &keyed("invented-key-1"), Some(check_in.clone())).await);
+    let future = "/api/v1/check-ins/2999-01-01";
+    all.push(send_as(&up, admin_auth, "put", future, Some(json!({ "utc_offset_min": 0 }))).await);
+    let other_day = "/api/v1/check-ins/2026-03-03";
+    all.push(send_with(&up, admin_auth, "put", other_day, &keyed("invented-key-1"), Some(check_in.clone())).await);
+    all.push(send(&up, "put", uri, Some(check_in)).await);
+    all.push(send_as(&up, admin_auth, "get", uri, None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/check-ins/2026-02-30", None).await);
+    all.push(send_as(&up, admin_auth, "get", other_day, None).await);
+    all.push(send(&up, "get", uri, None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/check-ins?from=2026-03-01&to=2026-03-31", None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/check-ins?from=2026-03-31&to=2026-03-01", None).await);
+    all.push(send(&up, "get", "/api/v1/check-ins?from=2026-03-01&to=2026-03-31", None).await);
     all
 }
 

@@ -80,7 +80,7 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 - Flutter, one codebase, iOS and Android from day one. State with Riverpod; navigation with go_router; API client generated from `contracts/openapi.yaml`.
 - The `health` package (or platform channels where it falls short) reads Health Connect and HealthKit; a background task uploads new samples (WorkManager on Android, BGTaskScheduler on iOS, plus on every app open).
 - Theme generated from the Pulse design system's `tokens.json`: dark first, light supported; motion tokens as `Duration`/`Curve` constants; reduced motion respected.
-- Offline: the app caches the last fetched day and shows it with its timestamp; writes (check-ins, routine taps) queue and retry. No offline score computation in v1.
+- Offline: the app caches the last fetched day and shows it with its timestamp; writes (check-ins, routine taps) queue and retry, each attempt with the write's `Idempotency-Key`, so the server applies a retried write once. No offline score computation in v1.
 
 ## Deployment
 

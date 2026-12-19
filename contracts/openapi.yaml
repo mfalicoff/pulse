@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.3.0
+  version: 0.4.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -11,6 +11,9 @@ info:
 
     The shared parts (errors, authentication), the process health checks and accounts. Each feature adds its paths
     under `/api/v1` and its schemas under `components`.
+
+    Writes the app queues and retries (check-ins, and later routine taps) take an `Idempotency-Key` header
+    (`#/components/parameters/IdempotencyKey`): a repeat of a key already applied for the user is not applied again.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -39,6 +42,11 @@ tags:
     description: |
       Samples the app reads from the phone's health store (Health Connect on Android, HealthKit on iOS) and uploads in
       batches. See `docs/pulse/data-sources.md`, "Health Connect and HealthKit".
+  - name: check-ins
+    description: |
+      The morning check-in: soreness by body region, energy, yesterday's alcohol, illness and, for a user who tracks
+      their cycle, the period flow and cycle symptoms. One per user per local date. Recovery reads it: see
+      `docs/pulse/scoring.md`, "Recovery" and "Menstrual cycle".
 paths:
   /healthz:
     get:
@@ -369,6 +377,106 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/check-ins:
+    get:
+      operationId: listCheckIns
+      summary: The account's check-ins in a range of days.
+      tags: [check-ins]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: The first local date, included.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+        - name: to
+          in: query
+          required: true
+          description: The last local date, included. At most 366 days after `from`, counting both.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+      responses:
+        "200":
+          description: The check-ins in the range, oldest first. Days without one are left out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckInList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/check-ins/{date}:
+    get:
+      operationId: getCheckIn
+      summary: The account's check-in for one day.
+      tags: [check-ins]
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: The user's local date the check-in is for, from 2000-01-01.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+      responses:
+        "200":
+          description: The day's check-in.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckIn"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: putCheckIn
+      summary: Save the account's check-in for one day.
+      description: |
+        Stores the day's check-in, replacing the one already there: the request holds every answer, and one left out
+        wasn't given. The day must have started somewhere (it is at most the date at UTC+14).
+
+        Send the write's `Idempotency-Key` so a retry is safe: a repeat of a key already applied changes nothing, even
+        if the day was saved again since, and answers with the day's check-in as it is now.
+      tags: [check-ins]
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: The user's local date the check-in is for, from 2000-01-01.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckInRequest"
+      responses:
+        "200":
+          description: The day's check-in as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckIn"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
 components:
   securitySchemes:
     bearerAuth:
@@ -802,6 +910,111 @@ components:
         message:
           type: string
           description: Why, in plain words. Never the value.
+    LocalDate:
+      type: string
+      format: date
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      description: A local date, `YYYY-MM-DD`.
+      examples: ["2026-03-02"]
+    SorenessLevel:
+      type: string
+      enum: [none, light, sore, very]
+    Soreness:
+      type: object
+      description: How sore each body region is. A region left out wasn't answered.
+      properties:
+        quads:
+          $ref: "#/components/schemas/SorenessLevel"
+        hamstrings:
+          $ref: "#/components/schemas/SorenessLevel"
+        glutes:
+          $ref: "#/components/schemas/SorenessLevel"
+        calves:
+          $ref: "#/components/schemas/SorenessLevel"
+        back:
+          $ref: "#/components/schemas/SorenessLevel"
+        chest_arms:
+          $ref: "#/components/schemas/SorenessLevel"
+    CheckInCycle:
+      type: object
+      description: |
+        The cycle part, for a user who tracks their cycle. Never in logs or notifications, never in an admin view.
+      properties:
+        period_flow:
+          type: string
+          enum: [none, spotting, light, medium, heavy]
+          description: The period today. Left out when not answered.
+        symptoms:
+          type: array
+          description: Each symptom at most once.
+          uniqueItems: true
+          items:
+            type: string
+            enum: [cramps, bloating, headache, breast_tenderness, low_mood, tired, poor_sleep, cravings]
+    CheckInRequest:
+      type: object
+      required: [utc_offset_min]
+      properties:
+        utc_offset_min:
+          type: integer
+          minimum: -840
+          maximum: 840
+          description: The user's UTC offset when they checked in, in minutes east of UTC.
+        soreness:
+          $ref: "#/components/schemas/Soreness"
+        energy:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: 1 (drained) to 5 (great). Left out when not answered.
+        alcohol_drinks:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: Drinks the day before. Left out when not answered.
+        ill:
+          type: boolean
+          default: false
+          description: Feeling ill. Caps recovery at 33 and pauses strain targets and intensity suggestions.
+        cycle:
+          $ref: "#/components/schemas/CheckInCycle"
+    CheckIn:
+      type: object
+      required: [date, utc_offset_min, soreness, ill, created_at, updated_at]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        utc_offset_min:
+          type: integer
+        soreness:
+          $ref: "#/components/schemas/Soreness"
+        energy:
+          type: integer
+          minimum: 1
+          maximum: 5
+        alcohol_drinks:
+          type: integer
+          minimum: 0
+        ill:
+          type: boolean
+        cycle:
+          $ref: "#/components/schemas/CheckInCycle"
+        created_at:
+          type: string
+          format: date-time
+          description: When the day was first checked in.
+        updated_at:
+          type: string
+          format: date-time
+          description: When the day's check-in was last saved.
+    CheckInList:
+      type: object
+      required: [check_ins]
+      properties:
+        check_ins:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckIn"
     Health:
       type: object
       required: [status]
@@ -861,6 +1074,20 @@ components:
           description: The field's JSON path, such as `zones.bike.ftp`.
         message:
           type: string
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        A key the app makes for one write and sends with every attempt at it: 1 to 64 letters, digits, `-` or `_`,
+        such as a UUID. The first request with a key is applied; a repeat of the same request with that key, for the
+        same user, is not applied again and answers with the data as it is now. A key sent again with another request
+        (another path) answers `422 idempotency_key_reused`. Keys are remembered for 30 days. A malformed key answers
+        `400 invalid_request`.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{1,64}$"
   headers:
     X-Request-Id:
       description: The request id, as in the server's logs.
@@ -896,6 +1123,15 @@ components:
             $ref: "#/components/schemas/Error"
     NotFound:
       description: Nothing there for this user (`not_found`). Another user's data is also not found, never forbidden.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    IdempotencyKeyReused:
+      description: The `Idempotency-Key` was already used for another request (`idempotency_key_reused`). Nothing changed.
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"

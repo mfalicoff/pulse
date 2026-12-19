@@ -27,6 +27,8 @@ use regex::Regex;
 const REPOSITORIES: &[&str] = &[
     "accounts.rs",
     "activity_files.rs",
+    "check_ins.rs",
+    "idempotency.rs",
     "server_settings.rs",
     "health.rs",
     "health_samples.rs",

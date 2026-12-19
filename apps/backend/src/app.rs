@@ -10,6 +10,7 @@ use axum::{Router, middleware};
 use sqlx::AnyPool;
 
 use crate::auth::handlers as auth;
+use crate::check_ins::handlers as check_ins;
 use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
@@ -73,6 +74,9 @@ pub fn routes() -> Routes {
         .get("/api/v1/jobs", jobs::list_jobs)
         .get("/api/v1/admin/jobs", jobs::admin_jobs)
         .post("/api/v1/health/samples", health_samples::upload)
+        .get("/api/v1/check-ins", check_ins::list_check_ins)
+        .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
+        .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
 }
 
 pub fn router(state: AppState) -> Router {

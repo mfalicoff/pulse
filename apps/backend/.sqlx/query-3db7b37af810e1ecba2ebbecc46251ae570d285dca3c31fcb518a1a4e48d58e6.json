@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT local_date, utc_offset_min, soreness, energy, alcohol_drinks, ill, cycle, created_at, updated_at\n         FROM check_ins WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3\n         ORDER BY local_date",
+  "describe": {
+    "columns": [
+      {
+        "name": "local_date",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "local_date"
+          }
+        }
+      },
+      {
+        "name": "utc_offset_min",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "utc_offset_min"
+          }
+        }
+      },
+      {
+        "name": "soreness",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "soreness"
+          }
+        }
+      },
+      {
+        "name": "energy",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "energy"
+          }
+        }
+      },
+      {
+        "name": "alcohol_drinks",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "alcohol_drinks"
+          }
+        }
+      },
+      {
+        "name": "ill",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "ill"
+          }
+        }
+      },
+      {
+        "name": "cycle",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "cycle"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "check_ins",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "3db7b37af810e1ecba2ebbecc46251ae570d285dca3c31fcb518a1a4e48d58e6"
+}

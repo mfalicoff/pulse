@@ -8,6 +8,17 @@ import 'onboarding/routes.dart';
 import 'onboarding/server_screen.dart';
 import 'onboarding/sign_in_screen.dart';
 import 'onboarding/welcome_screen.dart';
+import 'routines/routes.dart';
+import 'settings/account_screen.dart';
+import 'settings/admin_screen.dart';
+import 'settings/cycle_screen.dart';
+import 'settings/delete_screen.dart';
+import 'settings/devices_screen.dart';
+import 'settings/export_screen.dart';
+import 'settings/notifications_screen.dart';
+import 'settings/routes.dart';
+import 'settings/settings_screen.dart';
+import 'settings/units_screen.dart';
 
 /// The app's routes. Screens are added by their own issues, each built from its design card in `design/cards`.
 ///
@@ -22,7 +33,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     refreshListenable: auth,
     redirect: (context, state) =>
-        onboardingRedirect(auth.value, state.uri.path),
+        onboardingRedirect(auth.value, state.uri.path) ??
+        adminRedirect(auth.value, state.uri.path),
     routes: [
       GoRoute(path: '/', builder: (context, state) => const StartPage()),
       GoRoute(
@@ -43,6 +55,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           first: state.uri.queryParameters['first'] == 'true',
         ),
       ),
+      routinesRoute(),
+      for (final (path, screen) in const [
+        (SettingsRoutes.settings, SettingsRoute()),
+        (SettingsRoutes.account, AccountRoute()),
+        (SettingsRoutes.devices, DevicesRoute()),
+        (SettingsRoutes.notifications, NotificationsRoute()),
+        (SettingsRoutes.units, UnitsRoute()),
+        (SettingsRoutes.cycle, CycleRoute()),
+        (SettingsRoutes.export, ExportRoute()),
+        (SettingsRoutes.delete, DeleteAccountRoute()),
+        (SettingsRoutes.admin, AdminRoute()),
+      ])
+        GoRoute(path: path, builder: (context, state) => screen),
     ],
   );
   ref.onDispose(router.dispose);
@@ -67,6 +92,13 @@ String? onboardingRedirect(AsyncValue<AuthState> auth, String path) {
     return OnboardingRoutes.server;
   }
   return null;
+}
+
+/// Keeps everyone but the admin out of the admin's screen: they go to Settings instead.
+String? adminRedirect(AsyncValue<AuthState> auth, String path) {
+  if (path != SettingsRoutes.admin) return null;
+  final account = auth.value?.account;
+  return account != null && !account.isAdmin ? SettingsRoutes.settings : null;
 }
 
 /// The signed-in start route: the app background and nothing else, until the Today screen replaces it with the

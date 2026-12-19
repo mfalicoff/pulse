@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT kind, effective_from, method, thresholds, bounds, created_at, updated_at\n         FROM zone_versions WHERE user_id = $1 ORDER BY kind, effective_from",
+  "describe": {
+    "columns": [
+      {
+        "name": "kind",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_versions",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "effective_from",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_versions",
+            "name": "effective_from"
+          }
+        }
+      },
+      {
+        "name": "method",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_versions",
+            "name": "method"
+          }
+        }
+      },
+      {
+        "name": "thresholds",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_versions",
+            "name": "thresholds"
+          }
+        }
+      },
+      {
+        "name": "bounds",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_versions",
+            "name": "bounds"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "zone_versions",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "zone_versions",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "91cceaa8d1de59cd765bcb280b8b3419349a57793431ae3dda722fddc70a7fa0"
+}

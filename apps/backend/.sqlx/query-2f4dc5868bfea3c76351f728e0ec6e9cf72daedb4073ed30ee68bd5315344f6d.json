@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM imported_strength_sets WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "2f4dc5868bfea3c76351f728e0ec6e9cf72daedb4073ed30ee68bd5315344f6d"
+}

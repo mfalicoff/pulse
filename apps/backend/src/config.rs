@@ -8,6 +8,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::auth::limits::AuthLimits;
 use crate::secret_box::ServerKey;
 
 /// The default address `pulse-api` listens on.
@@ -45,6 +46,10 @@ pub struct Config {
     pub secret_key: Option<ServerKey>,
     /// `PULSE_GARMIN_URL`: the Garmin Personal API's base URL, without a trailing slash. Only tests change it.
     pub garmin_url: String,
+    /// `PULSE_AUTH_ADDRESS_BURST`, `PULSE_AUTH_ADDRESS_PER_MINUTE`, `PULSE_AUTH_ACCOUNT_FAILURES`,
+    /// `PULSE_AUTH_ACCOUNT_LOCKOUT_MINUTES` and `PULSE_TRUSTED_PROXIES`: the limits on sign-up, sign-in and refresh
+    /// (`src/auth/limits.rs`).
+    pub auth_limits: AuthLimits,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -107,6 +112,8 @@ impl Config {
         }
         let garmin_url = garmin_url.trim_end_matches('/').to_owned();
 
+        let auth_limits = auth_limits(&get)?;
+
         Ok(Config {
             bind,
             database_url,
@@ -116,8 +123,67 @@ impl Config {
             files_dir,
             secret_key,
             garmin_url,
+            auth_limits,
         })
     }
+}
+
+/// The limits on sign-up, sign-in and refresh. Each count is a whole number from 1 to 10 000; the lockout is 1 to 1440
+/// minutes; the trusted proxies are a comma-separated list of addresses or CIDR ranges.
+fn auth_limits(get: &impl Fn(&str) -> Result<Option<String>, ConfigError>) -> Result<AuthLimits, ConfigError> {
+    let number = |name: &str, default: u32, max: u32, expected: &'static str| -> Result<u32, ConfigError> {
+        match get(name)? {
+            None => Ok(default),
+            Some(value) => {
+                value.parse::<u32>().ok().filter(|n| (1..=max).contains(n)).ok_or_else(|| invalid(name, expected))
+            }
+        }
+    };
+    let defaults = AuthLimits::default();
+    let lockout_minutes = number(
+        "PULSE_AUTH_ACCOUNT_LOCKOUT_MINUTES",
+        (defaults.account_lockout.as_secs() / 60) as u32,
+        1440,
+        "a whole number of minutes from 1 to 1440",
+    )?;
+    let trusted_proxies = match get("PULSE_TRUSTED_PROXIES")? {
+        None => Vec::new(),
+        Some(list) => list
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .map(|item| {
+                item.parse::<ipnet::IpNet>()
+                    .or_else(|_| item.parse::<std::net::IpAddr>().map(ipnet::IpNet::from))
+                    .map(|net| net.trunc())
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| {
+                invalid("PULSE_TRUSTED_PROXIES", "comma-separated addresses or ranges, such as 127.0.0.1,172.16.0.0/12")
+            })?,
+    };
+    Ok(AuthLimits {
+        address_burst: number(
+            "PULSE_AUTH_ADDRESS_BURST",
+            defaults.address_burst,
+            10_000,
+            "a whole number from 1 to 10000",
+        )?,
+        address_per_minute: number(
+            "PULSE_AUTH_ADDRESS_PER_MINUTE",
+            defaults.address_per_minute,
+            10_000,
+            "a whole number from 1 to 10000",
+        )?,
+        account_failures: number(
+            "PULSE_AUTH_ACCOUNT_FAILURES",
+            defaults.account_failures,
+            10_000,
+            "a whole number from 1 to 10000",
+        )?,
+        account_lockout: Duration::from_secs(u64::from(lockout_minutes) * 60),
+        trusted_proxies,
+    })
 }
 
 /// The server key, from the file `PULSE_SECRET_KEY_FILE` names (`docs/pulse/architecture.md`, "Secrets per user"): 32
@@ -181,6 +247,8 @@ mod tests {
         assert_eq!(config.files_dir, PathBuf::from(DEFAULT_FILES_DIR));
         assert_eq!(config.secret_key, None);
         assert_eq!(config.garmin_url, DEFAULT_GARMIN_URL);
+        assert_eq!(config.auth_limits, AuthLimits::default());
+        assert!(config.auth_limits.trusted_proxies.is_empty());
     }
 
     #[test]
@@ -193,6 +261,11 @@ mod tests {
             ("PULSE_READY_TIMEOUT_MS", "500"),
             ("PULSE_FILES_DIR", "/data/files"),
             ("PULSE_GARMIN_URL", "http://127.0.0.1:9100/"),
+            ("PULSE_AUTH_ADDRESS_BURST", "5"),
+            ("PULSE_AUTH_ADDRESS_PER_MINUTE", "2"),
+            ("PULSE_AUTH_ACCOUNT_FAILURES", "3"),
+            ("PULSE_AUTH_ACCOUNT_LOCKOUT_MINUTES", "60"),
+            ("PULSE_TRUSTED_PROXIES", "127.0.0.1, 172.16.0.0/12,fd00::/8 ,"),
         ])
         .unwrap();
         assert_eq!(config.bind, "127.0.0.1:9000".parse().unwrap());
@@ -202,6 +275,11 @@ mod tests {
         assert_eq!(config.ready_timeout, Duration::from_millis(500));
         assert_eq!(config.files_dir, PathBuf::from("/data/files"));
         assert_eq!(config.garmin_url, "http://127.0.0.1:9100");
+        let limits = &config.auth_limits;
+        assert_eq!((limits.address_burst, limits.address_per_minute, limits.account_failures), (5, 2, 3));
+        assert_eq!(limits.account_lockout, Duration::from_secs(3600));
+        let proxies: Vec<String> = limits.trusted_proxies.iter().map(ToString::to_string).collect();
+        assert_eq!(proxies, ["127.0.0.1/32", "172.16.0.0/12", "fd00::/8"]);
     }
 
     #[test]
@@ -240,6 +318,12 @@ mod tests {
             ("PULSE_GARMIN_URL", "personal.connectapi.garmin.com"),
             ("PULSE_READY_TIMEOUT_MS", "0"),
             ("PULSE_READY_TIMEOUT_MS", "soon"),
+            ("PULSE_AUTH_ADDRESS_BURST", "0"),
+            ("PULSE_AUTH_ADDRESS_PER_MINUTE", "many"),
+            ("PULSE_AUTH_ACCOUNT_FAILURES", "-1"),
+            ("PULSE_AUTH_ACCOUNT_LOCKOUT_MINUTES", "1441"),
+            ("PULSE_TRUSTED_PROXIES", "127.0.0.1,caddy"),
+            ("PULSE_TRUSTED_PROXIES", "10.0.0.0/33"),
         ] {
             let err = load(&[(name, value)]).unwrap_err();
             assert!(matches!(err, ConfigError::Invalid { name: ref n, .. } if n == name), "{name}={value}");

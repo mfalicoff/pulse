@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO zone_suggestions\n            (id, user_id, kind, threshold, value, source, detected_on, basis, status, created_at, decided_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "4e44e3980cef1204aceb60372d2bf200328a3494ee9a77a132e5d67e2ca2c953"
+}

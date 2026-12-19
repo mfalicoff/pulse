@@ -130,8 +130,11 @@ async fn refused_answers_name_their_field_and_store_nothing() {
         });
         let (status, err) = s.put("2026-03-02", None, bad).await;
         assert_eq!(refused(status, &err), ["energy", "alcohol_drinks", "cycle.symptoms[1]"], "{kind}");
-        // The message names the field, never the value.
-        assert!(!err.to_string().contains("51"), "{kind}: {err}");
+        // The message names the field, never the value. Only the messages are searched: the request id is random and
+        // can contain the digits.
+        let mut messages = vec![err["message"].as_str().unwrap()];
+        messages.extend(err["fields"].as_array().unwrap().iter().map(|f| f["message"].as_str().unwrap()));
+        assert!(messages.iter().all(|m| !m.contains("51")), "{kind}: {err}");
 
         let (status, err) = s.put("2999-01-01", None, sore_legs()).await;
         assert_eq!(refused(status, &err), ["date"], "{kind}");

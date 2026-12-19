@@ -1,0 +1,146 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source, local_date, calories_kcal, carbohydrate_g, protein_g, fat_g, weight_kg, expenditure_kcal,\n                trend_weight_kg, steps, updated_at\n         FROM imported_nutrition_days WHERE user_id = $1 ORDER BY source, local_date",
+  "describe": {
+    "columns": [
+      {
+        "name": "source",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "local_date",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "local_date"
+          }
+        }
+      },
+      {
+        "name": "calories_kcal",
+        "ordinal": 2,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "calories_kcal"
+          }
+        }
+      },
+      {
+        "name": "carbohydrate_g",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "carbohydrate_g"
+          }
+        }
+      },
+      {
+        "name": "protein_g",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "protein_g"
+          }
+        }
+      },
+      {
+        "name": "fat_g",
+        "ordinal": 5,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "fat_g"
+          }
+        }
+      },
+      {
+        "name": "weight_kg",
+        "ordinal": 6,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "weight_kg"
+          }
+        }
+      },
+      {
+        "name": "expenditure_kcal",
+        "ordinal": 7,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "expenditure_kcal"
+          }
+        }
+      },
+      {
+        "name": "trend_weight_kg",
+        "ordinal": 8,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "trend_weight_kg"
+          }
+        }
+      },
+      {
+        "name": "steps",
+        "ordinal": 9,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "steps"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "imported_nutrition_days",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "ccb3793833f61b91e6396b54799cb4a6ea0057442a8d510d7d44214ec4135b0c"
+}

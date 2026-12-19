@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.4.0
+  version: 0.6.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -51,6 +51,23 @@ tags:
       The morning check-in: soreness by body region, energy, yesterday's alcohol, illness and, for a user who tracks
       their cycle, the period flow and cycle symptoms. One per user per local date. Recovery reads it: see
       `docs/pulse/scoring.md`, "Recovery" and "Menstrual cycle".
+  - name: garmin
+    description: |
+      The user's Garmin connection: one Personal API key per user, checked with Garmin, stored encrypted and shown
+      only by its last 4 characters. The `garmin_sync` job (`GET /api/v1/jobs`) syncs every hour: 8 weeks back the
+      first time, then from 2 days before the last date reached. A key that is a JWT carries its expiry, and the app
+      warns 14 days before. See `docs/pulse/data-sources.md`, "Garmin".
+  - name: imports
+    description: |
+      History imported from files: MacroFactor's `.xlsx` export (daily nutrition, workouts with their sets, leg sets
+      per day) or a CSV of workouts. Never required. See `docs/pulse/data-sources.md`, "MacroFactor exports".
+  - name: zones
+    description: |
+      Training zones per sport: heart rate for running, cycling and other sports, run pace, power and swim pace, each
+      worked out by a method from the user's thresholds. Versioned by date: saving a kind's zones starts a new version
+      from a date, so earlier days (and the workouts recorded on them) keep the zones they had. A new threshold that
+      Garmin, a test, a race or a workout implies is a suggestion the user accepts or dismisses; nothing changes the
+      zones without the user. See `docs/pulse/scoring.md`, "Zones".
 paths:
   /healthz:
     get:
@@ -147,6 +164,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /api/v1/auth/sign-in:
     post:
       operationId: signIn
@@ -181,6 +200,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /api/v1/auth/refresh:
     post:
       operationId: refreshSession
@@ -219,6 +240,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /api/v1/me:
     get:
       operationId: getMe
@@ -244,12 +267,13 @@ paths:
         A zip archive the user keeps, made when asked. It holds:
 
         - `pulse-export.json`, an `AccountExport`: the account, its devices, the invites it created, its activities'
-          FIT files (as listed rows), its health samples, its own exercises, its routines and its check-ins;
+          FIT files (as listed rows), its health samples, its own exercises, its routines, its check-ins, its Garmin
+          activities and days, its MacroFactor imports and its zones;
         - `fit/<name>.fit`, each activity's raw FIT file as it was received, named by `AccountExport`'s
           `activity_files[].file`.
 
         Left out: the Garmin and intervals.icu keys (never returned, even to their owner), sign-in tokens, the
-        server's job schedules, the keys of retried writes (`Idempotency-Key`), and data computed from the rest (parsed
+        server's job schedules and the Garmin sync's progress, the keys of retried writes (`Idempotency-Key`), and data computed from the rest (parsed
         activities, scores), which the server can compute again. Each feature that stores more of a user's data adds it
         here.
       tags: [account]
@@ -276,7 +300,8 @@ paths:
       summary: Delete the account, every row and file of it.
       description: |
         Deletes the signed-in account at once: its devices and tokens (every device is signed out), its activities
-        and their files, its health samples, its keys, its jobs and the invites it created. Nothing is kept and it
+        and their files, its Garmin activities and days, its health samples, its keys, its jobs and the invites it
+        created. Nothing is kept and it
         can't be undone; offer the export (`GET /api/v1/me/export`) first. The email is then free for a new account.
 
         The password is asked again, so a phone left signed in can't delete the account. The admin can delete their
@@ -847,6 +872,347 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
+  /api/v1/garmin:
+    get:
+      operationId: getGarmin
+      summary: The account's Garmin connection.
+      description: |
+        Whether a Garmin key is saved, its last 4 characters and expiry, when the last sync finished and how far back
+        the synced history goes. Whether the sync is running or failing is in `GET /api/v1/jobs` (`garmin_sync`).
+      tags: [garmin]
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GarminStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/garmin/key:
+    put:
+      operationId: putGarminKey
+      summary: Save or replace the account's Garmin key.
+      description: |
+        Checks the Personal API key with Garmin, then stores it encrypted, replacing any earlier one, and asks for a
+        sync now. The key is never returned: only its last 4 characters.
+      tags: [garmin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GarminKeyRequest"
+      responses:
+        "200":
+          description: The key was saved; the connection as it is now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GarminStatus"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: |
+            Garmin didn't accept the key (`garmin_key_rejected`), or it has expired (`garmin_key_expired`). Nothing
+            was saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Garmin couldn't check the key (`garmin_unavailable`). Nothing was saved; try again later.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The server has no key to encrypt secrets with (`server_key_missing`): its admin sets
+            `PULSE_SECRET_KEY_FILE`. Nothing was saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteGarminKey
+      summary: Disconnect Garmin.
+      description: Deletes the key. The activities and days already synced stay until the account deletes them.
+      tags: [garmin]
+      responses:
+        "204":
+          description: The key was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/garmin/sync:
+    post:
+      operationId: requestGarminSync
+      summary: Sync Garmin now.
+      description: |
+        Asks for a Garmin sync as soon as the scheduler has a free slot, as the app does when it opens. Follow it in
+        `GET /api/v1/jobs` (`garmin_sync`).
+      tags: [garmin]
+      responses:
+        "202":
+          description: The sync is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: No Garmin key is saved (`garmin_not_connected`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/imports/macrofactor:
+    get:
+      operationId: getMacroFactorImport
+      summary: The account's last import.
+      tags: [imports]
+      responses:
+        "200":
+          description: The last import, absent before the first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LastMacroFactorImport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: importMacroFactor
+      summary: Import MacroFactor's export or a CSV of workouts.
+      description: |
+        Reads the file (an `.xlsx` workbook, told by its content, else a CSV) and stores what it holds for the days it
+        covers, its first to last date, replacing what earlier imports from the same source stored for those days. A
+        re-import of overlapping days adds nothing twice; an export without a Workout Log keeps the workouts stored
+        before. Nutrition values no person can have, and days after today in `time_zone`, are skipped and counted.
+
+        From the export: the Quick Export sheet's daily nutrition, the Workout Log's workouts and their sets (each
+        workout at local noon on its day in `time_zone`: the export has no time of day), and the leg sets and volume
+        per day from the Muscle Groups sheets (counted from exercise names where they don't cover a day). From a CSV:
+        a header row with `date` and `exercise`, and optionally `sets`, `reps`, `weight (kg)` or `weight (lb)`,
+        `workout` and `duration` (minutes).
+
+        A file that can't be imported answers `422 import_rejected`, with a message written for the user and the
+        reason's code as the `file_base64` field's message: `empty_file`, `not_a_workbook`, `workbook_unreadable`,
+        `not_a_macrofactor_export`, `quick_export_without_date`, `workout_log_without_date_or_exercise`, `no_days`,
+        `csv_not_utf8`, `csv_unreadable`, `csv_without_date_or_exercise`, `csv_weight_unit_unknown` or
+        `csv_without_rows`. A file over 50 MB answers `413 file_too_large`.
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MacroFactorImportRequest"
+      responses:
+        "200":
+          description: What the import stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MacroFactorImport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: The file is over 50 MB (`file_too_large`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The file can't be imported (`import_rejected`); the reason's code is in `fields`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/zones:
+    get:
+      operationId: getZones
+      summary: The account's zones of every kind, its pending threshold suggestions and its zone preferences.
+      tags: [zones]
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: |
+            The local date whose zones to give: each kind's version that starts on or before it. Left out, the latest
+            version of each kind.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+      responses:
+        "200":
+          description: Every kind, in a fixed order, whether set up or not.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Zones"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/zones/{kind}:
+    put:
+      operationId: putZones
+      summary: Set up one kind of zones from a date.
+      description: |
+        Saves the kind's method, thresholds and (for Garmin's or custom heart rate zones) boundaries as its version
+        from `effective_from`, replacing a version that starts the same day. Days before it keep their zones. The date
+        must have started somewhere (it is at most the date at UTC+14).
+      tags: [zones]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ZoneKind"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZoneSetupRequest"
+      responses:
+        "200":
+          description: The kind's zones from `effective_from`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KindZones"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/zone-suggestions/{id}/accept:
+    post:
+      operationId: acceptZoneSuggestion
+      summary: Accept a suggested threshold.
+      description: |
+        The kind's set-up in effect on `effective_from` (or its default) takes the suggested threshold, saved as the
+        kind's version from `effective_from`.
+      tags: [zones]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptZoneSuggestionRequest"
+      responses:
+        "200":
+          description: The kind's zones with the new threshold.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KindZones"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/zone-suggestions/{id}/dismiss:
+    post:
+      operationId: dismissZoneSuggestion
+      summary: Dismiss a suggested threshold. The zones stay as they are.
+      tags: [zones]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The suggestion was dismissed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/zone-preferences:
+    put:
+      operationId: putZonePreferences
+      summary: Set the account's zone preferences.
+      description: |
+        `update_from_garmin` off ignores a new max HR, LTHR or FTP the watch detects, and dismisses the pending
+        suggestions from Garmin.
+      tags: [zones]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZonePreferences"
+      responses:
+        "200":
+          description: The preferences as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZonePreferences"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -968,6 +1334,9 @@ components:
         - custom_exercises
         - routines
         - check_ins
+        - macrofactor_imports
+        - zone_versions
+        - zone_suggestions
       properties:
         format:
           type: string
@@ -1014,6 +1383,31 @@ components:
           description: The account's morning check-ins, oldest day first.
           items:
             $ref: "#/components/schemas/ExportedCheckIn"
+        garmin_activities:
+          type: array
+          description: The activities synced from Garmin, oldest first. Their FIT files are in `activity_files`.
+          items:
+            $ref: "#/components/schemas/ExportedGarminActivity"
+        garmin_days:
+          type: array
+          description: The daily metrics synced from Garmin, oldest day first.
+          items:
+            $ref: "#/components/schemas/ExportedGarminDay"
+        macrofactor_imports:
+          $ref: "#/components/schemas/ExportedMacroFactorImports"
+        zone_versions:
+          type: array
+          description: Every version of the account's zones, by kind and date.
+          items:
+            $ref: "#/components/schemas/ExportedZoneVersion"
+        zone_suggestions:
+          type: array
+          description: The threshold suggestions, pending, accepted or dismissed, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedZoneSuggestion"
+        zone_preferences:
+          $ref: "#/components/schemas/ExportedZonePreferences"
+          description: Absent when the account never changed them.
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]
@@ -1201,6 +1595,298 @@ components:
         updated_at:
           type: string
           format: date-time
+    ExportedGarminActivity:
+      type: object
+      description: |
+        An activity from Garmin's activity list. Its FIT file, when it has one, is in `activity_files` as
+        `garmin:<garmin_id>`.
+      required: [garmin_id, type_key, sport, start, local_date, duration_s, fit_file]
+      properties:
+        garmin_id:
+          type: integer
+        type_key:
+          type: string
+          description: Garmin's activity type key, such as `running` or `lap_swimming`.
+        sport:
+          type: string
+          enum: [swim, bike, run, strength, other]
+        name:
+          type: string
+        start:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+          description: The watch's UTC offset in minutes, when Garmin or the FIT file gave it.
+        local_date:
+          $ref: "#/components/schemas/LocalDate"
+        duration_s:
+          type: number
+        distance_m:
+          type: number
+        avg_hr:
+          type: number
+        max_hr:
+          type: number
+        avg_power:
+          type: number
+        max_power:
+          type: number
+        calories:
+          type: number
+        fit_file:
+          type: string
+          description: |
+            `stored` (in `activity_files`), `none` (Garmin has no file, such as an activity entered by hand) or
+            `unreadable` (the file didn't parse).
+          enum: [stored, none, unreadable]
+    ExportedGarminDay:
+      type: object
+      description: A day of Garmin's daily metrics, by Garmin's calendar date. A metric the watch didn't record is absent.
+      required: [local_date]
+      properties:
+        local_date:
+          $ref: "#/components/schemas/LocalDate"
+        hrv_ms:
+          type: number
+        sleep_seconds:
+          type: integer
+        sleep_score:
+          type: integer
+        sleep_deep_seconds:
+          type: integer
+        sleep_light_seconds:
+          type: integer
+        sleep_rem_seconds:
+          type: integer
+        sleep_awake_seconds:
+          type: integer
+        resting_hr:
+          type: integer
+        body_battery_high:
+          type: integer
+        body_battery_low:
+          type: integer
+        stress_avg:
+          type: integer
+        steps:
+          type: integer
+        spo2_avg:
+          type: number
+        vo2max_run:
+          type: number
+        vo2max_bike:
+          type: number
+    GarminStatus:
+      type: object
+      description: The account's Garmin connection. The sync fields are left out until a sync finishes.
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+          description: Whether a key is saved.
+        key:
+          $ref: "#/components/schemas/GarminKey"
+        last_synced_at:
+          type: string
+          format: date-time
+          description: When the latest sync finished.
+        history_from:
+          $ref: "#/components/schemas/LocalDate"
+          description: The first date synced, how far back the Garmin history goes.
+        synced_through:
+          $ref: "#/components/schemas/LocalDate"
+          description: The last date the latest sync reached.
+    GarminKey:
+      type: object
+      description: The saved key, as far as it is shown. Absent when no key is saved.
+      required: [last4, saved_at, expiry]
+      properties:
+        last4:
+          type: string
+          description: The key's last 4 characters.
+        saved_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: When the key expires, when the key says.
+        days_left:
+          type: integer
+          description: Whole days left before it expires (0 on its last day, negative once expired), with `expires_at`.
+        expiry:
+          $ref: "#/components/schemas/GarminKeyExpiry"
+    GarminKeyExpiry:
+      type: string
+      description: |
+        `ok`: more than 14 days left. `expiring`: 14 days or fewer left, so the app asks for a new key. `expired`:
+        syncing has stopped until the key is replaced (the job fails with `key_expired`). `unknown`: the key doesn't
+        say when it expires.
+      enum: [ok, expiring, expired, unknown]
+    GarminKeyRequest:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          description: The Personal API key, 8 to 512 characters with no spaces (surrounding whitespace is removed).
+    MacroFactorImportRequest:
+      type: object
+      required: [time_zone, file_base64]
+      properties:
+        time_zone:
+          type: string
+          description: The IANA time zone the user is in, such as `Europe/Paris`.
+          examples: [Europe/Paris]
+        file_base64:
+          type: string
+          description: The file, in standard base64. At most 50 MB once decoded.
+    MacroFactorImport:
+      type: object
+      required: [source, imported_at, time_zone, first, last, workouts, days, skipped, summary]
+      properties:
+        source:
+          type: string
+          description: "`macrofactor` for the `.xlsx` export, `workouts-csv` for a CSV of workouts."
+        imported_at:
+          type: string
+          format: date-time
+        time_zone:
+          type: string
+          description: The IANA time zone the import ran in.
+        first:
+          $ref: "#/components/schemas/LocalDate"
+        last:
+          $ref: "#/components/schemas/LocalDate"
+        workouts:
+          type: integer
+          description: The workouts stored.
+        days:
+          type: integer
+          description: The days of nutrition stored.
+        skipped:
+          type: integer
+          description: Nutrition values skipped, because no person can have them or their day is after today.
+        summary:
+          type: string
+          description: |
+            The import in one line, as Settings shows it, such as "Last import Feb 14: Jan 1 – Feb 14, 31 workouts" (the
+            dates in its time zone).
+    LastMacroFactorImport:
+      type: object
+      properties:
+        last_import:
+          $ref: "#/components/schemas/MacroFactorImport"
+    ExportedMacroFactorImports:
+      type: object
+      required: [nutrition_days, workouts, leg_days]
+      properties:
+        last_import:
+          $ref: "#/components/schemas/ExportedMacroFactorImport"
+        nutrition_days:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedNutritionDay"
+        workouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedImportedWorkout"
+        leg_days:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedLegDay"
+    ExportedMacroFactorImport:
+      type: object
+      required: [source, imported_at, time_zone, first, last, workouts, days, skipped]
+      properties:
+        source:
+          type: string
+        imported_at:
+          type: string
+          format: date-time
+        time_zone:
+          type: string
+        first:
+          type: string
+        last:
+          type: string
+        workouts:
+          type: integer
+        days:
+          type: integer
+        skipped:
+          type: integer
+    ExportedNutritionDay:
+      type: object
+      required: [source, local_date, values, updated_at]
+      properties:
+        source:
+          type: string
+        local_date:
+          type: string
+        values:
+          type: object
+          description: The fields stored, by name (`calories_kcal`, `protein_g`, `weight_kg`, `steps`, …), in metric.
+          additionalProperties:
+            type: number
+        updated_at:
+          type: string
+          format: date-time
+    ExportedImportedWorkout:
+      type: object
+      required: [source, workout_id, local_date, name, start, utc_offset_min, duration_s, sets, imported_at]
+      properties:
+        source:
+          type: string
+        workout_id:
+          type: string
+        local_date:
+          type: string
+        name:
+          type: string
+        start:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+        duration_s:
+          type: number
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedImportedSet"
+        imported_at:
+          type: string
+          format: date-time
+    ExportedImportedSet:
+      type: object
+      required: [exercise, warmup]
+      properties:
+        exercise:
+          type: string
+        set_type:
+          type: string
+        warmup:
+          type: boolean
+        weight_kg:
+          type: number
+        reps:
+          type: number
+        rir:
+          type: number
+    ExportedLegDay:
+      type: object
+      required: [source, local_date, leg_sets]
+      properties:
+        source:
+          type: string
+        local_date:
+          type: string
+        leg_sets:
+          type: number
+        leg_volume_kg:
+          type: number
     Device:
       type: object
       required: [id, name, created_at, last_used_at, current]
@@ -1642,6 +2328,245 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CheckIn"
+    ZoneKind:
+      type: string
+      enum: [heart_rate_running, heart_rate_cycling, heart_rate_other, run_pace, power, swim_pace]
+      description: Heart rate for running, cycling and every other sport, run pace, power and swim pace.
+    ZoneMethod:
+      type: string
+      enum: [lthr, heart_rate_reserve, max_hr, garmin, custom, threshold_pace, coggan, css]
+      description: |
+        How the zones are worked out. Heart rate: `lthr` (% of LTHR, Friel; the default), `heart_rate_reserve` (%
+        of heart rate reserve, Karvonen), `max_hr` (% of max HR), `garmin` (the watch's boundaries) or `custom`
+        (boundaries the user typed). Run pace: `threshold_pace`. Power: `coggan` (Coggan's seven levels, % of FTP).
+        Swim pace: `css` (offsets from CSS).
+    ZoneUnit:
+      type: string
+      enum: [bpm, w, s_per_km, s_per_100m]
+      description: The unit of a kind's boundaries. Run paces are per km and swim paces per 100 m, whatever unit the app shows.
+    ThresholdName:
+      type: string
+      enum: [lthr_bpm, max_hr_bpm, resting_hr_bpm, ftp_w, threshold_pace_s_per_km, css_s_per_100m]
+    ThresholdSource:
+      type: string
+      enum: [manual, garmin, test, race, workout]
+      description: Where a threshold came from. `workout` is a value a workout implied (a 5-minute power best).
+    Threshold:
+      type: object
+      required: [value, source]
+      properties:
+        value:
+          type: integer
+          description: In the threshold's unit, which its name ends with.
+        source:
+          $ref: "#/components/schemas/ThresholdSource"
+        measured_on:
+          $ref: "#/components/schemas/LocalDate"
+    ZoneThresholds:
+      type: object
+      description: |
+        A kind's thresholds; one never set is left out. Heart rate kinds keep `lthr_bpm` (80–230), `max_hr_bpm`
+        (100–240) and `resting_hr_bpm` (25–120, below max); run pace `threshold_pace_s_per_km` (120–1200); power
+        `ftp_w` (30–2000); swim pace `css_s_per_100m` (45–300).
+      properties:
+        lthr_bpm:
+          $ref: "#/components/schemas/Threshold"
+        max_hr_bpm:
+          $ref: "#/components/schemas/Threshold"
+        resting_hr_bpm:
+          $ref: "#/components/schemas/Threshold"
+        ftp_w:
+          $ref: "#/components/schemas/Threshold"
+        threshold_pace_s_per_km:
+          $ref: "#/components/schemas/Threshold"
+        css_s_per_100m:
+          $ref: "#/components/schemas/Threshold"
+    ZoneBounds:
+      type: array
+      description: For `garmin` and `custom` heart rate zones only, where zones 2 to 5 start, in bpm, ascending (30–250).
+      minItems: 4
+      maxItems: 4
+      items:
+        type: integer
+    Zone:
+      type: object
+      required: [number]
+      description: |
+        One zone, in the kind's unit. Heart rate and power: `low` to `high`, both included, the next zone starting one
+        above; zone 1 has no `low` unless the method gives one, and the last zone no `high`. Paces: neighbouring zones
+        share their boundary; zone 1 is the slowest (only `low`: slower than it) and zone 5 the fastest (only `high`:
+        faster than it).
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 7
+        low:
+          type: integer
+        high:
+          type: integer
+    KindZones:
+      type: object
+      required: [kind, unit, method, thresholds, missing]
+      properties:
+        kind:
+          $ref: "#/components/schemas/ZoneKind"
+        unit:
+          $ref: "#/components/schemas/ZoneUnit"
+        method:
+          $ref: "#/components/schemas/ZoneMethod"
+        effective_from:
+          $ref: "#/components/schemas/LocalDate"
+          description: The date the version in effect starts on. Absent when the kind was never set up.
+        thresholds:
+          $ref: "#/components/schemas/ZoneThresholds"
+        bounds:
+          $ref: "#/components/schemas/ZoneBounds"
+        zones:
+          type: array
+          description: Easiest first, five zones (seven for power). Absent when something is missing.
+          items:
+            $ref: "#/components/schemas/Zone"
+        missing:
+          type: array
+          description: What the set-up lacks to give zones (threshold names, or `bounds`). Empty when `zones` is there.
+          items:
+            type: string
+    ZoneSuggestion:
+      type: object
+      required: [id, kind, threshold, value, source, detected_on, basis, created_at]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ZoneKind"
+        threshold:
+          $ref: "#/components/schemas/ThresholdName"
+        value:
+          type: integer
+          description: The suggested value.
+        current:
+          type: integer
+          description: The kind's latest value of this threshold, when it has one.
+        source:
+          $ref: "#/components/schemas/ThresholdSource"
+        detected_on:
+          $ref: "#/components/schemas/LocalDate"
+        basis:
+          type: object
+          additionalProperties:
+            type: number
+          description: The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`).
+        created_at:
+          type: string
+          format: date-time
+    Zones:
+      type: object
+      required: [kinds, suggestions, update_from_garmin]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+          description: The date asked for. Absent when the latest zones were asked for.
+        kinds:
+          type: array
+          description: Every kind, in the order of `ZoneKind`.
+          items:
+            $ref: "#/components/schemas/KindZones"
+        suggestions:
+          type: array
+          description: The pending threshold suggestions, oldest first.
+          items:
+            $ref: "#/components/schemas/ZoneSuggestion"
+        update_from_garmin:
+          type: boolean
+          description: Whether a new max HR, LTHR or FTP the watch detects is suggested.
+    ZoneSetupRequest:
+      type: object
+      required: [effective_from, method]
+      properties:
+        effective_from:
+          $ref: "#/components/schemas/LocalDate"
+          description: The local date the zones start on, from 2000-01-01. Usually today.
+        method:
+          $ref: "#/components/schemas/ZoneMethod"
+        thresholds:
+          $ref: "#/components/schemas/ZoneThresholds"
+        bounds:
+          $ref: "#/components/schemas/ZoneBounds"
+    AcceptZoneSuggestionRequest:
+      type: object
+      required: [effective_from]
+      properties:
+        effective_from:
+          $ref: "#/components/schemas/LocalDate"
+          description: The local date the new threshold starts on. Usually today.
+    ZonePreferences:
+      type: object
+      required: [update_from_garmin]
+      properties:
+        update_from_garmin:
+          type: boolean
+    ExportedZoneVersion:
+      type: object
+      required: [kind, effective_from, method, thresholds, created_at, updated_at]
+      properties:
+        kind:
+          type: string
+        effective_from:
+          type: string
+        method:
+          type: string
+        thresholds:
+          type: object
+          additionalProperties: true
+          description: As in `ZoneThresholds`.
+        bounds:
+          type: array
+          items:
+            type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedZoneSuggestion:
+      type: object
+      required: [id, kind, threshold, value, source, detected_on, basis, status, created_at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        threshold:
+          type: string
+        value:
+          type: integer
+        source:
+          type: string
+        detected_on:
+          type: string
+        basis:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [pending, accepted, dismissed]
+        created_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: string
+          format: date-time
+    ExportedZonePreferences:
+      type: object
+      required: [update_from_garmin, updated_at]
+      properties:
+        update_from_garmin:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
     Muscle:
       type: string
       description: |
@@ -1944,7 +2869,26 @@ components:
       description: The request id, as in the server's logs.
       schema:
         type: string
+    Retry-After:
+      description: How many seconds to wait before trying again.
+      schema:
+        type: integer
+        minimum: 1
   responses:
+    TooManyAttempts:
+      description: |
+        Too many attempts (`too_many_attempts`): from this client's address on sign-up, sign-in and refresh together,
+        or, on sign-in, too many wrong passwords for this email. Wait `Retry-After` seconds. Nothing was checked, so
+        this says nothing about the email or the password.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     InvalidRequest:
       description: The request was refused (`invalid_request`).
       headers:

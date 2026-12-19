@@ -44,6 +44,9 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/server_settings.rs` | Server-wide settings (key and value), the first repository |
 | `src/fit.rs` | FIT parsing with `fitparser`: an activity's sessions, laps, per-record streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses, as `ParsedFit`. `PARSER_VERSION` goes up whenever its output changes |
 | `src/garmin.rs` | The Garmin Personal API client (`Garmin`, in `AppState`): the key exchanged for a bearer token kept in memory per key, the activity list, FIT files out of their ZIP, the daily metrics (HRV, sleep, resting HR, body battery, stress, steps, SpO2, VO2 max) and heart rate zones. Errors (`GarminError`) carry a status at most and map to job error codes (`key_expired`, `key_rejected`, `rate_limited`, …) |
+| `src/garmin/sync.rs` | The Garmin sync job (`garmin_sync`, hourly per user): 8 weeks back the first time, then from 2 days before the last date reached (never more than 8 weeks), through tomorrow (UTC); each activity stored once per Garmin id with its FIT file downloaded once (`garmin:<id>` in `activity_fit_files`), the daily metrics, and the key's expiry (`KeyExpiry`: the warning 14 days before; an expired key fails with `key_expired` without calling Garmin) |
+| `src/garmin/store.rs` | Each user's Garmin data: `garmin_activities`, `garmin_days` (a later sync fills or replaces a metric, never clears one) and `garmin_sync` (the sync's progress and the key's expiry) |
+| `src/garmin/handlers.rs` | `/api/v1/garmin`: the connection (the key's last 4, its expiry and warning, the last sync, the history's start), `PUT` and `DELETE /api/v1/garmin/key` (the key checked with Garmin before it is saved; disconnecting keeps the synced data) and `POST /api/v1/garmin/sync` (a sync now) |
 | `src/garmin/parse.rs` | Garmin's JSON read as tri-planner's `garmin.py` reads it: activities (`Activity`), days (`DailyMetrics`), heart rate zones |
 | `src/load.rs` | Training load, ported from tri-planner's `load.py`: TSS per activity from the best data it has (power, grade-adjusted run pace, swim pace, heart rate, then duration × effort), a logged or planned session's TSS, normalised power, the FIT summary load reads (`read_fit`), the thresholds an activity is scored against, and fitness, fatigue and form day by day with the acute:chronic ratio and the weekly ramp. Pure functions, no tables |
 | `src/activity_files.rs` | Each user's FIT files: the raw file under `PULSE_FILES_DIR/<user_id>/fit/`, the parsed JSON in `activity_fit_files`; save, read, re-parse after a parser change, delete one or all of a user's |
@@ -61,10 +64,16 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/routines/handlers.rs` | `/api/v1/routines`: list, create, read, replace and delete, each exercise answered with what it resolved to |
 | `src/check_ins.rs` | Each user's morning check-ins in `check_ins`, one per local date: soreness by region, energy, alcohol, illness, and the cycle part in its own column; save (replacing the day), read a day, list a range |
 | `src/check_ins/handlers.rs` | `PUT` and `GET /api/v1/check-ins/{date}`, `GET /api/v1/check-ins?from&to`: the date and answer checks, and the `Idempotency-Key` of the save |
+| `src/macrofactor.rs` | MacroFactor's `.xlsx` export and the workout CSV, ported from tri-planner's `macrofactor.py`: daily nutrition, workouts with their sets, leg sets per day, each import replacing its source's days in `imported_nutrition_days`, `imported_workouts`, `imported_strength_sets` and `imported_leg_days` with the summary in `import_summaries`; `without_duplicates` (imported workouts a watch also recorded) and `leg_days` (one source per day). Times through `Zone`, the IANA database built into the binary (`jiff-tzdb`), so offsets match the Python's on every machine |
+| `src/macrofactor/xlsx.rs`, `src/macrofactor/csv.rs` | The workbook read as openpyxl reads it (cells, shared and inline strings, date formats and Excel serial days, `<dimension>`), and CPython's `csv.Sniffer` and reader |
+| `src/macrofactor/handlers.rs` | `POST` and `GET /api/v1/imports/macrofactor`: the file in base64 with the user's time zone, rejections as `422 import_rejected` with the reason's code, and the last import |
+| `src/zones.rs` | Training zones: tri-planner's `zones.py` ported (the five-zone table, paces as `m:ss`, run pace units), and Pulse's zones per kind (heart rate for running, cycling and other, run pace, power, swim pace), each from a method and the user's thresholds, as numbers or what is missing; `check` refuses a bad set-up by field. Pure functions |
+| `src/zones/repo.rs` | Each user's zones in `zone_versions` (a kind's set-up from a local date, so earlier days keep theirs), the threshold suggestions in `zone_suggestions` (`suggest` for the jobs that find one, accepted or dismissed by the user) and `zone_preferences` (Update from Garmin) |
+| `src/zones/handlers.rs` | `GET /api/v1/zones`, `PUT /api/v1/zones/{kind}`, `POST /api/v1/zone-suggestions/{id}/accept` and `/dismiss`, `PUT /api/v1/zone-preferences` |
 | `src/idempotency.rs` | The `Idempotency-Key` of the app's queued writes, per user in `idempotency_keys`: the header's check, and `claim` in the write's transaction (new, a repeat not applied again, or reused with another request), kept 30 days |
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
-| `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
+| `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), the limits on sign-up, sign-in and refresh and the client's address (`limits.rs`), and the account endpoints (`handlers.rs`) |
 | `src/jobs/` | The shared job scheduler (`mod.rs`): the `Job` trait, `registered()` (every job `pulse-api` runs), the staggered schedules, the per-user lock and the run loop; its repository (`repo.rs`, `user_jobs` and `user_job_locks`); and the status endpoints (`handlers.rs`), each user's own jobs and the admin's job health |
 | `src/json.rs` | `ApiJson`, the JSON body extractor that refuses a bad body with the contract's `Error` |
 | `src/instant.rs` | Instants as RFC 3339 UTC strings for the API |
@@ -74,9 +83,14 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/api.rs` | HTTP tests through the router (no listener) |
 | `tests/db.rs` | Migrations and repositories, on SQLite and Postgres |
 | `tests/load.rs` | `src/load.rs` against every case in `contracts/fixtures/load` (absolute tolerance `1e-9`); a fixture function without a runner fails it |
+| `tests/macrofactor.rs` | `src/macrofactor.rs` against every case in `contracts/fixtures/macrofactor` (absolute tolerance `1e-9`), `save` through the repository on SQLite and Postgres |
+| `tests/common/xlsx.rs` | A small `.xlsx` writer for invented workbooks in the router tests |
+| `tests/zones.rs` | `src/zones.rs` against every case in `contracts/fixtures/zones` (absolute tolerance `1e-9`); a fixture function without a runner fails it |
+| `tests/zones_api.rs` | Zones through the router and the repository, on SQLite and Postgres: versions by date, suggestions accepted, dismissed, replaced and ignored, refused set-ups |
 | `tests/common/fixtures.rs` | Loading a module's golden cases from `contracts/fixtures/` and comparing a result with the Python's output, naming the JSON path of the first difference |
 | `tests/fit.rs`, `tests/activity_files.rs` | FIT parsing and the FIT file store, on synthetic FIT files |
 | `tests/garmin.rs` | The Garmin client against a fake Garmin on a local port, with invented keys, tokens and data: the token cache, paging, FIT downloads, daily metrics, errors |
+| `tests/garmin_sync.rs`, `tests/common/fake_garmin.rs` | The Garmin sync and the `/api/v1/garmin` endpoints against a fake Garmin (activity list, FIT downloads in a ZIP, HRV and sleep), on SQLite and Postgres: the 8 weeks, the overlap, each file downloaded once, the key's expiry, refused keys, the scheduler |
 | `tests/common/fit_writer.rs` | A small FIT encoder that writes invented activities for the tests (`fitparser` only reads). Tests never use a real recording |
 | `tests/common/` | Fresh migrated databases per test: a SQLite file, and a Postgres database when `PULSE_TEST_POSTGRES_URL` is set |
 | `tests/portable_sql.rs` | The portable SQL lint over `migrations/` and the SQL strings in `src/` |
@@ -107,6 +121,11 @@ Every setting `X` comes from the variable `PULSE_X`, or from the file `PULSE_X_F
 | `PULSE_FILES_DIR` | `files` | The raw files folder (FIT files, imports), one folder per user inside it. Compose sets `/data/files`, which the backups copy. The account export writes its archive to an unnamed temporary file here |
 | `PULSE_SECRET_KEY_FILE` | unset | The server key file: 32 random bytes as base64 (`openssl rand -base64 32`). Only the `_FILE` form is read; setting `PULSE_SECRET_KEY` itself is refused. A malformed or unreadable file stops start-up; a missing one leaves the key unset, and storing or reading a user's secret answers `NotConfigured`. Compose mounts it from `deploy/secrets`, outside the backups |
 | `PULSE_GARMIN_URL` | `https://personal.connectapi.garmin.com` | The Garmin Personal API's address. Only tests point it elsewhere |
+| `PULSE_AUTH_ADDRESS_BURST` | `20` | Attempts at sign-up, sign-in and refresh together one client address can make at once (1 to 10000) |
+| `PULSE_AUTH_ADDRESS_PER_MINUTE` | `10` | How fast those attempts come back after the burst, per minute (1 to 10000) |
+| `PULSE_AUTH_ACCOUNT_FAILURES` | `10` | Wrong passwords for one email, within the lockout, that lock its sign-in (1 to 10000) |
+| `PULSE_AUTH_ACCOUNT_LOCKOUT_MINUTES` | `15` | The window wrong passwords are counted in, and how long the lock lasts (1 to 1440) |
+| `PULSE_TRUSTED_PROXIES` | unset | Comma-separated addresses or CIDR ranges whose `X-Forwarded-For` names the client (Caddy). Unset: the connection's peer is always the client. Compose sets loopback and the private ranges |
 
 A new setting goes in `Config`, this table and its tests.
 
@@ -124,6 +143,16 @@ The rules are in [architecture.md, "Multi-user"](../../docs/pulse/architecture.m
 - **Accounts.** The first account on an empty server becomes the admin: it claims the `admin_user_id` server setting in the sign-up's transaction, so two first sign-ups can't both win. Every later sign-up uses up a live invite. Emails are stored trimmed and lower-cased. Passwords are 8 to 256 characters, hashed with Argon2id (the `argon2` crate's defaults) on the blocking pool; sign-in with an unknown email checks a dummy hash, so it takes as long as a wrong password and answers the same `invalid_credentials`.
 - **Tokens** are 32 random bytes (base64url), and invite codes 16 letters and digits in groups of four. All three are stored as their SHA-256 only. Each sign-in is a new device with one access token (15 minutes) and one refresh token (60 days). A refresh uses the refresh token up and replaces both; a used refresh token presented again revokes (deletes) its device and its tokens. Invites last 7 days unless the admin asks for 1 to 30.
 - **Handlers** take `AuthUser` (any signed-in user, `401` otherwise) or `AdminUser` (`403` for anyone else), and pass `auth.scope` to the repository. The only lookups that find a user without one are sign-in by email and the token hashes, each marked `// isolation: unscoped, <why>`.
+
+## Sign-in limits
+
+`POST /api/v1/auth/register`, `/sign-in` and `/refresh` take no access token, so `src/auth/limits.rs` limits them before any password is hashed or checked. The limits are in memory (one `pulse-api` serves the server; a restart forgets them) and every value is a setting ([Configuration](#configuration)); architecture.md doesn't set them, so the defaults are conservative choices for a few people on a tailnet:
+
+- **Per client address**, the three endpoints together: a burst of 20 attempts, then 10 a minute (GCRA, exact to the instant).
+- **Per account**, sign-in only: 10 wrong passwords for one email within 15 minutes lock that email's sign-in for 15 minutes. A right password clears the count. An email with no account is counted the same way, so the answer never says which emails exist. Devices already signed in keep refreshing: the lock only stops new sign-ins.
+- A refused attempt answers `429 too_many_attempts` with `Retry-After` in seconds (`#/components/responses/TooManyAttempts`). The app treats `429` as transient, so a refused refresh never signs a device out.
+- **The client address** is the connection's peer, unless the peer is in `PULSE_TRUSTED_PROXIES`; then it is the right-most `X-Forwarded-For` address that isn't a trusted proxy. `main.rs` serves the router with `ConnectInfo`; through the router in tests there is no peer, and every request shares one bucket.
+- At most 100 000 addresses and accounts are remembered at once; stale entries go first, and past that a new one is refused (logged at `warn`, never with the address or email).
 
 ## Database
 

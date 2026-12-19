@@ -7,14 +7,16 @@ Every source is optional. With none, Pulse still works from check-ins and routin
 | Garmin | `pulse-api` polls Garmin's **Personal API** with the user's own key (hourly; tri-planner's `garmin.py` is the reference) | Activities with FIT files (GPS, HR, power, pace, laps, running dynamics), daily HRV, sleep and stages, resting HR, body battery, stress, steps, SpO2, VO2max per sport |
 | Health Connect (Android) / HealthKit (iOS) | The Flutter app reads the phone's store and uploads to `POST /api/v1/health/samples` | Food from MacroFactor (with times), weight and body fat, exercise sessions written by MacroFactor Workouts (no sets), menstrual cycle, steps and sleep as fallbacks when there is no Garmin |
 | MacroFactor Workouts | Session through Health Connect / HealthKit; muscles and sets from a **routine tap** | See "Strength workouts" below |
-| MacroFactor exports | Upload of the `.xlsx` export or the Workout Log CSV in the app (tri-planner's `macrofactor.py` is the reference) | History backfill: nutrition days, real sets with weight, reps and RIR. Never required |
+| MacroFactor exports | Upload of the `.xlsx` export or the Workout Log CSV in the app (`POST /api/v1/imports/macrofactor`, ported from tri-planner's `macrofactor.py`) | History backfill: nutrition days, real sets with weight, reps and RIR, leg sets per day. Re-importing replaces the days the file covers. Never required |
 | Check-in | The app | Soreness by region, energy, alcohol, illness, cycle symptoms |
 | intervals.icu | `pulse-api` with the user's key (tri-planner's `send_workouts.py`) | Sends planned workouts to the Garmin watch (v2) |
 
 ## Garmin
 
 - One Personal API key per user, pasted in Connect → Garmin, stored encrypted. The key expires: the app warns 14 days before, as tri-planner does.
-- First sync: 8 weeks back. Later syncs: since the last sync with 2 days of overlap. Every activity stored once per Garmin id.
+- The key is checked with Garmin before it is saved. Disconnecting deletes the key; the activities and days already synced stay until the account deletes them.
+- The sync runs hourly per user on the job scheduler (`garmin_sync`), and when the app asks (`POST /api/v1/garmin/sync`, on opening). First sync: 8 weeks back. Later syncs: since the last sync with 2 days of overlap, never more than 8 weeks back, so one run stays bounded after a long pause. Dates are UTC and every sync reaches tomorrow, since the watch's calendar date can be ahead of UTC. Every activity stored once per Garmin id, its FIT file downloaded once. A daily metric a later sync brings fills or replaces the stored one; a metric it lacks keeps the stored value.
+- A key that is a JWT carries its expiry: Pulse records it on each sync and the Connect screen warns 14 days before (`GET /api/v1/garmin`). An expired key stops the sync (`key_expired`) without calling Garmin.
 - FIT files are parsed in Rust (`fitparser`) for streams, laps and the workout views (scoring.md): sessions (one per sport in a multisport file), laps, per-second streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses. Cadence is steps per minute on foot and revolutions per minute on a bike. The raw file is kept in the user's files folder and parsed again when the parser changes; the device's own NP, IF and TSS are kept for comparison only, since Pulse computes its own.
 - Recovery heart rate needs the HR stream after the last effort: the best data is a recording kept running for 2 minutes after the effort. Otherwise Pulse uses the all-day heart rate after the activity, sampled less often, and marks the value approximate.
 

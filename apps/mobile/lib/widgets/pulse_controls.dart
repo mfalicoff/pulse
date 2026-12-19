@@ -14,6 +14,12 @@ enum PulseButtonKind {
 
   /// No fill, `ink` text: a secondary action under the primary one.
   ghost,
+
+  /// Filled in `surface-2`, with `ink` text: an action that isn't the screen's main one, such as "Add a routine".
+  secondary,
+
+  /// Filled in `state-low`, with `on-accent` text: an action that destroys something.
+  danger,
 }
 
 /// A full-width 48-point button with `md` corners and a 15-point semibold label.
@@ -24,9 +30,25 @@ class PulseButton extends StatelessWidget {
     required this.onPressed,
     this.kind = PulseButtonKind.primary,
     this.busy = false,
+    this.color,
+    this.icon,
+    this.height = PulseButton.defaultHeight,
+    this.expand = true,
   });
 
   final String label;
+
+  /// The label's colour in place of the kind's, such as `state-low` for a sign-out on `surface-2`.
+  final Color Function(PulseColors colors)? color;
+
+  /// A 20-point icon before the label, 8 points from it.
+  final PulseIcon? icon;
+
+  /// 48 points by default.
+  final double height;
+
+  /// Whether the button takes the full width, or only its label's and 20 points each side.
+  final bool expand;
 
   /// Null disables the button.
   final VoidCallback? onPressed;
@@ -35,14 +57,23 @@ class PulseButton extends StatelessWidget {
   /// Shows a small spinner instead of the label while the action runs; taps are ignored meanwhile.
   final bool busy;
 
-  static const height = 48.0;
+  static const defaultHeight = 48.0;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.pulseColors;
-    final primary = kind == PulseButtonKind.primary;
-    final fill = primary ? colors.ink : Colors.transparent;
-    final ink = primary ? colors.onAccent : colors.ink;
+    final fill = switch (kind) {
+      PulseButtonKind.primary => colors.ink,
+      PulseButtonKind.ghost => Colors.transparent,
+      PulseButtonKind.secondary => colors.surface2,
+      PulseButtonKind.danger => colors.stateLow,
+    };
+    final ink =
+        color?.call(colors) ??
+        switch (kind) {
+          PulseButtonKind.primary || PulseButtonKind.danger => colors.onAccent,
+          PulseButtonKind.ghost || PulseButtonKind.secondary => colors.ink,
+        };
     final enabled = onPressed != null && !busy;
     final style = PulseTextStyle.body.style.copyWith(
       fontWeight: FontWeight.w600,
@@ -62,10 +93,14 @@ class PulseButton extends StatelessWidget {
           onTap: enabled ? onPressed : null,
           splashColor: ink.withValues(alpha: 0.12),
           highlightColor: ink.withValues(alpha: 0.08),
-          child: SizedBox(
+          child: Container(
             height: height,
-            width: double.infinity,
+            width: expand ? double.infinity : null,
+            padding: expand
+                ? null
+                : const EdgeInsets.symmetric(horizontal: PulseSpacing.space5),
             child: Center(
+              widthFactor: expand ? null : 1,
               child: busy
                   ? SizedBox.square(
                       dimension: PulseSpacing.space5,
@@ -74,7 +109,20 @@ class PulseButton extends StatelessWidget {
                         color: ink,
                       ),
                     )
-                  : Text(label, style: style, textAlign: TextAlign.center),
+                  : icon == null
+                  ? Text(label, style: style, textAlign: TextAlign.center)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PulseIconView(icon!, size: 20, color: ink),
+                        const SizedBox(width: PulseSpacing.space2),
+                        // A long label wraps in a full-width button; one that hugs its label has no width to wrap in.
+                        if (expand)
+                          Flexible(child: Text(label, style: style))
+                        else
+                          Text(label, style: style),
+                      ],
+                    ),
             ),
           ),
         ),

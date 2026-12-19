@@ -1,6 +1,7 @@
 //! The router and the state every handler shares.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::Extension;
@@ -11,18 +12,22 @@ use sqlx::AnyPool;
 
 use crate::account_data::handlers as account_data;
 use crate::auth::handlers as auth;
+use crate::auth::limits::AuthLimiter;
 use crate::check_ins::handlers as check_ins;
 use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
 use crate::exercises::handlers as exercises;
 use crate::garmin::Garmin;
+use crate::garmin::handlers as garmin;
 use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
+use crate::macrofactor::handlers as macrofactor;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
+use crate::zones::handlers as zones;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -36,6 +41,8 @@ pub struct AppState {
     pub secret_key: Option<ServerKey>,
     /// The Garmin Personal API client, with the bearer tokens it holds in memory.
     pub garmin: Garmin,
+    /// The limits on sign-up, sign-in and refresh, per client address and per account (`src/auth/limits.rs`).
+    pub auth_limiter: Arc<AuthLimiter>,
 }
 
 impl AppState {
@@ -52,6 +59,7 @@ impl AppState {
             files_dir: config.files_dir.clone(),
             secret_key: config.secret_key.clone(),
             garmin: Garmin::new(&config.garmin_url).map_err(|_| StateError::Http)?,
+            auth_limiter: AuthLimiter::new(config.auth_limits.clone()),
         })
     }
 }
@@ -96,6 +104,17 @@ pub fn routes() -> Routes {
         .get("/api/v1/check-ins", check_ins::list_check_ins)
         .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
         .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
+        .get("/api/v1/garmin", garmin::get_garmin)
+        .put("/api/v1/garmin/key", garmin::put_garmin_key)
+        .delete("/api/v1/garmin/key", garmin::delete_garmin_key)
+        .post("/api/v1/garmin/sync", garmin::request_garmin_sync)
+        .get("/api/v1/imports/macrofactor", macrofactor::last_import)
+        .post("/api/v1/imports/macrofactor", macrofactor::import)
+        .get("/api/v1/zones", zones::get_zones)
+        .put("/api/v1/zones/{kind}", zones::put_zones)
+        .post("/api/v1/zone-suggestions/{id}/accept", zones::accept_suggestion)
+        .post("/api/v1/zone-suggestions/{id}/dismiss", zones::dismiss_suggestion)
+        .put("/api/v1/zone-preferences", zones::put_preferences)
 }
 
 pub fn router(state: AppState) -> Router {

@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT imported_at, time_zone, source, first_date, last_date, workouts, days, skipped\n         FROM import_summaries WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "imported_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "imported_at"
+          }
+        }
+      },
+      {
+        "name": "time_zone",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "time_zone"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "first_date",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "first_date"
+          }
+        }
+      },
+      {
+        "name": "last_date",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "last_date"
+          }
+        }
+      },
+      {
+        "name": "workouts",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "workouts"
+          }
+        }
+      },
+      {
+        "name": "days",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "days"
+          }
+        }
+      },
+      {
+        "name": "skipped",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "import_summaries",
+            "name": "skipped"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "11dbcde3ccbe6a1eb501b925d6ba8fc13692722ad3f9711485ddf469d6a79654"
+}

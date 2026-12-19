@@ -65,7 +65,12 @@ async fn main() -> ExitCode {
     };
     tracing::info!(bind = %config.bind, version = env!("CARGO_PKG_VERSION"), "pulse-api listening");
 
-    if let Err(err) = axum::serve(listener, app::router(state)).with_graceful_shutdown(shutdown()).await {
+    // With each connection's peer address, which the sign-in limits count attempts by (`src/auth/limits.rs`).
+    if let Err(err) =
+        axum::serve(listener, app::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>())
+            .with_graceful_shutdown(shutdown())
+            .await
+    {
         tracing::error!(error = %err, "server stopped");
         return ExitCode::FAILURE;
     }

@@ -6,6 +6,7 @@ mod common;
 use axum::http::StatusCode;
 use common::{PASSWORD, call, invite, sign_up, text};
 use pulse_api::accounts::{self, ACCESS_TOKEN_TTL_MS};
+use pulse_api::auth::limits::AuthLimits;
 use pulse_api::auth::tokens;
 use pulse_api::db;
 use pulse_api::scope::UserScope;
@@ -295,4 +296,148 @@ fn regex_like_invite(code: &str) -> bool {
     let groups: Vec<&str> = code.split('-').collect();
     groups.len() == 4
         && groups.iter().all(|g| g.len() == 4 && g.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()))
+}
+
+/// Sends one request from the client at `peer`, with extra headers. Returns the status, the `Retry-After` header and
+/// the JSON body.
+async fn call_from(
+    app: &axum::Router,
+    peer: &str,
+    uri: &str,
+    headers: &[(&str, &str)],
+    body: serde_json::Value,
+) -> (StatusCode, Option<String>, serde_json::Value) {
+    use axum::body::Body;
+    use axum::extract::ConnectInfo;
+    use axum::http::{Request, header};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let mut req = Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .extension(ConnectInfo(std::net::SocketAddr::new(peer.parse().unwrap(), 40_000)));
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
+    let res = app.clone().oneshot(req.body(Body::from(serde_json::to_vec(&body).unwrap())).unwrap()).await.unwrap();
+    let status = res.status();
+    let retry_after = res.headers().get(header::RETRY_AFTER).map(|v| v.to_str().unwrap().to_owned());
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let body = if bytes.is_empty() { serde_json::Value::Null } else { serde_json::from_slice(&bytes).unwrap() };
+    (status, retry_after, body)
+}
+
+fn limits(burst: u32, failures: u32, trusted: &[&str]) -> AuthLimits {
+    AuthLimits {
+        address_burst: burst,
+        address_per_minute: 1,
+        account_failures: failures,
+        account_lockout: std::time::Duration::from_secs(15 * 60),
+        trusted_proxies: trusted.iter().map(|t| t.parse().unwrap()).collect(),
+    }
+}
+
+#[tokio::test]
+async fn each_client_address_gets_a_limited_number_of_attempts() {
+    for test_db in common::databases().await {
+        let kind = test_db.kind;
+        let app = common::app_with_limits(&test_db.pool, limits(3, 100, &[]));
+        let signup = json!({ "email": "admin@example.com", "password": PASSWORD, "device_name": "Phone" });
+        let (status, _, admin) = call_from(&app, "100.64.0.2", "/api/v1/auth/register", &[], signup).await;
+        assert_eq!(status, StatusCode::CREATED, "{kind}");
+        let refresh = json!({ "refresh_token": text(&admin, "refresh_token") });
+
+        // Sign-up, sign-in and refresh share the address's attempts.
+        let wrong = json!({ "email": "admin@example.com", "password": "invented-wrong", "device_name": "Phone" });
+        let (status, _, _) = call_from(&app, "100.64.0.2", "/api/v1/auth/sign-in", &[], wrong.clone()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        let (status, _, _) =
+            call_from(&app, "100.64.0.2", "/api/v1/auth/refresh", &[], json!({ "refresh_token": "invented" })).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        for uri in ["/api/v1/auth/sign-in", "/api/v1/auth/refresh", "/api/v1/auth/register"] {
+            let body = if uri.ends_with("refresh") { refresh.clone() } else { wrong.clone() };
+            let (status, retry_after, err) = call_from(&app, "100.64.0.2", uri, &[], body).await;
+            assert_eq!((status, err["code"].as_str()), (StatusCode::TOO_MANY_REQUESTS, Some("too_many_attempts")));
+            assert_eq!(retry_after.as_deref(), Some("60"), "{kind}: {uri}");
+        }
+
+        // Another address isn't limited, and the refused refresh didn't use the token up.
+        let (status, _, _) = call_from(&app, "100.64.0.3", "/api/v1/auth/refresh", &[], refresh).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+
+        // Without a trusted proxy, X-Forwarded-For changes nothing.
+        let xff = [("x-forwarded-for", "100.64.0.9")];
+        let (status, _, _) = call_from(&app, "100.64.0.2", "/api/v1/auth/sign-in", &xff, wrong).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn behind_a_trusted_proxy_each_forwarded_client_has_its_own_attempts() {
+    for test_db in common::databases().await {
+        let kind = test_db.kind;
+        let app = common::app_with_limits(&test_db.pool, limits(1, 100, &["127.0.0.1/32"]));
+        let body = json!({ "email": "nobody@example.com", "password": "invented-wrong", "device_name": "Phone" });
+        let from = |client: &'static str| [("x-forwarded-for", client)];
+        let (status, _, _) =
+            call_from(&app, "127.0.0.1", "/api/v1/auth/sign-in", &from("100.64.0.2"), body.clone()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        let (status, _, _) =
+            call_from(&app, "127.0.0.1", "/api/v1/auth/sign-in", &from("100.64.0.2"), body.clone()).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{kind}");
+        // A client that writes its own X-Forwarded-For still counts as the address the proxy saw.
+        let (status, _, _) =
+            call_from(&app, "127.0.0.1", "/api/v1/auth/sign-in", &from("100.64.0.7, 100.64.0.2"), body.clone()).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{kind}");
+        let (status, _, _) = call_from(&app, "127.0.0.1", "/api/v1/auth/sign-in", &from("100.64.0.3"), body).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn too_many_wrong_passwords_lock_the_accounts_sign_in_but_not_its_devices() {
+    for test_db in common::databases().await {
+        let kind = test_db.kind;
+        let app = common::app_with_limits(&test_db.pool, limits(1000, 3, &[]));
+        let signup = json!({ "email": "admin@example.com", "password": PASSWORD, "device_name": "Phone" });
+        let (_, _, admin) = call_from(&app, "100.64.0.2", "/api/v1/auth/register", &[], signup).await;
+        let wrong = json!({ "email": "Admin@Example.com ", "password": "invented-wrong", "device_name": "Phone" });
+        let right = json!({ "email": "admin@example.com", "password": PASSWORD, "device_name": "Phone" });
+
+        // A right password clears the count.
+        for _ in 0..2 {
+            let (status, _, _) = call_from(&app, "100.64.0.3", "/api/v1/auth/sign-in", &[], wrong.clone()).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        }
+        let (status, _, _) = call_from(&app, "100.64.0.3", "/api/v1/auth/sign-in", &[], right.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+
+        // Three wrong ones, from any addresses, lock it: even the right password is refused, without being checked.
+        for peer in ["100.64.0.3", "100.64.0.4", "100.64.0.5"] {
+            let (status, _, _) = call_from(&app, peer, "/api/v1/auth/sign-in", &[], wrong.clone()).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        }
+        let (status, retry_after, err) = call_from(&app, "100.64.0.6", "/api/v1/auth/sign-in", &[], right).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::TOO_MANY_REQUESTS, Some("too_many_attempts")));
+        assert_eq!(retry_after.as_deref(), Some("900"), "{kind}");
+
+        // The device already signed in keeps working.
+        let refresh = json!({ "refresh_token": text(&admin, "refresh_token") });
+        let (status, _, _) = call_from(&app, "100.64.0.2", "/api/v1/auth/refresh", &[], refresh).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+
+        // An email with no account is locked the same way, so the answer says nothing about which emails exist.
+        let nobody = json!({ "email": "nobody@example.com", "password": "invented-wrong", "device_name": "Phone" });
+        for _ in 0..3 {
+            let (status, _, _) = call_from(&app, "100.64.0.3", "/api/v1/auth/sign-in", &[], nobody.clone()).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        }
+        let (status, _, _) = call_from(&app, "100.64.0.3", "/api/v1/auth/sign-in", &[], nobody).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{kind}");
+        test_db.close().await;
+    }
 }

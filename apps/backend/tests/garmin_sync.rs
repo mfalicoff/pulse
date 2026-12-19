@@ -1,0 +1,330 @@
+//! The Garmin sync job (`src/garmin/sync.rs`) and the Garmin connection endpoints (`src/garmin/handlers.rs`), against a
+//! fake Garmin (`common::fake_garmin`), on SQLite and Postgres. Every key, activity and metric is invented.
+
+mod common;
+
+use axum::http::StatusCode;
+use chrono::{NaiveDate, NaiveDateTime};
+use common::fake_garmin::{self, FakeGarmin, Shared, jwt, server_key};
+use common::fit_writer::{Activity, Sample, SessionSpec, sport};
+use common::{TwoUsers, call};
+use pulse_api::activity_files;
+use pulse_api::garmin::store::{self, FitFile};
+use pulse_api::garmin::sync::{self, GarminSync, KIND};
+use pulse_api::jobs::repo::{self as jobs, RunStatus};
+use pulse_api::jobs::{Job, JobError, Outcome, Scheduler};
+use pulse_api::scope::UserScope;
+use pulse_api::secret_box::SecretKind;
+use pulse_api::user_secrets;
+use serde_json::json;
+use sqlx::AnyPool;
+
+const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// 2027-03-10 12:00 UTC: "now" for the sync runs.
+fn now() -> i64 {
+    instant("2027-03-10 12:00:00")
+}
+
+fn instant(text: &str) -> i64 {
+    NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap().and_utc().timestamp_millis()
+}
+
+fn date(text: &str) -> NaiveDate {
+    text.parse().unwrap()
+}
+
+/// A key that is a JWT expiring `days` days after [`now`].
+fn key_expiring_in(days: i64, who: &str) -> String {
+    jwt((now() + days * DAY_MS) / 1000, &format!("invented-key-{who}"))
+}
+
+fn alice() -> UserScope {
+    UserScope::system("user-a")
+}
+
+fn bob() -> UserScope {
+    UserScope::system("user-b")
+}
+
+/// An invented run's FIT file, recorded at UTC+1.
+fn fit_file(start_s: i64) -> Vec<u8> {
+    let samples = (0..30).map(|_| Sample { heart_rate: Some(140), ..Sample::default() }).collect();
+    let mut activity = Activity::new(start_s, vec![SessionSpec { sport: sport::RUNNING, samples, laps: vec![] }]);
+    activity.utc_offset_s = Some(3600);
+    activity.encode()
+}
+
+async fn save_key(pool: &AnyPool, user: &UserScope, key: &str) {
+    user_secrets::put(pool, Some(&server_key()), user, SecretKind::Garmin, key).await.unwrap();
+}
+
+fn fake(shared: &Shared) -> std::sync::MutexGuard<'_, FakeGarmin> {
+    shared.lock().unwrap()
+}
+
+#[tokio::test]
+async fn the_first_sync_goes_back_eight_weeks_and_stores_activities_files_and_days() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (garmin, url) = fake_garmin::start().await;
+        {
+            let mut g = fake(&garmin);
+            g.activity(1, "running", "2027-01-05 07:00:00", 60); // before the 8 weeks
+            g.activity(2, "road_biking", "2027-01-20 23:30:00", 60); // the next day on the watch
+            g.activity(3, "strength_training", "2027-03-09 18:00:00", 60);
+            g.fit(2, &fit_file(instant("2027-01-20 23:30:00") / 1000));
+            g.downloads.insert(3, (200, b"not a FIT file".to_vec()));
+            g.hrv.insert("2027-03-08".into(), 61.5);
+            g.sleep.insert("2027-03-08".into(), 27_000);
+            g.hrv.insert("2027-01-01".into(), 40.0); // before the 8 weeks
+        }
+        let state = fake_garmin::state(pool, files.path(), &url);
+        save_key(pool, &alice(), &key_expiring_in(100, "a")).await;
+
+        assert_eq!(sync::run_at(&state, &alice(), now()).await, Ok(Outcome::Done), "{kind}");
+
+        let list = fake(&garmin).requests_to("/activitylist-service");
+        assert!(list[0].contains("startDate=2027-01-13&endDate=2027-03-11"), "{kind}: {list:?}");
+        let activities = store::activities(pool, &alice(), "2000-01-01", "2100-01-01").await.unwrap();
+        let ids: Vec<i64> = activities.iter().map(|a| a.garmin_id).collect();
+        assert_eq!(ids, [2, 3], "{kind}");
+        let bike = &activities[0];
+        assert_eq!((bike.sport.as_str(), bike.local_date.as_str()), ("bike", "2027-01-21"), "{kind}");
+        assert_eq!((bike.utc_offset_min, bike.fit()), (Some(60), FitFile::Stored), "{kind}");
+        assert_eq!(bike.start_at, instant("2027-01-20 23:30:00"), "{kind}");
+        assert_eq!(activities[1].fit(), FitFile::Unreadable, "{kind}: a file that doesn't parse is noted");
+        let stored = activity_files::get(pool, &alice(), "garmin:2").await.unwrap().expect("the FIT file");
+        assert_eq!(stored.parsed.sessions.len(), 1, "{kind}");
+        assert!(activity_files::get(pool, &alice(), "garmin:3").await.unwrap().is_none(), "{kind}");
+
+        let days = store::days(pool, &alice(), "2000-01-01", "2100-01-01").await.unwrap();
+        assert_eq!(days.len(), 1, "{kind}: {days:?}");
+        assert_eq!((days[0].hrv_ms, days[0].sleep_seconds), (Some(61.5), Some(27_000)), "{kind}");
+
+        let progress = store::state(pool, &alice()).await.unwrap();
+        assert_eq!(progress.history_from.as_deref(), Some("2027-01-13"), "{kind}");
+        assert_eq!(progress.synced_through.as_deref(), Some("2027-03-11"), "{kind}");
+        assert_eq!(progress.key_expires_at, Some(now() + 100 * DAY_MS), "{kind}");
+        assert!(progress.last_synced_at.is_some(), "{kind}");
+
+        // Nothing of it is Bob's.
+        assert!(store::activities(pool, &bob(), "2000-01-01", "2100-01-01").await.unwrap().is_empty(), "{kind}");
+        assert!(store::days(pool, &bob(), "2000-01-01", "2100-01-01").await.unwrap().is_empty(), "{kind}");
+        assert_eq!(store::state(pool, &bob()).await.unwrap(), store::SyncState::default(), "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn a_later_sync_overlaps_two_days_and_downloads_each_file_once() {
+    for test_db in common::databases_with_users(&["user-a"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (garmin, url) = fake_garmin::start().await;
+        {
+            let mut g = fake(&garmin);
+            g.activity(10, "running", "2027-03-09 07:00:00", 60);
+            g.fit(10, &fit_file(instant("2027-03-09 07:00:00") / 1000));
+            g.hrv.insert("2027-03-09".into(), 55.0);
+        }
+        let state = fake_garmin::state(pool, files.path(), &url);
+        save_key(pool, &alice(), &key_expiring_in(100, "a")).await;
+        sync::run_at(&state, &alice(), now()).await.unwrap();
+
+        // A day later: an activity uploaded late, the night's sleep scored late, and the first activity renamed.
+        {
+            let mut g = fake(&garmin);
+            g.seen.clear();
+            g.activity(11, "lap_swimming", "2027-03-09 19:00:00", 60);
+            g.activities[0]["activityName"] = json!("Invented renamed run");
+            g.sleep.insert("2027-03-09".into(), 25_200);
+        }
+        let report = sync::sync(
+            &state,
+            &alice(),
+            &pulse_api::secret_box::Secret::new(key_expiring_in(100, "a")),
+            now() + DAY_MS,
+        )
+        .await
+        .unwrap();
+        assert_eq!((report.from, report.through), (date("2027-03-09"), date("2027-03-12")), "{kind}");
+        assert_eq!((report.activities, report.new_activities), (2, 1), "{kind}");
+
+        let downloads = fake(&garmin).requests_to("/download-service");
+        assert_eq!(
+            downloads,
+            ["/download-service/files/activity/11?"],
+            "{kind}: the stored activity isn't downloaded again"
+        );
+        let activities = store::activities(pool, &alice(), "2027-03-01", "2027-03-31").await.unwrap();
+        assert_eq!(activities.len(), 2, "{kind}: each activity once");
+        assert_eq!(activities[0].name.as_deref(), Some("Invented renamed run"), "{kind}");
+        assert_eq!(activities[0].fit(), FitFile::Stored, "{kind}: the file kept");
+        assert_eq!(activities[1].fit(), FitFile::None, "{kind}: Garmin had no file");
+        let days = store::days(pool, &alice(), "2027-03-09", "2027-03-09").await.unwrap();
+        assert_eq!((days[0].hrv_ms, days[0].sleep_seconds), (Some(55.0), Some(25_200)), "{kind}: filled, kept");
+
+        let progress = store::state(pool, &alice()).await.unwrap();
+        assert_eq!(progress.history_from.as_deref(), Some("2027-01-13"), "{kind}: the history start stays");
+        assert_eq!(progress.synced_through.as_deref(), Some("2027-03-12"), "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_key_decides_whether_a_run_calls_garmin() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (garmin, url) = fake_garmin::start().await;
+        let state = fake_garmin::state(pool, files.path(), &url);
+
+        // No key: nothing to do, and Garmin isn't called.
+        assert_eq!(sync::run_at(&state, &alice(), now()).await, Ok(Outcome::NothingToDo), "{kind}");
+
+        // An expired key fails with key_expired without calling Garmin; its expiry is recorded for the warning.
+        save_key(pool, &alice(), &key_expiring_in(-1, "a")).await;
+        assert_eq!(sync::run_at(&state, &alice(), now()).await, Err(JobError::new("key_expired")), "{kind}");
+        assert!(fake(&garmin).seen.is_empty(), "{kind}");
+        assert_eq!(store::state(pool, &alice()).await.unwrap().key_expires_at, Some(now() - DAY_MS), "{kind}");
+
+        // An expiring key still syncs.
+        save_key(pool, &alice(), &key_expiring_in(10, "a")).await;
+        assert_eq!(sync::run_at(&state, &alice(), now()).await, Ok(Outcome::Done), "{kind}");
+
+        // A key Garmin refuses fails with its code, and the sync doesn't move on.
+        save_key(pool, &bob(), "invented-garmin-key-b-2222").await;
+        fake(&garmin).refuse_key = Some(401);
+        assert_eq!(sync::run_at(&state, &bob(), now()).await, Err(JobError::new("key_rejected")), "{kind}");
+        let progress = store::state(pool, &bob()).await.unwrap();
+        assert_eq!((progress.synced_through, progress.key_expires_at), (None, None), "{kind}");
+
+        // Without the server key, a saved key can't be read.
+        let mut keyless = state.clone();
+        keyless.secret_key = None;
+        assert_eq!(sync::run_at(&keyless, &bob(), now()).await, Err(JobError::new("server_key_missing")), "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_scheduler_runs_the_sync_for_each_user() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (_garmin, url) = fake_garmin::start().await;
+        let state = fake_garmin::state(pool, files.path(), &url);
+        // A key that is no JWT: its expiry is unknown, and it syncs.
+        save_key(pool, &alice(), "invented-garmin-key-a-1111").await;
+
+        let scheduler = Scheduler::new(state, pulse_api::jobs::registered());
+        assert!(scheduler.run_due(0).await.unwrap().is_empty(), "{kind}: scheduled, not due yet");
+        let now = pulse_api::db::now_ms();
+        jobs::request_run(pool, &alice(), KIND, now).await.unwrap();
+        jobs::request_run(pool, &bob(), KIND, now).await.unwrap();
+        let mut reports = scheduler.run_due(now).await.unwrap();
+        reports.sort_by(|a, b| a.user.user_id().cmp(b.user.user_id()));
+        let outcomes: Vec<_> = reports.iter().map(|r| (r.user.user_id().to_owned(), r.kind, r.status)).collect();
+        assert_eq!(
+            outcomes,
+            [("user-a".to_owned(), KIND, Some(RunStatus::Ok)), ("user-b".to_owned(), KIND, Some(RunStatus::Skipped)),],
+            "{kind}"
+        );
+        assert!(store::state(pool, &alice()).await.unwrap().synced_through.is_some(), "{kind}");
+        assert_eq!(GarminSync.every(), std::time::Duration::from_secs(3600));
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_endpoints_save_check_and_show_the_key() {
+    for test_db in common::databases().await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (garmin, url) = fake_garmin::start().await;
+        let app = fake_garmin::app(pool, files.path(), &url);
+        let TwoUsers { a, b } = common::two_users(&app).await;
+        let token = Some(a.access_token.as_str());
+
+        let (status, body) = call(&app, "GET", "/api/v1/garmin", token, None).await;
+        assert_eq!((status, body), (StatusCode::OK, json!({ "connected": false })), "{kind}");
+        let (status, err) = call(&app, "POST", "/api/v1/garmin/sync", token, None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("garmin_not_connected")), "{kind}");
+        let (status, err) = call(&app, "DELETE", "/api/v1/garmin/key", token, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {err}");
+
+        // Refused before Garmin is asked: too short, or expired by its own date.
+        let (status, err) = call(&app, "PUT", "/api/v1/garmin/key", token, Some(json!({ "key": "short" }))).await;
+        assert_eq!((status, err["fields"][0]["field"].as_str()), (StatusCode::BAD_REQUEST, Some("key")), "{kind}");
+        let expired = jwt(chrono::Utc::now().timestamp() - 60, "invented-old");
+        let (status, err) = call(&app, "PUT", "/api/v1/garmin/key", token, Some(json!({ "key": expired }))).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("garmin_key_expired")));
+        assert!(fake(&garmin).seen.is_empty(), "{kind}");
+
+        // Garmin refuses the key: nothing saved.
+        fake(&garmin).refuse_key = Some(401);
+        let wrong = json!({ "key": "invented-wrong-key-0000" });
+        let (status, err) = call(&app, "PUT", "/api/v1/garmin/key", token, Some(wrong)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("garmin_key_rejected")));
+        assert!(!err.to_string().contains("invented-wrong-key"), "{kind}: the key is never echoed");
+        fake(&garmin).refuse_key = Some(503);
+        let (status, err) =
+            call(&app, "PUT", "/api/v1/garmin/key", token, Some(json!({ "key": "invented-key-1234" }))).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::BAD_GATEWAY, Some("garmin_unavailable")), "{kind}");
+        fake(&garmin).refuse_key = None;
+        let (_, body) = call(&app, "GET", "/api/v1/garmin", token, None).await;
+        assert_eq!(body["connected"], json!(false), "{kind}");
+
+        // A key expiring in 12 days: saved, shown by its last 4 with the warning, and a sync is due now.
+        let expiring = jwt(chrono::Utc::now().timestamp() + 12 * 86_400 + 600, "invented-a");
+        let (status, body) = call(&app, "PUT", "/api/v1/garmin/key", token, Some(json!({ "key": expiring }))).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {body}");
+        assert_eq!(body["connected"], json!(true), "{kind}");
+        assert_eq!(body["key"]["last4"], json!(&expiring[expiring.len() - 4..]), "{kind}");
+        assert_eq!((&body["key"]["expiry"], &body["key"]["days_left"]), (&json!("expiring"), &json!(12)), "{kind}");
+        assert!(!body.to_string().contains(&expiring[..20]), "{kind}: the key is never returned");
+        let (_, list) = call(&app, "GET", "/api/v1/jobs", token, None).await;
+        let job = list["jobs"].as_array().unwrap().iter().find(|j| j["kind"] == json!(KIND)).cloned();
+        assert!(job.is_some(), "{kind}: the sync is scheduled: {list}");
+        let due = jobs::due(pool, KIND, pulse_api::db::now_ms(), 10).await.unwrap();
+        assert!(due.iter().any(|d| d.user.user_id() == a.user_id), "{kind}");
+
+        // B sees nothing of A's, and can't ask for a sync without a key.
+        let b_token = Some(b.access_token.as_str());
+        let (_, body) = call(&app, "GET", "/api/v1/garmin", b_token, None).await;
+        assert_eq!(body, json!({ "connected": false }), "{kind}");
+        let (status, _) = call(&app, "POST", "/api/v1/garmin/sync", b_token, None).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{kind}");
+
+        let (status, body) = call(&app, "POST", "/api/v1/garmin/sync", token, None).await;
+        assert_eq!((status, body), (StatusCode::ACCEPTED, serde_json::Value::Null), "{kind}");
+
+        // Disconnecting deletes the key; the synced data stays.
+        let row = store::GarminActivity {
+            garmin_id: 1,
+            type_key: "running".into(),
+            sport: "run".into(),
+            name: None,
+            start_at: 0,
+            utc_offset_min: None,
+            local_date: "1970-01-01".into(),
+            duration_s: 60.0,
+            distance_m: None,
+            avg_hr: None,
+            max_hr: None,
+            avg_power: None,
+            max_power: None,
+            calories: None,
+            fit_file: "none".into(),
+        };
+        store::save_activity(pool, &a.scope(), &row, 0).await.unwrap();
+        let (status, _) = call(&app, "DELETE", "/api/v1/garmin/key", token, None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        let (_, body) = call(&app, "GET", "/api/v1/garmin", token, None).await;
+        assert_eq!(body["connected"], json!(false), "{kind}");
+        assert_eq!(store::activities(pool, &a.scope(), "1970-01-01", "1970-01-01").await.unwrap().len(), 1, "{kind}");
+        test_db.close().await;
+    }
+}

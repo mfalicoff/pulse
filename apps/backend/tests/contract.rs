@@ -9,12 +9,15 @@
 //!
 //! A new endpoint adds one exchange per documented response to `exchanges`.
 
+mod common;
+
 use std::collections::BTreeSet;
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use axum::routing::get;
 use axum::{Json, Router};
+use base64::Engine;
 use http_body_util::BodyExt;
 use pulse_api::app::{AppState, router, routes};
 use pulse_api::config::Config;
@@ -245,6 +248,11 @@ async fn app(planner_url: &str) -> (Router, tempfile::TempDir) {
 
 /// [`app`], and its database, to seed what no endpoint writes.
 async fn app_with_db(planner_url: &str) -> (Router, sqlx::AnyPool, tempfile::TempDir) {
+    app_with_settings(planner_url, &[]).await
+}
+
+/// [`app_with_db`], with extra settings (name and value).
+async fn app_with_settings(planner_url: &str, settings: &[(&str, &str)]) -> (Router, sqlx::AnyPool, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let database_url = format!("sqlite://{}?mode=rwc", dir.path().join("pulse.db").display());
     let config = Config::load(|name| match name {
@@ -252,7 +260,7 @@ async fn app_with_db(planner_url: &str) -> (Router, sqlx::AnyPool, tempfile::Tem
         "PULSE_PLANNER_URL" => Some(planner_url.to_owned()),
         "PULSE_READY_TIMEOUT_MS" => Some("500".to_owned()),
         "PULSE_FILES_DIR" => Some(dir.path().join("files").display().to_string()),
-        _ => None,
+        _ => settings.iter().find(|(n, _)| *n == name).map(|(_, v)| (*v).to_owned()),
     })
     .unwrap();
     let state = AppState::from_config(&config).unwrap();
@@ -390,6 +398,16 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send(&up, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "invented" }))).await);
     all.push(send(&up, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "" }))).await);
 
+    // Too many attempts: a server that lets one through.
+    let (limited, _limited_db, _limited_dir) =
+        app_with_settings(&closed_port().await, &[("PULSE_AUTH_ADDRESS_BURST", "1")]).await;
+    let signup = json!({ "email": "limit@example.com", "password": "invented-pass-1", "device_name": "Phone" });
+    assert_eq!(send(&limited, "post", "/api/v1/auth/register", Some(signup.clone())).await.status, StatusCode::CREATED);
+    all.push(send(&limited, "post", "/api/v1/auth/register", Some(signup)).await);
+    let sign_in = json!({ "email": "limit@example.com", "password": "invented-pass-1", "device_name": "Phone" });
+    all.push(send(&limited, "post", "/api/v1/auth/sign-in", Some(sign_in)).await);
+    all.push(send(&limited, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "invented" }))).await);
+
     // The account and its devices.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/me", None).await);
     all.push(send(&up, "get", "/api/v1/me", None).await);
@@ -402,7 +420,7 @@ async fn exchanges() -> Vec<Exchange> {
     // Jobs: one that failed after an earlier success, so every optional field is served, and one never run.
     {
         use pulse_api::jobs::repo::{self, RunStatus};
-        let scope = pulse_api::scope::UserScope::system(admin_id);
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
         let (t0, next) = (1_800_000_000_000, 1_800_003_600_000);
         repo::schedule(&up_db, &scope, "garmin_sync", t0).await.unwrap();
         repo::started(&up_db, &scope, "garmin_sync", t0).await.unwrap();
@@ -534,6 +552,118 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "get", "/api/v1/check-ins?from=2026-03-31&to=2026-03-01", None).await);
     all.push(send(&up, "get", "/api/v1/check-ins?from=2026-03-01&to=2026-03-31", None).await);
 
+    // Garmin: the server without a server key refuses to store a key; on one with a key and a fake Garmin, every
+    // answer before and after connecting.
+    let garmin_key =
+        json!({ "key": common::fake_garmin::jwt(chrono::Utc::now().timestamp() + 90 * 86_400, "invented") });
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+    {
+        let (garmin, garmin_url) = common::fake_garmin::start().await;
+        let garmin_files = tempfile::tempdir().unwrap();
+        let g = common::fake_garmin::app(&up_db, garmin_files.path(), &garmin_url);
+        all.push(send_as(&g, admin_auth, "get", "/api/v1/garmin", None).await);
+        all.push(send(&g, "get", "/api/v1/garmin", None).await);
+        all.push(send_as(&g, admin_auth, "post", "/api/v1/garmin/sync", None).await);
+        all.push(send(&g, "post", "/api/v1/garmin/sync", None).await);
+        all.push(send_as(&g, admin_auth, "delete", "/api/v1/garmin/key", None).await);
+        all.push(send(&g, "delete", "/api/v1/garmin/key", None).await);
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(json!({ "key": "short" }))).await);
+        all.push(send(&g, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+        garmin.lock().unwrap().refuse_key = Some(401);
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+        garmin.lock().unwrap().refuse_key = Some(503);
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
+        garmin.lock().unwrap().refuse_key = None;
+        all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key)).await);
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        pulse_api::garmin::store::finish_sync(&up_db, &scope, "2026-10-23", "2026-12-20", 1_800_000_000_000)
+            .await
+            .unwrap();
+        all.push(send_as(&g, admin_auth, "get", "/api/v1/garmin", None).await);
+        all.push(send_as(&g, admin_auth, "post", "/api/v1/garmin/sync", None).await);
+        all.push(send_as(&g, admin_auth, "delete", "/api/v1/garmin/key", None).await);
+    }
+    // Imports: none yet, a CSV, the last import, a rejected file, a bad time zone, a file too large, and no token.
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/imports/macrofactor", None).await);
+    let csv = base64::engine::general_purpose::STANDARD
+        .encode("date,exercise,sets,reps,weight (kg)\n2026-03-02,Back Squat,3,5,100\n2026-03-02,Bench Press,2,8,60\n");
+    let import = json!({ "time_zone": "Europe/Paris", "file_base64": csv });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(import.clone())).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/imports/macrofactor", None).await);
+    let empty = json!({ "time_zone": "Europe/Paris", "file_base64": "" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(empty)).await);
+    let nowhere = json!({ "time_zone": "Mars/Olympus_Mons", "file_base64": "%%%" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(nowhere)).await);
+    let huge = json!({ "time_zone": "UTC", "file_base64": "A".repeat(70 * 1024 * 1024) });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(huge)).await);
+    all.push(send(&up, "post", "/api/v1/imports/macrofactor", Some(import)).await);
+    all.push(send(&up, "get", "/api/v1/imports/macrofactor", None).await);
+
+    // Zones: power set up (FTP) and heart rate with custom bounds; one refused; a suggestion accepted and one dismissed,
+    // each again (not found); the zones on a date and the latest with a pending suggestion; the preferences; no token.
+    {
+        use pulse_api::zones::repo::{self as zones, NewSuggestion};
+        use pulse_api::zones::{ThresholdName, ThresholdSource, ZoneKind};
+        let power = json!({
+            "effective_from": "2026-03-01", "method": "coggan",
+            "thresholds": { "ftp_w": { "value": 250, "source": "test", "measured_on": "2026-02-27" } },
+        });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zones/power", Some(power.clone())).await);
+        let custom = json!({
+            "effective_from": "2026-03-01", "method": "custom", "bounds": [130, 145, 160, 175],
+            "thresholds": { "max_hr_bpm": { "value": 190, "source": "manual" } },
+        });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zones/heart_rate_running", Some(custom)).await);
+        let refused = json!({ "effective_from": "2999-01-01", "method": "css" });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zones/power", Some(refused)).await);
+        all.push(send(&up, "put", "/api/v1/zones/power", Some(power)).await);
+
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        let suggestion = |threshold, value, source| NewSuggestion {
+            kind: ZoneKind::Power,
+            threshold,
+            value,
+            source,
+            detected_on: "2026-03-03".to_owned(),
+            basis: [("best_20min_w".to_owned(), 281.0), ("days".to_owned(), 90.0)].into(),
+        };
+        let at = 1_772_600_000_000;
+        let stored = |s| match s {
+            zones::Suggested::Stored(id) => id,
+            other => panic!("not stored: {other:?}"),
+        };
+        let accepted = stored(
+            zones::suggest(&up_db, &scope, &suggestion(ThresholdName::FtpW, 262, ThresholdSource::Workout), at)
+                .await
+                .unwrap(),
+        );
+        let path = format!("/api/v1/zone-suggestions/{accepted}/accept");
+        let today = json!({ "effective_from": "2026-03-04" });
+        all.push(send_as(&up, admin_auth, "post", &path, Some(json!({ "effective_from": "2026-02-30" }))).await);
+        all.push(send_as(&up, admin_auth, "post", &path, Some(today.clone())).await);
+        all.push(send_as(&up, admin_auth, "post", &path, Some(today.clone())).await);
+        all.push(send(&up, "post", &path, Some(today)).await);
+        let dismissed = stored(
+            zones::suggest(&up_db, &scope, &suggestion(ThresholdName::FtpW, 240, ThresholdSource::Garmin), at)
+                .await
+                .unwrap(),
+        );
+        let path = format!("/api/v1/zone-suggestions/{dismissed}/dismiss");
+        all.push(send_as(&up, admin_auth, "post", &path, None).await);
+        all.push(send_as(&up, admin_auth, "post", &path, None).await);
+        all.push(send(&up, "post", &path, None).await);
+        zones::suggest(&up_db, &scope, &suggestion(ThresholdName::FtpW, 270, ThresholdSource::Garmin), at)
+            .await
+            .unwrap();
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/zones", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/zones?date=2026-03-02", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/zones?date=2026-02-30", None).await);
+        all.push(send(&up, "get", "/api/v1/zones", None).await);
+        let preferences = json!({ "update_from_garmin": false });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zone-preferences", Some(preferences.clone())).await);
+        all.push(send(&up, "put", "/api/v1/zone-preferences", Some(preferences)).await);
+    }
+
     // The account export and delete, last: the admin exports (with everything above), the member deletes their account,
     // after a refused password and an empty one; the admin can't delete theirs while the member is there.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/me/export", None).await);
@@ -585,10 +715,67 @@ async fn every_documented_response_is_served_and_matches_the_contract() {
 #[tokio::test]
 async fn the_exports_json_is_the_contracts_account_export() {
     let contract = Contract::load();
-    let (app, _dir) = app(&closed_port().await).await;
+    let (app, pool, _dir) = app_with_db(&closed_port().await).await;
     let signup = json!({ "email": "export@example.com", "password": "invented-pass-1", "device_name": "Phone" });
     let session = send(&app, "post", "/api/v1/auth/register", Some(signup)).await;
     let token = field(&session, "/access_token");
+    // A Garmin activity with every field and a day with every metric, and their sparse counterparts.
+    {
+        use pulse_api::garmin::store::{self, GarminActivity};
+        let scope = pulse_api::scope::UserScope::system(field(&session, "/account/id"));
+        let full = GarminActivity {
+            garmin_id: 1,
+            type_key: "running".into(),
+            sport: "run".into(),
+            name: Some("Invented run".into()),
+            start_at: 1_772_416_800_000,
+            utc_offset_min: Some(60),
+            local_date: "2026-03-02".into(),
+            duration_s: 1800.0,
+            distance_m: Some(5000.0),
+            avg_hr: Some(140.0),
+            max_hr: Some(170.0),
+            avg_power: Some(250.0),
+            max_power: Some(400.0),
+            calories: Some(400.0),
+            fit_file: "stored".into(),
+        };
+        let sparse = GarminActivity {
+            garmin_id: 2,
+            name: None,
+            utc_offset_min: None,
+            distance_m: None,
+            avg_hr: None,
+            max_hr: None,
+            avg_power: None,
+            max_power: None,
+            calories: None,
+            fit_file: "none".into(),
+            ..full.clone()
+        };
+        store::save_activity(&pool, &scope, &full, 1).await.unwrap();
+        store::save_activity(&pool, &scope, &sparse, 1).await.unwrap();
+        let mut day = pulse_api::garmin::DailyMetrics::empty("2026-03-02".parse().unwrap());
+        day.hrv_ms = Some(60.0);
+        day.sleep_seconds = Some(27_000);
+        day.sleep_score = Some(80);
+        day.sleep_deep_seconds = Some(5_000);
+        day.sleep_light_seconds = Some(15_000);
+        day.sleep_rem_seconds = Some(6_000);
+        day.sleep_awake_seconds = Some(1_000);
+        day.resting_hr = Some(50);
+        day.body_battery_high = Some(90);
+        day.body_battery_low = Some(20);
+        day.stress_avg = Some(30);
+        day.steps = Some(9_000);
+        day.spo2_avg = Some(96.0);
+        day.vo2max_run = Some(50.0);
+        day.vo2max_bike = Some(48.0);
+        store::save_day(&pool, &scope, &day, 1).await.unwrap();
+        let mut sparse_day = pulse_api::garmin::DailyMetrics::empty("2026-03-03".parse().unwrap());
+        sparse_day.steps = Some(100);
+        store::save_day(&pool, &scope, &sparse_day, 1).await.unwrap();
+    }
     let invite = send_as(&app, Some(&token), "post", "/api/v1/admin/invites", None).await;
     assert_eq!(invite.status, StatusCode::CREATED);
     // A sample of each shape: an instant, a span with values, and a kind without values.
@@ -612,6 +799,17 @@ async fn the_exports_json_is_the_contracts_account_export() {
     let uploaded = send_as(&app, Some(&token), "post", "/api/v1/health/samples", Some(batch)).await;
     assert_eq!(uploaded.body.as_ref().map(|b| b["stored"].clone()), Some(json!(3)), "{:?}", uploaded.body);
 
+    // Zones with a threshold of each shape, and preferences, so every zone field is exported.
+    let zones = json!({
+        "effective_from": "2026-03-01", "method": "custom", "bounds": [130, 145, 160, 175],
+        "thresholds": { "lthr_bpm": { "value": 170, "source": "garmin", "measured_on": "2026-02-20" } },
+    });
+    let saved = send_as(&app, Some(&token), "put", "/api/v1/zones/heart_rate_other", Some(zones)).await;
+    assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
+    let off = json!({ "update_from_garmin": false });
+    let saved = send_as(&app, Some(&token), "put", "/api/v1/zone-preferences", Some(off)).await;
+    assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
+
     let ex = send_as(&app, Some(&token), "get", "/api/v1/me/export", None).await;
     assert_eq!(ex.status, StatusCode::OK);
     let bytes = ex.binary.expect("a zip archive");
@@ -619,6 +817,10 @@ async fn the_exports_json_is_the_contracts_account_export() {
     let json: Value = serde_json::from_reader(archive.by_name("pulse-export.json").unwrap()).unwrap();
     assert_eq!(json["health_samples"].as_array().unwrap().len(), 3, "{json}");
     assert_eq!(json["invites"].as_array().unwrap().len(), 1, "{json}");
+    assert_eq!(json["zone_versions"][0]["bounds"], json!([130, 145, 160, 175]), "{json}");
+    assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{json}");
+    assert_eq!(json["garmin_activities"].as_array().unwrap().len(), 2, "{json}");
+    assert_eq!(json["garmin_days"].as_array().unwrap().len(), 2, "{json}");
     contract.validate("/components/schemas/AccountExport", &json).unwrap_or_else(|e| panic!("{e}\n{json}"));
 }
 

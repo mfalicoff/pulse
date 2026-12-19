@@ -54,5 +54,10 @@ An unknown exercise is mapped to muscles once, by the user, from a picker: eithe
 ## Merging sources
 
 - One activity per real session: overlapping recordings of the same sport merge (tri-planner's `matching.distinct` is the reference); the richer source (FIT with streams) wins for each field.
+  - Two recordings are one session when they share a sport (for other activities, the source's type) and overlap by at least half of the shorter one. A run saved in two parts, one after the other, stays two.
+  - Each field (start and length, name, distance, heart rate, power, calories, offset) comes from the richest recording that has it: a FIT file with streams first, then a real start time over an imported one, then power, heart rate and the longer recording. Each value names its source, and the activity lists every recording of it.
+  - A multisport activity whose swim, ride and run legs were recorded too counts as its legs.
+  - A workout imported from MacroFactor has no time of day (local noon), so it joins a strength session another source recorded the same local day, filling only what that session lacks (its sets stay its own). Two imported workouts are never one session.
+  - The merge runs when activities are read (`src/activities.rs`), never stored, so each source's own recordings stay as they came and a later sync or import shows at once.
 - Nutrition: when Health Connect / HealthKit and an export both cover a day, the most recent source for that day wins as a whole day, never field by field.
 - Every stored value keeps its source, shown in the UI where it matters ("from Garmin", "estimated").

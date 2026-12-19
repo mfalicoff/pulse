@@ -263,6 +263,12 @@ jobs:
           cache: true
           pub-cache: true
 
+      # Flutter 3.50 can launch the app on the simulator before it listens to the simulator's log, miss the Dart VM
+      # service URL the app logs on startup, and then wait for it forever ("Waiting for VM Service port to be
+      # available..."). This applies the upstream fix until the pinned Flutter contains it (see the patch's header).
+      - name: Patch the Flutter tool
+        run: tool/patch_flutter_tool.sh
+
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
@@ -306,8 +312,8 @@ jobs:
       # draws in the generated theme, and storage_test.dart round-trips the session through the Keychain. Each file
       # runs in its own `flutter test` call: on iOS a second file in one call can hang while attaching to the app.
       # A run takes a few minutes with the simulator build, so each attempt is time-boxed: a hung simulator fails
-      # the attempt quickly, the simulator is rebooted and the tests run once more. Only the second attempt fails
-      # the job.
+      # the attempt quickly, the simulator is rebooted and the tests run once more. The steps are required: only the
+      # second attempt fails the job. --verbose keeps the evidence of where a failed attempt stopped.
       - name: Integration tests on the simulator
         id: integration
         timeout-minutes: 10

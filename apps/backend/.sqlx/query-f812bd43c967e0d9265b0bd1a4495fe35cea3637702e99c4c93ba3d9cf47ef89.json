@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM refresh_tokens WHERE device_id = $1 AND user_id = $2 AND expires_at <= $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "f812bd43c967e0d9265b0bd1a4495fe35cea3637702e99c4c93ba3d9cf47ef89"
+}

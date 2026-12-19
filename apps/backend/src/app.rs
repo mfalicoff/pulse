@@ -9,6 +9,7 @@ use axum::routing::{MethodFilter, on};
 use axum::{Router, middleware};
 use sqlx::AnyPool;
 
+use crate::auth::handlers as auth;
 use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
@@ -52,7 +53,17 @@ pub enum StateError {
 /// Every operation `pulse-api` serves. A route is added here, and only here, so the list stays complete:
 /// `tests/contract.rs` compares it with the operations of `contracts/openapi.yaml`.
 pub fn routes() -> Routes {
-    Routes::new().get("/healthz", health::healthz).get("/readyz", health::readyz)
+    Routes::new()
+        .get("/healthz", health::healthz)
+        .get("/readyz", health::readyz)
+        .get("/api/v1/server", auth::server_status)
+        .post("/api/v1/auth/register", auth::register)
+        .post("/api/v1/auth/sign-in", auth::sign_in)
+        .post("/api/v1/auth/refresh", auth::refresh)
+        .get("/api/v1/me", auth::me)
+        .get("/api/v1/devices", auth::devices)
+        .delete("/api/v1/devices/{id}", auth::revoke_device)
+        .post("/api/v1/admin/invites", auth::create_invite)
 }
 
 pub fn router(state: AppState) -> Router {

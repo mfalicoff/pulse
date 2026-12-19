@@ -161,7 +161,8 @@ jobs:
   android:
     name: Android build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Room for the build to be retried twice after a registry rate limit (see "Build APK").
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/mobile
@@ -177,10 +178,30 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
-          cache-dependency-path: |
-            apps/mobile/android/*.gradle.kts
-            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      # The Gradle caches, restored by hand rather than through setup-java's `cache: gradle`, which only restores an
+      # exact key match: any change to the Gradle files then started from nothing and downloaded every dependency again,
+      # which is what Maven Central rate-limits. The restore key falls back to the newest cache of an earlier key (on
+      # this branch or on master), so only what changed is downloaded. A new cache is saved when the build passes.
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/mobile/android/**/*.gradle.kts', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      # Gradle retries a failed download only 3 times, 125 ms apart by default. Give a registry that is briefly
+      # refusing requests more time before the build fails.
+      - name: Configure Gradle retries
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'PROPS'
+          systemProp.org.gradle.internal.repository.max.retries=5
+          systemProp.org.gradle.internal.repository.initial.backoff=1000
+          PROPS
 
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
@@ -194,9 +215,29 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       # A debug build: it proves the app compiles and packages for Android without depending on release signing,
-      # which is a human-only change.
+      # which is a human-only change. Maven Central answers bursts of downloads with 429 Too Many Requests, which has
+      # nothing to do with the change under test. When an attempt fails on a download, the build is tried again, up to
+      # 3 times, after 1 then 3 minutes; each attempt keeps what the previous ones downloaded. Any other failure, a
+      # compile error for example, fails the step straight away.
       - name: Build APK
-        run: flutter build apk --debug
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/android-build.log"; then
+              exit 0
+            fi
+            if ! grep -qE 'status code (429|5[0-9][0-9])|Too Many Requests|Could not (GET|HEAD) |Connection reset|Read timed out|Connect timed out' "$RUNNER_TEMP/android-build.log"; then
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$(( attempt == 1 ? 60 : 180 ))
+              echo "::warning::Android build attempt $attempt failed on a download; retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Android build failed on downloads after 3 attempts."
+          exit 1
 
   ios:
     name: iOS build and tests

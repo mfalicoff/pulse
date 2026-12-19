@@ -216,15 +216,20 @@ fn escape(token: &str) -> String {
 
 // ---- The server ----
 
-fn app(planner_url: &str) -> Router {
+/// The router on a fresh, migrated SQLite file. Keep the directory alive as long as the router.
+async fn app(planner_url: &str) -> (Router, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let database_url = format!("sqlite://{}?mode=rwc", dir.path().join("pulse.db").display());
     let config = Config::load(|name| match name {
-        "PULSE_DATABASE_URL" => Some("sqlite::memory:".to_owned()),
+        "PULSE_DATABASE_URL" => Some(database_url.clone()),
         "PULSE_PLANNER_URL" => Some(planner_url.to_owned()),
         "PULSE_READY_TIMEOUT_MS" => Some("500".to_owned()),
         _ => None,
     })
     .unwrap();
-    router(AppState::from_config(&config).unwrap())
+    let state = AppState::from_config(&config).unwrap();
+    pulse_api::db::migrate(&state.db).await.unwrap();
+    (router(state), dir)
 }
 
 /// A stand-in for `pulse-planner` that answers `/healthz`, on a free local port.
@@ -245,7 +250,15 @@ async fn closed_port() -> String {
 }
 
 async fn send(app: &Router, method: &str, uri: &str, request_body: Option<Value>) -> Exchange {
-    let req = Request::builder().method(method.to_uppercase().as_str()).uri(uri);
+    send_as(app, None, method, uri, request_body).await
+}
+
+/// [`send`] with `Authorization: Bearer <token>` when a token is given.
+async fn send_as(app: &Router, token: Option<&str>, method: &str, uri: &str, request_body: Option<Value>) -> Exchange {
+    let mut req = Request::builder().method(method.to_uppercase().as_str()).uri(uri);
+    if let Some(token) = token {
+        req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
     let req = match &request_body {
         Some(b) => req
             .header(header::CONTENT_TYPE, "application/json")
@@ -261,15 +274,78 @@ async fn send(app: &Router, method: &str, uri: &str, request_body: Option<Value>
     Exchange { method: method.to_owned(), uri: uri.to_owned(), request_body, status, headers, body }
 }
 
+/// A field of an exchange's JSON body, as a string.
+fn field(ex: &Exchange, pointer: &str) -> String {
+    let body = ex.body.as_ref().unwrap_or_else(|| panic!("{} {}: no body", ex.method, ex.uri));
+    body.pointer(pointer)
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("{} {}: no {pointer}", ex.method, ex.uri))
+        .to_owned()
+}
+
 /// One exchange per response the contract documents.
 async fn exchanges() -> Vec<Exchange> {
-    let up = app(&fake_planner().await);
-    let planner_down = app(&closed_port().await);
-    vec![
+    let (up, _up_dir) = app(&fake_planner().await).await;
+    let (planner_down, _down_dir) = app(&closed_port().await).await;
+    let mut all = vec![
         send(&up, "get", "/healthz", None).await,
         send(&up, "get", "/readyz", None).await,
         send(&planner_down, "get", "/readyz", None).await,
-    ]
+        send(&up, "get", "/api/v1/server", None).await,
+    ];
+
+    // The admin: the first account, no invite.
+    let admin_signup = json!({ "email": "admin@example.com", "password": "invented-pass-1", "device_name": "Phone A" });
+    let admin = send(&up, "post", "/api/v1/auth/register", Some(admin_signup.clone())).await;
+    let admin_token = field(&admin, "/access_token");
+    let admin_refresh = field(&admin, "/refresh_token");
+    all.push(admin);
+    all.push(send(&up, "post", "/api/v1/auth/register", Some(admin_signup)).await);
+    let no_invite = json!({ "email": "member@example.com", "password": "invented-pass-2", "device_name": "Phone B" });
+    all.push(send(&up, "post", "/api/v1/auth/register", Some(no_invite)).await);
+
+    // Invites.
+    let admin_auth = Some(admin_token.as_str());
+    let invite = send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 3 }))).await;
+    let code = field(&invite, "/code");
+    all.push(invite);
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 99 }))).await);
+    all.push(send(&up, "post", "/api/v1/admin/invites", None).await);
+    let member_signup = json!({
+        "email": "member@example.com", "password": "invented-pass-2", "device_name": "Phone B", "invite_code": code,
+    });
+    let member = send(&up, "post", "/api/v1/auth/register", Some(member_signup)).await;
+    let member_token = field(&member, "/access_token");
+    all.push(send_as(&up, Some(&member_token), "post", "/api/v1/admin/invites", None).await);
+
+    // Sign-in.
+    let sign_in = json!({ "email": "admin@example.com", "password": "invented-pass-1", "device_name": "Tablet" });
+    let second = send(&up, "post", "/api/v1/auth/sign-in", Some(sign_in)).await;
+    let second_device = field(&second, "/device_id");
+    all.push(second);
+    let wrong = json!({ "email": "admin@example.com", "password": "not-the-password", "device_name": "Tablet" });
+    all.push(send(&up, "post", "/api/v1/auth/sign-in", Some(wrong)).await);
+    let blank = json!({ "email": "", "password": "", "device_name": "" });
+    all.push(send(&up, "post", "/api/v1/auth/sign-in", Some(blank)).await);
+
+    // Refresh.
+    let refreshed =
+        send(&up, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": admin_refresh.clone() }))).await;
+    let admin_token = field(&refreshed, "/access_token");
+    let admin_auth = Some(admin_token.as_str());
+    all.push(refreshed);
+    all.push(send(&up, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "invented" }))).await);
+    all.push(send(&up, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "" }))).await);
+
+    // The account and its devices.
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/me", None).await);
+    all.push(send(&up, "get", "/api/v1/me", None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/devices", None).await);
+    all.push(send(&up, "get", "/api/v1/devices", None).await);
+    all.push(send_as(&up, admin_auth, "delete", &format!("/api/v1/devices/{second_device}"), None).await);
+    all.push(send_as(&up, admin_auth, "delete", &format!("/api/v1/devices/{second_device}"), None).await);
+    all.push(send(&up, "delete", "/api/v1/devices/anything", None).await);
+    all
 }
 
 #[test]
@@ -307,7 +383,7 @@ async fn every_documented_response_is_served_and_matches_the_contract() {
 #[tokio::test]
 async fn the_fallbacks_answer_with_the_contracts_error() {
     let contract = Contract::load();
-    let app = app(&closed_port().await);
+    let (app, _dir) = app(&closed_port().await).await;
     for (method, uri, status) in
         [("get", "/api/v1/nothing", StatusCode::NOT_FOUND), ("post", "/healthz", StatusCode::METHOD_NOT_ALLOWED)]
     {

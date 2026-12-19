@@ -72,3 +72,5 @@ tri-planner's existing plans, unchanged: sprint to full distance, counted back f
 - Session detail (planned): targets in the user's zones, purpose, send to watch, move or skip.
 - Plan detail: phases timeline, weekly targets, goal realism, pause or end.
 - Conflict sheet: what was dropped and which plan gave it up.
+
+These are drafted by an agent from the design system, with Today and Train showing the plan's session of the day; a human reviews the cards before they're built ([product-scope.md, v2](product-scope.md#v2-plans-food-and-trends)).

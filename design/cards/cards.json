@@ -15,7 +15,7 @@
       "notes": [
         "The recovery hero opens recovery, the strain tile opens strain, the sleep tile opens sleep.",
     "The gear button at the top right of the header, next to sync, opens the Settings index. Added on 2026-12-18 by a human's decision (the Settings card opens from Today); the rest of the card is unchanged.",
-        "v2 adds the plan's session of the day; that needs a change to this card first."
+        "v2 adds the plan's session of the day while a plan is active: see today-plan."
       ],
       "states": [
         {"id": "default", "title": "Default", "description": "A green recovery morning with every source connected."}
@@ -84,7 +84,7 @@
       "width": 390,
       "height": 2172,
       "notes": [
-        "v1 shows the next routine from the user's program, not a plan. v2 adds the plan's session of the day; that needs a change to this card first.",
+        "v1 shows the next routine from the user's program, not a plan. v2 adds the plan's session of the day and a Plans row while a plan is active: see train-plan.",
         "Log as done opens log-routine.",
     "The Routines row below the weekly sets (icon, the number of routines, chevron) opens the routines list. Routines also opens from Settings. Added on 2026-12-18 by a human's decision, which made the card 92 pixels taller; the rest of the card is unchanged."
       ],
@@ -581,6 +581,199 @@
       "states": [
         {"id": "default", "title": "Luteal phase", "description": "Cycle tracking on: the phase as context, two symptoms picked."},
         {"id": "period", "title": "Period day 1", "description": "A period logged today, with flow and symptoms.", "state": {"day": 1, "flow": 3, "sym": [0, 5]}}
+      ]
+    },
+    {
+      "id": "today-plan",
+      "title": "Today with a plan",
+      "screen": "Today with the plan's session of the day",
+      "artboard": "TodayPlan.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1964,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "The today card with a Today's session card added under the score tiles, shown while a plan is active. The rest is the today card's, unchanged, except that the timeline's planned row names its plan.",
+        "The session card opens planned-session; Send to watch sends it as from that screen. Without an active plan, Today is the today card.",
+        "The bike icon was drawn for the plans in the system's style; it isn't in design/icons yet."
+      ],
+      "states": [
+        {"id": "default", "title": "Session today", "description": "A green morning with the FTP builder's VO2max session tonight."}
+      ]
+    },
+    {
+      "id": "train-plan",
+      "title": "Train with a plan",
+      "screen": "Train with the plan's session of the day",
+      "artboard": "TrainPlan.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 2543,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "The train card with the plan's session of the day above the muscle map and a Plans row above Routines, shown while a plan is active. The rest is the train card's, unchanged.",
+        "The session card opens planned-session; This week opens plan-week; the Plans row opens plans. Without an active plan, the Plans row still shows (no plans) and opens plans' empty state."
+      ],
+      "states": [
+        {"id": "default", "title": "Session today", "description": "The FTP builder's VO2max session tonight, with legs recovering."}
+      ]
+    },
+    {
+      "id": "plans",
+      "title": "Plans",
+      "screen": "Plans home: active plans with priority, progress and the week's load split by plan",
+      "artboard": "Plans.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 980,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from the Plans row on Train. A plan opens plan-detail, Open week opens plan-week, the dropped-session row opens plan-conflict, the add button and Add a plan open plan-catalogue.",
+        "Every endurance plan uses the strain hue (cardio load); the primary plan at full value, a secondary plan at 45% opacity, strength routines in the muscle hue. The plan's name always goes with its colour."
+      ],
+      "states": [
+        {"id": "default", "title": "Two plans", "description": "A primary half marathon plan and a secondary FTP builder sharing the week."},
+        {"id": "empty", "title": "No plans", "description": "Before any plan is started.", "state": {"empty": true}}
+      ]
+    },
+    {
+      "id": "plan-catalogue",
+      "title": "Choose a plan",
+      "screen": "Plan catalogue: running, cycling and triathlon plans with each type's description and length",
+      "artboard": "PlanCatalogue.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1600,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "The segmented control switches sport. A plan opens plan-setup for that plan.",
+        "When the user already has a plan for the sport, the banner says the new plan merges into it (plans.md, same-sport plans)."
+      ],
+      "states": [
+        {"id": "running", "title": "Running", "description": "The running plans, with a running plan already active."},
+        {"id": "cycling", "title": "Cycling", "description": "The cycling plans, with the FTP builder already active.", "state": {"sport": "cycling"}},
+        {"id": "triathlon", "title": "Triathlon", "description": "The triathlon plans, from sprint to full distance.", "state": {"sport": "triathlon"}}
+      ]
+    },
+    {
+      "id": "plan-setup",
+      "title": "Set up a plan",
+      "screen": "Plan setup flow: goal, date, target, days and hours, long-session day, priority against existing plans",
+      "artboard": "PlanSetup.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 844,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Four steps for the chosen plan (a half marathon here, with an FTP builder already active). Continue goes to the next step; Back to the previous one; Start plan solves the weeks and opens plan-detail.",
+        "The date and time fields open the platform's pickers. A plan with no other active plan skips the priority step.",
+        "Other plans ask for their own inputs on the goal step (plans.md catalogue), in the same fields."
+      ],
+      "states": [
+        {"id": "goal", "title": "Goal", "description": "Race date and target time, with the realism check."},
+        {"id": "schedule", "title": "Days and hours", "description": "Training days, hours a week and the long-run day.", "state": {"step": 2}},
+        {"id": "priority", "title": "Priority", "description": "Primary or secondary against the FTP builder.", "state": {"step": 3}},
+        {"id": "review", "title": "Review", "description": "The plan's summary and its first week.", "state": {"step": 4}}
+      ]
+    },
+    {
+      "id": "plan-week",
+      "title": "This week",
+      "screen": "Week view: sessions of every plan on one calendar, each tagged with its plan; drops and trade-offs",
+      "artboard": "PlanWeek.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1760,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from plans and Train. The arrows move a week back or ahead. A session opens planned-session (a done one opens its workout detail); the trade-offs banner and the dropped session open plan-conflict.",
+        "Each session carries its plan's tag; done sessions show a check, the dropped one is struck through."
+      ],
+      "states": [
+        {"id": "default", "title": "This week", "description": "Two plans and strength routines on one week, one session dropped and one moved."}
+      ]
+    },
+    {
+      "id": "planned-session",
+      "title": "Planned session",
+      "screen": "Session detail (planned): targets in the user's zones, purpose, send to watch, move or skip",
+      "artboard": "PlanSession.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1172,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Targets come from the user's zones (zones card) in their units: watts from FTP on the bike, pace from threshold pace on a run, heart rate without a power meter.",
+        "Send to watch sends the structured workout to the watch through intervals.icu. Move or skip opens planned-session-move."
+      ],
+      "states": [
+        {"id": "default", "title": "Ride", "description": "Tonight's VO2max ride from the FTP builder, in watts."},
+        {"id": "run", "title": "Run", "description": "Sunday's long run from the half marathon plan, in pace.", "state": {"run": true}},
+        {"id": "sent", "title": "Sent to watch", "description": "After Send to watch.", "state": {"sent": true}}
+      ]
+    },
+    {
+      "id": "planned-session-move",
+      "title": "Move or skip a session",
+      "screen": "Session detail (planned): the move or skip sheet",
+      "artboard": "PlanSessionMove.dc.html",
+      "drafted": true,
+      "kind": "sheet",
+      "width": 390,
+      "height": 844,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "A bottom sheet over planned-session behind a scrim. Only the sheet must match.",
+        "Each day says whether the session fits there and why not. Moving or skipping re-solves the rest of the week."
+      ],
+      "states": [
+        {"id": "default", "title": "Move", "description": "Tomorrow picked; Sunday is blocked by the long run.", "state": {"pick": 1}},
+        {"id": "skip", "title": "Skip", "description": "Skip picked: what the plan does about it.", "state": {"pick": -1}}
+      ]
+    },
+    {
+      "id": "plan-detail",
+      "title": "Plan detail",
+      "screen": "Plan detail: phases timeline, weekly targets, goal realism, pause or end",
+      "artboard": "PlanDetail.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1344,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from plans. The settings rows open plan-setup at their step. Pausing or ending re-solves the weeks ahead; past weeks keep what was planned.",
+        "Weekly targets: past weeks at 40% opacity, this week at full value, weeks ahead as outlines."
+      ],
+      "states": [
+        {"id": "default", "title": "Active", "description": "Week 4 of 17 in base, the target realistic."},
+        {"id": "paused", "title": "Paused", "description": "The plan paused; the other plan takes the week.", "state": {"paused": true}},
+        {"id": "end", "title": "End plan", "description": "After End plan: the confirmation in place of the actions.", "state": {"ending": true}}
+      ]
+    },
+    {
+      "id": "plan-conflict",
+      "title": "This week's trade-offs",
+      "screen": "Conflict sheet: what was dropped and which plan gave it up",
+      "artboard": "PlanConflict.dc.html",
+      "drafted": true,
+      "kind": "sheet",
+      "width": 390,
+      "height": 844,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "A bottom sheet over plan-week behind a scrim. Only the sheet must match.",
+        "Change priorities opens plan-detail for the primary plan."
+      ],
+      "states": [
+        {"id": "default", "title": "Open", "description": "One session dropped and one moved this week."}
       ]
     }
   ]

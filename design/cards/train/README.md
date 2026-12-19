@@ -9,7 +9,7 @@
 
 ## Notes
 
-- v1 shows the next routine from the user's program, not a plan. v2 adds the plan's session of the day; that needs a change to this card first.
+- v1 shows the next routine from the user's program, not a plan. v2 adds the plan's session of the day and a Plans row while a plan is active: see train-plan.
 - Log as done opens log-routine.
 - The Routines row below the weekly sets (icon, the number of routines, chevron) opens the routines list. Routines also opens from Settings. Added on 2026-12-18 by a human's decision, which made the card 92 pixels taller; the rest of the card is unchanged.
 

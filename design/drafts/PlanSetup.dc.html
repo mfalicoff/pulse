@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Set up a plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+.tag{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:8px;background:#1f2321;color:#a3aba6;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.sw1,.sw2,.sw3{width:8px;height:8px;border-radius:2px;flex:none;display:inline-block}
+.sw1{background:#ff8a3d}
+.sw2{background:#ff8a3d;opacity:.45}
+.sw3{background:#ff6b7d}
+.bar{height:8px;border-radius:999px;background:#1f2321;overflow:hidden;display:flex;gap:2px}
+.bar span{display:block;height:100%}
+.split{height:12px;border-radius:999px;overflow:hidden;display:flex;gap:2px;background:#1f2321}
+.split span{display:block;height:100%}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.title-m{font-size:17px;line-height:24px;font-weight:600}
+.big{font-size:22px;line-height:28px;font-weight:600}
+.stat{background:#1f2321;border-radius:14px;padding:10px 4px;text-align:center}
+.stat .num{font-size:18px;line-height:22px;font-weight:600}
+.stat .k{font-size:12px;line-height:16px;color:#a3aba6}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.steps{display:flex;gap:4px}
+.steps span{flex:1;height:4px;border-radius:2px;background:#2a2f2c}
+.steps span.on{background:#f2f4f1}
+.opt{background:#151817;border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start;border:2px solid transparent}
+.opt.on{border-color:#f2f4f1}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid #757d78;box-sizing:border-box;flex:none;display:grid;place-items:center;margin-top:1px}
+.radio.on{border-color:#f2f4f1}
+.radio.on::after{content:"";width:10px;height:10px;border-radius:50%;background:#f2f4f1}
+.day{display:flex;flex-direction:column;gap:8px}
+.dayhead{display:flex;justify-content:space-between;align-items:baseline}
+.dashed{border:1.5px dashed #757d78;background:transparent;color:#a3aba6;box-sizing:border-box}
+.strike{text-decoration:line-through;color:#a3aba6}
+.foot{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 32px;background:#0b0d0c;display:flex;flex-direction:column;gap:8px}
+.link{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+</style>
+</helmet>
+<div class="screen" style="height: 844px; padding-bottom: 112px">
+<header style="display: flex; flex-direction: column; gap: 12px">
+<div class="top"><a href="{{s.step === 1 ? 'PlanCatalogue.dc.html' : 'PlanSetup.dc.html'}}" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>{{s.step === 1 ? 'Plans' : 'Back'}}</a><span class="sub">Step {{s.step}} of 4</span></div>
+<div class="steps" aria-hidden="true"><sc-for list="{{bars}}" as="b"><span class="{{b ? 'on' : ''}}"></span></sc-for></div>
+<div><div class="ov">Half marathon</div><h1 class="h1" style="margin-top: 4px">{{title}}</h1></div>
+</header>
+
+<sc-if value="{{s.step === 1}}">
+<div class="field"><div class="label">Race name (optional)</div><div class="input"><span class="ph">For example, Riverside Half</span></div></div>
+<div class="field"><div class="label">Race date</div><div class="input focus"><span class="grow">Sunday 18 April 2027</span><span style="color: #a3aba6; display: inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></span></div><div class="note">17 weeks from Monday: 6 base, 6 build, 3 peak and 2 taper.</div></div>
+<div class="field"><div class="label">Target time (optional)</div><div class="input"><span class="num grow">1:45:00</span><span class="sub">h:mm:ss</span></div></div>
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Goal check</div><span class="badge" style="color: #34d399; background: #123527">Realistic</span></div>
+<div style="font-size: 14px; line-height: 20px; color: #a3aba6">Your 10K of 47:30 in October and threshold pace of 4:52 /km predict 1:44 to 1:48. Pulse checks again every 4 weeks.</div>
+</section>
+</sc-if>
+
+<sc-if value="{{s.step === 2}}">
+<section class="sec"><div class="label">Days you can run</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px"><sc-for list="{{days}}" as="d"><span class="chip {{d.on ? 'on' : ''}}" style="padding: 0; justify-content: center">{{d.k}}</span></sc-for></div>
+<div class="note">4 days. Pulse picks 4 runs a week from them and keeps hard days apart, counting your rides.</div>
+</section>
+<section class="sec"><div class="label">Hours a week for this plan</div>
+<div class="card" style="flex-direction: row; align-items: center; padding: 8px">
+<span class="btn secondary" style="width: 48px; padding: 0" aria-label="Fewer hours"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></span>
+<div class="grow" style="text-align: center"><span class="num" style="font-size: 22px; font-weight: 600">4.5 h</span></div>
+<span class="btn secondary" style="width: 48px; padding: 0" aria-label="More hours"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></div>
+<div class="note">Up to 6 h in the peak weeks. With your FTP builder, about 8 h a week in all.</div>
+</section>
+<section class="sec"><div class="label">Long-run day</div>
+<div class="seg"><span>Saturday</span><span class="on">Sunday</span></div>
+</section>
+</sc-if>
+
+<sc-if value="{{s.step === 3}}">
+<div class="lede" style="margin-top: 0">You already have the FTP builder. Both plans share one week and one load budget; the primary plan's key sessions go first.</div>
+<div class="opt on"><span class="radio on"></span><div class="grow"><div class="t">Primary</div><div class="sub" style="font-size: 14px; line-height: 20px; margin-top: 2px">Half marathon sessions go first. When the week is short, the FTP builder slows down, and it holds volume in your taper.</div></div></div>
+<div class="opt"><span class="radio"></span><div class="grow"><div class="t">Secondary</div><div class="sub" style="font-size: 14px; line-height: 20px; margin-top: 2px">Fits around the FTP builder. When the week is short, the half marathon progresses more slowly.</div></div></div>
+<section class="card">
+<div class="ov">A typical week</div>
+<div class="split" role="img" aria-label="Typical week: half marathon 255, FTP builder 147, strength 60 TSS"><span style="width: 55.2%; background: #ff8a3d"></span><span style="width: 31.8%; background: #ff8a3d; opacity: .45"></span><span style="width: 13%; background: #ff6b7d"></span></div>
+<div style="display: grid; gap: 6px">
+<sc-for list="{{split}}" as="p"><div style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span class="{{p.sw}}"></span><span class="grow">{{p.name}}</span><span class="num" style="color: #a3aba6">{{p.tss}} TSS</span></div></sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{s.step === 4}}">
+<div class="list">
+<sc-for list="{{summary}}" as="r"><a href="PlanSetup.dc.html" class="row"><div class="grow"><div class="sub">{{r.k}}</div><div class="t" style="font-weight: 500">{{r.v}}</div></div><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></a></sc-for>
+</div>
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">First week · 21–27 Dec</div><span class="num sub">240 TSS</span></div>
+<sc-for list="{{first}}" as="f"><div style="display: flex; justify-content: space-between; font-size: 14px"><span><span style="color: #a3aba6">{{f.d}}</span>  {{f.n}}</span><span class="num" style="color: #a3aba6">{{f.t}}</span></div></sc-for>
+<div class="note">Paces come from your zones. The week is solved with your FTP builder and strength routines.</div>
+</section>
+</sc-if>
+
+<div class="foot"><a href="{{s.step === 4 ? 'PlanDetail.dc.html' : 'PlanSetup.dc.html'}}" class="btn primary">{{s.step === 4 ? 'Start plan' : 'Continue'}}</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ step: 1 }, this.state || {});
+    const titles = { 1: 'Your race', 2: 'Your week', 3: 'Priority', 4: 'Ready to start' };
+    const bars = [1, 2, 3, 4].map((n) => n <= s.step);
+    const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((k, i) => ({ k, on: [1, 3, 5, 6].includes(i) }));
+    const split = [
+      ['sw1', 'Half marathon', 255],
+      ['sw2', 'FTP builder', 147],
+      ['sw3', 'Strength routines', 60]
+    ].map(([sw, name, tss]) => ({ sw, name, tss }));
+    const summary = [
+      ['Race', 'Sunday 18 April 2027 · 17 weeks'],
+      ['Target', '1:45:00 · realistic'],
+      ['Week', '4 runs · long run on Sunday · 4.5 h'],
+      ['Priority', 'Primary, ahead of the FTP builder']
+    ].map(([k, v]) => ({ k, v }));
+    const first = [
+      ['Tue', 'Easy run', '40 min'],
+      ['Thu', 'Easy run with strides', '40 min'],
+      ['Sat', 'Easy run', '30 min'],
+      ['Sun', 'Long run', '1:20']
+    ].map(([d, n, t]) => ({ d, n, t }));
+    return { s, title: titles[s.step], bars, days, split, summary, first };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Planned session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+.tag{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:8px;background:#1f2321;color:#a3aba6;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.sw1,.sw2,.sw3{width:8px;height:8px;border-radius:2px;flex:none;display:inline-block}
+.sw1{background:#ff8a3d}
+.sw2{background:#ff8a3d;opacity:.45}
+.sw3{background:#ff6b7d}
+.bar{height:8px;border-radius:999px;background:#1f2321;overflow:hidden;display:flex;gap:2px}
+.bar span{display:block;height:100%}
+.split{height:12px;border-radius:999px;overflow:hidden;display:flex;gap:2px;background:#1f2321}
+.split span{display:block;height:100%}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.title-m{font-size:17px;line-height:24px;font-weight:600}
+.big{font-size:22px;line-height:28px;font-weight:600}
+.stat{background:#1f2321;border-radius:14px;padding:10px 4px;text-align:center}
+.stat .num{font-size:18px;line-height:22px;font-weight:600}
+.stat .k{font-size:12px;line-height:16px;color:#a3aba6}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.steps{display:flex;gap:4px}
+.steps span{flex:1;height:4px;border-radius:2px;background:#2a2f2c}
+.steps span.on{background:#f2f4f1}
+.opt{background:#151817;border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start;border:2px solid transparent}
+.opt.on{border-color:#f2f4f1}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid #757d78;box-sizing:border-box;flex:none;display:grid;place-items:center;margin-top:1px}
+.radio.on{border-color:#f2f4f1}
+.radio.on::after{content:"";width:10px;height:10px;border-radius:50%;background:#f2f4f1}
+.day{display:flex;flex-direction:column;gap:8px}
+.dayhead{display:flex;justify-content:space-between;align-items:baseline}
+.dashed{border:1.5px dashed #757d78;background:transparent;color:#a3aba6;box-sizing:border-box}
+.strike{text-decoration:line-through;color:#a3aba6}
+.foot{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 32px;background:#0b0d0c;display:flex;flex-direction:column;gap:8px}
+.link{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+</style>
+</helmet>
+<div class="screen" style="height: 1172px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div class="top"><a href="PlanWeek.dc.html" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>This week</a></div>
+<div class="ov">{{v.when}}</div>
+<h1 class="h1">{{v.title}}</h1>
+<div style="display: flex; gap: 6px; margin-top: 4px"><span class="tag"><span class="{{v.sw}}"></span>{{v.plan}}</span><span class="tag">{{v.phase}}</span></div>
+</header>
+<sc-if value="{{s.sent}}">
+<section class="banner" style="background: #123527">
+<span style="color: #34d399; flex: none; margin-top: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+<div class="grow"><div class="t">Sent to your watch</div><div class="sub" style="margin-top: 2px">It's under Workouts on your Garmin, and on your trainer through intervals.icu.</div></div>
+</section>
+</sc-if>
+<div class="grid3">
+<sc-for list="{{v.stats}}" as="t"><div class="stat"><div class="num">{{t.v}}</div><div class="k">{{t.k}}</div></div></sc-for>
+</div>
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Workout</div><span class="sub">{{v.basis}}</span></div>
+<div style="display: flex; align-items: flex-end; gap: 2px; height: 88px" role="img" aria-label="{{v.aria}}">
+<sc-for list="{{v.blocks}}" as="b"><span class="grow" style="flex: {{b.w}} 1 0; height: {{b.h}}px; background: #ff8a3d; opacity: {{b.o}}; border-radius: 4px 4px 2px 2px"></span></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: #757d78; margin-top: -4px"><span>0</span><span>{{v.mid}}</span><span>{{v.end}}</span></div>
+<div style="border-top: 1px solid #2a2f2c; margin: 4px -16px 0"></div>
+<sc-for list="{{v.steps}}" as="r"><div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline">
+<div class="t" style="font-size: 15px">{{r.n}}</div><div class="num" style="font-weight: 600; text-align: right">{{r.target}}</div>
+<div class="sub">{{r.sub}}</div><div class="sub" style="text-align: right">{{r.zone}}</div>
+</div></sc-for>
+</section>
+<section class="card">
+<div class="ov">Why this session</div>
+<div style="color: #a3aba6">{{v.why}}</div>
+<div style="display: flex; gap: 10px; align-items: flex-start; background: #1f2321; border-radius: 14px; padding: 10px 12px">
+<span style="color: #34d399; display: inline-flex; flex: none; margin-top: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg></span>
+<div style="font-size: 14px; line-height: 20px">{{v.ready}}</div></div>
+</section>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{!s.sent}}"><span class="btn primary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="7" width="11" height="10" rx="3"/><path d="M9 7l.5-3.5h5L15 7M9 17l.5 3.5h5L15 17M12 10v2.2l1.4 1"/></svg>Send to watch</span></sc-if>
+<sc-if value="{{s.sent}}"><span class="btn secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="7" width="11" height="10" rx="3"/><path d="M9 7l.5-3.5h5L15 7M9 17l.5 3.5h5L15 17M12 10v2.2l1.4 1"/></svg>Send again</span></sc-if>
+<div class="grid2"><a href="PlanSessionMove.dc.html" class="btn secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>Move</a><a href="PlanSessionMove.dc.html" class="btn secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6.5l8 5.5-8 5.5z"/><path d="M18 6v12"/></svg>Skip</a></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1172}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ run: false, sent: false }, this.state || {});
+    // Blocks: [minutes, height in px (share of threshold), full or easy].
+    const block = ([w, h, hard]) => ({ w, h, o: hard ? 1 : 0.4 });
+    const ride = {
+      when: 'Today · 6:00 pm · indoor',
+      title: 'VO2max 5 × 4 min',
+      plan: 'FTP builder', sw: 'sw2', phase: 'Build · week 3 of 8',
+      stats: [['54 min', 'Duration'], ['62 TSS', 'Load'], ['~10', 'Est. strain']].map(([v, k]) => ({ v, k })),
+      basis: 'FTP 240 W',
+      aria: 'Warm-up, five 4-minute efforts with 3 minutes easy between, cool-down',
+      blocks: [[12, 50, 0], [4, 86, 1], [3, 36, 0], [4, 86, 1], [3, 36, 0], [4, 86, 1], [3, 36, 0], [4, 86, 1], [3, 36, 0], [4, 86, 1], [10, 36, 0]].map(block),
+      mid: '27 min', end: '54 min',
+      steps: [
+        ['Warm-up', '135–180 W', '12 min, 3 short spin-ups', 'Zone 2'],
+        ['5 × 4 min', '265–285 W', '3 min under 130 W between', 'Zone 5'],
+        ['Cool-down', 'under 130 W', '10 min easy', 'Zone 1']
+      ].map(([n, target, sub, zone]) => ({ n, target, sub, zone })),
+      why: 'Raises the ceiling your FTP sits under. Your 20-minute power is up 6 W in the last 4 weeks; this block adds one more interval than last Friday.',
+      ready: "Recovery 82 and quads at 35% after Wednesday's legs. On the bike, this spares your legs for Sunday's long run."
+    };
+    const run = {
+      when: 'Sunday 20 December · morning',
+      title: 'Long run',
+      plan: 'Half marathon', sw: 'sw1', phase: 'Base · week 4 of 17',
+      stats: [['1:40', 'Duration'], ['125 TSS', 'Load'], ['~16', 'Est. strain']].map(([v, k]) => ({ v, k })),
+      basis: 'Threshold 4:52 /km',
+      aria: '80 minutes easy, then 20 minutes steady',
+      blocks: [[80, 56, 0], [20, 72, 1]].map(block),
+      mid: '50 min', end: '1:40',
+      steps: [
+        ['First 80 min', '5:50–6:20 /km', 'Easy, conversational', 'Zone 2'],
+        ['Last 20 min', '5:20–5:35 /km', 'Steady, still in control', 'Zone 3']
+      ].map(([n, target, sub, zone]) => ({ n, target, sub, zone })),
+      why: "Builds the endurance to hold your pace past 15 km. It's 10 minutes longer than last Sunday's; long runs grow by at most 10% a week.",
+      ready: "Saturday stays easy and the tempo ride was dropped, so your legs come in fresh."
+    };
+    return { s, v: s.run ? run : ride };
+  }
+}
+</script>
+</body>
+</html>

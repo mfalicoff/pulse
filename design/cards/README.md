@@ -131,5 +131,15 @@ A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-s
 | [settings-delete](settings-delete/README.md) | Delete account | `SettingsDelete.dc.html` | default, admin |
 | [admin](admin/README.md) | Users and invites | `Admin.dc.html` | default, invite-created |
 | [check-in-cycle](check-in-cycle/README.md) | Morning check-in with cycle tracking | `CheckInCycle.dc.html` | default, period |
+| [today-plan](today-plan/README.md) | Today with a plan | `TodayPlan.dc.html` | default |
+| [train-plan](train-plan/README.md) | Train with a plan | `TrainPlan.dc.html` | default |
+| [plans](plans/README.md) | Plans | `Plans.dc.html` | default, empty |
+| [plan-catalogue](plan-catalogue/README.md) | Choose a plan | `PlanCatalogue.dc.html` | running, cycling, triathlon |
+| [plan-setup](plan-setup/README.md) | Set up a plan | `PlanSetup.dc.html` | goal, schedule, priority, review |
+| [plan-week](plan-week/README.md) | This week | `PlanWeek.dc.html` | default |
+| [planned-session](planned-session/README.md) | Planned session | `PlanSession.dc.html` | default, run, sent |
+| [planned-session-move](planned-session-move/README.md) | Move or skip a session | `PlanSessionMove.dc.html` | default, skip |
+| [plan-detail](plan-detail/README.md) | Plan detail | `PlanDetail.dc.html` | default, paused, end |
+| [plan-conflict](plan-conflict/README.md) | This week's trade-offs | `PlanConflict.dc.html` | default |
 
 <!-- cards:end -->

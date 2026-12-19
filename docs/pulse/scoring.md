@@ -29,7 +29,15 @@ tri-planner's readiness compares last night's HRV, sleep, resting HR and this mo
 
 ## Fuel (0–100, provisional during the day)
 
-35% energy against target, 35% protein against target, 20% carbs against the day's training need, 10% timing (protein spread over the day, no large meal within 2 h of bed). Targets come from tri-planner's `nutrition.py` (carbs and protein by planned training, energy availability, the weight trend).
+35% energy against target, 35% protein against target, 20% carbs against the day's training need, 10% timing (protein spread over the day, no large meal within 2 h of bed). Targets come from tri-planner's `nutrition.py` (carbs and protein by planned training, energy availability, the weight trend), ported to `apps/backend/src/nutrition.rs`, which matches `contracts/fixtures/nutrition`. The score is `apps/backend/src/fuel.rs`.
+
+- **Energy:** intake against the day's expenditure: MacroFactor's when it sent one, otherwise the resting estimate for the trend weight plus the training's calories (`nutrition.energy_days`). 100 within 10% either side, 0 at 50% either side, linear between.
+- **Protein:** intake against the bottom of the day's range (1.6–2.0 g/kg): in proportion up to it, 100 at or above it.
+- **Carbs:** intake against the day's range (`nutrition.day_targets`: the band by the day's planned training, loading before a race, the under-fuelling raise): in proportion up to its bottom, 100 within it, then down to 0 at twice its top.
+- **Timing:** food entries within 30 minutes of each other are one meal. The protein spread is the meals with at least 0.3 g/kg of protein (at least 20 g, and 20 g without a weight), full marks at 3. With a bedtime, a meal holding 30% or more of the day's energy that starts in the 2 h before bed scores the bed half 0, otherwise 100; timing is the average of the two halves, or the spread alone without a bedtime. Entries whose time is unknown (data-sources.md, "Health Connect and HealthKit") count toward the totals but are left out of timing.
+- **Missing inputs:** a part without its inputs drops out and the other weights re-normalise, and the score names what is missing: no expenditure and no weight (energy), no weight (protein and carbs), no entry with a known time (timing), no bedtime (the bed half). Daily totals alone (a MacroFactor import) score everything but timing. With no food logged there is no score.
+- **Provisional:** until the day is over the score compares what has been eaten so far with the whole day's targets, so it rises through the day; it is marked provisional and becomes final once the day ends.
+- The score is rounded to a whole number, a tie to the even one.
 
 ## Muscle readiness (per muscle and overall)
 

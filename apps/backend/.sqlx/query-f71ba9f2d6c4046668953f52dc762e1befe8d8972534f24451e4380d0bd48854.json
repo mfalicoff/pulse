@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT ciphertext FROM user_secrets WHERE user_id = $1 AND kind = $2",
+  "describe": {
+    "columns": [
+      {
+        "name": "ciphertext",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_secrets",
+            "name": "ciphertext"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f71ba9f2d6c4046668953f52dc762e1befe8d8972534f24451e4380d0bd48854"
+}

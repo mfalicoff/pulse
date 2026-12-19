@@ -18,7 +18,11 @@ services:
     volumes:
       # /data/pulse.db (the SQLite database) and /data/files (the raw files: FIT, imports). Backed up together.
       - pulse-data:/data
+      # The server key folder (deploy/README.md, "Server key"), read-only and outside pulse-data, so the backups never
+      # carry the key. Without a key file in it, pulse-api starts but can't store anyone's Garmin or intervals.icu key.
+      - ${PULSE_SECRETS_DIR:-./secrets}:/run/pulse-secrets:ro
     environment:
+      PULSE_SECRET_KEY_FILE: /run/pulse-secrets/secret_key
       PULSE_DATABASE_URL: sqlite:///data/pulse.db?mode=rwc
       PULSE_FILES_DIR: /data/files
       PULSE_PLANNER_URL: http://pulse-planner:8000

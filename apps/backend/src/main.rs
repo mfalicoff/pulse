@@ -46,6 +46,10 @@ async fn main() -> ExitCode {
     if migrate_only {
         return ExitCode::SUCCESS;
     }
+    match &config.secret_key {
+        Some(key) => tracing::info!(key_id = key.id(), "server key loaded"),
+        None => tracing::warn!("server key not configured: connecting Garmin or intervals.icu is unavailable"),
+    }
 
     let listener = match tokio::net::TcpListener::bind(config.bind).await {
         Ok(listener) => listener,

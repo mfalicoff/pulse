@@ -116,6 +116,7 @@ pub fn app(pool: &AnyPool) -> axum::Router {
         planner_url: "http://127.0.0.1:9".to_owned(),
         ready_timeout: Duration::from_millis(500),
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
+        secret_key: None,
     })
 }
 

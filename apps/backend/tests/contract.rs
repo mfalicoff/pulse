@@ -248,6 +248,11 @@ async fn app(planner_url: &str) -> (Router, tempfile::TempDir) {
 
 /// [`app`], and its database, to seed what no endpoint writes.
 async fn app_with_db(planner_url: &str) -> (Router, sqlx::AnyPool, tempfile::TempDir) {
+    app_with_settings(planner_url, &[]).await
+}
+
+/// [`app_with_db`], with extra settings (name and value).
+async fn app_with_settings(planner_url: &str, settings: &[(&str, &str)]) -> (Router, sqlx::AnyPool, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let database_url = format!("sqlite://{}?mode=rwc", dir.path().join("pulse.db").display());
     let config = Config::load(|name| match name {
@@ -255,7 +260,7 @@ async fn app_with_db(planner_url: &str) -> (Router, sqlx::AnyPool, tempfile::Tem
         "PULSE_PLANNER_URL" => Some(planner_url.to_owned()),
         "PULSE_READY_TIMEOUT_MS" => Some("500".to_owned()),
         "PULSE_FILES_DIR" => Some(dir.path().join("files").display().to_string()),
-        _ => None,
+        _ => settings.iter().find(|(n, _)| *n == name).map(|(_, v)| (*v).to_owned()),
     })
     .unwrap();
     let state = AppState::from_config(&config).unwrap();
@@ -392,6 +397,16 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(refreshed);
     all.push(send(&up, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "invented" }))).await);
     all.push(send(&up, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "" }))).await);
+
+    // Too many attempts: a server that lets one through.
+    let (limited, _limited_db, _limited_dir) =
+        app_with_settings(&closed_port().await, &[("PULSE_AUTH_ADDRESS_BURST", "1")]).await;
+    let signup = json!({ "email": "limit@example.com", "password": "invented-pass-1", "device_name": "Phone" });
+    assert_eq!(send(&limited, "post", "/api/v1/auth/register", Some(signup.clone())).await.status, StatusCode::CREATED);
+    all.push(send(&limited, "post", "/api/v1/auth/register", Some(signup)).await);
+    let sign_in = json!({ "email": "limit@example.com", "password": "invented-pass-1", "device_name": "Phone" });
+    all.push(send(&limited, "post", "/api/v1/auth/sign-in", Some(sign_in)).await);
+    all.push(send(&limited, "post", "/api/v1/auth/refresh", Some(json!({ "refresh_token": "invented" }))).await);
 
     // The account and its devices.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/me", None).await);

@@ -43,6 +43,7 @@ fn app(pool: &AnyPool, files: &Path) -> Router {
         files_dir: files.to_path_buf(),
         secret_key: Some(key()),
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        auth_limiter: pulse_api::auth::limits::AuthLimiter::new(Default::default()),
     })
 }
 

@@ -176,6 +176,7 @@ pub fn state(pool: &AnyPool, files: &Path, garmin_url: &str) -> AppState {
         files_dir: files.to_path_buf(),
         secret_key: Some(server_key()),
         garmin: Garmin::new(garmin_url).unwrap(),
+        auth_limiter: pulse_api::auth::limits::AuthLimiter::new(Default::default()),
     }
 }
 

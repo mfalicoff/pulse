@@ -132,6 +132,11 @@ fn the_database_name_is_replaced() {
 /// tests call stores a file, so the files folder is a shared one in the temporary folder: the account export writes
 /// only an unnamed temporary file there, and the account delete removes only the deleted user's own folder.
 pub fn app(pool: &AnyPool) -> axum::Router {
+    app_with_limits(pool, Default::default())
+}
+
+/// [`app`], with these limits on sign-up, sign-in and refresh.
+pub fn app_with_limits(pool: &AnyPool, limits: pulse_api::auth::limits::AuthLimits) -> axum::Router {
     pulse_api::app::router(pulse_api::app::AppState {
         db: pool.clone(),
         http: reqwest::Client::new(),
@@ -140,6 +145,7 @@ pub fn app(pool: &AnyPool) -> axum::Router {
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        auth_limiter: pulse_api::auth::limits::AuthLimiter::new(limits),
     })
 }
 

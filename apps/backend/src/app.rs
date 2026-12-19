@@ -1,6 +1,7 @@
 //! The router and the state every handler shares.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::Extension;
@@ -11,6 +12,7 @@ use sqlx::AnyPool;
 
 use crate::account_data::handlers as account_data;
 use crate::auth::handlers as auth;
+use crate::auth::limits::AuthLimiter;
 use crate::check_ins::handlers as check_ins;
 use crate::config::Config;
 use crate::db;
@@ -39,6 +41,8 @@ pub struct AppState {
     pub secret_key: Option<ServerKey>,
     /// The Garmin Personal API client, with the bearer tokens it holds in memory.
     pub garmin: Garmin,
+    /// The limits on sign-up, sign-in and refresh, per client address and per account (`src/auth/limits.rs`).
+    pub auth_limiter: Arc<AuthLimiter>,
 }
 
 impl AppState {
@@ -55,6 +59,7 @@ impl AppState {
             files_dir: config.files_dir.clone(),
             secret_key: config.secret_key.clone(),
             garmin: Garmin::new(&config.garmin_url).map_err(|_| StateError::Http)?,
+            auth_limiter: AuthLimiter::new(config.auth_limits.clone()),
         })
     }
 }

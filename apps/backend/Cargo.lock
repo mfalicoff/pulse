@@ -1559,6 +1559,7 @@ dependencies = [
  "fitparser",
  "getrandom 0.4.4",
  "http-body-util",
+ "ipnet",
  "jiff",
  "jsonschema",
  "quick-xml",

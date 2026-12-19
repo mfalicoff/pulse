@@ -44,6 +44,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/server_settings.rs` | Server-wide settings (key and value), the first repository |
 | `src/fit.rs` | FIT parsing with `fitparser`: an activity's sessions, laps, per-record streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses, as `ParsedFit`. `PARSER_VERSION` goes up whenever its output changes |
 | `src/activity_files.rs` | Each user's FIT files: the raw file under `PULSE_FILES_DIR/<user_id>/fit/`, the parsed JSON in `activity_fit_files`; save, read, re-parse after a parser change, delete one or all of a user's |
+| `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
 | `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
 | `src/json.rs` | `ApiJson`, the JSON body extractor that refuses a bad body with the contract's `Error` |
@@ -58,7 +59,9 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/common/` | Fresh migrated databases per test: a SQLite file, and a Postgres database when `PULSE_TEST_POSTGRES_URL` is set |
 | `tests/portable_sql.rs` | The portable SQL lint over `migrations/` and the SQL strings in `src/` |
 | `tests/auth.rs` | Accounts, sign-in, refresh rotation and reuse, devices and invites, through the router on SQLite and Postgres |
-| `tests/isolation.rs` | The two-user isolation tests: one case per endpoint that serves user data |
+| `tests/isolation.rs` | The two-user isolation tests: one case per operation of `routes`, run on a fresh server with the admin and a member (`common::TwoUsers`); an operation without a case fails the build |
+| `tests/scoped_sql.rs` | The isolation lint: SQL only in the repository modules, every query on a table with `user_id` scoped by it, repositories taking `&UserScope`, no handler minting a scope |
+| `tests/common/rust_sql.rs` | The SQL string literals of a Rust file, for the two lints |
 | `tests/contract.rs` | The handlers against `contracts/openapi.yaml`: the same operations, and one exchange per documented response, each checked against its schema |
 | `tests/logs.rs` | The log format. Alone in its binary: tracing caches which lines are wanted per process, so a test logger shared with other tests can miss lines |
 
@@ -90,7 +93,7 @@ The rules are in [architecture.md, "Multi-user"](../../docs/pulse/architecture.m
 
 - **Accounts.** The first account on an empty server becomes the admin: it claims the `admin_user_id` server setting in the sign-up's transaction, so two first sign-ups can't both win. Every later sign-up uses up a live invite. Emails are stored trimmed and lower-cased. Passwords are 8 to 256 characters, hashed with Argon2id (the `argon2` crate's defaults) on the blocking pool; sign-in with an unknown email checks a dummy hash, so it takes as long as a wrong password and answers the same `invalid_credentials`.
 - **Tokens** are 32 random bytes (base64url), and invite codes 16 letters and digits in groups of four. All three are stored as their SHA-256 only. Each sign-in is a new device with one access token (15 minutes) and one refresh token (60 days). A refresh uses the refresh token up and replaces both; a used refresh token presented again revokes (deletes) its device and its tokens. Invites last 7 days unless the admin asks for 1 to 30.
-- **Handlers** take `AuthUser` (any signed-in user, `401` otherwise) or `AdminUser` (`403` for anyone else), and pass `auth.user_id` to the repository. The only lookups that find a user without one are sign-in by email and the token hashes.
+- **Handlers** take `AuthUser` (any signed-in user, `401` otherwise) or `AdminUser` (`403` for anyone else), and pass `auth.scope` to the repository. The only lookups that find a user without one are sign-in by email and the token hashes, each marked `// isolation: unscoped, <why>`.
 
 ## Database
 
@@ -103,7 +106,7 @@ The rules are in [architecture.md, "Multi-user"](../../docs/pulse/architecture.m
 
 ## Rules
 
-- **Isolation.** Every row a user owns carries `user_id`. Every query on user data goes through the repository layer, which takes the authenticated user; no handler builds SQL. Every endpoint has a case in the two-user isolation tests: seed two users and assert neither sees the other's data. An unscoped query blocks the merge.
+- **Isolation.** Every row a user owns carries `user_id`. Every query on user data goes through the repository layer; no handler builds SQL. A repository function that reaches a user's data takes `&UserScope` (`src/scope.rs`), never a bare user id, and compares `user_id` with it in every query. A handler gets its scope only from `AuthUser` (`auth.scope`); `UserScope::system` is for jobs and tests. `tests/scoped_sql.rs` enforces all of this: a new repository module joins its `REPOSITORIES`, and a lookup that must find a user before anyone is signed in carries `// isolation: unscoped, <why>` just above its SQL. Every operation has a case in `cases()` of `tests/isolation.rs`: seed the two users' data (`TestUser::scope()` reaches the repositories directly) and assert neither sees nor changes the other's, the admin included; another user's data answers `404`. An operation that serves no user data says why there instead. An unscoped query blocks the merge.
 - **Portable SQL.** Migrations live in `migrations/` and run on SQLite and Postgres. Use only the common subset: `ON CONFLICT`, not `INSERT OR REPLACE`; instants as `BIGINT` UTC milliseconds; no function, operator or type only one of them has. `tests/portable_sql.rs` lints migrations and the SQL in `src/`; a rule it misses is added there. Queries go through the checked macros ([Database](#database)).
 - **Times.** Instants are stored in UTC. Each activity and health day keeps its local date and UTC offset, so a time-zone change never moves history.
 - **The contract.** Handlers match `contracts/openapi.yaml`, and `tests/contract.rs` fails the build when they don't. Add a route in `routes` (`src/app.rs`) with its method and the contract's path template (`.get("/api/v1/activities/{id}", handler)`), never with `Router::route`. Add an exchange to `exchanges` in `tests/contract.rs` for each response the operation documents; each is checked for its status, headers, body and request body against the contract. A change to the API changes the contract in the same pull request and regenerates the Dart client. It stays backward compatible with released app versions unless the issue says otherwise.

@@ -8,6 +8,7 @@ use common::{PASSWORD, call, invite, sign_up, text};
 use pulse_api::accounts::{self, ACCESS_TOKEN_TTL_MS};
 use pulse_api::auth::tokens;
 use pulse_api::db;
+use pulse_api::scope::UserScope;
 use serde_json::json;
 
 #[tokio::test]
@@ -54,7 +55,9 @@ async fn an_expired_invite_is_refused() {
         let now = db::now_ms();
         let code = "EXPD-EXPD-EXPD-EXPD";
         let hash = tokens::hash(&tokens::normalize_invite_code(code));
-        accounts::create_invite(&test_db.pool, admin_id, &hash, now - 10_000, now - 1).await.unwrap();
+        accounts::create_invite(&test_db.pool, &UserScope::system(admin_id), &hash, now - 10_000, now - 1)
+            .await
+            .unwrap();
 
         let body =
             json!({ "email": "late@example.com", "password": PASSWORD, "device_name": "Phone", "invite_code": code });
@@ -214,7 +217,8 @@ async fn an_expired_refresh_token_is_refused_without_revoking() {
         let far = db::now_ms() + accounts::REFRESH_TOKEN_TTL_MS + 1000;
         let refreshed = accounts::refresh(&test_db.pool, &hash, far).await.unwrap();
         assert!(matches!(refreshed, accounts::Refreshed::Invalid), "{kind}: {refreshed:?}");
-        let devices = accounts::devices(&test_db.pool, session["account"]["id"].as_str().unwrap()).await.unwrap();
+        let devices =
+            accounts::devices(&test_db.pool, &UserScope::system(text(&session["account"], "id"))).await.unwrap();
         assert_eq!(devices.len(), 1, "{kind}");
         test_db.close().await;
     }

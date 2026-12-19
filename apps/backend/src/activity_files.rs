@@ -2,7 +2,7 @@
 //! form ([`crate::fit::ParsedFit`]) in `activity_fit_files`. Load, the workout metrics and the workout views read the
 //! parsed streams from here.
 //!
-//! Every function takes the user the data belongs to, and every query is scoped to it. Raw files live in
+//! Every public function takes the [`UserScope`] the data belongs to, and every query is scoped to it. Raw files live in
 //! `<files>/<user_id>/fit/<random>.fit`, so the account delete and the export can find all of a user's files, and the
 //! backups (`deploy/backup.sh`) carry them with the database.
 
@@ -13,6 +13,7 @@ use sqlx::AnyPool;
 
 use crate::db;
 use crate::fit::{self, FitError, PARSER_VERSION, ParsedFit};
+use crate::scope::UserScope;
 
 /// The longest activity id accepted, in bytes.
 pub const MAX_ACTIVITY_ID_LEN: usize = 128;
@@ -75,22 +76,23 @@ impl Row {
 pub async fn save(
     pool: &AnyPool,
     files_dir: &Path,
-    user_id: &str,
+    user: &UserScope,
     activity_id: &str,
     bytes: &[u8],
 ) -> Result<StoredFit, StoreError> {
-    save_at(pool, files_dir, user_id, activity_id, bytes, db::now_ms()).await
+    save_at(pool, files_dir, user, activity_id, bytes, db::now_ms()).await
 }
 
 /// [`save`] with the write time given, so tests can order writes.
 pub async fn save_at(
     pool: &AnyPool,
     files_dir: &Path,
-    user_id: &str,
+    user: &UserScope,
     activity_id: &str,
     bytes: &[u8],
     at: i64,
 ) -> Result<StoredFit, StoreError> {
+    let user_id = user.user_id();
     check_ids(user_id, activity_id)?;
     let parsed = fit::parse(bytes)?;
     let json = serde_json::to_string(&parsed).map_err(|_| StoreError::Corrupt)?;
@@ -108,7 +110,7 @@ pub async fn save_at(
     if let Some(previous) = previous.filter(|p| *p != file_path) {
         remove_file(files_dir, &previous).await;
     }
-    get(pool, user_id, activity_id).await?.ok_or(StoreError::Corrupt)
+    get(pool, user, activity_id).await?.ok_or(StoreError::Corrupt)
 }
 
 /// Writes the row and returns the file path it had before, if any.
@@ -162,13 +164,13 @@ async fn upsert(
     Ok(previous)
 }
 
-/// `user_id`'s parsed FIT file for `activity_id`, if one is stored.
-pub async fn get(pool: &AnyPool, user_id: &str, activity_id: &str) -> Result<Option<StoredFit>, StoreError> {
+/// The user's parsed FIT file for `activity_id`, if one is stored.
+pub async fn get(pool: &AnyPool, user: &UserScope, activity_id: &str) -> Result<Option<StoredFit>, StoreError> {
     let row = crate::query_as!(
         Row,
         "SELECT activity_id, file_size, parser_version, parsed, created_at, updated_at
          FROM activity_fit_files WHERE user_id = $1 AND activity_id = $2",
-        user_id,
+        user.user_id(),
         activity_id
     )
     .fetch_optional(pool)
@@ -176,44 +178,44 @@ pub async fn get(pool: &AnyPool, user_id: &str, activity_id: &str) -> Result<Opt
     row.map(Row::into_stored).transpose()
 }
 
-/// The ids of `user_id`'s activities with a stored FIT file, in start order.
-pub async fn activity_ids(pool: &AnyPool, user_id: &str) -> Result<Vec<String>, StoreError> {
+/// The ids of the user's activities with a stored FIT file, in start order.
+pub async fn activity_ids(pool: &AnyPool, user: &UserScope) -> Result<Vec<String>, StoreError> {
     Ok(crate::query_scalar!(
         String,
         "SELECT activity_id FROM activity_fit_files WHERE user_id = $1 ORDER BY start_at, activity_id",
-        user_id
+        user.user_id()
     )
     .fetch_all(pool)
     .await?)
 }
 
-/// The raw FIT file `user_id` stored for `activity_id`, for the export.
+/// The raw FIT file the user stored for `activity_id`, for the export.
 pub async fn raw(
     pool: &AnyPool,
     files_dir: &Path,
-    user_id: &str,
+    user: &UserScope,
     activity_id: &str,
 ) -> Result<Option<Vec<u8>>, StoreError> {
-    let Some(path) = file_path(pool, user_id, activity_id).await? else { return Ok(None) };
+    let Some(path) = file_path(pool, user.user_id(), activity_id).await? else { return Ok(None) };
     let bytes = tokio::fs::read(files_dir.join(&path)).await.map_err(|_| StoreError::Io)?;
     Ok(Some(bytes))
 }
 
-/// Parses again, from their raw files, `user_id`'s FIT files stored by an older parser. Returns how many it updated.
+/// Parses again, from their raw files, the user's FIT files stored by an older parser. Returns how many it updated.
 /// A raw file the new parser refuses keeps its old parsed data.
-pub async fn reparse_outdated(pool: &AnyPool, files_dir: &Path, user_id: &str) -> Result<usize, StoreError> {
+pub async fn reparse_outdated(pool: &AnyPool, files_dir: &Path, user: &UserScope) -> Result<usize, StoreError> {
     let outdated = crate::query_scalar!(
         String,
         "SELECT activity_id FROM activity_fit_files WHERE user_id = $1 AND parser_version < $2 ORDER BY activity_id",
-        user_id,
+        user.user_id(),
         PARSER_VERSION
     )
     .fetch_all(pool)
     .await?;
     let mut updated = 0;
     for activity_id in outdated {
-        let Some(bytes) = raw(pool, files_dir, user_id, &activity_id).await? else { continue };
-        match save(pool, files_dir, user_id, &activity_id, &bytes).await {
+        let Some(bytes) = raw(pool, files_dir, user, &activity_id).await? else { continue };
+        match save(pool, files_dir, user, &activity_id, &bytes).await {
             Ok(_) => updated += 1,
             Err(StoreError::Fit(_)) => {}
             Err(err) => return Err(err),
@@ -222,8 +224,9 @@ pub async fn reparse_outdated(pool: &AnyPool, files_dir: &Path, user_id: &str) -
     Ok(updated)
 }
 
-/// Removes `user_id`'s FIT file for `activity_id`, row and raw file. Returns whether there was one.
-pub async fn delete(pool: &AnyPool, files_dir: &Path, user_id: &str, activity_id: &str) -> Result<bool, StoreError> {
+/// Removes the user's FIT file for `activity_id`, row and raw file. Returns whether there was one.
+pub async fn delete(pool: &AnyPool, files_dir: &Path, user: &UserScope, activity_id: &str) -> Result<bool, StoreError> {
+    let user_id = user.user_id();
     let Some(path) = file_path(pool, user_id, activity_id).await? else { return Ok(false) };
     crate::query!("DELETE FROM activity_fit_files WHERE user_id = $1 AND activity_id = $2", user_id, activity_id)
         .execute(pool)
@@ -232,8 +235,9 @@ pub async fn delete(pool: &AnyPool, files_dir: &Path, user_id: &str, activity_id
     Ok(true)
 }
 
-/// Removes every FIT file of `user_id`, rows and raw files, for the account delete. Returns how many rows it removed.
-pub async fn delete_all(pool: &AnyPool, files_dir: &Path, user_id: &str) -> Result<u64, StoreError> {
+/// Removes every FIT file of the user, rows and raw files, for the account delete. Returns how many rows it removed.
+pub async fn delete_all(pool: &AnyPool, files_dir: &Path, user: &UserScope) -> Result<u64, StoreError> {
+    let user_id = user.user_id();
     check_user_id(user_id)?;
     let done = crate::query!("DELETE FROM activity_fit_files WHERE user_id = $1", user_id).execute(pool).await?;
     match tokio::fs::remove_dir_all(user_fit_dir(files_dir, user_id)).await {

@@ -12,5 +12,6 @@ Notes for building from it:
 - `tokens.json` lists every token family as `{"tokens": [{"name", "value", "usage"}]}`. A colour's `value` holds one entry per theme (`dark` first: Pulse is dark first). `design/tokens.json` (M0-5) is generated from this file, not copied by hand.
 - The artboards are self-contained HTML with inline styles and invented sample data. They load `./support.js`, the canvas runtime, which isn't exported, so open them for their markup and values rather than in a browser. `product-scope.md` maps each artboard to a screen.
 - The icons are 24px stroke SVGs drawn with `currentColor`.
+- Two artboards carry a hand edit that a human decided on, made here because agents can't open the canvas: `Main.dc.html` has a Settings gear button in its header, next to sync, and `Train.dc.html` has a Routines row below the weekly sets, which made it 92 pixels taller (its size in `canvas.json` too). The next export overwrites them, so the canvas needs the same two controls first.
 
 Exported on 2026-12-18 from design-system version 1797623327-8942 and canvas version 1797630961-bff6.

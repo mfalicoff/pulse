@@ -1,6 +1,6 @@
 # Drafted artboards
 
-Artboards for screens that aren't on the screens canvas, drafted by an agent from the Pulse design system. Nobody draws these screens on the canvas, so a human decided the agent designs them (the v1 "Needs design" screens in [product-scope.md](../../docs/pulse/product-scope.md), and the v2 plans screens in [plans.md](../../docs/pulse/plans.md#screens-to-design-design-cards-needed-before-building)). Each one is a design card like the canvas's, and is built only once a human has reviewed it.
+Artboards for screens that aren't on the screens canvas, drafted by an agent from the Pulse design system. Nobody draws these screens on the canvas, so a human decided the agent designs them (the v1 and v3 "Needs design" screens in [product-scope.md](../../docs/pulse/product-scope.md), and the v2 plans screens in [plans.md](../../docs/pulse/plans.md#screens-to-design-design-cards-needed-before-building)). Each one is a design card like the canvas's, and is built only once a human has reviewed it.
 
 They are drafted from:
 

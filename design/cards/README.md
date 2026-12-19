@@ -141,5 +141,9 @@ A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-s
 | [planned-session-move](planned-session-move/README.md) | Move or skip a session | `PlanSessionMove.dc.html` | default, skip |
 | [plan-detail](plan-detail/README.md) | Plan detail | `PlanDetail.dc.html` | default, paused, end |
 | [plan-conflict](plan-conflict/README.md) | This week's trade-offs | `PlanConflict.dc.html` | default |
+| [correlations](correlations/README.md) | What your data shows | `Correlations.dc.html` | default, early |
+| [correlation](correlation/README.md) | Pattern evidence | `Correlation.dc.html` | default |
+| [insights](insights/README.md) | Insights | `Insights.dc.html` | default, empty |
+| [inbox](inbox/README.md) | Inbox | `Inbox.dc.html` | default, answered, empty |
 
 <!-- cards:end -->

@@ -775,6 +775,82 @@
       "states": [
         {"id": "default", "title": "Open", "description": "One session dropped and one moved this week."}
       ]
+    },
+    {
+      "id": "correlations",
+      "title": "What your data shows",
+      "screen": "Learned correlations (\"What your data shows\") in full (v3)",
+      "artboard": "Correlations.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1280,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from the \"What your data shows\" card on Trends. A pattern opens its evidence (correlation).",
+        "Each dot under a pattern is one paired day: in the pattern's colour when it went the pattern's way, in the line colour when it didn't."
+      ],
+      "states": [
+        {"id": "default", "title": "Patterns", "description": "Four learned patterns, two still learning and two with no consistent direction."},
+        {"id": "early", "title": "Still learning", "description": "12 days of data: nothing learned yet, three pairs collecting days.", "state": {"early": true}}
+      ]
+    },
+    {
+      "id": "correlation",
+      "title": "Pattern evidence",
+      "screen": "Learned correlations: one pattern with its evidence (v3)",
+      "artboard": "Correlation.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1760,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from a pattern on correlations, and from \"See the evidence\" on an insight. Every pattern uses this layout: the effect, the two groups compared, each paired day on the chart and in the list, and how sure Pulse is."
+      ],
+      "states": [
+        {"id": "default", "title": "Alcohol and HRV", "description": "8 of 8 nights with 2+ drinks followed by HRV below baseline."}
+      ]
+    },
+    {
+      "id": "insights",
+      "title": "Insights",
+      "screen": "Insight history and feedback (\"useful / not useful\") (v3)",
+      "artboard": "Insights.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1310,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from the insights on Today. Each insight keeps its link to why it was shown: the insight evidence sheet for a suggestion, the pattern for a learned correlation.",
+        "Useful and Not useful are a pair: tapping one selects it, tapping it again clears it."
+      ],
+      "states": [
+        {"id": "default", "title": "History", "description": "Two weeks of insights: one unanswered, two useful, one not useful."},
+        {"id": "empty", "title": "No insights yet", "description": "Before Pulse has shown any insight.", "state": {"empty": true}}
+      ]
+    },
+    {
+      "id": "inbox",
+      "title": "Inbox",
+      "screen": "Notification inbox (v3)",
+      "artboard": "Inbox.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1000,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Every notification Pulse raised, newest first; a dot marks the unread ones. A row opens the screen the notification is about.",
+        "The \"which routine?\" row answers in place with the likely routines, as the notification's actions do.",
+        "Where the inbox opens from is decided by the issue that builds it; Today's card doesn't show an entry yet."
+      ],
+      "states": [
+        {"id": "default", "title": "Inbox", "description": "A routine question waiting, a plan change, morning recovery, an insight and Garmin problems."},
+        {"id": "answered", "title": "Routine answered", "description": "The routine question answered from the inbox.", "state": {"answered": true}},
+        {"id": "empty", "title": "Empty", "description": "Before Pulse has sent anything.", "state": {"empty": true}}
+      ]
     }
   ]
 }

@@ -45,6 +45,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/fit.rs` | FIT parsing with `fitparser`: an activity's sessions, laps, per-record streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses, as `ParsedFit`. `PARSER_VERSION` goes up whenever its output changes |
 | `src/garmin.rs` | The Garmin Personal API client (`Garmin`, in `AppState`): the key exchanged for a bearer token kept in memory per key, the activity list, FIT files out of their ZIP, the daily metrics (HRV, sleep, resting HR, body battery, stress, steps, SpO2, VO2 max) and heart rate zones. Errors (`GarminError`) carry a status at most and map to job error codes (`key_expired`, `key_rejected`, `rate_limited`, …) |
 | `src/garmin/parse.rs` | Garmin's JSON read as tri-planner's `garmin.py` reads it: activities (`Activity`), days (`DailyMetrics`), heart rate zones |
+| `src/load.rs` | Training load, ported from tri-planner's `load.py`: TSS per activity from the best data it has (power, grade-adjusted run pace, swim pace, heart rate, then duration × effort), a logged or planned session's TSS, normalised power, the FIT summary load reads (`read_fit`), the thresholds an activity is scored against, and fitness, fatigue and form day by day with the acute:chronic ratio and the weekly ramp. Pure functions, no tables |
 | `src/activity_files.rs` | Each user's FIT files: the raw file under `PULSE_FILES_DIR/<user_id>/fit/`, the parsed JSON in `activity_fit_files`; save, read, re-parse after a parser change, delete one or all of a user's |
 | `src/secret_box.rs` | The server key (`ServerKey`) and the encryption of each user's secrets: XChaCha20-Poly1305, the user id and kind as associated data, stored as `v1:<key id>:<base64>` ([architecture.md, "Secrets per user"](../../docs/pulse/architecture.md#multi-user)) |
 | `src/user_secrets.rs` | Each user's secrets (Garmin, intervals.icu) in `user_secrets`: store, list by last 4, reveal for a job, delete one or all of a user's |
@@ -72,6 +73,8 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `scripts/sqlx-prepare.sh` | Regenerates `.sqlx` from a SQLite database built by the migrations; `--check` compares instead |
 | `tests/api.rs` | HTTP tests through the router (no listener) |
 | `tests/db.rs` | Migrations and repositories, on SQLite and Postgres |
+| `tests/load.rs` | `src/load.rs` against every case in `contracts/fixtures/load` (absolute tolerance `1e-9`); a fixture function without a runner fails it |
+| `tests/common/fixtures.rs` | Loading a module's golden cases from `contracts/fixtures/` and comparing a result with the Python's output, naming the JSON path of the first difference |
 | `tests/fit.rs`, `tests/activity_files.rs` | FIT parsing and the FIT file store, on synthetic FIT files |
 | `tests/garmin.rs` | The Garmin client against a fake Garmin on a local port, with invented keys, tokens and data: the token cache, paging, FIT downloads, daily metrics, errors |
 | `tests/common/fit_writer.rs` | A small FIT encoder that writes invented activities for the tests (`fitparser` only reads). Tests never use a real recording |

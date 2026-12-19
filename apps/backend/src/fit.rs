@@ -463,7 +463,7 @@ fn local_date(utc_s: i64, offset_s: i64) -> Option<String> {
 }
 
 /// The fields of one decoded message, by name.
-struct Fields<'a>(&'a FitDataRecord);
+pub(crate) struct Fields<'a>(pub(crate) &'a FitDataRecord);
 
 impl Fields<'_> {
     fn value(&self, name: &str) -> Option<&Value> {
@@ -471,7 +471,7 @@ impl Fields<'_> {
     }
 
     /// A number, scaled by the profile. `None` when missing, invalid or not a number.
-    fn num(&self, name: &str) -> Option<f64> {
+    pub(crate) fn num(&self, name: &str) -> Option<f64> {
         let value = match self.value(name)? {
             Value::Byte(v) | Value::UInt8(v) | Value::UInt8z(v) | Value::Enum(v) => f64::from(*v),
             Value::SInt8(v) => f64::from(*v),
@@ -498,7 +498,7 @@ impl Fields<'_> {
     }
 
     /// A `date_time` field as Unix seconds.
-    fn instant_s(&self, name: &str) -> Option<i64> {
+    pub(crate) fn instant_s(&self, name: &str) -> Option<i64> {
         match self.value(name)? {
             Value::Timestamp(t) => Some(t.timestamp()),
             _ => None,

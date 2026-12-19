@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 pub mod fit_writer;
+pub mod fixtures;
 pub mod rust_sql;
 
 use std::time::Duration;

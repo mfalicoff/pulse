@@ -4,6 +4,8 @@
 
 #![allow(dead_code)]
 
+pub mod fit_writer;
+
 use std::time::Duration;
 
 use pulse_api::db;

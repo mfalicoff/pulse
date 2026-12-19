@@ -1,4 +1,4 @@
-"""How the Week page and Today show Your call (docs/design/screens/decisions.html): the week's open decisions, the
+"""How the Week page and Today show Your call (the retired design's decisions.html): the week's open decisions, the
 sessions waiting on one, the athlete's answers as rows under "Changes the app made", and today's or tomorrow's
 decision on Today. Pure."""
 

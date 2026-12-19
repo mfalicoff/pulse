@@ -675,7 +675,7 @@ def when(t: datetime, now: datetime, tz) -> str:
 
 @dataclass(frozen=True)
 class WatchCard:
-    """The session page's "Garmin watch" card (docs/design/screens/session.html)."""
+    """The session page's "Garmin watch" card (the retired design's session.html)."""
 
     state: str  # sent, updated, pending, failed or fit
     title: str

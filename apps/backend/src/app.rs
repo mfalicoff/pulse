@@ -1,5 +1,6 @@
 //! The router and the state every handler shares.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use axum::extract::Extension;
@@ -20,6 +21,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub planner_url: String,
     pub ready_timeout: Duration,
+    /// The files folder (`PULSE_FILES_DIR`): raw FIT files and imports, one folder per user.
+    pub files_dir: PathBuf,
 }
 
 impl AppState {
@@ -28,7 +31,13 @@ impl AppState {
     pub fn from_config(config: &Config) -> Result<Self, StateError> {
         let db = db::connect_lazy(&config.database_url, config.ready_timeout).map_err(|_| StateError::Database)?;
         let http = reqwest::Client::builder().timeout(config.ready_timeout).build().map_err(|_| StateError::Http)?;
-        Ok(AppState { db, http, planner_url: config.planner_url.clone(), ready_timeout: config.ready_timeout })
+        Ok(AppState {
+            db,
+            http,
+            planner_url: config.planner_url.clone(),
+            ready_timeout: config.ready_timeout,
+            files_dir: config.files_dir.clone(),
+        })
     }
 }
 

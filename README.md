@@ -1,53 +1,47 @@
-# Tri Planner
+# Pulse
 
-A self-hosted triathlon planner for one athlete. It builds a season plan counted back from race day, from sprint
-to full distance, and solves each week as a constraint problem: swim, bike and run sessions fit around your other
-activities, strength training, facility opening hours and the weather forecast. When life gets in the way it
-re-plans, and it compares what you planned with what you did.
+A self-hosted health and training app for Android and iOS, for several people on one server. Pulse reads a Garmin
+watch, MacroFactor (food and workouts) and the phone's health store (Health Connect on Android, HealthKit on iOS),
+turns them into daily scores (recovery, strain, sleep, fuel, muscle readiness, fitness) and explains them. From v2 it
+also runs training plans.
 
-Every data source is optional. Garmin brings activities, HRV, sleep and body battery for training load and daily
-readiness, and its health metrics over time on the Health page; planned workouts go to the watch through
-intervals.icu or as FIT files; Apple Health (through Health Auto Export) and MacroFactor bring nutrition and
-strength sets for fuelling targets.
+Every data source is optional: with none of them, Pulse still works from check-ins and routine taps, and each score
+says what it is missing.
 
-![The Week page: sessions by day and time of day, readiness and weather, what was done and missed, and the changes the app made](docs/images/week.png)
+Pulse is a fork of [tri-planner](https://github.com/mfalicoff/tri-planner). It keeps tri-planner's training science
+and planner, and adds a Rust backend and a Flutter app. The Python is ported to Rust one piece at a time.
 
-*A week of the demo season (invented data).*
+## What's here
+
+| Path | What |
+| --- | --- |
+| [apps/backend](apps/backend/AGENTS.md) | `pulse-api` (Rust), the only service the app talks to: accounts, syncs, scores and `/api/v1` |
+| [apps/mobile](apps/mobile/AGENTS.md) | The Flutter app, Android and iOS from one codebase |
+| [apps/planner](apps/planner/AGENTS.md) | tri-planner's planning code (Python, OR-Tools CP-SAT), run headless as `pulse-planner` until it is ported |
+| [contracts](contracts/README.md) | The `/api/v1` contract, the internal planner contract and the fixtures a Rust port must reproduce |
+| [design](design/README.md) | The Pulse design system for Flutter and the design cards each screen must match |
+| [deploy](deploy/README.md) | The Compose stack, a Caddyfile example and the backups |
+| [docs/pulse](docs/pulse/README.md) | The design docs and the decision log |
+
+The science behind the plan and the nutrition targets is in [docs/training-science.md](docs/training-science.md), and
+the scores are defined in [docs/pulse/scoring.md](docs/pulse/scoring.md).
 
 ## Run your own
 
-[docs/self-hosting.md](docs/self-hosting.md) covers everything: running it with Docker Compose or Podman, the
-server secret `TRI_PLANNER_SECRET_KEY`, connecting Garmin, intervals.icu and Apple Health, what leaves the
-server, and backing up, restoring and upgrading. In short:
-
-```bash
-mkdir -p secrets && openssl rand -base64 48 > secrets/secret.key
-sudo chown 10001 secrets/secret.key && sudo chmod 400 secrets/secret.key
-docker compose up -d --build     # http://<server>:8000, then finish the setup
-```
-
-## How it works
-
-The planner's code is in `apps/planner/src/tri_planner` and runs headless; its web pages are retired.
-
-- `plan.py`: phases (Prep, Base, Build, Peak, Taper), weekly hours with a recovery week every fourth week, and
-  each week's sessions.
-- `scheduler.py`: OR-Tools CP-SAT model. Hard rules are constraints; soft rules are penalties; any session can be
-  dropped at a cost equal to its priority, so a week always solves and lists what it gave up.
-- `planner.py`: builds a week's request from settings, that week's edits and the previous Sunday. Days already
-  past keep their sessions.
-
-[apps/planner/AGENTS.md](apps/planner/AGENTS.md) maps every module; the root [AGENTS.md](AGENTS.md) maps Pulse's repository. The science behind the plan, with sources, is in
-[docs/training-science.md](docs/training-science.md).
+[deploy/README.md](deploy/README.md) covers installing the stack on a home server behind Caddy and Tailscale,
+upgrading, and the backups and restores.
 
 ## Develop
 
-`nix develop` gives a shell with Python 3.12, uv, and the Chromium the design renders use. It runs `uv sync` on
-entry. On NixOS it also sets the library path that uv's prebuilt packages (OR-Tools, cryptography, argon2) need.
-Without Nix, install [uv](https://docs.astral.sh/uv/) and run `uv sync`.
+`nix develop` gives a shell with everything the apps need: Rust (cargo, clippy, rustfmt) for `apps/backend`,
+Flutter, JDK 17 and the Android SDK (with the emulator on Linux) for `apps/mobile`, and Python 3.12 and uv for
+`apps/planner` and `scripts/`. With `direnv`, `.envrc` loads it on entry. Without Nix, install those tools yourself;
+each app's guide lists the versions it needs.
+
+[AGENTS.md](AGENTS.md) maps the repository, and each app's guide has its commands. In short:
 
 ```bash
-uv run tri-planner            # http://127.0.0.1:8000 (TRI_PLANNER_DB, TRI_PLANNER_HOST, TRI_PLANNER_PORT)
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
+cd apps/backend && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cd apps/mobile && dart format --set-exit-if-changed . && flutter analyze && flutter test
+cd apps/planner && uv sync && uv run pytest -n auto && uv run ruff check . && uv run ruff format --check .
 ```

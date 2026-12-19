@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT activity_id FROM activity_fit_files WHERE user_id = $1 ORDER BY start_at, activity_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "activity_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "activity_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "72957115be6372d31422ff6b3a71e019cef6bf552e64fed91c089d3e44b2d063"
+}

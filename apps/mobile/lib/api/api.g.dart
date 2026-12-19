@@ -1437,6 +1437,41 @@ class ExportedZonePreferences {
   };
 }
 
+class ExportedStrengthLink {
+  const ExportedStrengthLink({
+    required this.source,
+    required this.sourceId,
+    required this.routineId,
+    required this.linkedAt,
+  });
+
+  factory ExportedStrengthLink.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedStrengthLink',
+  ]) => ExportedStrengthLink(
+    source: _as<String>(json['source'], '$where.source'),
+    sourceId: _as<String>(json['source_id'], '$where.source_id'),
+    routineId: _as<String>(json['routine_id'], '$where.routine_id'),
+    linkedAt: _dateTime(json['linked_at'], '$where.linked_at'),
+  );
+
+  final String source;
+
+  /// The recording the routine was picked for, within its source.
+  final String sourceId;
+
+  final String routineId;
+
+  final DateTime linkedAt;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'source_id': sourceId,
+    'routine_id': routineId,
+    'linked_at': linkedAt.toUtc().toIso8601String(),
+  };
+}
+
 /// `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
 /// New fields may be added; `version` goes up only when a field changes meaning or goes away.
 class AccountExport {
@@ -1458,6 +1493,7 @@ class AccountExport {
     required this.zoneVersions,
     required this.zoneSuggestions,
     this.zonePreferences,
+    required this.strengthLinks,
   });
 
   factory AccountExport.fromJson(
@@ -1559,6 +1595,12 @@ class AccountExport {
             ),
             '$where.zone_preferences',
           ),
+    strengthLinks: _list(
+      json['strength_links'],
+      '$where.strength_links',
+      (v, w) =>
+          ExportedStrengthLink.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
   );
 
   final String format;
@@ -1607,6 +1649,9 @@ class AccountExport {
   /// Absent when the account never changed them.
   final ExportedZonePreferences? zonePreferences;
 
+  /// The routines the account picked for strength sessions, oldest first.
+  final List<ExportedStrengthLink> strengthLinks;
+
   Map<String, dynamic> toJson() => {
     'format': format,
     'version': version,
@@ -1627,6 +1672,7 @@ class AccountExport {
     'zone_versions': [for (final v in zoneVersions) v.toJson()],
     'zone_suggestions': [for (final v in zoneSuggestions) v.toJson()],
     if (zonePreferences case final value?) 'zone_preferences': value.toJson(),
+    'strength_links': [for (final v in strengthLinks) v.toJson()],
   };
 }
 
@@ -3153,6 +3199,405 @@ class CheckInList {
 
   Map<String, dynamic> toJson() => {
     'check_ins': [for (final v in checkIns) v.toJson()],
+  };
+}
+
+class StrengthRoutinePick {
+  const StrengthRoutinePick({required this.routineId, this.timeZone});
+
+  factory StrengthRoutinePick.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthRoutinePick',
+  ]) => StrengthRoutinePick(
+    routineId: _as<String>(json['routine_id'], '$where.routine_id'),
+    timeZone: json['time_zone'] == null
+        ? null
+        : _as<String>(json['time_zone'], '$where.time_zone'),
+  );
+
+  /// One of the account's routines.
+  final String routineId;
+
+  /// The user's IANA time zone, as in `GET /api/v1/strength-sessions`. UTC when left out.
+  final String? timeZone;
+
+  Map<String, dynamic> toJson() => {
+    'routine_id': routineId,
+    'time_zone': ?timeZone,
+  };
+}
+
+/// `title` when the session's title is the routine's name, `user` when the user picked it.
+enum StrengthSessionRoutineLinkedBy {
+  title('title'),
+  user('user');
+
+  const StrengthSessionRoutineLinkedBy(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static StrengthSessionRoutineLinkedBy fromJson(
+    Object? json, [
+    String where = 'StrengthSessionRoutineLinkedBy',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The routine the session was. Left out when it has none.
+class StrengthSessionRoutine {
+  const StrengthSessionRoutine({
+    required this.id,
+    required this.name,
+    required this.linkedBy,
+  });
+
+  factory StrengthSessionRoutine.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthSessionRoutine',
+  ]) => StrengthSessionRoutine(
+    id: _as<String>(json['id'], '$where.id'),
+    name: _as<String>(json['name'], '$where.name'),
+    linkedBy: StrengthSessionRoutineLinkedBy.fromJson(
+      json['linked_by'],
+      '$where.linked_by',
+    ),
+  );
+
+  final String id;
+
+  final String name;
+
+  /// `title` when the session's title is the routine's name, `user` when the user picked it.
+  final StrengthSessionRoutineLinkedBy linkedBy;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'linked_by': linkedBy.value,
+  };
+}
+
+class RoutineRef {
+  const RoutineRef({required this.id, required this.name});
+
+  factory RoutineRef.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RoutineRef',
+  ]) => RoutineRef(
+    id: _as<String>(json['id'], '$where.id'),
+    name: _as<String>(json['name'], '$where.name'),
+  );
+
+  final String id;
+
+  final String name;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+}
+
+class StrengthTemplateExercise {
+  const StrengthTemplateExercise({
+    required this.name,
+    this.exerciseId,
+    required this.templateSets,
+    required this.sets,
+    required this.repsMin,
+    required this.repsMax,
+    required this.rir,
+  });
+
+  factory StrengthTemplateExercise.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthTemplateExercise',
+  ]) => StrengthTemplateExercise(
+    name: _as<String>(json['name'], '$where.name'),
+    exerciseId: json['exercise_id'] == null
+        ? null
+        : _as<String>(json['exercise_id'], '$where.exercise_id'),
+    templateSets: _as<int>(json['template_sets'], '$where.template_sets'),
+    sets: _as<num>(json['sets'], '$where.sets').toDouble(),
+    repsMin: _as<int>(json['reps_min'], '$where.reps_min'),
+    repsMax: _as<int>(json['reps_max'], '$where.reps_max'),
+    rir: _as<num>(json['rir'], '$where.rir').toDouble(),
+  );
+
+  final String name;
+
+  /// The catalogue or custom exercise it resolved to. Left out while unmapped.
+  final String? exerciseId;
+
+  /// The routine's sets.
+  final int templateSets;
+
+  /// The hard sets counted for the session, `template_sets` × `scale`.
+  final double sets;
+
+  final int repsMin;
+
+  final int repsMax;
+
+  /// The reps in reserve each set is assumed to end with.
+  final double rir;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'exercise_id': ?exerciseId,
+    'template_sets': templateSets,
+    'sets': sets,
+    'reps_min': repsMin,
+    'reps_max': repsMax,
+    'rir': rir,
+  };
+}
+
+/// The routine's template sets for the session, when it has a routine and no real sets. Each template set counts
+/// as a hard set at an assumed 2 reps in reserve, multiplied by `scale`: the session's length over the routine's
+/// usual length, clamped to 0.7–1.3 (`scaled`), or 1 when the routine has no usual length.
+class StrengthTemplate {
+  const StrengthTemplate({
+    required this.scale,
+    required this.scaled,
+    required this.exercises,
+  });
+
+  factory StrengthTemplate.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthTemplate',
+  ]) => StrengthTemplate(
+    scale: _as<num>(json['scale'], '$where.scale').toDouble(),
+    scaled: _as<bool>(json['scaled'], '$where.scaled'),
+    exercises: _list(
+      json['exercises'],
+      '$where.exercises',
+      (v, w) =>
+          StrengthTemplateExercise.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final double scale;
+
+  final bool scaled;
+
+  final List<StrengthTemplateExercise> exercises;
+
+  Map<String, dynamic> toJson() => {
+    'scale': scale,
+    'scaled': scaled,
+    'exercises': [for (final v in exercises) v.toJson()],
+  };
+}
+
+class StrengthLoggedSet {
+  const StrengthLoggedSet({
+    required this.exercise,
+    this.exerciseId,
+    this.setType,
+    required this.warmup,
+    this.weightKg,
+    this.reps,
+    this.rir,
+  });
+
+  factory StrengthLoggedSet.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthLoggedSet',
+  ]) => StrengthLoggedSet(
+    exercise: _as<String>(json['exercise'], '$where.exercise'),
+    exerciseId: json['exercise_id'] == null
+        ? null
+        : _as<String>(json['exercise_id'], '$where.exercise_id'),
+    setType: json['set_type'] == null
+        ? null
+        : _as<String>(json['set_type'], '$where.set_type'),
+    warmup: _as<bool>(json['warmup'], '$where.warmup'),
+    weightKg: json['weight_kg'] == null
+        ? null
+        : _as<num>(json['weight_kg'], '$where.weight_kg').toDouble(),
+    reps: json['reps'] == null
+        ? null
+        : _as<num>(json['reps'], '$where.reps').toDouble(),
+    rir: json['rir'] == null
+        ? null
+        : _as<num>(json['rir'], '$where.rir').toDouble(),
+  );
+
+  final String exercise;
+
+  /// The catalogue or custom exercise it resolved to. Left out while unmapped.
+  final String? exerciseId;
+
+  final String? setType;
+
+  final bool warmup;
+
+  final double? weightKg;
+
+  final double? reps;
+
+  final double? rir;
+
+  Map<String, dynamic> toJson() => {
+    'exercise': exercise,
+    'exercise_id': ?exerciseId,
+    'set_type': ?setType,
+    'warmup': warmup,
+    'weight_kg': ?weightKg,
+    'reps': ?reps,
+    'rir': ?rir,
+  };
+}
+
+/// The real sets an imported Workout Log gave the session. Left out when none did.
+class StrengthLogged {
+  const StrengthLogged({required this.source, required this.sets});
+
+  factory StrengthLogged.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthLogged',
+  ]) => StrengthLogged(
+    source: _as<String>(json['source'], '$where.source'),
+    sets: _list(
+      json['sets'],
+      '$where.sets',
+      (v, w) => StrengthLoggedSet.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  /// `macrofactor` or `workouts-csv`.
+  final String source;
+
+  final List<StrengthLoggedSet> sets;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'sets': [for (final v in sets) v.toJson()],
+  };
+}
+
+class StrengthSession {
+  const StrengthSession({
+    required this.id,
+    required this.localDate,
+    required this.startAt,
+    required this.durationS,
+    this.name,
+    required this.sources,
+    this.routine,
+    required this.suggestions,
+    required this.estimated,
+    this.template,
+    this.logged,
+  });
+
+  factory StrengthSession.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthSession',
+  ]) => StrengthSession(
+    id: _as<String>(json['id'], '$where.id'),
+    localDate: _as<String>(json['local_date'], '$where.local_date'),
+    startAt: _dateTime(json['start_at'], '$where.start_at'),
+    durationS: _as<num>(json['duration_s'], '$where.duration_s').toDouble(),
+    name: json['name'] == null
+        ? null
+        : _as<String>(json['name'], '$where.name'),
+    sources: _list(
+      json['sources'],
+      '$where.sources',
+      (v, w) => _as<String>(v, w),
+    ),
+    routine: json['routine'] == null
+        ? null
+        : StrengthSessionRoutine.fromJson(
+            _as<Map<String, dynamic>>(json['routine'], '$where.routine'),
+            '$where.routine',
+          ),
+    suggestions: _list(
+      json['suggestions'],
+      '$where.suggestions',
+      (v, w) => RoutineRef.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    estimated: _as<bool>(json['estimated'], '$where.estimated'),
+    template: json['template'] == null
+        ? null
+        : StrengthTemplate.fromJson(
+            _as<Map<String, dynamic>>(json['template'], '$where.template'),
+            '$where.template',
+          ),
+    logged: json['logged'] == null
+        ? null
+        : StrengthLogged.fromJson(
+            _as<Map<String, dynamic>>(json['logged'], '$where.logged'),
+            '$where.logged',
+          ),
+  );
+
+  /// `<source>:<source_id>` of the session's richest recording.
+  final String id;
+
+  final String localDate;
+
+  final DateTime startAt;
+
+  final double durationS;
+
+  /// The session's title, from the first recording that has one. Left out when none has.
+  final String? name;
+
+  /// The sources that recorded it (`garmin`, `health_connect`, `healthkit`, `macrofactor`, `workouts-csv`).
+  final List<String> sources;
+
+  final StrengthSessionRoutine? routine;
+
+  /// The likeliest routines, likeliest first, when it has no routine (at most 2); empty otherwise.
+  final List<RoutineRef> suggestions;
+
+  /// Its sets are the routine's template, not real sets.
+  final bool estimated;
+
+  final StrengthTemplate? template;
+
+  final StrengthLogged? logged;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'local_date': localDate,
+    'start_at': startAt.toUtc().toIso8601String(),
+    'duration_s': durationS,
+    'name': ?name,
+    'sources': sources,
+    if (routine case final value?) 'routine': value.toJson(),
+    'suggestions': [for (final v in suggestions) v.toJson()],
+    'estimated': estimated,
+    if (template case final value?) 'template': value.toJson(),
+    if (logged case final value?) 'logged': value.toJson(),
+  };
+}
+
+class StrengthSessionList {
+  const StrengthSessionList({required this.sessions});
+
+  factory StrengthSessionList.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrengthSessionList',
+  ]) => StrengthSessionList(
+    sessions: _list(
+      json['sessions'],
+      '$where.sessions',
+      (v, w) => StrengthSession.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final List<StrengthSession> sessions;
+
+  Map<String, dynamic> toJson() => {
+    'sessions': [for (final v in sessions) v.toJson()],
   };
 }
 
@@ -4924,6 +5369,81 @@ class PulseApi {
       ),
     );
     if (response.statusCode != 204) throw ApiException.fromResponse(response);
+  }
+
+  /// The account's strength sessions in a range of days, with their routine and sets.
+  ///
+  /// One entry per real strength session, merged from every source that recorded it (Garmin, the phone's health
+  /// store, an imported workout), oldest first. A session is linked to a routine when the user picked one for it, or
+  /// else when the title of one of its recordings is a routine's name (ignoring case and repeated spaces). An
+  /// unlinked session lists the two routines it most likely was, for the "which routine?" prompt: ranked by the
+  /// program's rotation (which routine usually follows the last linked session's), then the weekday, then the
+  /// routine done longest ago. Its sets are the routine's template, scaled by the session's length against the
+  /// routine's usual length and marked `estimated`, unless an imported Workout Log gave it real sets.
+  /// `from`: The first local date, included.
+  /// `to`: The last local date, included. At most 92 days after `from`, counting both.
+  /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which places a recording that doesn't carry its own UTC offset
+  /// on a local date. UTC when left out.
+  ///
+  /// `GET /api/v1/strength-sessions`.
+  Future<StrengthSessionList> listStrengthSessions({
+    required String from,
+    required String to,
+    String? timeZone,
+  }) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/strength-sessions',
+        query: {'from': from, 'to': to, 'time_zone': ?timeZone},
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return StrengthSessionList.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'listStrengthSessions'),
+      'listStrengthSessions',
+    );
+  }
+
+  /// Pick the routine a strength session was.
+  ///
+  /// The answer to "which routine?". The pick overrides a routine linked by the session's title and replaces an
+  /// earlier pick. It is kept with the recording named in the path, so it stays with the session when another
+  /// source's recording of it arrives later. Deleting the routine deletes its picks.
+  ///
+  /// Send the write's `Idempotency-Key` so a retry is safe: a repeat of a key already applied changes nothing, and
+  /// answers with the session as it is now.
+  /// `id`: The session's `id`, or the id of any recording of it, as `<source>:<source_id>`: the source
+  /// (`health_connect`, `healthkit`, `garmin`, `macrofactor`, `workouts-csv`), then the record id, the Garmin
+  /// activity id or the imported workout's id, percent-encoded.
+  ///
+  /// `idempotencyKey`: A key the app makes for one write and sends with every attempt at it: 1 to 64 letters, digits, `-` or `_`,
+  /// such as a UUID. The first request with a key is applied; a repeat of the same request with that key, for the
+  /// same user, is not applied again and answers with the data as it is now. A key sent again with another request
+  /// (another path) answers `422 idempotency_key_reused`. Keys are remembered for 30 days. A malformed key answers
+  /// `400 invalid_request`.
+  ///
+  /// `PUT /api/v1/strength-sessions/{id}/routine`.
+  Future<StrengthSession> pickStrengthSessionRoutine(
+    String id,
+    StrengthRoutinePick body, {
+    String? idempotencyKey,
+  }) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/strength-sessions/${Uri.encodeComponent(id)}/routine',
+        headers: {'Idempotency-Key': ?idempotencyKey},
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return StrengthSession.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'pickStrengthSessionRoutine'),
+      'pickStrengthSessionRoutine',
+    );
   }
 
   /// The account's check-ins in a range of days.

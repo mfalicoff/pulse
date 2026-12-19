@@ -507,6 +507,28 @@ pub async fn list(
     rows.into_iter().map(Row::into_stored).collect()
 }
 
+/// The user's sample with this record id from `source` (`health_connect`, `healthkit`), if they have it.
+pub async fn get(
+    pool: &AnyPool,
+    user: &UserScope,
+    source: &str,
+    record_id: &str,
+) -> Result<Option<StoredSample>, SampleError> {
+    let row = crate::query_as!(
+        Row,
+        "SELECT source, record_id, kind, start_at, end_at, utc_offset_min, local_date, origin, data, time_unknown,
+                created_at, updated_at
+         FROM health_samples
+         WHERE user_id = $1 AND source = $2 AND record_id = $3",
+        user.user_id(),
+        source,
+        record_id
+    )
+    .fetch_optional(pool)
+    .await?;
+    row.map(Row::into_stored).transpose()
+}
+
 /// How many samples the user has, of every kind and source.
 pub async fn count(pool: &AnyPool, user: &UserScope) -> Result<i64, SampleError> {
     let n = crate::query_scalar!(

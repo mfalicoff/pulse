@@ -45,7 +45,9 @@ tags:
   - name: strength
     description: |
       Routines and the exercise catalogue: each exercise maps to the muscles it trains, and an exercise the catalogue
-      doesn't know is mapped once by the user. See `docs/pulse/data-sources.md`, "Strength workouts".
+      doesn't know is mapped once by the user. Strength sessions get their sets from a routine (linked when the
+      session's title is the routine's name, otherwise picked by the user from the likeliest two) or from an imported
+      Workout Log. See `docs/pulse/data-sources.md`, "Strength workouts".
   - name: check-ins
     description: |
       The morning check-in: soreness by body region, energy, yesterday's alcohol, illness and, for a user who tracks
@@ -772,6 +774,101 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/strength-sessions:
+    get:
+      operationId: listStrengthSessions
+      summary: The account's strength sessions in a range of days, with their routine and sets.
+      description: |
+        One entry per real strength session, merged from every source that recorded it (Garmin, the phone's health
+        store, an imported workout), oldest first. A session is linked to a routine when the user picked one for it, or
+        else when the title of one of its recordings is a routine's name (ignoring case and repeated spaces). An
+        unlinked session lists the two routines it most likely was, for the "which routine?" prompt: ranked by the
+        program's rotation (which routine usually follows the last linked session's), then the weekday, then the
+        routine done longest ago. Its sets are the routine's template, scaled by the session's length against the
+        routine's usual length and marked `estimated`, unless an imported Workout Log gave it real sets.
+      tags: [strength]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: The first local date, included.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+        - name: to
+          in: query
+          required: true
+          description: The last local date, included. At most 92 days after `from`, counting both.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+        - name: time_zone
+          in: query
+          required: false
+          description: |
+            The user's IANA time zone (`Europe/Paris`), which places a recording that doesn't carry its own UTC offset
+            on a local date. UTC when left out.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The strength sessions in the range, oldest first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StrengthSessionList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/strength-sessions/{id}/routine:
+    put:
+      operationId: pickStrengthSessionRoutine
+      summary: Pick the routine a strength session was.
+      description: |
+        The answer to "which routine?". The pick overrides a routine linked by the session's title and replaces an
+        earlier pick. It is kept with the recording named in the path, so it stays with the session when another
+        source's recording of it arrives later. Deleting the routine deletes its picks.
+
+        Send the write's `Idempotency-Key` so a retry is safe: a repeat of a key already applied changes nothing, and
+        answers with the session as it is now.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: |
+            The session's `id`, or the id of any recording of it, as `<source>:<source_id>`: the source
+            (`health_connect`, `healthkit`, `garmin`, `macrofactor`, `workouts-csv`), then the record id, the Garmin
+            activity id or the imported workout's id, percent-encoded.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StrengthRoutinePick"
+      responses:
+        "200":
+          description: The session with its routine and sets.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StrengthSession"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
   /api/v1/check-ins:
     get:
       operationId: listCheckIns
@@ -1337,6 +1434,7 @@ components:
         - macrofactor_imports
         - zone_versions
         - zone_suggestions
+        - strength_links
       properties:
         format:
           type: string
@@ -1408,6 +1506,11 @@ components:
         zone_preferences:
           $ref: "#/components/schemas/ExportedZonePreferences"
           description: Absent when the account never changed them.
+        strength_links:
+          type: array
+          description: The routines the account picked for strength sessions, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedStrengthLink"
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]
@@ -2328,6 +2431,154 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CheckIn"
+    StrengthRoutinePick:
+      type: object
+      required: [routine_id]
+      properties:
+        routine_id:
+          type: string
+          description: One of the account's routines.
+        time_zone:
+          type: string
+          description: The user's IANA time zone, as in `GET /api/v1/strength-sessions`. UTC when left out.
+    StrengthSessionList:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/StrengthSession"
+    StrengthSession:
+      type: object
+      required: [id, local_date, start_at, duration_s, sources, suggestions, estimated]
+      properties:
+        id:
+          type: string
+          description: "`<source>:<source_id>` of the session's richest recording."
+        local_date:
+          $ref: "#/components/schemas/LocalDate"
+        start_at:
+          type: string
+          format: date-time
+        duration_s:
+          type: number
+          minimum: 0
+        name:
+          type: string
+          description: The session's title, from the first recording that has one. Left out when none has.
+        sources:
+          type: array
+          description: The sources that recorded it (`garmin`, `health_connect`, `healthkit`, `macrofactor`, `workouts-csv`).
+          items:
+            type: string
+        routine:
+          $ref: "#/components/schemas/StrengthSessionRoutine"
+        suggestions:
+          type: array
+          description: The likeliest routines, likeliest first, when it has no routine (at most 2); empty otherwise.
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/RoutineRef"
+        estimated:
+          type: boolean
+          description: Its sets are the routine's template, not real sets.
+        template:
+          $ref: "#/components/schemas/StrengthTemplate"
+        logged:
+          $ref: "#/components/schemas/StrengthLogged"
+    StrengthSessionRoutine:
+      type: object
+      description: The routine the session was. Left out when it has none.
+      required: [id, name, linked_by]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        linked_by:
+          type: string
+          enum: [title, user]
+          description: "`title` when the session's title is the routine's name, `user` when the user picked it."
+    RoutineRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    StrengthTemplate:
+      type: object
+      description: |
+        The routine's template sets for the session, when it has a routine and no real sets. Each template set counts
+        as a hard set at an assumed 2 reps in reserve, multiplied by `scale`: the session's length over the routine's
+        usual length, clamped to 0.7–1.3 (`scaled`), or 1 when the routine has no usual length.
+      required: [scale, scaled, exercises]
+      properties:
+        scale:
+          type: number
+          minimum: 0.7
+          maximum: 1.3
+        scaled:
+          type: boolean
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/StrengthTemplateExercise"
+    StrengthTemplateExercise:
+      type: object
+      required: [name, template_sets, sets, reps_min, reps_max, rir]
+      properties:
+        name:
+          type: string
+        exercise_id:
+          type: string
+          description: The catalogue or custom exercise it resolved to. Left out while unmapped.
+        template_sets:
+          type: integer
+          description: The routine's sets.
+        sets:
+          type: number
+          description: The hard sets counted for the session, `template_sets` × `scale`.
+        reps_min:
+          type: integer
+        reps_max:
+          type: integer
+        rir:
+          type: number
+          description: The reps in reserve each set is assumed to end with.
+    StrengthLogged:
+      type: object
+      description: The real sets an imported Workout Log gave the session. Left out when none did.
+      required: [source, sets]
+      properties:
+        source:
+          type: string
+          description: "`macrofactor` or `workouts-csv`."
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/StrengthLoggedSet"
+    StrengthLoggedSet:
+      type: object
+      required: [exercise, warmup]
+      properties:
+        exercise:
+          type: string
+        exercise_id:
+          type: string
+          description: The catalogue or custom exercise it resolved to. Left out while unmapped.
+        set_type:
+          type: string
+        warmup:
+          type: boolean
+        weight_kg:
+          type: number
+        reps:
+          type: number
+        rir:
+          type: number
     ZoneKind:
       type: string
       enum: [heart_rate_running, heart_rate_cycling, heart_rate_other, run_pace, power, swim_pace]
@@ -2556,6 +2807,20 @@ components:
           type: string
           format: date-time
         decided_at:
+          type: string
+          format: date-time
+    ExportedStrengthLink:
+      type: object
+      required: [source, source_id, routine_id, linked_at]
+      properties:
+        source:
+          type: string
+        source_id:
+          type: string
+          description: The recording the routine was picked for, within its source.
+        routine_id:
+          type: string
+        linked_at:
           type: string
           format: date-time
     ExportedZonePreferences:

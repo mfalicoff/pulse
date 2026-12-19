@@ -45,6 +45,7 @@ pub struct ExportJson {
     pub zone_suggestions: Vec<ZoneSuggestion>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zone_preferences: Option<ZonePreferences>,
+    pub strength_links: Vec<StrengthLink>,
 }
 
 #[derive(Debug, Serialize)]
@@ -404,6 +405,14 @@ pub struct ZoneSuggestion {
 }
 
 #[derive(Debug, Serialize)]
+pub struct StrengthLink {
+    pub source: String,
+    pub source_id: String,
+    pub routine_id: String,
+    pub linked_at: String,
+}
+
+#[derive(Debug, Serialize)]
 pub struct ZonePreferences {
     pub update_from_garmin: bool,
     pub updated_at: String,
@@ -659,6 +668,16 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             update_from_garmin: p.update_from_garmin != 0,
             updated_at: rfc3339(p.updated_at),
         }),
+        strength_links: data
+            .strength_links
+            .iter()
+            .map(|l| StrengthLink {
+                source: l.source.clone(),
+                source_id: l.source_id.clone(),
+                routine_id: l.routine_id.clone(),
+                linked_at: rfc3339(l.linked_at),
+            })
+            .collect(),
     }
 }
 

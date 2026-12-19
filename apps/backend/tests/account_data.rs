@@ -59,8 +59,8 @@ struct Seeded {
 }
 
 /// Gives `user` a row in every table that holds user data: a health sample, a FIT file (and its raw file), a secret, a
-/// job and the job lock, a Garmin activity, day and sync progress, an exercise of their own, a routine using it, and a
-/// check-in sent with an `Idempotency-Key`,
+/// job and the job lock, a Garmin activity, day and sync progress, an exercise of their own, a routine using it, a
+/// check-in sent with an `Idempotency-Key`, a MacroFactor import and the routine picked for its workout,
 /// besides the device and tokens of sign-up.
 async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8, secret: &str) -> Seeded {
     let record_id = format!("invented-weight-{n}");
@@ -124,8 +124,14 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     let headers = [("Idempotency-Key", key.as_str())];
     let (status, saved) = call_with(app, "PUT", "/api/v1/check-ins/2026-03-02", token, &headers, Some(check_in)).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
+    let routine_id = created["id"].as_str().unwrap().to_owned();
     let (status, imported) = import_export(app, user, n).await;
     assert_eq!(status, StatusCode::OK, "{imported}");
+    // The imported workout picked as the routine.
+    let pick = json!({ "routine_id": routine_id, "time_zone": "Europe/Paris" });
+    let path = "/api/v1/strength-sessions/macrofactor:2026-03-02%231/routine";
+    let (status, picked) = call(app, "PUT", path, token, Some(pick)).await;
+    assert_eq!(status, StatusCode::OK, "{picked}");
 
     // Zones: a version, a suggestion and the preferences.
     let zones = json!({
@@ -365,6 +371,13 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
             "{kind}"
         );
         assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{kind}");
+        let links = json["strength_links"].as_array().unwrap();
+        assert_eq!(links.len(), 1, "{kind}");
+        assert_eq!(
+            (&links[0]["source"], &links[0]["source_id"], &links[0]["routine_id"]),
+            (&json!("macrofactor"), &json!("2026-03-02#1"), &routines[0]["id"]),
+            "{kind}"
+        );
 
         // Nothing of A's, and no secret: not the key nor its last 4, no password hash, no token.
         let text = String::from_utf8_lossy(&entries[1].1);

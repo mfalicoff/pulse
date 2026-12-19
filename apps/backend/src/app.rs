@@ -27,6 +27,7 @@ use crate::macrofactor::handlers as macrofactor;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
+use crate::strength::handlers as strength;
 use crate::zones::handlers as zones;
 
 #[derive(Clone)]
@@ -101,6 +102,8 @@ pub fn routes() -> Routes {
         .get("/api/v1/routines/{id}", routines::get_routine)
         .put("/api/v1/routines/{id}", routines::replace_routine)
         .delete("/api/v1/routines/{id}", routines::delete_routine)
+        .get("/api/v1/strength-sessions", strength::list_strength_sessions)
+        .put("/api/v1/strength-sessions/{id}/routine", strength::pick_routine)
         .get("/api/v1/check-ins", check_ins::list_check_ins)
         .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
         .put("/api/v1/check-ins/{date}", check_ins::put_check_in)

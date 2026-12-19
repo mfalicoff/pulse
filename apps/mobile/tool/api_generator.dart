@@ -61,6 +61,9 @@ class _Generator {
   final Map<String, dynamic> schemas;
   final Map<String, dynamic> responses;
 
+  /// Whether an operation returns a download's bytes, so the file imports `dart:typed_data`.
+  var _usesBytes = false;
+
   /// Generated declarations by Dart name, in the order they were first needed.
   final _declarations = <String, String>{};
 
@@ -89,7 +92,9 @@ class _Generator {
       )
       ..writeln('// Contract: ${info['title']} ${info['version']}.')
       ..writeln('// ignore_for_file: unused_element')
-      ..writeln()
+      ..writeln();
+    if (_usesBytes) out.writeln("import 'dart:typed_data';\n");
+    out
       ..writeln("import 'api_client.dart';")
       ..writeln()
       ..writeln(
@@ -540,9 +545,11 @@ class _Generator {
       final response = _response(responseCodes[code], '$where.responses.$code');
       final content = _optionalMap(response['content']);
       _Type? type;
-      if (content.isNotEmpty) {
+      if (content.isNotEmpty && !content.containsKey('application/json')) {
+        type = _download(content, '$where.responses.$code');
+      } else if (content.isNotEmpty) {
         final json = content['application/json'];
-        if (json == null) {
+        if (content.length != 1) {
           throw FormatException(
             '$where.responses.$code: only application/json is supported',
           );
@@ -646,10 +653,29 @@ class _Generator {
         : '!const {${codes.join(', ')}}.contains(response.statusCode)';
     out.writeln('    if ($check) throw ApiException.fromResponse(response);');
     if (resultType != null) {
-      out.writeln("    return ${resultType.decode('response.json', "'$id'")};");
+      final value = resultType.dart == 'Uint8List'
+          ? 'response.bodyBytes'
+          : 'response.json';
+      out.writeln("    return ${resultType.decode(value, "'$id'")};");
     }
     out.writeln('  }');
     return out.toString();
+  }
+
+  /// A download: a success response whose only content is one non-JSON media type (`application/zip`) holding a
+  /// `string` of `format: binary`. The method returns the body's bytes.
+  _Type _download(Map<String, dynamic> content, String where) {
+    const refusal =
+        'only application/json, or one binary download (type string, format binary), is supported';
+    if (content.length != 1) throw FormatException('$where: $refusal');
+    final schema = _map(_map(content.values.single, where)['schema'], where);
+    if (schema['type'] != 'string' ||
+        schema['format'] != 'binary' ||
+        schema.length != 2) {
+      throw FormatException('$where: $refusal');
+    }
+    _usesBytes = true;
+    return _Type('Uint8List', (expr, _) => expr, (expr) => expr);
   }
 
   Map<String, dynamic> _response(Object? raw, String where) {

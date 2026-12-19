@@ -1,0 +1,354 @@
+//! The account export and the account delete (`src/account_data.rs`), through the router on SQLite and Postgres, with
+//! a temporary files folder. Two invented users with data in every table that holds user data, so each case also
+//! checks the other user's data is untouched.
+
+mod common;
+
+use std::collections::BTreeSet;
+use std::io::{Cursor, Read};
+use std::path::Path;
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{HeaderMap, Request, StatusCode, header};
+use common::fit_writer::{Activity, Sample, SessionSpec, sport};
+use common::{PASSWORD, TestUser, TwoUsers, call};
+use http_body_util::BodyExt;
+use pulse_api::account_data::{Exported, USER_TABLES};
+use pulse_api::activity_files;
+use pulse_api::app::{AppState, router};
+use pulse_api::jobs::repo as jobs;
+use pulse_api::secret_box::{SecretKind, ServerKey};
+use pulse_api::user_secrets;
+use serde_json::{Value, json};
+use sqlx::{AnyPool, AssertSqlSafe};
+use tower::ServiceExt;
+
+const GARMIN_KEY_A: &str = "invented-garmin-key-a-1111";
+const GARMIN_KEY_B: &str = "invented-garmin-key-b-2222";
+
+fn key() -> ServerKey {
+    ServerKey::from_bytes([42; 32])
+}
+
+/// The router on `pool`, with `files` as the files folder and a server key.
+fn app(pool: &AnyPool, files: &Path) -> Router {
+    router(AppState {
+        db: pool.clone(),
+        http: reqwest::Client::new(),
+        planner_url: "http://127.0.0.1:9".to_owned(),
+        ready_timeout: Duration::from_millis(500),
+        files_dir: files.to_path_buf(),
+        secret_key: Some(key()),
+    })
+}
+
+fn fit_file(heart_rate: u8) -> Vec<u8> {
+    let samples = (0..20).map(|_| Sample { heart_rate: Some(heart_rate), ..Sample::default() }).collect();
+    Activity::new(1_772_416_800, vec![SessionSpec { sport: sport::RUNNING, samples, laps: vec![] }]).encode()
+}
+
+/// What [`seed`] stored for a user, to find it again.
+struct Seeded {
+    fit: Vec<u8>,
+    record_id: String,
+}
+
+/// Gives `user` a row in every table that holds user data: a health sample, a FIT file (and its raw file), a secret, a
+/// job and the job lock, besides the device and tokens of sign-up.
+async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8, secret: &str) -> Seeded {
+    let record_id = format!("invented-weight-{n}");
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [{
+            "record_id": record_id, "kind": "weight", "start": "2026-03-02T06:15:00Z", "utc_offset_min": 60,
+            "weight": { "kg": 60.0 + f64::from(n) },
+        }],
+    });
+    let (status, result) = call(app, "POST", "/api/v1/health/samples", Some(&user.access_token), Some(batch)).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+
+    let scope = user.scope();
+    let fit = fit_file(120 + n);
+    activity_files::save(pool, files, &scope, &format!("garmin:{n}"), &fit).await.unwrap();
+    user_secrets::put(pool, Some(&key()), &scope, SecretKind::Garmin, secret).await.unwrap();
+    jobs::schedule(pool, &scope, "garmin_sync", 4_000_000_000_000).await.unwrap();
+    assert!(jobs::try_lock(pool, &scope, "test", "garmin_sync", 1_000, 2_000).await.unwrap());
+    Seeded { fit, record_id }
+}
+
+/// The tables of the live schema with a `user_id` column.
+async fn tables_with_user_id(pool: &AnyPool, kind: &str) -> BTreeSet<String> {
+    let sql = if kind == "postgres" {
+        "SELECT CAST(table_name AS TEXT) AS name FROM information_schema.columns
+         WHERE table_schema = current_schema() AND column_name = 'user_id'"
+    } else {
+        "SELECT m.name AS name FROM sqlite_master m JOIN pragma_table_info(m.name) p
+         WHERE m.type = 'table' AND p.name = 'user_id'"
+    };
+    sqlx::query_scalar::<_, String>(sql).fetch_all(pool).await.unwrap().into_iter().collect()
+}
+
+/// How many rows of `user_id` each table of [`USER_TABLES`] holds, and `users` too.
+async fn row_counts(pool: &AnyPool, user_id: &str) -> Vec<(&'static str, i64)> {
+    let mut counts = Vec::new();
+    for (table, _) in USER_TABLES {
+        // `table` is a constant of the crate, never input.
+        let sql = format!("SELECT count(*) FROM {table} WHERE user_id = $1");
+        let n: i64 = sqlx::query_scalar(AssertSqlSafe(sql)).bind(user_id).fetch_one(pool).await.unwrap();
+        counts.push((*table, n));
+    }
+    let n: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM users WHERE id = $1").bind(user_id).fetch_one(pool).await.unwrap();
+    counts.push(("users", n));
+    counts
+}
+
+/// Every regular file under `dir`, relative to it.
+fn files_under(dir: &Path) -> Vec<String> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                out.push(path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
+}
+
+/// `GET /api/v1/me/export` as `user`: the status, the headers and the body's bytes.
+async fn export(app: &Router, token: &str) -> (StatusCode, HeaderMap, Vec<u8>) {
+    let req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/me/export")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let (status, headers) = (res.status(), res.headers().clone());
+    let bytes = res.into_body().collect().await.unwrap().to_bytes().to_vec();
+    (status, headers, bytes)
+}
+
+/// The archive's entries, by name.
+fn unzip(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("a zip archive");
+    let mut entries = Vec::new();
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).unwrap();
+        let mut content = Vec::new();
+        entry.read_to_end(&mut content).unwrap();
+        entries.push((entry.name().unwrap().to_string(), content));
+    }
+    entries.sort();
+    entries
+}
+
+async fn delete(app: &Router, user: &TestUser, password: &str) -> (StatusCode, Value) {
+    call(app, "POST", "/api/v1/me/delete", Some(&user.access_token), Some(json!({ "password": password }))).await
+}
+
+#[tokio::test]
+async fn every_table_with_a_user_id_is_in_user_tables() {
+    for test_db in common::databases().await {
+        let live = tables_with_user_id(&test_db.pool, test_db.kind).await;
+        let listed: BTreeSet<String> = USER_TABLES.iter().map(|(t, _)| (*t).to_owned()).collect();
+        assert_eq!(
+            live, listed,
+            "{}: every table with user_id joins account_data::USER_TABLES, the delete and the export",
+            test_db.kind
+        );
+        for (table, exported) in USER_TABLES {
+            if let Exported::No(why) = exported {
+                assert!(!why.trim().is_empty(), "{table}: say why the export leaves it out");
+            }
+        }
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
+    for test_db in common::databases().await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let app = app(pool, files.path());
+        let TwoUsers { a, b } = common::two_users(&app).await;
+        let seeded_a = seed(&app, pool, files.path(), &a, 1, GARMIN_KEY_A).await;
+        let seeded_b = seed(&app, pool, files.path(), &b, 2, GARMIN_KEY_B).await;
+
+        let (status, headers, bytes) = export(&app, &b.access_token).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        assert_eq!(headers[header::CONTENT_TYPE], "application/zip", "{kind}");
+        assert_eq!(headers[header::CONTENT_LENGTH].to_str().unwrap(), bytes.len().to_string(), "{kind}");
+        let disposition = headers[header::CONTENT_DISPOSITION].to_str().unwrap();
+        assert!(disposition.starts_with("attachment; filename=\"pulse-export-"), "{kind}: {disposition}");
+
+        let entries = unzip(&bytes);
+        let names: Vec<&str> = entries.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names.len(), 2, "{kind}: {names:?}");
+        assert_eq!(names[1], "pulse-export.json", "{kind}");
+        assert!(names[0].starts_with("fit/") && names[0].ends_with(".fit"), "{kind}: {names:?}");
+        assert_eq!(entries[0].1, seeded_b.fit, "{kind}: the raw FIT file, as stored");
+
+        let json: Value = serde_json::from_slice(&entries[1].1).unwrap();
+        assert_eq!((&json["format"], &json["version"]), (&json!("pulse-export"), &json!(1)), "{kind}");
+        assert_eq!(json["account"], b.account, "{kind}");
+        assert_eq!(json["devices"].as_array().unwrap().len(), 1, "{kind}");
+        assert_eq!(json["devices"][0]["id"], json!(b.device_id), "{kind}");
+        assert_eq!(json["invites"], json!([]), "{kind}: a member creates no invites");
+        let activities = json["activity_files"].as_array().unwrap();
+        assert_eq!(activities.len(), 1, "{kind}");
+        assert_eq!(activities[0]["activity_id"], json!("garmin:2"), "{kind}");
+        assert_eq!(activities[0]["file"], json!(names[0]), "{kind}");
+        let samples = json["health_samples"].as_array().unwrap();
+        assert_eq!(samples.len(), 1, "{kind}");
+        assert_eq!(samples[0]["record_id"], json!(seeded_b.record_id), "{kind}");
+        assert_eq!(samples[0]["data"], json!({ "kg": 62.0 }), "{kind}");
+        assert_eq!(samples[0]["local_date"], json!("2026-03-02"), "{kind}");
+
+        // Nothing of A's, and no secret: not the key nor its last 4, no password hash, no token.
+        let text = String::from_utf8_lossy(&entries[1].1);
+        for absent in [
+            a.email.as_str(),
+            a.user_id.as_str(),
+            seeded_a.record_id.as_str(),
+            GARMIN_KEY_B,
+            "2222",
+            "$argon2",
+            b.access_token.as_str(),
+            b.refresh_token.as_str(),
+            "garmin_sync",
+        ] {
+            assert!(!text.contains(absent), "{kind}: the export holds {absent:?}");
+        }
+
+        // The admin's export lists the invite they created for B; B's export didn't.
+        let (_, _, bytes) = export(&app, &a.access_token).await;
+        let entries = unzip(&bytes);
+        let json: Value = serde_json::from_slice(&entries.last().unwrap().1).unwrap();
+        assert_eq!(json["account"], a.account, "{kind}");
+        assert_eq!(json["invites"].as_array().unwrap().len(), 1, "{kind}");
+        assert!(json["invites"][0]["used_at"].is_string(), "{kind}");
+        assert_eq!(entries[0].1, seeded_a.fit, "{kind}");
+
+        // A raw file gone from the disk is listed without its file rather than failing the export.
+        std::fs::remove_dir_all(files.path().join(&b.user_id)).unwrap();
+        let (status, _, bytes) = export(&app, &b.access_token).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        let entries = unzip(&bytes);
+        assert_eq!(entries.len(), 1, "{kind}");
+        let json: Value = serde_json::from_slice(&entries[0].1).unwrap();
+        assert!(json["activity_files"][0].get("file").is_none(), "{kind}");
+
+        let (status, _) = call(&app, "GET", "/api/v1/me/export", None, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn deleting_an_account_removes_every_row_and_file_of_the_user_only() {
+    for test_db in common::databases().await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let app = app(pool, files.path());
+        let TwoUsers { a, b } = common::two_users(&app).await;
+        seed(&app, pool, files.path(), &a, 1, GARMIN_KEY_A).await;
+        seed(&app, pool, files.path(), &b, 2, GARMIN_KEY_B).await;
+        let before_a = row_counts(pool, &a.user_id).await;
+        assert!(before_a.iter().all(|(_, n)| *n > 0), "{kind}: the seed reaches every table: {before_a:?}");
+        assert!(row_counts(pool, &b.user_id).await.iter().all(|(_, n)| *n > 0), "{kind}");
+
+        let (status, body) = delete(&app, &b, PASSWORD).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}: {body}");
+
+        // Every row and file of B's is gone; A's are as they were.
+        let after_b = row_counts(pool, &b.user_id).await;
+        assert!(after_b.iter().all(|(_, n)| *n == 0), "{kind}: B's rows remain: {after_b:?}");
+        assert_eq!(row_counts(pool, &a.user_id).await, before_a, "{kind}");
+        let left = files_under(files.path());
+        assert!(left.iter().all(|f| f.starts_with(&format!("{}/", a.user_id))), "{kind}: {left:?}");
+        assert!(!left.is_empty(), "{kind}: A's files remain");
+        let invite_user: Option<String> =
+            sqlx::query_scalar("SELECT used_by FROM invites").fetch_one(pool).await.unwrap();
+        assert_eq!(invite_user, None, "{kind}: the invite B used no longer names B");
+
+        // B is signed out everywhere, and the email is free for a new account.
+        let (status, _) = call(&app, "GET", "/api/v1/me", Some(&b.access_token), None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        let refresh = json!({ "refresh_token": b.refresh_token });
+        let (status, _) = call(&app, "POST", "/api/v1/auth/refresh", None, Some(refresh)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        let code = common::invite(&app, &a.access_token).await;
+        common::sign_up(&app, &b.email, Some(&code)).await;
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_admin_leaves_only_as_the_last_account() {
+    for test_db in common::databases().await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let app = app(pool, files.path());
+        let TwoUsers { a, b } = common::two_users(&app).await;
+        seed(&app, pool, files.path(), &a, 1, GARMIN_KEY_A).await;
+        let before = row_counts(pool, &a.user_id).await;
+
+        let (status, err) = delete(&app, &a, PASSWORD).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("admin_has_members")), "{kind}");
+        assert_eq!(row_counts(pool, &a.user_id).await, before, "{kind}: nothing was deleted");
+        assert!(!files_under(files.path()).is_empty(), "{kind}: no file was deleted");
+
+        let (status, _) = delete(&app, &b, PASSWORD).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        let (status, _) = delete(&app, &a, PASSWORD).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+
+        // An empty server again: every table is empty, and the next account becomes the admin.
+        for table in USER_TABLES.iter().map(|(t, _)| *t).chain(["users", "invites", "server_settings"]) {
+            let sql = format!("SELECT count(*) FROM {table}");
+            let n: i64 = sqlx::query_scalar(AssertSqlSafe(sql)).fetch_one(pool).await.unwrap();
+            assert_eq!(n, 0, "{kind}: {table}");
+        }
+        assert!(files_under(files.path()).is_empty(), "{kind}");
+        let (_, server) = call(&app, "GET", "/api/v1/server", None, None).await;
+        assert_eq!(server["setup_required"], json!(true), "{kind}");
+        let session = common::sign_up(&app, "new-admin@example.com", None).await;
+        assert_eq!(session["account"]["is_admin"], json!(true), "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_delete_needs_the_accounts_password() {
+    for test_db in common::databases().await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let app = app(pool, files.path());
+        let TwoUsers { a: _, b } = common::two_users(&app).await;
+        seed(&app, pool, files.path(), &b, 2, GARMIN_KEY_B).await;
+        let before = row_counts(pool, &b.user_id).await;
+
+        let (status, err) = delete(&app, &b, "not-the-password").await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("invalid_credentials")), "{kind}");
+        let (status, err) = delete(&app, &b, "").await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_request")), "{kind}");
+        let (status, err) = call(&app, "POST", "/api/v1/me/delete", None, Some(json!({ "password": PASSWORD }))).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::UNAUTHORIZED, Some("unauthorized")), "{kind}");
+
+        assert_eq!(row_counts(pool, &b.user_id).await, before, "{kind}: nothing was deleted");
+        let (status, _) = call(&app, "GET", "/api/v1/me", Some(&b.access_token), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        test_db.close().await;
+    }
+}

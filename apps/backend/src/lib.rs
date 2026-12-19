@@ -1,6 +1,7 @@
 //! `pulse-api`: Pulse's backend, the only service the app talks to. See `apps/backend/AGENTS.md` and
 //! `docs/pulse/architecture.md`.
 
+pub mod account_data;
 pub mod accounts;
 pub mod activity_files;
 pub mod app;

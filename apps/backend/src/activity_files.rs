@@ -281,6 +281,13 @@ async fn remove_file(files_dir: &Path, relative: &str) {
     let _ = tokio::fs::remove_file(files_dir.join(relative)).await;
 }
 
+/// The user's own folder in the files folder, `<files>/<user_id>`: their FIT files and imports. The account delete
+/// removes it whole.
+pub fn user_dir(files_dir: &Path, user: &UserScope) -> Result<PathBuf, StoreError> {
+    check_user_id(user.user_id())?;
+    Ok(files_dir.join(user.user_id()))
+}
+
 fn user_fit_dir(files_dir: &Path, user_id: &str) -> PathBuf {
     files_dir.join(user_id).join("fit")
 }

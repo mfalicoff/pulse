@@ -25,7 +25,7 @@ fn key() -> ServerKey {
 
 #[tokio::test]
 async fn a_stored_secret_is_shown_by_its_last_4_and_revealed_only_with_the_key() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let k = key();
 
@@ -60,7 +60,7 @@ async fn a_stored_secret_is_shown_by_its_last_4_and_revealed_only_with_the_key()
 
 #[tokio::test]
 async fn storing_again_replaces_the_secret_and_keeps_its_creation_time() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let k = key();
         user_secrets::put_at(pool, Some(&k), &alice(), SecretKind::Garmin, ALICE_GARMIN, 1_000).await.unwrap();
@@ -79,7 +79,7 @@ async fn storing_again_replaces_the_secret_and_keeps_its_creation_time() {
 
 #[tokio::test]
 async fn without_the_server_key_secrets_are_listed_and_deleted_but_never_stored_or_read() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         user_secrets::put(pool, Some(&key()), &alice(), SecretKind::Garmin, ALICE_GARMIN).await.unwrap();
 
@@ -97,7 +97,7 @@ async fn without_the_server_key_secrets_are_listed_and_deleted_but_never_stored_
 
 #[tokio::test]
 async fn another_server_key_cannot_read_a_secret() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         user_secrets::put(pool, Some(&key()), &alice(), SecretKind::Garmin, ALICE_GARMIN).await.unwrap();
         let other = ServerKey::from_bytes([7; 32]);
@@ -110,7 +110,7 @@ async fn another_server_key_cannot_read_a_secret() {
 
 #[tokio::test]
 async fn short_long_or_spaced_secrets_are_refused() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let long = "k".repeat(user_secrets::MAX_SECRET_CHARS + 1);
         for value in ["", "   ", "short12", "invented key with spaces", long.as_str()] {
@@ -125,7 +125,7 @@ async fn short_long_or_spaced_secrets_are_refused() {
 
 #[tokio::test]
 async fn one_user_never_sees_reads_or_deletes_another_users_secrets() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let k = key();
         user_secrets::put(pool, Some(&k), &alice(), SecretKind::Garmin, ALICE_GARMIN).await.unwrap();
@@ -173,7 +173,7 @@ async fn one_user_never_sees_reads_or_deletes_another_users_secrets() {
 
 #[tokio::test]
 async fn a_ciphertext_copied_into_another_users_row_does_not_decrypt() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let k = key();
         user_secrets::put(pool, Some(&k), &alice(), SecretKind::Garmin, ALICE_GARMIN).await.unwrap();

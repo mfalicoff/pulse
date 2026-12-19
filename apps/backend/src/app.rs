@@ -9,6 +9,7 @@ use axum::routing::{MethodFilter, on};
 use axum::{Router, middleware};
 use sqlx::AnyPool;
 
+use crate::account_data::handlers as account_data;
 use crate::auth::handlers as auth;
 use crate::config::Config;
 use crate::db;
@@ -67,6 +68,8 @@ pub fn routes() -> Routes {
         .post("/api/v1/auth/sign-in", auth::sign_in)
         .post("/api/v1/auth/refresh", auth::refresh)
         .get("/api/v1/me", auth::me)
+        .get("/api/v1/me/export", account_data::export)
+        .post("/api/v1/me/delete", account_data::delete)
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)

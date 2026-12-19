@@ -25,6 +25,7 @@ use regex::Regex;
 
 /// The modules allowed to hold SQL, relative to `src/`. A new repository module is added here.
 const REPOSITORIES: &[&str] = &[
+    "account_data.rs",
     "accounts.rs",
     "activity_files.rs",
     "server_settings.rs",

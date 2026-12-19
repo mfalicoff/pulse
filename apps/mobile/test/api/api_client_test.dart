@@ -19,6 +19,17 @@ class RecordingTransport implements ApiTransport {
   }
 }
 
+/// Sends through [inner] as if signed in, for operations that need the token.
+class _Authenticated implements ApiTransport {
+  _Authenticated(this.inner);
+
+  final HttpApiTransport inner;
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) =>
+      inner.send(request, accessToken: 'access-1');
+}
+
 ApiResponse json(int status, Object body) =>
     ApiResponse(status, jsonEncode(body));
 
@@ -218,6 +229,24 @@ void main() {
         expect(response.headers['x-request-id'], 'req-9');
       },
     );
+
+    test('keeps a download\'s bytes as they came', () async {
+      // A zip archive starts with PK and holds bytes that aren't UTF-8.
+      final archive = [0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00, 0x80];
+      final client = MockClient(
+        (request) async => http.Response.bytes(
+          archive,
+          200,
+          headers: {'content-type': 'application/zip'},
+        ),
+      );
+      final transport = HttpApiTransport(
+        client,
+        Uri.parse('https://example.com'),
+      );
+      final api = PulseApi(_Authenticated(transport));
+      expect(await api.exportAccount(), archive);
+    });
 
     test('a failed connection is a NetworkException', () async {
       final client = MockClient(

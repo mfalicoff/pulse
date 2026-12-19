@@ -123,6 +123,30 @@ void main() {
           }),
         },
       },
+      for (final content in <Map<String, dynamic>>[
+        {
+          'text/plain': {
+            'schema': {'type': 'string'},
+          },
+        },
+        {
+          'application/zip': {
+            'schema': {'type': 'string', 'format': 'binary'},
+          },
+          'application/gzip': {
+            'schema': {'type': 'string', 'format': 'binary'},
+          },
+        },
+      ])
+        {
+          '/a': {
+            'get': op({
+              'responses': {
+                '200': {'description': 'a file', 'content': content},
+              },
+            }),
+          },
+        },
       {
         '/a': {'get': op({}), 'trace': op({})},
       },
@@ -137,6 +161,38 @@ void main() {
         reason: '$paths',
       );
     }
+  });
+
+  test('a binary download returns its bytes', () {
+    final out = generateApiDart(
+      minimal(
+        paths: {
+          '/archive': {
+            'get': {
+              'operationId': 'getArchive',
+              'responses': {
+                '200': {
+                  'description': 'An archive.',
+                  'content': {
+                    'application/zip': {
+                      'schema': {'type': 'string', 'format': 'binary'},
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ),
+    );
+    expect(out, contains("import 'dart:typed_data';"));
+    expect(out, contains('Future<Uint8List> getArchive() async {'));
+    expect(out, contains('return response.bodyBytes;'));
+    expect(
+      generateApiDart(minimal()),
+      isNot(contains('dart:typed_data')),
+      reason: 'only a client with a download imports it',
+    );
   });
 
   test(

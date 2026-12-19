@@ -2,6 +2,7 @@
 //! endpoints (`docs/pulse/architecture.md`, "Multi-user").
 
 pub mod handlers;
+pub mod limits;
 pub mod password;
 pub mod tokens;
 

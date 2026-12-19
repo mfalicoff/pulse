@@ -1,11 +1,15 @@
 //! The account endpoints of `contracts/openapi.yaml`: the server's setup state, sign-up, sign-in, token refresh, the
 //! signed-in account, its devices, and the admin's invites.
 
+use std::time::Instant;
+
 use axum::Json;
 use axum::extract::{Extension, Path, State};
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 
+use super::limits::ClientAddr;
 use super::{AdminUser, AuthUser, password, tokens};
 use crate::accounts::{self, Refreshed, RegisterError, Tokens, User};
 use crate::app::AppState;
@@ -115,12 +119,26 @@ pub async fn server_status(
 }
 
 /// `POST /api/v1/auth/register`: creates an account (the admin on an empty server, otherwise with an invite) and signs
-/// it in on this device.
+/// it in on this device. Limited per client address (`src/auth/limits.rs`).
 pub async fn register(
     State(state): State<AppState>,
     Extension(id): Extension<RequestId>,
+    ClientAddr(client): ClientAddr,
     ApiJson(req): ApiJson<RegisterRequest>,
+) -> Result<(StatusCode, Json<Session>), Response> {
+    if let Err(limited) = state.auth_limiter.attempt(client, Instant::now()) {
+        tracing::info!("sign-up refused: too many attempts from this client");
+        return Err(limited.response(&id));
+    }
+    register_checked(&state, &id, req).await.map_err(IntoResponse::into_response)
+}
+
+async fn register_checked(
+    state: &AppState,
+    id: &RequestId,
+    req: RegisterRequest,
 ) -> Result<(StatusCode, Json<Session>), ApiError> {
+    let id = id.clone();
     let email = normalize_email(&req.email);
     let device_name = req.device_name.trim().to_owned();
     let mut fields = Vec::new();
@@ -168,12 +186,28 @@ pub async fn register(
     }
 }
 
-/// `POST /api/v1/auth/sign-in`: checks the email and password and signs the account in on a new device.
+/// `POST /api/v1/auth/sign-in`: checks the email and password and signs the account in on a new device. Limited per
+/// client address, and per account after too many wrong passwords (`src/auth/limits.rs`).
 pub async fn sign_in(
     State(state): State<AppState>,
     Extension(id): Extension<RequestId>,
+    ClientAddr(client): ClientAddr,
     ApiJson(req): ApiJson<SignInRequest>,
-) -> Result<Json<Session>, ApiError> {
+) -> Result<Json<Session>, Response> {
+    if let Err(limited) = state.auth_limiter.attempt(client, Instant::now()) {
+        tracing::info!("sign-in refused: too many attempts from this client");
+        return Err(limited.response(&id));
+    }
+    let email = normalize_email(&req.email);
+    if let Err(limited) = state.auth_limiter.account_locked(&email, Instant::now()) {
+        tracing::info!("sign-in refused: the account is locked after too many wrong passwords");
+        return Err(limited.response(&id));
+    }
+    sign_in_checked(&state, &id, req).await.map_err(IntoResponse::into_response)
+}
+
+async fn sign_in_checked(state: &AppState, id: &RequestId, req: SignInRequest) -> Result<Json<Session>, ApiError> {
+    let id = id.clone();
     let email = normalize_email(&req.email);
     let device_name = req.device_name.trim().to_owned();
     let mut fields = Vec::new();
@@ -193,6 +227,7 @@ pub async fn sign_in(
     let user = accounts::user_by_email(&state.db, &email).await.map_err(db_error(&id))?;
     let matches = password::verify(req.password, user.as_ref().map(|u| u.password_hash.clone())).await;
     let Some(user) = user.filter(|_| matches) else {
+        state.auth_limiter.sign_in_failed(&email, Instant::now());
         tracing::info!("sign-in refused");
         return Err(ApiError::new(
             StatusCode::UNAUTHORIZED,
@@ -201,6 +236,7 @@ pub async fn sign_in(
             &id,
         ));
     };
+    state.auth_limiter.sign_in_succeeded(&email);
     // The password proved who this is.
     let scope = UserScope::authenticated(user.id.clone());
     let tokens = accounts::sign_in(&state.db, &scope, &device_name, db::now_ms()).await.map_err(db_error(&id))?;
@@ -208,12 +244,22 @@ pub async fn sign_in(
 }
 
 /// `POST /api/v1/auth/refresh`: trades a refresh token for new tokens. The old one is used up; presenting it again
-/// revokes the device.
+/// revokes the device. Limited per client address (`src/auth/limits.rs`).
 pub async fn refresh(
     State(state): State<AppState>,
     Extension(id): Extension<RequestId>,
+    ClientAddr(client): ClientAddr,
     ApiJson(req): ApiJson<RefreshRequest>,
-) -> Result<Json<Session>, ApiError> {
+) -> Result<Json<Session>, Response> {
+    if let Err(limited) = state.auth_limiter.attempt(client, Instant::now()) {
+        tracing::info!("refresh refused: too many attempts from this client");
+        return Err(limited.response(&id));
+    }
+    refresh_checked(&state, &id, req).await.map_err(IntoResponse::into_response)
+}
+
+async fn refresh_checked(state: &AppState, id: &RequestId, req: RefreshRequest) -> Result<Json<Session>, ApiError> {
+    let id = id.clone();
     let token = req.refresh_token.trim();
     if token.is_empty() {
         return Err(ApiError::invalid_request(vec![FieldError::new("refresh_token", "Required.")], &id));

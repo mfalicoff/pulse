@@ -64,7 +64,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/idempotency.rs` | The `Idempotency-Key` of the app's queued writes, per user in `idempotency_keys`: the header's check, and `claim` in the write's transaction (new, a repeat not applied again, or reused with another request), kept 30 days |
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
-| `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
+| `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), the limits on sign-up, sign-in and refresh and the client's address (`limits.rs`), and the account endpoints (`handlers.rs`) |
 | `src/jobs/` | The shared job scheduler (`mod.rs`): the `Job` trait, `registered()` (every job `pulse-api` runs), the staggered schedules, the per-user lock and the run loop; its repository (`repo.rs`, `user_jobs` and `user_job_locks`); and the status endpoints (`handlers.rs`), each user's own jobs and the admin's job health |
 | `src/json.rs` | `ApiJson`, the JSON body extractor that refuses a bad body with the contract's `Error` |
 | `src/instant.rs` | Instants as RFC 3339 UTC strings for the API |
@@ -107,6 +107,11 @@ Every setting `X` comes from the variable `PULSE_X`, or from the file `PULSE_X_F
 | `PULSE_FILES_DIR` | `files` | The raw files folder (FIT files, imports), one folder per user inside it. Compose sets `/data/files`, which the backups copy. The account export writes its archive to an unnamed temporary file here |
 | `PULSE_SECRET_KEY_FILE` | unset | The server key file: 32 random bytes as base64 (`openssl rand -base64 32`). Only the `_FILE` form is read; setting `PULSE_SECRET_KEY` itself is refused. A malformed or unreadable file stops start-up; a missing one leaves the key unset, and storing or reading a user's secret answers `NotConfigured`. Compose mounts it from `deploy/secrets`, outside the backups |
 | `PULSE_GARMIN_URL` | `https://personal.connectapi.garmin.com` | The Garmin Personal API's address. Only tests point it elsewhere |
+| `PULSE_AUTH_ADDRESS_BURST` | `20` | Attempts at sign-up, sign-in and refresh together one client address can make at once (1 to 10000) |
+| `PULSE_AUTH_ADDRESS_PER_MINUTE` | `10` | How fast those attempts come back after the burst, per minute (1 to 10000) |
+| `PULSE_AUTH_ACCOUNT_FAILURES` | `10` | Wrong passwords for one email, within the lockout, that lock its sign-in (1 to 10000) |
+| `PULSE_AUTH_ACCOUNT_LOCKOUT_MINUTES` | `15` | The window wrong passwords are counted in, and how long the lock lasts (1 to 1440) |
+| `PULSE_TRUSTED_PROXIES` | unset | Comma-separated addresses or CIDR ranges whose `X-Forwarded-For` names the client (Caddy). Unset: the connection's peer is always the client. Compose sets loopback and the private ranges |
 
 A new setting goes in `Config`, this table and its tests.
 
@@ -124,6 +129,16 @@ The rules are in [architecture.md, "Multi-user"](../../docs/pulse/architecture.m
 - **Accounts.** The first account on an empty server becomes the admin: it claims the `admin_user_id` server setting in the sign-up's transaction, so two first sign-ups can't both win. Every later sign-up uses up a live invite. Emails are stored trimmed and lower-cased. Passwords are 8 to 256 characters, hashed with Argon2id (the `argon2` crate's defaults) on the blocking pool; sign-in with an unknown email checks a dummy hash, so it takes as long as a wrong password and answers the same `invalid_credentials`.
 - **Tokens** are 32 random bytes (base64url), and invite codes 16 letters and digits in groups of four. All three are stored as their SHA-256 only. Each sign-in is a new device with one access token (15 minutes) and one refresh token (60 days). A refresh uses the refresh token up and replaces both; a used refresh token presented again revokes (deletes) its device and its tokens. Invites last 7 days unless the admin asks for 1 to 30.
 - **Handlers** take `AuthUser` (any signed-in user, `401` otherwise) or `AdminUser` (`403` for anyone else), and pass `auth.scope` to the repository. The only lookups that find a user without one are sign-in by email and the token hashes, each marked `// isolation: unscoped, <why>`.
+
+## Sign-in limits
+
+`POST /api/v1/auth/register`, `/sign-in` and `/refresh` take no access token, so `src/auth/limits.rs` limits them before any password is hashed or checked. The limits are in memory (one `pulse-api` serves the server; a restart forgets them) and every value is a setting ([Configuration](#configuration)); architecture.md doesn't set them, so the defaults are conservative choices for a few people on a tailnet:
+
+- **Per client address**, the three endpoints together: a burst of 20 attempts, then 10 a minute (GCRA, exact to the instant).
+- **Per account**, sign-in only: 10 wrong passwords for one email within 15 minutes lock that email's sign-in for 15 minutes. A right password clears the count. An email with no account is counted the same way, so the answer never says which emails exist. Devices already signed in keep refreshing: the lock only stops new sign-ins.
+- A refused attempt answers `429 too_many_attempts` with `Retry-After` in seconds (`#/components/responses/TooManyAttempts`). The app treats `429` as transient, so a refused refresh never signs a device out.
+- **The client address** is the connection's peer, unless the peer is in `PULSE_TRUSTED_PROXIES`; then it is the right-most `X-Forwarded-For` address that isn't a trusted proxy. `main.rs` serves the router with `ConnectInfo`; through the router in tests there is no peer, and every request shares one bucket.
+- At most 100 000 addresses and accounts are remembered at once; stale entries go first, and past that a new one is refused (logged at `warn`, never with the address or email).
 
 ## Database
 

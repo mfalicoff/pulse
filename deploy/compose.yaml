@@ -27,6 +27,10 @@ services:
       PULSE_FILES_DIR: /data/files
       PULSE_PLANNER_URL: http://pulse-planner:8000
       PULSE_LOG: ${PULSE_LOG:-info}
+      # The proxies whose X-Forwarded-For names the client, for the limits on sign-up, sign-in and refresh. Caddy on
+      # the host reaches pulse-api through the loopback port, which the container sees from loopback or the container
+      # network's gateway (a private address). Narrow it if you publish pulse-api anywhere else (deploy/README.md).
+      PULSE_TRUSTED_PROXIES: ${PULSE_TRUSTED_PROXIES:-127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}
 
   # The planner (contracts/planner.yaml), reachable only by pulse-api on this stack's network. It stores nothing.
   pulse-planner:

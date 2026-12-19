@@ -147,6 +147,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /api/v1/auth/sign-in:
     post:
       operationId: signIn
@@ -181,6 +183,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /api/v1/auth/refresh:
     post:
       operationId: refreshSession
@@ -219,6 +223,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /api/v1/me:
     get:
       operationId: getMe
@@ -1944,7 +1950,26 @@ components:
       description: The request id, as in the server's logs.
       schema:
         type: string
+    Retry-After:
+      description: How many seconds to wait before trying again.
+      schema:
+        type: integer
+        minimum: 1
   responses:
+    TooManyAttempts:
+      description: |
+        Too many attempts (`too_many_attempts`): from this client's address on sign-up, sign-in and refresh together,
+        or, on sign-in, too many wrong passwords for this email. Wait `Retry-After` seconds. Nothing was checked, so
+        this says nothing about the email or the password.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     InvalidRequest:
       description: The request was refused (`invalid_request`).
       headers:

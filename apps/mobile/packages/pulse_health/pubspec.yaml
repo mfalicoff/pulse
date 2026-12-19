@@ -22,3 +22,5 @@ flutter:
       android:
         package: com.mfalicoff.pulse.health
         pluginClass: PulseHealthPlugin
+      ios:
+        pluginClass: PulseHealthPlugin

@@ -707,6 +707,48 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "put", "/api/v1/zone-preferences", Some(preferences)).await);
     }
 
+    // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused
+    // offset), delivered (and too many ids), opened (and an unknown one), the inbox (and a refused limit); no token.
+    {
+        use pulse_api::notifications::{self, Kind, Raise};
+        let settings = json!({
+            "which_routine": true, "morning_recovery": true, "check_in_reminder": false, "check_in_time": "07:30",
+            "garmin": true, "quiet_hours": false, "quiet_from": "22:00", "quiet_to": "06:30",
+        });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/notification-settings", Some(settings.clone())).await);
+        let mut bad = settings.clone();
+        bad["quiet_from"] = json!("25:00");
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/notification-settings", Some(bad)).await);
+        all.push(send(&up, "put", "/api/v1/notification-settings", Some(settings)).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/notification-settings", None).await);
+        all.push(send(&up, "get", "/api/v1/notification-settings", None).await);
+
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        let raise = Raise {
+            kind: Kind::Garmin,
+            event_key: "garmin_key_expiring:1",
+            title: "Your Garmin key expires soon",
+            body: "It stops working in 5 days. Add a new key in Connect data to keep syncing.",
+            target: Some("/connect"),
+        };
+        let id = notifications::raise(&up_db, &scope, &raise, pulse_api::db::now_ms()).await.unwrap().unwrap();
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/notifications/pending?utc_offset_min=60", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/notifications/pending?utc_offset_min=1000", None).await);
+        all.push(send(&up, "get", "/api/v1/notifications/pending", None).await);
+        let delivered = json!({ "ids": [id] });
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/notifications/delivered", Some(delivered.clone())).await);
+        let too_many = json!({ "ids": (0..101).map(|i| format!("invented-{i}")).collect::<Vec<_>>() });
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/notifications/delivered", Some(too_many)).await);
+        all.push(send(&up, "post", "/api/v1/notifications/delivered", Some(delivered)).await);
+        let opened = format!("/api/v1/notifications/{id}/opened");
+        all.push(send_as(&up, admin_auth, "post", &opened, None).await);
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/notifications/invented-missing/opened", None).await);
+        all.push(send(&up, "post", &opened, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/notifications?limit=10", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/notifications?limit=0", None).await);
+        all.push(send(&up, "get", "/api/v1/notifications", None).await);
+    }
+
     // The account export and delete, last: the admin exports (with everything above), the member deletes their account,
     // after a refused password and an empty one; the admin can't delete theirs while the member is there.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/me/export", None).await);
@@ -856,6 +898,12 @@ async fn the_exports_json_is_the_contracts_account_export() {
     let off = json!({ "update_from_garmin": false });
     let saved = send_as(&app, Some(&token), "put", "/api/v1/zone-preferences", Some(off)).await;
     assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
+    let settings = json!({
+        "which_routine": false, "morning_recovery": true, "check_in_reminder": true, "check_in_time": "06:45",
+        "garmin": true, "quiet_hours": true, "quiet_from": "23:00", "quiet_to": "07:00",
+    });
+    let saved = send_as(&app, Some(&token), "put", "/api/v1/notification-settings", Some(settings)).await;
+    assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
 
     let ex = send_as(&app, Some(&token), "get", "/api/v1/me/export", None).await;
     assert_eq!(ex.status, StatusCode::OK);
@@ -866,6 +914,7 @@ async fn the_exports_json_is_the_contracts_account_export() {
     assert_eq!(json["invites"].as_array().unwrap().len(), 1, "{json}");
     assert_eq!(json["zone_versions"][0]["bounds"], json!([130, 145, 160, 175]), "{json}");
     assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{json}");
+    assert_eq!(json["notification_settings"]["check_in_time"], json!("06:45"), "{json}");
     assert_eq!(json["garmin_activities"].as_array().unwrap().len(), 2, "{json}");
     assert_eq!(json["garmin_days"].as_array().unwrap().len(), 2, "{json}");
     contract.validate("/components/schemas/AccountExport", &json).unwrap_or_else(|e| panic!("{e}\n{json}"));

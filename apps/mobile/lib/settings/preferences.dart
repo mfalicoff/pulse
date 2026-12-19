@@ -1,11 +1,16 @@
-/// The settings the phone keeps itself: units, and which notifications it raises and when. Notifications are raised
-/// on the phone ([notifications.md](../../../../docs/pulse/notifications.md)), so their settings live here; units
-/// only change how values are shown.
+/// The settings on the phone: units, which only change how values are shown and stay on the phone, and which
+/// notifications Pulse raises and when. Notifications are raised on the phone
+/// ([notifications.md](../../../../docs/pulse/notifications.md)), but the server holds their settings (it raises no
+/// notification of a type turned off, and holds them back during the quiet hours), so the phone keeps a copy and
+/// sends each change.
 library;
+
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/api.g.dart' as api;
 import '../auth/auth.dart';
 
 /// A unit choice with a metric and an imperial (or US) side.
@@ -226,6 +231,32 @@ class NotificationSettings {
     'quiet_to': _time(quietTo),
   };
 
+  /// As the API writes them (`NotificationSettings` in the contract).
+  api.NotificationSettings toApi() => api.NotificationSettings(
+    whichRoutine: whichRoutine,
+    morningRecovery: morningRecovery,
+    checkInReminder: checkInReminder,
+    checkInTime: _time(checkInAt),
+    garmin: garmin,
+    quietHours: quietHours,
+    quietFrom: _time(quietFrom),
+    quietTo: _time(quietTo),
+  );
+
+  factory NotificationSettings.fromApi(api.NotificationSettings s) {
+    const d = NotificationSettings();
+    return NotificationSettings(
+      whichRoutine: s.whichRoutine,
+      morningRecovery: s.morningRecovery,
+      checkInReminder: s.checkInReminder,
+      checkInAt: _parse(s.checkInTime, d.checkInAt),
+      garmin: s.garmin,
+      quietHours: s.quietHours,
+      quietFrom: _parse(s.quietFrom, d.quietFrom),
+      quietTo: _parse(s.quietTo, d.quietTo),
+    );
+  }
+
   factory NotificationSettings.fromJson(Object? json) {
     const d = NotificationSettings();
     if (json is! Map) return d;
@@ -268,7 +299,8 @@ class NotificationSettings {
   );
 }
 
-/// The phone's notification settings, kept in the [JsonStore].
+/// The account's notification settings: the copy kept in the [JsonStore], refreshed from the server whenever it is
+/// read, and each change sent to the server. A change made offline stays marked unsent and goes the next time.
 final notificationSettingsProvider =
     AsyncNotifierProvider<NotificationSettingsController, NotificationSettings>(
       NotificationSettingsController.new,
@@ -278,13 +310,78 @@ class NotificationSettingsController
     extends AsyncNotifier<NotificationSettings> {
   static const key = 'notifications';
 
+  /// The copy's extra fields: whose settings they are, and whether a change hasn't reached the server.
+  static const accountField = 'account';
+  static const unsentField = 'unsent';
+
   @override
-  Future<NotificationSettings> build() async => NotificationSettings.fromJson(
-    await ref.read(jsonStoreProvider).read(key),
-  );
+  Future<NotificationSettings> build() async {
+    final stored = await ref.read(jsonStoreProvider).read(key);
+    unawaited(Future.microtask(() => _sync(stored)));
+    return NotificationSettings.fromJson(stored);
+  }
 
   Future<void> set(NotificationSettings settings) async {
     state = AsyncData(settings);
-    await ref.read(jsonStoreProvider).write(key, settings.toJson());
+    // Kept on the phone at once, under the account the copy was for; then sent for the account signed in.
+    final stored = await ref.read(jsonStoreProvider).read(key);
+    final previous = stored is Map ? stored[accountField] as String? : null;
+    await _save(settings, previous, unsent: true);
+    final account = await _account();
+    if (account == null) return;
+    if (account != previous) await _save(settings, account, unsent: true);
+    await _send(settings, account);
+  }
+
+  /// Sends an unsent change of this account's, or else takes the server's settings.
+  Future<void> _sync(Object? stored) async {
+    final account = await _account();
+    if (account == null) return;
+    final unsent =
+        stored is Map &&
+        stored[unsentField] == true &&
+        stored[accountField] == account;
+    if (unsent) {
+      await _send(NotificationSettings.fromJson(stored), account);
+      return;
+    }
+    try {
+      final server = NotificationSettings.fromApi(
+        await ref.read(apiProvider).getNotificationSettings(),
+      );
+      if (!ref.mounted || await _account() != account) return;
+      state = AsyncData(server);
+      await _save(server, account, unsent: false);
+    } on Object {
+      // Offline or signed out: the copy stands.
+    }
+  }
+
+  Future<void> _send(NotificationSettings settings, String account) async {
+    try {
+      await ref.read(apiProvider).putNotificationSettings(settings.toApi());
+      if (!ref.mounted || state.value != settings) return;
+      await _save(settings, account, unsent: false);
+    } on Object {
+      // Stays unsent, for the next time the settings are read.
+    }
+  }
+
+  Future<void> _save(
+    NotificationSettings settings,
+    String? account, {
+    required bool unsent,
+  }) => ref.read(jsonStoreProvider).write(key, {
+    ...settings.toJson(),
+    accountField: ?account,
+    unsentField: unsent,
+  });
+
+  Future<String?> _account() async {
+    try {
+      return (await ref.read(authProvider.notifier).current()).account?.id;
+    } on Object {
+      return null;
+    }
   }
 }

@@ -62,6 +62,12 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("zone_suggestions", Exported::As("zone_suggestions")),
     ("zone_preferences", Exported::As("zone_preferences")),
     ("strength_links", Exported::As("strength_links")),
+    (
+        "notifications",
+        Exported::No("the text the server raised from data the export already carries, kept 90 days for the inbox"),
+    ),
+    ("notification_deliveries", Exported::No("which of the user's devices showed which notification")),
+    ("notification_settings", Exported::As("notification_settings")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -188,6 +194,20 @@ pub struct ZonePreferencesRow {
     pub updated_at: i64,
 }
 
+/// The notification settings as stored.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct NotificationSettingsRow {
+    pub which_routine: i64,
+    pub morning_recovery: i64,
+    pub check_in_reminder: i64,
+    pub check_in_time: String,
+    pub garmin: i64,
+    pub quiet_hours: i64,
+    pub quiet_from: String,
+    pub quiet_to: String,
+    pub updated_at: i64,
+}
+
 /// Every row of the user's that the export carries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserData {
@@ -209,6 +229,7 @@ pub struct UserData {
     pub zone_preferences: Option<ZonePreferencesRow>,
     /// The routines the user picked for strength sessions.
     pub strength_links: Vec<crate::strength::Link>,
+    pub notification_settings: Option<NotificationSettingsRow>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -352,6 +373,15 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_all(&mut *tx)
     .await?;
+    let notification_settings = crate::query_as!(
+        NotificationSettingsRow,
+        "SELECT which_routine, morning_recovery, check_in_reminder, check_in_time, garmin, quiet_hours, quiet_from,
+                quiet_to, updated_at
+         FROM notification_settings WHERE user_id = $1",
+        user_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -370,6 +400,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         zone_suggestions,
         zone_preferences,
         strength_links,
+        notification_settings,
     })
 }
 
@@ -400,6 +431,9 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     }
 
     // Every table of USER_TABLES, children before their parents.
+    crate::query!("DELETE FROM notification_deliveries WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM notifications WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM notification_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM access_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM refresh_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM devices WHERE user_id = $1", user_id).execute(&mut *tx).await?;

@@ -25,6 +25,7 @@ pub mod load;
 pub mod logging;
 pub mod macrofactor;
 pub mod muscle_readiness;
+pub mod notifications;
 pub mod nutrition;
 pub mod readiness;
 pub mod recovery;

@@ -123,6 +123,16 @@ fn cases() -> Vec<Case> {
             a_user_cannot_dismiss_another_users_suggestion
         ),
         isolated!("put", "/api/v1/zone-preferences", zone_preferences_are_each_users_own),
+        isolated_with_db!("get", "/api/v1/notifications", the_inbox_lists_only_the_users_own),
+        isolated_with_db!("get", "/api/v1/notifications/pending", pending_notifications_are_only_the_users_own),
+        isolated_with_db!(
+            "post",
+            "/api/v1/notifications/delivered",
+            a_user_cannot_mark_another_users_notification_delivered
+        ),
+        isolated_with_db!("post", "/api/v1/notifications/{id}/opened", a_user_cannot_open_another_users_notification),
+        isolated!("get", "/api/v1/notification-settings", notification_settings_read_are_each_users_own),
+        isolated!("put", "/api/v1/notification-settings", notification_settings_saved_are_each_users_own),
     ]
 }
 
@@ -986,4 +996,104 @@ async fn a_user_cannot_pick_for_another_users_session(app: Router, users: TwoUse
     assert_eq!(status, StatusCode::OK, "{kind}: {picked}");
     assert_eq!(picked["routine"]["id"], json!(b_routine), "{kind}");
     assert!(strength_sessions(&app, &a).await["sessions"].as_array().unwrap().is_empty(), "{kind}");
+}
+
+/// Raises an invented `garmin` notification for `user`, named `event`, and returns its id.
+async fn raise_notification(pool: &AnyPool, user: &TestUser, event: &str) -> String {
+    use pulse_api::notifications::{self, Kind, Raise};
+    let raise =
+        Raise { kind: Kind::Garmin, event_key: event, title: "Invented title", body: "Invented body", target: None };
+    notifications::raise(pool, &user.scope(), &raise, pulse_api::db::now_ms()).await.unwrap().unwrap()
+}
+
+/// Notification settings with the quiet hours off, so pending answers whatever the time.
+fn notification_settings(garmin: bool) -> Value {
+    json!({
+        "which_routine": true, "morning_recovery": true, "check_in_reminder": true, "check_in_time": "07:30",
+        "garmin": garmin, "quiet_hours": false, "quiet_from": "22:00", "quiet_to": "06:30",
+    })
+}
+
+async fn put_notification_settings(app: &Router, user: &TestUser, garmin: bool) {
+    let body = Some(notification_settings(garmin));
+    let (status, saved) = call(app, "PUT", "/api/v1/notification-settings", token(user), body).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+async fn notification_ids(app: &Router, user: &TestUser, uri: &str) -> Vec<String> {
+    let (status, list) = call(app, "GET", uri, token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["notifications"].as_array().unwrap().iter().map(|n| n["id"].as_str().unwrap().to_owned()).collect()
+}
+
+async fn the_inbox_lists_only_the_users_own(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let of_a = raise_notification(&pool, &a, "same-event").await;
+    let of_b = raise_notification(&pool, &b, "same-event").await;
+    assert_eq!(notification_ids(&app, &a, "/api/v1/notifications").await, std::slice::from_ref(&of_a), "{kind}");
+    assert_eq!(notification_ids(&app, &b, "/api/v1/notifications").await, std::slice::from_ref(&of_b), "{kind}");
+    // Another user's id as the cursor is refused, as an unknown one is.
+    let (status, _) = call(&app, "GET", &format!("/api/v1/notifications?before={of_b}"), token(&a), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}");
+}
+
+async fn pending_notifications_are_only_the_users_own(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_notification_settings(&app, &a, true).await;
+    // B turned Garmin notifications off: A's settings still let A's through, and B's hold B's back.
+    put_notification_settings(&app, &b, false).await;
+    let of_a = raise_notification(&pool, &a, "event").await;
+    let pending = "/api/v1/notifications/pending";
+    assert_eq!(notification_ids(&app, &a, pending).await, [of_a], "{kind}");
+    assert_eq!(notification_ids(&app, &b, pending).await, Vec::<String>::new(), "{kind}");
+}
+
+async fn a_user_cannot_mark_another_users_notification_delivered(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    put_notification_settings(&app, &b, true).await;
+    let of_b = raise_notification(&pool, &b, "event").await;
+    let body = json!({ "ids": [of_b] });
+    let (status, _) = call(&app, "POST", "/api/v1/notifications/delivered", token(&a), Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}: skipped, as an unknown id is");
+    assert_eq!(notification_ids(&app, &b, "/api/v1/notifications/pending").await, [of_b], "{kind}");
+}
+
+async fn a_user_cannot_open_another_users_notification(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let of_a = raise_notification(&pool, &a, "event").await;
+    let of_b = raise_notification(&pool, &b, "event").await;
+    for (actor, other) in [(&a, &of_b), (&b, &of_a)] {
+        let uri = format!("/api/v1/notifications/{other}/opened");
+        let (status, err) = call(&app, "POST", &uri, token(actor), None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    let (_, inbox) = call(&app, "GET", "/api/v1/notifications", token(&b), None).await;
+    assert_eq!(inbox["notifications"][0].get("opened_at"), None, "{kind}: still unopened");
+}
+
+async fn notification_settings_read_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_notification_settings(&app, &b, false).await;
+    for (user, garmin) in [(&a, true), (&b, false)] {
+        let (status, settings) = call(&app, "GET", "/api/v1/notification-settings", token(user), None).await;
+        assert_eq!((status, &settings["garmin"]), (StatusCode::OK, &json!(garmin)), "{kind}");
+    }
+}
+
+async fn notification_settings_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_notification_settings(&app, &a, false).await;
+    put_notification_settings(&app, &b, true).await;
+    let (_, settings) = call(&app, "GET", "/api/v1/notification-settings", token(&a), None).await;
+    assert_eq!(settings["garmin"], json!(false), "{kind}: B's save left A's alone");
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.6.0
+  version: 0.7.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -70,6 +70,13 @@ tags:
       from a date, so earlier days (and the workouts recorded on them) keep the zones they had. A new threshold that
       Garmin, a test, a race or a workout implies is a suggestion the user accepts or dismisses; nothing changes the
       zones without the user. See `docs/pulse/scoring.md`, "Zones".
+  - name: notifications
+    description: |
+      Notifications are raised on the phone; there is no push service (`docs/pulse/notifications.md`). Server events
+      (morning recovery, a Garmin key about to expire, a sync that keeps failing) wait on the server until each of the
+      user's devices fetches them after an upload, shows them and says it did, so no device shows one twice. Each type
+      can be turned off, and nothing is pending during the user's quiet hours. A notification's text never carries a
+      health value, a key, an email or cycle data. Notifications are kept 90 days for the inbox.
 paths:
   /healthz:
     get:
@@ -1310,6 +1317,174 @@ paths:
                 $ref: "#/components/schemas/ZonePreferences"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications:
+    get:
+      operationId: listNotifications
+      summary: The account's notifications, newest first (the inbox).
+      description: |
+        Every notification the server raised for the account in the last 90 days, opened or not, a page at a time.
+      tags: [notifications]
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: The `next_before` of the previous page; the first page when left out.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: How many to answer, 1 to 100. 50 when left out.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        "200":
+          description: A page of notifications, newest first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications/pending:
+    get:
+      operationId: listPendingNotifications
+      summary: The notifications this device hasn't shown yet.
+      description: |
+        What the app's background task asks after each upload, and the app when it opens: the notifications of the
+        last 3 days that this device (the one the access token was issued to) hasn't shown, that nobody opened on any
+        device, of the types still turned on, oldest first, at most 100. The app shows each, then sends their ids to
+        `POST /api/v1/notifications/delivered`.
+
+        During the account's quiet hours (at the device's `utc_offset_min`) nothing is pending, and `quiet_until` says
+        when they end; what waited is answered together after that.
+      tags: [notifications]
+      parameters:
+        - name: utc_offset_min
+          in: query
+          required: false
+          description: The device's UTC offset now, in minutes east of UTC, -840 to 840, which places the quiet hours. 0 when left out.
+          schema:
+            type: integer
+            minimum: -840
+            maximum: 840
+      responses:
+        "200":
+          description: The pending notifications, oldest first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingNotifications"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications/delivered:
+    post:
+      operationId: markNotificationsDelivered
+      summary: Record that this device showed notifications.
+      description: |
+        This device won't get them as pending again. Ids that aren't the account's, or that the device already showed,
+        are skipped. Safe to repeat.
+      tags: [notifications]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveredNotifications"
+      responses:
+        "204":
+          description: Recorded.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications/{id}/opened:
+    post:
+      operationId: markNotificationOpened
+      summary: Record that the user opened a notification.
+      description: |
+        Opening it on any device takes it off every device's pending list. Opening it again keeps the first time.
+      tags: [notifications]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The notification, opened.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      summary: The account's notification settings.
+      description: The defaults (every type on, the reminder at 07:30, quiet from 22:00 to 06:30) until the account saves its own.
+      tags: [notifications]
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: putNotificationSettings
+      summary: Save the account's notification settings.
+      description: |
+        Replaces every setting. A type turned off raises nothing from then on, and its notifications already waiting
+        stop being pending.
+      tags: [notifications]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettings"
+      responses:
+        "200":
+          description: The settings as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -1511,6 +1686,9 @@ components:
           description: The routines the account picked for strength sessions, oldest first.
           items:
             $ref: "#/components/schemas/ExportedStrengthLink"
+        notification_settings:
+          $ref: "#/components/schemas/ExportedNotificationSettings"
+          description: Absent when the account never changed them.
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]
@@ -2835,6 +3013,127 @@ components:
         routine_id:
           type: string
         linked_at:
+          type: string
+          format: date-time
+    NotificationKind:
+      type: string
+      description: |
+        The setting that turns the notification off: `which_routine` (a strength session to name), `morning_recovery`
+        (the morning score and strain target are ready), `garmin` (the key expires soon or has expired, or the sync
+        keeps failing).
+      enum:
+        - which_routine
+        - morning_recovery
+        - garmin
+    Notification:
+      type: object
+      required: [id, kind, title, body, created_at]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: "#/components/schemas/NotificationKind"
+        title:
+          type: string
+          description: The notification's title, as the phone shows it.
+        body:
+          type: string
+          description: Its text. Never a health value, a key, an email or cycle data.
+        target:
+          type: string
+          description: The app route a tap opens (`/connect`). Absent when a tap only opens the app.
+        created_at:
+          type: string
+          format: date-time
+        opened_at:
+          type: string
+          format: date-time
+          description: When the user first opened it, on any device. Absent until then.
+    NotificationList:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        next_before:
+          type: string
+          description: Pass as `before` for the next page. Absent on the last page.
+    PendingNotifications:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          description: Oldest first. Empty during the quiet hours.
+          items:
+            $ref: "#/components/schemas/Notification"
+        quiet_until:
+          type: string
+          format: date-time
+          description: When the quiet hours end, if they are on now. Absent otherwise.
+    DeliveredNotifications:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          description: The ids of the notifications this device showed, at most 100; more are refused.
+          items:
+            type: string
+    NotificationSettings:
+      type: object
+      required:
+        [which_routine, morning_recovery, check_in_reminder, check_in_time, garmin, quiet_hours, quiet_from, quiet_to]
+      properties:
+        which_routine:
+          type: boolean
+          description: "\"Which routine?\" after a strength session that doesn't name its routine."
+        morning_recovery:
+          type: boolean
+          description: When the morning recovery score and strain target are ready.
+        check_in_reminder:
+          type: boolean
+          description: The daily check-in reminder, which the phone schedules itself.
+        check_in_time:
+          type: string
+          description: The reminder's local time, `HH:MM` (24-hour).
+        garmin:
+          type: boolean
+          description: A Garmin key about to expire, or a sync that keeps failing.
+        quiet_hours:
+          type: boolean
+          description: Whether notifications are held during the quiet hours.
+        quiet_from:
+          type: string
+          description: When the quiet hours start, local time, `HH:MM`. After `quiet_to` when they run over midnight.
+        quiet_to:
+          type: string
+          description: When they end, local time, `HH:MM`. The same as `quiet_from` means no quiet hours.
+    ExportedNotificationSettings:
+      type: object
+      required:
+        [which_routine, morning_recovery, check_in_reminder, check_in_time, garmin, quiet_hours, quiet_from, quiet_to,
+         updated_at]
+      properties:
+        which_routine:
+          type: boolean
+        morning_recovery:
+          type: boolean
+        check_in_reminder:
+          type: boolean
+        check_in_time:
+          type: string
+        garmin:
+          type: boolean
+        quiet_hours:
+          type: boolean
+        quiet_from:
+          type: string
+        quiet_to:
+          type: string
+        updated_at:
           type: string
           format: date-time
     ExportedZonePreferences:

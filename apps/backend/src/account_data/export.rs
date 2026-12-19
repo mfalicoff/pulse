@@ -46,6 +46,8 @@ pub struct ExportJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zone_preferences: Option<ZonePreferences>,
     pub strength_links: Vec<StrengthLink>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notification_settings: Option<NotificationSettings>,
 }
 
 #[derive(Debug, Serialize)]
@@ -426,6 +428,19 @@ pub struct ZonePreferences {
     pub updated_at: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct NotificationSettings {
+    pub which_routine: bool,
+    pub morning_recovery: bool,
+    pub check_in_reminder: bool,
+    pub check_in_time: String,
+    pub garmin: bool,
+    pub quiet_hours: bool,
+    pub quiet_from: String,
+    pub quiet_to: String,
+    pub updated_at: String,
+}
+
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
 pub fn file_name(now: i64) -> String {
     format!("pulse-export-{}.zip", &rfc3339(now)[..10])
@@ -690,6 +705,17 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 linked_at: rfc3339(l.linked_at),
             })
             .collect(),
+        notification_settings: data.notification_settings.as_ref().map(|n| NotificationSettings {
+            which_routine: n.which_routine != 0,
+            morning_recovery: n.morning_recovery != 0,
+            check_in_reminder: n.check_in_reminder != 0,
+            check_in_time: n.check_in_time.clone(),
+            garmin: n.garmin != 0,
+            quiet_hours: n.quiet_hours != 0,
+            quiet_from: n.quiet_from.clone(),
+            quiet_to: n.quiet_to.clone(),
+            updated_at: rfc3339(n.updated_at),
+        }),
     }
 }
 

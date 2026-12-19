@@ -37,6 +37,7 @@ The app asks only for the types it uses, explains each on the Connect screen, an
 - Background upload: WorkManager (Android) and BGTaskScheduler (iOS) at least every few hours, and on every app open. iOS may run background tasks rarely; opening the app always catches up.
 - Reading: each type is read from an anchor saved after its last uploaded page (Health Connect's changes token, HealthKit's query anchor), so only new, changed and deleted records are sent. The first upload for an account reads the last 30 days, as far back as Health Connect lets an app read without the history permission. When the platform forgets an anchor (Health Connect after 30 days), that window is read again; the server ignores what it already has, but deletions in the gap are missed.
 - Health Connect's "awake in bed" sleep stage is sent as `awake`; the contract's `in_bed` is HealthKit's "in bed".
+- HealthKit specifics: a food entry is the food correlation, sent with the correlation's id and its nutrients summed. HealthKit stores sleep as one sample per stage interval, not as a session, so each is sent as a sleep sample with its one stage: a night is all the sleep samples that make it up. HealthKit has no period record, only the flow per day, so `menstruation_period` comes from Health Connect only. HealthKit hides whether reading a type was allowed: a type the user turned down reads as empty. The background upload is a BGTaskScheduler app refresh task, run when iOS sees fit; opening the app always uploads too.
 
 ## Strength workouts (MacroFactor Workouts)
 

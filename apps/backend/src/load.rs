@@ -409,7 +409,7 @@ pub fn read_fit(bytes: &[u8]) -> Option<FitSummary> {
 }
 
 /// The whole activity's graded distance: the course's grade factor applied to its full distance.
-fn graded_total(course: &[(f64, f64)], distance: Option<f64>) -> Option<f64> {
+pub fn graded_total(course: &[(f64, f64)], distance: Option<f64>) -> Option<f64> {
     let graded = graded_distance(course)?;
     let span = match (course.first(), course.last()) {
         (Some(first), Some(last)) => last.0 - first.0,

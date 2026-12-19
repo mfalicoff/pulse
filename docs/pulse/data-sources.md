@@ -4,7 +4,7 @@ Every source is optional. With none, Pulse still works from check-ins and routin
 
 | Source | How it reaches Pulse | What it gives |
 | --- | --- | --- |
-| Garmin | `pulse-api` polls Garmin's **Personal API** with the user's own key (hourly; tri-planner's `garmin.py` is the reference) | Activities with FIT files (GPS, HR, power, pace, laps, running dynamics), daily HRV, sleep and stages, resting HR, body battery, stress, steps, SpO2, VO2max per sport |
+| Garmin | `pulse-api` polls Garmin's **Personal API** with the user's own key (hourly; tri-planner's `garmin.py` is the reference) | Activities with FIT files (GPS, HR, power, pace, laps, running dynamics), daily HRV, sleep with its stages, window and naps, resting HR, body battery, stress, steps, SpO2, VO2max per sport |
 | Health Connect (Android) / HealthKit (iOS) | The Flutter app reads the phone's store and uploads to `POST /api/v1/health/samples` | Food from MacroFactor (with times), weight and body fat, exercise sessions written by MacroFactor Workouts (no sets), menstrual cycle, steps and sleep as fallbacks when there is no Garmin |
 | MacroFactor Workouts | Session through Health Connect / HealthKit; muscles and sets from a **routine tap** | See "Strength workouts" below |
 | MacroFactor exports | Upload of the `.xlsx` export or the Workout Log CSV in the app (`POST /api/v1/imports/macrofactor`, ported from tri-planner's `macrofactor.py`) | History backfill: nutrition days, real sets with weight, reps and RIR, leg sets per day. Re-importing replaces the days the file covers. Never required |
@@ -44,9 +44,10 @@ MacroFactor Workouts is the user's only lifting log; Pulse never asks for sets t
 
 1. **The session:** MacroFactor Workouts writes the session (start, end, type, usually the workout's name) to Health Connect / HealthKit. Garmin adds one too if the watch recorded it. Pulse merges the two into one strength activity (same day, overlapping times).
 2. **The routine:** the user's routines (name, exercises, template sets and reps, copied once from their MacroFactor program) are kept in Pulse. Each exercise maps to muscles with weights (scoring.md).
-   - If the session's title equals a routine's name, Pulse links it without asking.
-   - Otherwise Pulse asks "Which routine?" with the two likeliest (program rotation, weekday, the plan's strength session for the day) — notifications.md.
-3. **Fatigue from a template:** each template set counts as a hard set at an assumed RIR of 2, scaled by the session's real length against the routine's usual length (clamped 0.7–1.3). Readiness from a template is marked "estimated".
+   - If the session's title equals a routine's name (ignoring case and repeated spaces; any of its recordings' titles), Pulse links it without asking.
+   - Otherwise Pulse asks "Which routine?" with the two likeliest — notifications.md. They are ranked by the program rotation (how often each routine followed the routine of the last linked session), then the weekday (how often each was done on that weekday), then how long since each was done (one never done first, the last one done last), over the linked sessions of the 8 weeks before; the plan's strength session for the day joins the ranking once Pulse plans training (v2).
+   - The user's pick overrides the title and replaces an earlier pick. It is kept with the recording it was picked for, so it stays with the session when another source's recording joins it later. Deleting a routine deletes its picks (`GET /api/v1/strength-sessions`, `PUT /api/v1/strength-sessions/{id}/routine`).
+3. **Fatigue from a template:** each template set counts as a hard set at an assumed RIR of 2, scaled by the session's real length against the routine's usual length (clamped 0.7–1.3; unscaled when the routine has no usual length). Readiness from a template is marked "estimated".
 4. **Real sets, when available:** importing the Workout Log replaces the template sets of the sessions it covers, so history becomes exact (e1RM, volume).
 
 An unknown exercise is mapped to muscles once, by the user, from a picker: either as the same as a catalogue exercise, or with its own muscles. Exercise names match ignoring case, punctuation and word order ("Bench Press (Barbell)" is "Barbell Bench Press"), so the mapping serves every routine that names the exercise. A routine's name is unique per user, ignoring case.

@@ -99,6 +99,8 @@ fn cases() -> Vec<Case> {
         isolated!("get", "/api/v1/routines/{id}", a_user_cannot_read_another_users_routine),
         isolated!("put", "/api/v1/routines/{id}", a_user_cannot_replace_another_users_routine),
         isolated!("delete", "/api/v1/routines/{id}", a_user_cannot_delete_another_users_routine),
+        isolated!("get", "/api/v1/strength-sessions", strength_sessions_list_only_the_users_own),
+        isolated!("put", "/api/v1/strength-sessions/{id}/routine", a_user_cannot_pick_for_another_users_session),
         isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
         isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
         isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
@@ -911,4 +913,77 @@ async fn zone_preferences_are_each_users_own(app: Router, users: TwoUsers, kind:
     assert_eq!(status, StatusCode::OK, "{kind}");
     assert_eq!(zones_of(&app, &a).await["update_from_garmin"], json!(true), "{kind}: B's choice left A's alone");
     assert_eq!(zones_of(&app, &b).await["update_from_garmin"], json!(false), "{kind}");
+}
+
+/// Uploads a strength session for `user` from the phone, titled `title`, on 2026-03-02.
+async fn upload_strength_session(app: &Router, user: &TestUser, record_id: &str, title: &str) {
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [{
+            "record_id": record_id, "kind": "workout", "start": "2026-03-02T17:00:00Z", "end": "2026-03-02T17:50:00Z",
+            "utc_offset_min": 60, "workout": { "activity_type": "strength_training", "title": title },
+        }],
+    });
+    let (status, result) = call(app, "POST", "/api/v1/health/samples", token(user), Some(batch)).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+}
+
+async fn strength_sessions(app: &Router, user: &TestUser) -> Value {
+    let uri = "/api/v1/strength-sessions?from=2026-03-01&to=2026-03-31&time_zone=Europe/Paris";
+    let (status, list) = call(app, "GET", uri, token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list
+}
+
+async fn strength_sessions_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // Both users have a routine of the same name and a session titled with it: each session links to its own user's.
+    let a_routine = create_routine(&app, &a, "Invented Push", "Bench Press").await;
+    let b_routine = create_routine(&app, &b, "Invented Push", "Bench Press").await;
+    upload_strength_session(&app, &a, "invented-a", "Invented Push").await;
+    upload_strength_session(&app, &b, "invented-b", "Invented Push").await;
+    for (user, record, routine) in [(&a, "invented-a", &a_routine), (&b, "invented-b", &b_routine)] {
+        let list = strength_sessions(&app, user).await;
+        let sessions = list["sessions"].as_array().unwrap();
+        assert_eq!(sessions.len(), 1, "{kind}: {list}");
+        assert_eq!(sessions[0]["id"], json!(format!("health_connect:{record}")), "{kind}");
+        assert_eq!(&sessions[0]["routine"]["id"], &json!(routine), "{kind}");
+    }
+}
+
+async fn a_user_cannot_pick_for_another_users_session(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_routine = create_routine(&app, &a, "Invented Upper", "Bench Press").await;
+    let b_routine = create_routine(&app, &b, "Invented Lower", "Bench Press").await;
+    upload_strength_session(&app, &b, "invented-b", "Untitled").await;
+    let path = "/api/v1/strength-sessions/health_connect:invented-b/routine";
+
+    // A can't pick for B's session, with A's routine or B's: B's session is not found for A, the admin included.
+    for routine in [&a_routine, &b_routine] {
+        let (status, err) = call(&app, "PUT", path, token(&a), Some(json!({ "routine_id": routine }))).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {err}");
+    }
+    // B can't pick A's routine for their own session.
+    let (status, err) = call(&app, "PUT", path, token(&b), Some(json!({ "routine_id": a_routine }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: {err}");
+    let list = strength_sessions(&app, &b).await;
+    assert!(list["sessions"][0].get("routine").is_none(), "{kind}: {list}");
+
+    // The same Idempotency-Key from A on another request doesn't block B's pick.
+    let headers = [("Idempotency-Key", "shared-key")];
+    let (status, _) = call_with(
+        &app,
+        "PUT",
+        "/api/v1/check-ins/2026-03-02",
+        token(&a),
+        &headers,
+        Some(json!({ "utc_offset_min": 60 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    let (status, picked) =
+        call_with(&app, "PUT", path, token(&b), &headers, Some(json!({ "routine_id": b_routine }))).await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {picked}");
+    assert_eq!(picked["routine"]["id"], json!(b_routine), "{kind}");
+    assert!(strength_sessions(&app, &a).await["sessions"].as_array().unwrap().is_empty(), "{kind}");
 }

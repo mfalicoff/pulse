@@ -1109,6 +1109,43 @@ pub async fn workouts(pool: &AnyPool, user: &UserScope, from: &str, to: &str) ->
     .await
 }
 
+/// The user's imported workout `workout_id` from `source` (`macrofactor`, `workouts-csv`), if they have it.
+pub async fn imported_workout(
+    pool: &AnyPool,
+    user: &UserScope,
+    source: &str,
+    workout_id: &str,
+) -> Result<Option<WorkoutRow>, sqlx::Error> {
+    crate::query_as!(
+        WorkoutRow,
+        "SELECT source, workout_id, local_date, name, start_at, utc_offset_min, duration_s, imported_at
+         FROM imported_workouts
+         WHERE user_id = $1 AND source = $2 AND workout_id = $3",
+        user.user_id(),
+        source,
+        workout_id
+    )
+    .fetch_optional(pool)
+    .await
+}
+
+/// The sets of the user's imported workouts on local dates `from` to `to` (inclusive, `YYYY-MM-DD`), each workout's in
+/// order.
+pub async fn sets(pool: &AnyPool, user: &UserScope, from: &str, to: &str) -> Result<Vec<SetRow>, sqlx::Error> {
+    crate::query_as!(
+        SetRow,
+        "SELECT source, workout_id, position, exercise, set_type, warmup, weight_kg, reps, rir
+         FROM imported_strength_sets
+         WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3
+         ORDER BY source, workout_id, position",
+        user.user_id(),
+        from,
+        to
+    )
+    .fetch_all(pool)
+    .await
+}
+
 /// Everything the user's imports stored, for the account export (inside its transaction) and the tests.
 pub async fn stored(conn: &mut sqlx::AnyConnection, user: &UserScope) -> Result<Stored, sqlx::Error> {
     let user_id = user.user_id();

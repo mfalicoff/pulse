@@ -344,6 +344,11 @@ fn field(ex: &Exchange, pointer: &str) -> String {
 }
 
 /// One exchange per response the contract documents.
+/// An `Idempotency-Key` header.
+fn keyed_pick(key: &'static str) -> Vec<(&'static str, &'static str)> {
+    vec![("idempotency-key", key)]
+}
+
 async fn exchanges() -> Vec<Exchange> {
     let (up, up_db, _up_dir) = app_with_db(&fake_planner().await).await;
     let (planner_down, _down_dir) = app(&closed_port().await).await;
@@ -519,6 +524,44 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send(&up, "put", &path, Some(routine)).await);
     all.push(send_as(&up, admin_auth, "get", "/api/v1/exercises/unmapped", None).await);
     all.push(send(&up, "get", "/api/v1/exercises/unmapped", None).await);
+
+    // Strength sessions: one titled with the routine's name (its template), one untitled (suggestions, then picked),
+    // one imported with its sets; refused ranges, picks and a reused key; no token.
+    let lifts = json!({
+        "source": "health_connect",
+        "samples": [
+            { "record_id": "invented-lift-1", "kind": "workout", "start": "2026-03-02T17:00:00Z",
+              "end": "2026-03-02T18:00:00Z", "utc_offset_min": 60,
+              "workout": { "activity_type": "strength_training", "title": "invented upper a" } },
+            { "record_id": "invented-lift-2", "kind": "workout", "start": "2026-03-04T17:00:00Z",
+              "end": "2026-03-04T17:40:00Z", "utc_offset_min": 60,
+              "workout": { "activity_type": "strength_training" } },
+        ],
+    });
+    assert_eq!(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(lifts)).await.status, StatusCode::OK);
+    let csv = "Date;Exercise name;Sets;Repetitions;Weight (kg);Workout name;Minutes\n\
+               2026-03-06;Bench Press;2;8;60;Invented Bench Day;40\n";
+    let import = json!({
+        "time_zone": "Europe/Paris",
+        "file_base64": base64::engine::general_purpose::STANDARD.encode(csv),
+    });
+    assert_eq!(
+        send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(import)).await.status,
+        StatusCode::OK
+    );
+    let range = "/api/v1/strength-sessions?from=2026-03-01&to=2026-03-31&time_zone=Europe/Paris";
+    all.push(send_as(&up, admin_auth, "get", range, None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/strength-sessions?from=2026-03-01&to=2026-09-01", None).await);
+    all.push(send(&up, "get", range, None).await);
+    let pick = json!({ "routine_id": routine_id.clone(), "time_zone": "Europe/Paris" });
+    let lift = "/api/v1/strength-sessions/health_connect:invented-lift-2/routine";
+    all.push(send_with(&up, admin_auth, "put", lift, &keyed_pick("invented-pick-1"), Some(pick.clone())).await);
+    let first = "/api/v1/strength-sessions/health_connect:invented-lift-1/routine";
+    all.push(send_with(&up, admin_auth, "put", first, &keyed_pick("invented-pick-1"), Some(pick.clone())).await);
+    let missing = "/api/v1/strength-sessions/health_connect:invented-missing/routine";
+    all.push(send_as(&up, admin_auth, "put", missing, Some(pick.clone())).await);
+    all.push(send_as(&up, admin_auth, "put", lift, Some(json!({ "routine_id": "invented-missing" }))).await);
+    all.push(send(&up, "put", lift, Some(pick)).await);
 
     // Deletes last: the routine, the exercise, each again (not found), and no token.
     all.push(send_as(&up, admin_auth, "delete", &path, None).await);
@@ -763,6 +806,10 @@ async fn the_exports_json_is_the_contracts_account_export() {
         day.sleep_light_seconds = Some(15_000);
         day.sleep_rem_seconds = Some(6_000);
         day.sleep_awake_seconds = Some(1_000);
+        day.sleep_start_at = Some(1_772_400_000_000);
+        day.sleep_end_at = Some(1_772_429_000_000);
+        day.sleep_utc_offset_min = Some(60);
+        day.nap_seconds = Some(1_200);
         day.resting_hr = Some(50);
         day.body_battery_high = Some(90);
         day.body_battery_low = Some(20);

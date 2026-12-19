@@ -61,6 +61,7 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("zone_versions", Exported::As("zone_versions")),
     ("zone_suggestions", Exported::As("zone_suggestions")),
     ("zone_preferences", Exported::As("zone_preferences")),
+    ("strength_links", Exported::As("strength_links")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -206,6 +207,8 @@ pub struct UserData {
     pub zone_versions: Vec<ZoneVersionRow>,
     pub zone_suggestions: Vec<ZoneSuggestionRow>,
     pub zone_preferences: Option<ZonePreferencesRow>,
+    /// The routines the user picked for strength sessions.
+    pub strength_links: Vec<crate::strength::Link>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -310,8 +313,8 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     let garmin_days = crate::query_as!(
         GarminDay,
         "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
-                sleep_rem_seconds, sleep_awake_seconds, resting_hr, body_battery_high, body_battery_low, stress_avg,
-                steps, spo2_avg, vo2max_run, vo2max_bike
+                sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+                resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike
          FROM garmin_days WHERE user_id = $1 ORDER BY local_date",
         user_id
     )
@@ -341,6 +344,14 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_optional(&mut *tx)
     .await?;
+    let strength_links = crate::query_as!(
+        crate::strength::Link,
+        "SELECT source, source_id, routine_id, linked_at FROM strength_links
+         WHERE user_id = $1 ORDER BY linked_at, source, source_id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -358,6 +369,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         zone_versions,
         zone_suggestions,
         zone_preferences,
+        strength_links,
     })
 }
 
@@ -396,6 +408,7 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM user_secrets WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_jobs WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_job_locks WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM strength_links WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM routine_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM routines WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM custom_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;

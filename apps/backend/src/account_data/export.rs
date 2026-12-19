@@ -45,6 +45,7 @@ pub struct ExportJson {
     pub zone_suggestions: Vec<ZoneSuggestion>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zone_preferences: Option<ZonePreferences>,
+    pub strength_links: Vec<StrengthLink>,
 }
 
 #[derive(Debug, Serialize)]
@@ -210,6 +211,14 @@ pub struct GarminDay {
     pub sleep_rem_seconds: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sleep_awake_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_start: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_end: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_utc_offset_min: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nap_seconds: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -401,6 +410,14 @@ pub struct ZoneSuggestion {
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decided_at: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrengthLink {
+    pub source: String,
+    pub source_id: String,
+    pub routine_id: String,
+    pub linked_at: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -615,6 +632,10 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 sleep_light_seconds: d.sleep_light_seconds,
                 sleep_rem_seconds: d.sleep_rem_seconds,
                 sleep_awake_seconds: d.sleep_awake_seconds,
+                sleep_start: d.sleep_start_at.map(rfc3339),
+                sleep_end: d.sleep_end_at.map(rfc3339),
+                sleep_utc_offset_min: d.sleep_utc_offset_min,
+                nap_seconds: d.nap_seconds,
                 resting_hr: d.resting_hr,
                 body_battery_high: d.body_battery_high,
                 body_battery_low: d.body_battery_low,
@@ -659,6 +680,16 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             update_from_garmin: p.update_from_garmin != 0,
             updated_at: rfc3339(p.updated_at),
         }),
+        strength_links: data
+            .strength_links
+            .iter()
+            .map(|l| StrengthLink {
+                source: l.source.clone(),
+                source_id: l.source_id.clone(),
+                routine_id: l.routine_id.clone(),
+                linked_at: rfc3339(l.linked_at),
+            })
+            .collect(),
     }
 }
 

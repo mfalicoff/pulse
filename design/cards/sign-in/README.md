@@ -12,7 +12,7 @@
 - Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.
 - Welcome's Get started opens the server address; I already have an account does too. A reached server goes on to Sign in; Sign in's I have an invite code opens Create account. A server with no accounts yet opens Create account in its first-account state.
 - The keyboard is platform chrome and may cover the lower half; the fields stay above it.
-- The 12-character minimum is the design's proposal; the backend's password rule decides it.
+- The password hint follows the decided account rule: 8 to 256 characters (docs/pulse/architecture.md, Multi-user).
 
 ## States
 

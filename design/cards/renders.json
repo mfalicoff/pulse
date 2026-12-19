@@ -152,7 +152,7 @@
       }
     },
     "sign-in": {
-      "source": "ef4690c851e22d6ba6b62b7b98b7b01f813a927a71b9c924d542883e7748ddde",
+      "source": "09edf6a67ebb6636c8e581b11a8edcb1728d83d44ca8e4f5278765a3fa480c13",
       "renders": {
         "server.dark.png": "abbd6b9c8c8866e9cfac3194c423621c0b20cd61e56cc6dc90be4e90aed1a95b",
         "server.light.png": "91a4f657a0ebcd3717d30b3b9f7d44ff21df3397fedbd7d024d5c70c08a820f3",
@@ -162,12 +162,12 @@
         "sign-in.light.png": "d89df6a97efe1df408862916303237f7a75c6d57921bd0ad4df66ee45f47891a",
         "sign-in-error.dark.png": "73789e4973a2b1c4faefccf23843f32eecf104163a47bbfbedf79f1c167f1ea4",
         "sign-in-error.light.png": "18c52f6cf06204642e1059b7c63feeb37938e8d133ed6e1e8f73398ec5981405",
-        "create.dark.png": "c676cc7ad3159604291ee2a6172fab27ecf59cbb142a1878aec54d7fd10e7a8c",
-        "create.light.png": "ea4a2617fcbb20250708bc09ed30d4de2890c0001668b97530631edf9095d78e",
-        "create-invalid.dark.png": "afe445c729f949a24442e9931914676ed07fbe1dcb70225020d0d69fcfd2e83e",
-        "create-invalid.light.png": "60fde70d704fee5f8c54c2d55d093485ee1724230ab295a60beee953b9666d65",
-        "first-admin.dark.png": "886f2cec20c9428845728c8200fb2d8a6397afd470530d15be5b651aa266ebe4",
-        "first-admin.light.png": "33aaa992f986a719449a66ebd6423bfa90e8b4117a87a9020193751b9bf60b43"
+        "create.dark.png": "053ed9fb0dc07389deaa97597ea8cb4c7c7bff6565f2613f033c63e0f479e5e6",
+        "create.light.png": "b10848019031c9c09df897fd86be59244fd4b290b9159a751ad38beb837d8983",
+        "create-invalid.dark.png": "7e909610e231d6eaeaf91ba84942a3070cf98f225a9cd94bbfc56ba206f4cd23",
+        "create-invalid.light.png": "21e1af4bb227235294c3ccdb61989be6bd6b38ae0033bae177750c45a44622ea",
+        "first-admin.dark.png": "5170950984e51a5f8340daa9694de181198d69f1cfb5f7e460a1b04f9620c737",
+        "first-admin.light.png": "fae3b4622e94abe7321600081fb80b17494cd1c71c1cb499957e777689260ac5"
       }
     },
     "connect-garmin-key": {
@@ -256,12 +256,12 @@
       }
     },
     "settings-account": {
-      "source": "41074a99d93a196b3ea804de5e267d9acb53ab181cd704d3a2524c91e18dfd62",
+      "source": "6e6dc07d24b334588d255a5be6e4d6f56afcc357257dda8cdb8ddb0dd1a09b4c",
       "renders": {
-        "default.dark.png": "ccbb981916e742e0f8427306e8651888c417c212d612f214346581be0ab71bb6",
+        "default.dark.png": "d2957efb4deb18bf037acd7493dae95e00ee616bb06e5532316602c6f35d54c5",
         "default.light.png": "07777e8ad7ee0ba971237291072f571f448bd73cafff1e7a37c959dc7a92d7ba",
-        "change-password.dark.png": "2fbda9b42d4f6a49ab0b0efa3fce8865cb39a11d69548db610c09462bc1287df",
-        "change-password.light.png": "efaf8cdbbc6934d5c181067e3f2a13ef9acf68fadd5aa0f4f85a051517a17927"
+        "change-password.dark.png": "93abe361f54a18b84fade727bec10cc9cb9f16dff7a4f07147b52a44c28c019d",
+        "change-password.light.png": "40c26eaf660698ee572cd05307f104689ffc0e8225e8f5a3c99045ffb4872e10"
       }
     },
     "settings-devices": {

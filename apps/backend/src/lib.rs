@@ -33,4 +33,5 @@ pub mod scope;
 pub mod secret_box;
 pub mod server_settings;
 pub mod user_secrets;
+pub mod workout_metrics;
 pub mod zones;

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE custom_exercises SET name = $1, name_key = $2, same_as = $3, modifier = $4, muscles = $5,\n            updated_at = $6\n         WHERE user_id = $7 AND id = $8",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "235bea4e8b73c45cc8bb004d82352620687f01ae5a2cec90c1615754ea48413a"
+}

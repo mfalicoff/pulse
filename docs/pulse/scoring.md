@@ -5,8 +5,8 @@ Pulse's scores are built on tri-planner's model (its `docs/training-science.md` 
 ## Training load (from tri-planner)
 
 - **TSS per activity**, from the best data it has, in this order: power against FTP, grade-adjusted pace against threshold pace, swim pace against CSS, heart rate against threshold HR, then duration × perceived effort. 100 = one hour at threshold. Reference: `load.activity_stress`.
-- **Strength:** from template or real hard sets and the session's length, as tri-planner scores a strength activity.
-- **Fitness (CTL)** = 42-day exponentially weighted mean of daily TSS; **fatigue (ATL)** = 7-day; **form (TSB)** = CTL − ATL. Acute:chronic ratio and weekly ramp from the same series.
+- **Strength:** from template or real hard sets and the session's length, as tri-planner scores a strength activity (its TSS is duration × perceived effort: moderate, or the intensity of the matching activity in the user's settings, `load.activity_effort`).
+- **Fitness (CTL)** = 42-day exponentially weighted mean of daily TSS; **fatigue (ATL)** = 7-day; **form (TSB)** = CTL − ATL. Each day moves fitness 1/42 and fatigue 1/7 of the way towards that day's TSS. From the same series: the **acute:chronic ratio** = ATL ÷ CTL (none while CTL is 0), and the **weekly ramp** = CTL on the day minus CTL 7 days before (none with under 8 days), the planner's `ramp` signal. Reference: `load.load_series`; in Rust, `apps/backend/src/load.rs`, which matches `contracts/fixtures/load`.
 - TRIMP (Banister, heart-rate reserve) is kept only as a fallback for an activity with heart rate and nothing else when no threshold HR is set.
 
 ## Strain (0–21, live)
@@ -35,6 +35,7 @@ tri-planner's readiness compares last night's HRV, sleep, resting HR and this mo
 
 As in the model doc: fatigue per muscle F = Σ w_m × E(RIR) × K(%1RM) × X_ex per hard set, decaying with a half-life of 18–30 h by muscle size, modulated by recovery, sleep, energy balance and protein. Readiness = 100 × e^(−F/C).
 
+- Muscles: chest, front, side and rear delts, biceps, triceps, forearms, lats, upper back, lower back, abs, glutes, quads, hamstrings, adductors, calves. Each exercise maps to them with w_m = 1.0 primary, 0.5 secondary, 0.25 stabiliser, and X = 1.2 for long-length eccentric lifts, 0.8 for machines and cables, 1.0 otherwise. The built-in map is `apps/backend/src/exercises/catalogue.rs`; an exercise it doesn't know is mapped once by the user.
 - Template sets: E at RIR 2, K = 1, marked "estimated", shown as a range.
 - Cardio adds load at a lower weight: running loads calves and quads (more with descent), cycling quads and glutes.
 - Overall = mean of the 6 muscles trained most in the last 14 days.

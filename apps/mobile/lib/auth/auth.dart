@@ -14,8 +14,10 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../api/api_client.dart';
+import '../health/health_sync.dart';
 import '../offline/day_cache.dart';
 import '../offline/write_queue.dart';
+import '../storage/isolate_lock.dart';
 import '../storage/json_store.dart';
 import 'server_address.dart';
 import 'session_store.dart';
@@ -38,6 +40,12 @@ final jsonStoreProvider = Provider<JsonStore>(
 /// Where the tokens live: the Keychain or Keystore.
 final sessionStoreProvider = Provider<SessionStore>(
   (ref) => SecureSessionStore(),
+);
+
+/// Held while the tokens are renewed, by whichever isolate renews them: the app's or the background upload's. A
+/// refresh token works once, so two isolates renewing with the same one would revoke the device.
+final sessionLockProvider = Provider<IsolateLock>(
+  (ref) => NamedIsolateLock('pulse.session'),
 );
 
 /// The current time. Tests replace it.
@@ -278,6 +286,7 @@ class AuthController extends AsyncNotifier<AuthState> {
     // Another person may sign in on this phone next: forget this account's day and writes.
     await ref.read(dayCacheProvider).retainOnly(null);
     await queue.retainOnly(null);
+    await ref.read(healthSyncProvider).forget();
     state = AsyncData(AuthState(server: stored.server));
   }
 
@@ -318,9 +327,26 @@ class AuthController extends AsyncNotifier<AuthState> {
   Future<StoredSession> _refresh() =>
       _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
 
-  Future<StoredSession> _doRefresh() async {
-    final stored = (await future).session;
+  Future<StoredSession> _doRefresh() =>
+      ref.read(sessionLockProvider).run(_refreshHoldingLock);
+
+  Future<StoredSession> _refreshHoldingLock() async {
+    var stored = (await future).session;
     if (stored == null) throw const NotSignedInException();
+    // The background upload runs in another isolate and may have renewed the tokens, or signed out, since this one
+    // read them. The stored tokens are the truth.
+    final latest = await ref.read(sessionStoreProvider).read();
+    if (latest == null) {
+      await expire();
+      throw const SessionExpiredException();
+    }
+    if (latest.session.refreshToken != stored.session.refreshToken) {
+      stored = latest;
+      state = AsyncData(AuthState(server: latest.server, session: latest));
+      if (latest.session.accessExpiresAt.isAfter(_now().add(renewBefore))) {
+        return latest;
+      }
+    }
     if (!stored.session.refreshExpiresAt.isAfter(_now())) {
       await expire();
       throw const SessionExpiredException();

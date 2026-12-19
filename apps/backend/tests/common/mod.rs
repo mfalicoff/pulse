@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 pub mod fit_writer;
+pub mod fixtures;
 pub mod rust_sql;
 
 use std::time::Duration;
@@ -64,6 +65,24 @@ pub async fn databases() -> Vec<TestDb> {
     dbs
 }
 
+/// [`databases`], each with an account for every id of `user_ids` (an invented email, no usable password), for the
+/// repository tests whose rows need their user to exist.
+pub async fn databases_with_users(user_ids: &[&str]) -> Vec<TestDb> {
+    let dbs = databases().await;
+    for db in &dbs {
+        for id in user_ids {
+            sqlx::query("INSERT INTO users (id, email, password_hash, is_admin, created_at) VALUES ($1, $2, $3, 0, 0)")
+                .bind(*id)
+                .bind(format!("{id}@example.com"))
+                .bind("not-a-hash")
+                .execute(&db.pool)
+                .await
+                .unwrap_or_else(|err| panic!("{}: {err}", db.kind));
+        }
+    }
+    dbs
+}
+
 fn empty_sqlite() -> TestDb {
     let dir = tempfile::tempdir().unwrap();
     let url = format!("sqlite://{}?mode=rwc", dir.path().join("pulse.db").display());
@@ -107,8 +126,9 @@ fn the_database_name_is_replaced() {
     assert_eq!(with_database("postgres://u@h", "t1"), "postgres://u@h/t1");
 }
 
-/// The router on `pool`, for HTTP tests that need a database. The planner address is never called, and no endpoint
-/// these tests call writes to the files folder, so it points at a folder that doesn't exist.
+/// The router on `pool`, for HTTP tests that need a database. The planner address is never called. No endpoint these
+/// tests call stores a file, so the files folder is a shared one in the temporary folder: the account export writes
+/// only an unnamed temporary file there, and the account delete removes only the deleted user's own folder.
 pub fn app(pool: &AnyPool) -> axum::Router {
     pulse_api::app::router(pulse_api::app::AppState {
         db: pool.clone(),
@@ -117,6 +137,7 @@ pub fn app(pool: &AnyPool) -> axum::Router {
         ready_timeout: Duration::from_millis(500),
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,
+        garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
     })
 }
 
@@ -129,6 +150,18 @@ pub async fn call(
     token: Option<&str>,
     body: Option<serde_json::Value>,
 ) -> (axum::http::StatusCode, serde_json::Value) {
+    call_with(app, method, uri, token, &[], body).await
+}
+
+/// [`call`], with extra request headers.
+pub async fn call_with(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    token: Option<&str>,
+    headers: &[(&str, &str)],
+    body: Option<serde_json::Value>,
+) -> (axum::http::StatusCode, serde_json::Value) {
     use axum::body::Body;
     use axum::http::{Request, header};
     use http_body_util::BodyExt;
@@ -137,6 +170,9 @@ pub async fn call(
     let mut req = Request::builder().method(method).uri(uri);
     if let Some(token) = token {
         req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    for (name, value) in headers {
+        req = req.header(*name, *value);
     }
     let req = match body {
         Some(body) => req

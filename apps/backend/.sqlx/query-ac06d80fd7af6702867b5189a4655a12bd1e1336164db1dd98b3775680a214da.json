@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT routine_id, name, exercise_id, sets, reps_min, reps_max FROM routine_exercises\n         WHERE user_id = $1 ORDER BY routine_id, position",
+  "describe": {
+    "columns": [
+      {
+        "name": "routine_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "routine_id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "exercise_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "exercise_id"
+          }
+        }
+      },
+      {
+        "name": "sets",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "sets"
+          }
+        }
+      },
+      {
+        "name": "reps_min",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "reps_min"
+          }
+        }
+      },
+      {
+        "name": "reps_max",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "reps_max"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ac06d80fd7af6702867b5189a4655a12bd1e1336164db1dd98b3775680a214da"
+}

@@ -33,6 +33,8 @@ The app asks only for the types it uses, explains each on the Connect screen, an
 - Food timestamps: each nutrient sample carries a time, either when it was logged in MacroFactor or when it was synced. That is accurate enough for meal timing (protein spread, food close to bed). A sample whose time is exactly the sync time for many entries at once is treated as "time unknown" and left out of timing rules. Concretely, food entries from one source that share one exact instant are all "time unknown" when there are 6 or more of them, or 2 or more across different meal types (breakfast, lunch, dinner, snack). One meal of a few foods logged together keeps its time. The server decides this again for every instant an upload touches, so an entry added, edited or deleted later can change it.
 - Uploads are batched and idempotent (`POST /api/v1/health/samples`): each sample carries its platform record id, and the server ignores one it already has with the same content and replaces one that was edited; a deleted record is sent as a deletion. One food entry is one sample: on HealthKit the app groups a food's nutrient samples. A malformed sample is skipped and reported back without blocking the rest of the batch.
 - Background upload: WorkManager (Android) and BGTaskScheduler (iOS) at least every few hours, and on every app open. iOS may run background tasks rarely; opening the app always catches up.
+- Reading: each type is read from an anchor saved after its last uploaded page (Health Connect's changes token, HealthKit's query anchor), so only new, changed and deleted records are sent. The first upload for an account reads the last 30 days, as far back as Health Connect lets an app read without the history permission. When the platform forgets an anchor (Health Connect after 30 days), that window is read again; the server ignores what it already has, but deletions in the gap are missed.
+- Health Connect's "awake in bed" sleep stage is sent as `awake`; the contract's `in_bed` is HealthKit's "in bed".
 
 ## Strength workouts (MacroFactor Workouts)
 
@@ -45,7 +47,7 @@ MacroFactor Workouts is the user's only lifting log; Pulse never asks for sets t
 3. **Fatigue from a template:** each template set counts as a hard set at an assumed RIR of 2, scaled by the session's real length against the routine's usual length (clamped 0.7–1.3). Readiness from a template is marked "estimated".
 4. **Real sets, when available:** importing the Workout Log replaces the template sets of the sessions it covers, so history becomes exact (e1RM, volume).
 
-An unknown exercise is mapped to muscles once, by the user, from a picker.
+An unknown exercise is mapped to muscles once, by the user, from a picker: either as the same as a catalogue exercise, or with its own muscles. Exercise names match ignoring case, punctuation and word order ("Bench Press (Barbell)" is "Barbell Bench Press"), so the mapping serves every routine that names the exercise. A routine's name is unique per user, ignoring case.
 
 ## Merging sources
 

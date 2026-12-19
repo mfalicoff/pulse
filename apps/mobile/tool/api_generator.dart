@@ -55,11 +55,18 @@ class _Generator {
       ),
       responses = _optionalMap(
         _map(spec['components'], 'components')['responses'],
+      ),
+      parameters = _optionalMap(
+        _map(spec['components'], 'components')['parameters'],
       );
 
   final Map<String, dynamic> spec;
   final Map<String, dynamic> schemas;
   final Map<String, dynamic> responses;
+  final Map<String, dynamic> parameters;
+
+  /// Whether an operation returns a download's bytes, so the file imports `dart:typed_data`.
+  var _usesBytes = false;
 
   /// Generated declarations by Dart name, in the order they were first needed.
   final _declarations = <String, String>{};
@@ -89,7 +96,9 @@ class _Generator {
       )
       ..writeln('// Contract: ${info['title']} ${info['version']}.')
       ..writeln('// ignore_for_file: unused_element')
-      ..writeln()
+      ..writeln();
+    if (_usesBytes) out.writeln("import 'dart:typed_data';\n");
+    out
       ..writeln("import 'api_client.dart';")
       ..writeln()
       ..writeln(
@@ -458,9 +467,10 @@ class _Generator {
     // Parameters.
     final pathParams = <_Param>[];
     final queryParams = <_Param>[];
+    final headerParams = <_Param>[];
     for (final (i, raw)
         in ((operation['parameters'] as List?) ?? const []).indexed) {
-      final p = _map(raw, '$where.parameters[$i]');
+      final p = _parameter(raw, '$where.parameters[$i]');
       final pName = p['name'] as String;
       final type = _type(
         _map(p['schema'], '$where.parameters.$pName'),
@@ -490,6 +500,11 @@ class _Generator {
           pathParams.add(param);
         case 'query':
           queryParams.add(param);
+        case 'header':
+          if (type.dart != 'String') {
+            throw FormatException('$where: header $pName must be a string');
+          }
+          headerParams.add(param);
         default:
           throw FormatException(
             '$where: parameters in ${p['in']} are not supported',
@@ -540,9 +555,11 @@ class _Generator {
       final response = _response(responseCodes[code], '$where.responses.$code');
       final content = _optionalMap(response['content']);
       _Type? type;
-      if (content.isNotEmpty) {
+      if (content.isNotEmpty && !content.containsKey('application/json')) {
+        type = _download(content, '$where.responses.$code');
+      } else if (content.isNotEmpty) {
         final json = content['application/json'];
-        if (json == null) {
+        if (content.length != 1) {
           throw FormatException(
             '$where.responses.$code: only application/json is supported',
           );
@@ -567,7 +584,7 @@ class _Generator {
       if (bodyType != null && bodyRequired) '${bodyType.dart} body',
     ];
     final named = [
-      for (final p in queryParams)
+      for (final p in [...queryParams, ...headerParams])
         p.required
             ? 'required ${p.type.dart} ${p.dart}'
             : '${p.type.dart}? ${p.dart}',
@@ -596,7 +613,7 @@ class _Generator {
         ),
       );
     final paramDocs = [
-      for (final p in [...pathParams, ...queryParams])
+      for (final p in [...pathParams, ...queryParams, ...headerParams])
         if (p.doc != null) '`${p.dart}`: ${p.doc}',
     ];
     if (paramDocs.isNotEmpty) {
@@ -630,6 +647,17 @@ class _Generator {
       }
       out.writeln('        },');
     }
+    if (headerParams.isNotEmpty) {
+      out.writeln('        headers: {');
+      for (final p in headerParams) {
+        out.writeln(
+          p.required
+              ? "          '${_escape(p.json)}': ${p.dart},"
+              : "          '${_escape(p.json)}': ?${p.dart},",
+        );
+      }
+      out.writeln('        },');
+    }
     if (bodyType != null) {
       out.writeln(
         bodyRequired
@@ -646,10 +674,45 @@ class _Generator {
         : '!const {${codes.join(', ')}}.contains(response.statusCode)';
     out.writeln('    if ($check) throw ApiException.fromResponse(response);');
     if (resultType != null) {
-      out.writeln("    return ${resultType.decode('response.json', "'$id'")};");
+      final value = resultType.dart == 'Uint8List'
+          ? 'response.bodyBytes'
+          : 'response.json';
+      out.writeln("    return ${resultType.decode(value, "'$id'")};");
     }
     out.writeln('  }');
     return out.toString();
+  }
+
+  /// A download: a success response whose only content is one non-JSON media type (`application/zip`) holding a
+  /// `string` of `format: binary`. The method returns the body's bytes.
+  _Type _download(Map<String, dynamic> content, String where) {
+    const refusal =
+        'only application/json, or one binary download (type string, format binary), is supported';
+    if (content.length != 1) throw FormatException('$where: $refusal');
+    final schema = _map(_map(content.values.single, where)['schema'], where);
+    if (schema['type'] != 'string' ||
+        schema['format'] != 'binary' ||
+        schema.length != 2) {
+      throw FormatException('$where: $refusal');
+    }
+    _usesBytes = true;
+    return _Type('Uint8List', (expr, _) => expr, (expr) => expr);
+  }
+
+  /// An operation's parameter, through its `$ref` to `#/components/parameters` when it is one.
+  Map<String, dynamic> _parameter(Object? raw, String where) {
+    final parameter = _map(raw, where);
+    final ref = parameter[r'$ref'];
+    if (ref == null) return parameter;
+    const prefix = '#/components/parameters/';
+    if (ref is! String || !ref.startsWith(prefix)) {
+      throw FormatException('$where: unsupported \$ref $ref');
+    }
+    final name = ref.substring(prefix.length);
+    if (!parameters.containsKey(name)) {
+      throw FormatException('$where: \$ref to unknown parameter $name');
+    }
+    return _map(parameters[name], 'components.parameters.$name');
   }
 
   Map<String, dynamic> _response(Object? raw, String where) {

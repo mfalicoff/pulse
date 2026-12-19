@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -18,6 +19,7 @@ class ApiRequest {
     this.method,
     this.path, {
     this.query = const {},
+    this.headers = const {},
     this.body,
     this.authenticated = true,
   });
@@ -25,6 +27,9 @@ class ApiRequest {
   final String method;
   final String path;
   final Map<String, String> query;
+
+  /// Headers the operation takes, such as `Idempotency-Key`.
+  final Map<String, String> headers;
 
   /// The JSON body, if any.
   final Object? body;
@@ -35,10 +40,20 @@ class ApiRequest {
 
 /// A response from `pulse-api`.
 class ApiResponse {
-  ApiResponse(this.statusCode, this.body, {this.headers = const {}});
+  ApiResponse(
+    this.statusCode,
+    this.body, {
+    this.headers = const {},
+    Uint8List? bodyBytes,
+  }) : bodyBytes = bodyBytes ?? Uint8List.fromList(utf8.encode(body));
 
   final int statusCode;
+
+  /// The body as text (UTF-8).
   final String body;
+
+  /// The body as it came, for a download (the account export's zip archive).
+  final Uint8List bodyBytes;
 
   /// Header names in lower case.
   final Map<String, String> headers;
@@ -134,6 +149,7 @@ class HttpApiTransport implements ApiTransport {
       queryParameters: request.query.isEmpty ? null : request.query,
     );
     final httpRequest = http.Request(request.method, uri)
+      ..headers.addAll(request.headers)
       ..headers['accept'] = 'application/json';
     if (accessToken != null) {
       httpRequest.headers['authorization'] = 'Bearer $accessToken';
@@ -145,10 +161,11 @@ class HttpApiTransport implements ApiTransport {
     }
     try {
       final streamed = await _client.send(httpRequest).timeout(timeout);
-      final body = await streamed.stream.bytesToString().timeout(timeout);
+      final bytes = await streamed.stream.toBytes().timeout(timeout);
       return ApiResponse(
         streamed.statusCode,
-        body,
+        utf8.decode(bytes, allowMalformed: true),
+        bodyBytes: bytes,
         headers: {
           for (final e in streamed.headers.entries)
             e.key.toLowerCase(): e.value,

@@ -1,0 +1,329 @@
+//! Everything a user owns, as a whole: the account export and the account delete (`docs/pulse/architecture.md`,
+//! "Multi-user": "Deleting an account deletes every row and file of that user, and the export (JSON + FIT files) is
+//! available before").
+//!
+//! [`USER_TABLES`] lists every table that holds a user's rows, and whether the export carries it. A new table with a
+//! `user_id` column joins it, the delete in [`delete_account`] and, unless it says why not, the export;
+//! `tests/account_data.rs` fails until it does. Files live under the user's own folder (`<files>/<user_id>`), which the
+//! delete removes whole.
+//!
+//! Every function takes the [`UserScope`] whose data it reads or deletes, and every query is scoped to it.
+
+pub mod export;
+pub mod handlers;
+
+use std::io::ErrorKind;
+use std::path::Path;
+
+use sqlx::AnyPool;
+
+use crate::accounts::{ADMIN_SETTING, Device, User};
+use crate::activity_files;
+use crate::scope::UserScope;
+
+/// Whether the export carries a table's rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exported {
+    /// Under this key of `pulse-export.json`.
+    As(&'static str),
+    /// Left out, for this reason.
+    No(&'static str),
+}
+
+/// Every table with a `user_id` column, and what the export does with it. The delete removes the user's rows from
+/// each one.
+pub const USER_TABLES: &[(&str, Exported)] = &[
+    ("devices", Exported::As("devices")),
+    ("refresh_tokens", Exported::No("sign-in tokens: secrets that would sign the device in")),
+    ("access_tokens", Exported::No("sign-in tokens: secrets that would sign the device in")),
+    ("activity_fit_files", Exported::As("activity_files")),
+    ("health_samples", Exported::As("health_samples")),
+    ("user_secrets", Exported::No("the Garmin and intervals.icu keys are never returned, even to their owner")),
+    ("user_jobs", Exported::No("the server's schedule for the user's jobs, not the user's data")),
+    ("user_job_locks", Exported::No("the scheduler's lock, not the user's data")),
+    ("custom_exercises", Exported::As("custom_exercises")),
+    ("routines", Exported::As("routines")),
+    ("routine_exercises", Exported::As("routines")),
+    ("check_ins", Exported::As("check_ins")),
+    (
+        "idempotency_keys",
+        Exported::No("the keys of the app's retried writes: they name requests already applied, not the user's data"),
+    ),
+];
+
+/// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct CreatedInvite {
+    pub id: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub used_at: Option<i64>,
+}
+
+/// A stored FIT file's row, without its parsed data (the export carries the raw file instead).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct FitFileRow {
+    pub activity_id: String,
+    /// Relative to the files folder: `<user_id>/fit/<name>.fit`.
+    pub file_path: String,
+    pub file_size: i64,
+    pub parser_version: i64,
+    pub start_at: i64,
+    pub utc_offset_s: Option<i64>,
+    pub local_date: Option<String>,
+    pub sport: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// A health sample's row as stored, its values as the JSON text in `data`.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct SampleRow {
+    pub source: String,
+    pub record_id: String,
+    pub kind: String,
+    pub start_at: i64,
+    pub end_at: Option<i64>,
+    pub utc_offset_min: i64,
+    pub local_date: String,
+    pub origin: Option<String>,
+    pub data: String,
+    pub time_unknown: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// One of the user's own exercises as stored, its muscles as the JSON text in `muscles`.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct CustomExerciseRow {
+    pub id: String,
+    pub name: String,
+    pub same_as: Option<String>,
+    pub modifier: String,
+    pub muscles: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// A routine as stored, without its exercises.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct RoutineRow {
+    pub id: String,
+    pub name: String,
+    pub usual_minutes: Option<i64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// One exercise of a routine as stored.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct RoutineExerciseRow {
+    pub routine_id: String,
+    pub position: i64,
+    pub name: String,
+    pub exercise_id: Option<String>,
+    pub sets: i64,
+    pub reps_min: i64,
+    pub reps_max: i64,
+}
+
+/// A check-in as stored, its soreness and cycle answers as JSON text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct CheckInRow {
+    pub local_date: String,
+    pub utc_offset_min: i64,
+    pub soreness: String,
+    pub energy: Option<i64>,
+    pub alcohol_drinks: Option<i64>,
+    pub ill: i64,
+    pub cycle: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// Every row of the user's that the export carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserData {
+    pub user: User,
+    pub devices: Vec<Device>,
+    pub invites: Vec<CreatedInvite>,
+    pub fit_files: Vec<FitFileRow>,
+    pub samples: Vec<SampleRow>,
+    pub custom_exercises: Vec<CustomExerciseRow>,
+    pub routines: Vec<RoutineRow>,
+    pub routine_exercises: Vec<RoutineExerciseRow>,
+    pub check_ins: Vec<CheckInRow>,
+}
+
+/// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
+#[derive(Debug, thiserror::Error)]
+pub enum AccountDataError {
+    #[error("the account doesn't exist")]
+    NotFound,
+    #[error("the admin can't delete their account while other accounts exist")]
+    AdminHasMembers,
+    #[error("the files folder could not be read or written")]
+    Io,
+    #[error("the export archive could not be written")]
+    Archive,
+    #[error("the database refused the query or could not be reached")]
+    Database(#[from] sqlx::Error),
+}
+
+/// Reads every row of the user's that the export carries ([`USER_TABLES`]), in one transaction so they agree.
+pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountDataError> {
+    let user_id = user.user_id();
+    let mut tx = pool.begin().await?;
+    let account = crate::query_as!(
+        User,
+        "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE id = $1",
+        user_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(AccountDataError::NotFound)?;
+    let devices = crate::query_as!(
+        Device,
+        "SELECT id, name, created_at, last_used_at FROM devices WHERE user_id = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let invites = crate::query_as!(
+        CreatedInvite,
+        "SELECT id, created_at, expires_at, used_at FROM invites WHERE created_by = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let fit_files = crate::query_as!(
+        FitFileRow,
+        "SELECT activity_id, file_path, file_size, parser_version, start_at, utc_offset_s, local_date, sport,
+                created_at, updated_at
+         FROM activity_fit_files WHERE user_id = $1 ORDER BY start_at, activity_id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let samples = crate::query_as!(
+        SampleRow,
+        "SELECT source, record_id, kind, start_at, end_at, utc_offset_min, local_date, origin, data, time_unknown,
+                created_at, updated_at
+         FROM health_samples WHERE user_id = $1 ORDER BY start_at, source, record_id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let custom_exercises = crate::query_as!(
+        CustomExerciseRow,
+        "SELECT id, name, same_as, modifier, muscles, created_at, updated_at
+         FROM custom_exercises WHERE user_id = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let routines = crate::query_as!(
+        RoutineRow,
+        "SELECT id, name, usual_minutes, created_at, updated_at FROM routines WHERE user_id = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let routine_exercises = crate::query_as!(
+        RoutineExerciseRow,
+        "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max
+         FROM routine_exercises WHERE user_id = $1 ORDER BY routine_id, position",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let check_ins = crate::query_as!(
+        CheckInRow,
+        "SELECT local_date, utc_offset_min, soreness, energy, alcohol_drinks, ill, cycle, created_at, updated_at
+         FROM check_ins WHERE user_id = $1 ORDER BY local_date",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(UserData {
+        user: account,
+        devices,
+        invites,
+        fit_files,
+        samples,
+        custom_exercises,
+        routines,
+        routine_exercises,
+        check_ins,
+    })
+}
+
+/// Deletes the user's account: every row of theirs in [`USER_TABLES`], the invites they created, the account itself,
+/// and their files folder (`<files>/<user_id>`).
+///
+/// The admin can leave only as the server's last account ([`AccountDataError::AdminHasMembers`] otherwise); the
+/// server then waits for a new first account, which becomes the admin.
+///
+/// The rows go in one transaction, and the files are removed before it commits: if the files can't be removed nothing
+/// is deleted, and if the commit fails the rows stay and the delete can be tried again.
+pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) -> Result<(), AccountDataError> {
+    let user_id = user.user_id();
+    let folder = activity_files::user_dir(files_dir, user).map_err(|_| AccountDataError::Io)?;
+    let mut tx = pool.begin().await?;
+
+    let is_admin = crate::query_scalar!(i64, "SELECT is_admin FROM users WHERE id = $1", user_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(AccountDataError::NotFound)?;
+    if is_admin != 0 {
+        // isolation: unscoped, counts the accounts: the admin may leave only as the last one
+        let accounts =
+            crate::query_scalar!(i64, r#"SELECT count(*) AS "count!" FROM users"#).fetch_one(&mut *tx).await?;
+        if accounts > 1 {
+            return Err(AccountDataError::AdminHasMembers);
+        }
+    }
+
+    // Every table of USER_TABLES, children before their parents.
+    crate::query!("DELETE FROM access_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM refresh_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM devices WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM activity_fit_files WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM health_samples WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM user_secrets WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM user_jobs WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM user_job_locks WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM routine_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM routines WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM custom_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM check_ins WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM idempotency_keys WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+
+    // The invites the user created, and the mark of the one they signed up with.
+    crate::query!("DELETE FROM invites WHERE created_by = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("UPDATE invites SET used_by = NULL WHERE used_by = $1", user_id).execute(&mut *tx).await?;
+    if is_admin != 0 {
+        crate::query!("DELETE FROM server_settings WHERE key = $1 AND value = $2", ADMIN_SETTING, user_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    crate::query!("DELETE FROM users WHERE id = $1", user_id).execute(&mut *tx).await?;
+
+    remove_dir(&folder).await?;
+    tx.commit().await?;
+    // A job that wrote a file between the removal and the commit left it behind; its row was refused (the foreign key
+    // to `users`), so the file is an orphan. Remove the folder once more.
+    if remove_dir(&folder).await.is_err() {
+        tracing::warn!("a deleted account's files folder could not be removed again");
+    }
+    Ok(())
+}
+
+async fn remove_dir(folder: &Path) -> Result<(), AccountDataError> {
+    match tokio::fs::remove_dir_all(folder).await {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
+        Err(_) => Err(AccountDataError::Io),
+    }
+}

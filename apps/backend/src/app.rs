@@ -9,14 +9,19 @@ use axum::routing::{MethodFilter, on};
 use axum::{Router, middleware};
 use sqlx::AnyPool;
 
+use crate::account_data::handlers as account_data;
 use crate::auth::handlers as auth;
+use crate::check_ins::handlers as check_ins;
 use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
+use crate::exercises::handlers as exercises;
+use crate::garmin::Garmin;
 use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
 use crate::request_id::{self, RequestId};
+use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
 
 #[derive(Clone)]
@@ -29,6 +34,8 @@ pub struct AppState {
     pub files_dir: PathBuf,
     /// The server key (`PULSE_SECRET_KEY_FILE`) that encrypts each user's secrets; `None` when it isn't configured.
     pub secret_key: Option<ServerKey>,
+    /// The Garmin Personal API client, with the bearer tokens it holds in memory.
+    pub garmin: Garmin,
 }
 
 impl AppState {
@@ -44,6 +51,7 @@ impl AppState {
             ready_timeout: config.ready_timeout,
             files_dir: config.files_dir.clone(),
             secret_key: config.secret_key.clone(),
+            garmin: Garmin::new(&config.garmin_url).map_err(|_| StateError::Http)?,
         })
     }
 }
@@ -67,12 +75,27 @@ pub fn routes() -> Routes {
         .post("/api/v1/auth/sign-in", auth::sign_in)
         .post("/api/v1/auth/refresh", auth::refresh)
         .get("/api/v1/me", auth::me)
+        .get("/api/v1/me/export", account_data::export)
+        .post("/api/v1/me/delete", account_data::delete)
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)
         .get("/api/v1/jobs", jobs::list_jobs)
         .get("/api/v1/admin/jobs", jobs::admin_jobs)
         .post("/api/v1/health/samples", health_samples::upload)
+        .get("/api/v1/exercises", exercises::list_exercises)
+        .post("/api/v1/exercises", exercises::create_exercise)
+        .get("/api/v1/exercises/unmapped", exercises::list_unmapped)
+        .put("/api/v1/exercises/{id}", exercises::update_exercise)
+        .delete("/api/v1/exercises/{id}", exercises::delete_exercise)
+        .get("/api/v1/routines", routines::list_routines)
+        .post("/api/v1/routines", routines::create_routine)
+        .get("/api/v1/routines/{id}", routines::get_routine)
+        .put("/api/v1/routines/{id}", routines::replace_routine)
+        .delete("/api/v1/routines/{id}", routines::delete_routine)
+        .get("/api/v1/check-ins", check_ins::list_check_ins)
+        .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
+        .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
 }
 
 pub fn router(state: AppState) -> Router {

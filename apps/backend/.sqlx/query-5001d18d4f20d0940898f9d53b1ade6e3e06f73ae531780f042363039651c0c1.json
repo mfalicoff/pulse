@@ -1,0 +1,134 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT activity_id, file_path, file_size, parser_version, start_at, utc_offset_s, local_date, sport,\n                created_at, updated_at\n         FROM activity_fit_files WHERE user_id = $1 ORDER BY start_at, activity_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "activity_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "activity_id"
+          }
+        }
+      },
+      {
+        "name": "file_path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "file_path"
+          }
+        }
+      },
+      {
+        "name": "file_size",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "file_size"
+          }
+        }
+      },
+      {
+        "name": "parser_version",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "parser_version"
+          }
+        }
+      },
+      {
+        "name": "start_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "start_at"
+          }
+        }
+      },
+      {
+        "name": "utc_offset_s",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "utc_offset_s"
+          }
+        }
+      },
+      {
+        "name": "local_date",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "local_date"
+          }
+        }
+      },
+      {
+        "name": "sport",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "sport"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "5001d18d4f20d0940898f9d53b1ade6e3e06f73ae531780f042363039651c0c1"
+}

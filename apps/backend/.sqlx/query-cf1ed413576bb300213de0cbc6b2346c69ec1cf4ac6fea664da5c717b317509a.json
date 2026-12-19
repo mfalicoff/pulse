@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM server_settings WHERE key = $1 AND value = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "cf1ed413576bb300213de0cbc6b2346c69ec1cf4ac6fea664da5c717b317509a"
+}

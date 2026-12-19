@@ -15,7 +15,7 @@ use std::pin::Pin;
 
 use axum::Router;
 use axum::http::StatusCode;
-use common::{PASSWORD, TestUser, TwoUsers, call};
+use common::{PASSWORD, TestUser, TwoUsers, call, call_with};
 use pulse_api::app::{Operation, routes};
 use pulse_api::jobs::repo::{self as jobs, RunStatus};
 use serde_json::{Value, json};
@@ -78,12 +78,27 @@ fn cases() -> Vec<Case> {
         isolated!("post", "/api/v1/auth/sign-in", sign_in_opens_only_the_users_own_account),
         isolated!("post", "/api/v1/auth/refresh", refresh_renews_only_the_tokens_own_device),
         isolated!("get", "/api/v1/me", me_is_each_users_own_account),
+        isolated!("get", "/api/v1/me/export", the_export_holds_only_the_users_own_data),
+        isolated!("post", "/api/v1/me/delete", deleting_an_account_leaves_the_other_users_data),
         isolated!("get", "/api/v1/devices", devices_list_only_the_users_own),
         isolated!("delete", "/api/v1/devices/{id}", a_user_cannot_revoke_another_users_device),
         isolated!("post", "/api/v1/admin/invites", only_the_admin_creates_invites),
         isolated_with_db!("get", "/api/v1/jobs", jobs_list_only_the_users_own),
         isolated_with_db!("get", "/api/v1/admin/jobs", only_the_admin_sees_job_health_and_no_health_data),
         isolated!("post", "/api/v1/health/samples", health_samples_reach_only_the_users_own),
+        isolated!("get", "/api/v1/exercises", exercises_list_only_the_users_own),
+        isolated!("post", "/api/v1/exercises", exercise_names_are_each_users_own),
+        isolated!("get", "/api/v1/exercises/unmapped", unmapped_exercises_come_only_from_the_users_routines),
+        isolated!("put", "/api/v1/exercises/{id}", a_user_cannot_change_another_users_exercise),
+        isolated!("delete", "/api/v1/exercises/{id}", a_user_cannot_delete_another_users_exercise),
+        isolated!("get", "/api/v1/routines", routines_list_only_the_users_own),
+        isolated!("post", "/api/v1/routines", a_routine_cannot_pick_another_users_exercise),
+        isolated!("get", "/api/v1/routines/{id}", a_user_cannot_read_another_users_routine),
+        isolated!("put", "/api/v1/routines/{id}", a_user_cannot_replace_another_users_routine),
+        isolated!("delete", "/api/v1/routines/{id}", a_user_cannot_delete_another_users_routine),
+        isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
+        isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
+        isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
     ]
 }
 
@@ -336,5 +351,296 @@ async fn health_samples_reach_only_the_users_own(app: Router, users: TwoUsers, k
         assert_eq!((status, &result["deleted"]), (StatusCode::OK, &json!(1)), "{kind}: {result}");
         assert_eq!(resend_weight(&app, owner, owner_kg).await, "unchanged", "{kind}: the other's record is untouched");
         assert_eq!(resend_weight(&app, actor, actor_kg).await, "stored", "{kind}: the actor's own was deleted");
+    }
+}
+
+/// `user`'s export: the `pulse-export.json` of the archive.
+async fn exported(app: &Router, user: &TestUser) -> Value {
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let req = Request::builder()
+        .uri("/api/v1/me/export")
+        .header(header::AUTHORIZATION, format!("Bearer {}", user.access_token))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    serde_json::from_reader(archive.by_name("pulse-export.json").unwrap()).unwrap()
+}
+
+async fn the_export_holds_only_the_users_own_data(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "stored", "{kind}");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "stored", "{kind}");
+
+    // The admin is no exception: each export holds the user's own account, device and sample, and nothing of the
+    // other's.
+    for (user, other, kg) in [(&a, &b, 61.0), (&b, &a, 72.0)] {
+        let export = exported(&app, user).await;
+        assert_eq!(export["account"], user.account, "{kind}");
+        let devices: Vec<&Value> = export["devices"].as_array().unwrap().iter().map(|d| &d["id"]).collect();
+        assert_eq!(devices, [&json!(user.device_id)], "{kind}");
+        let samples = export["health_samples"].as_array().unwrap();
+        assert_eq!(samples.len(), 1, "{kind}");
+        assert_eq!(samples[0]["data"], json!({ "kg": kg }), "{kind}");
+        let text = export.to_string();
+        assert!(!text.contains(&other.email) && !text.contains(&other.user_id), "{kind}: {export}");
+    }
+}
+
+async fn deleting_an_account_leaves_the_other_users_data(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "stored", "{kind}");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "stored", "{kind}");
+
+    // The request names no account: B's password deletes B, and A's password can't be used by B.
+    let with_a_password = json!({ "password": "not-b-password" });
+    let (status, _) = call(&app, "POST", "/api/v1/me/delete", token(&b), Some(with_a_password)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{kind}");
+    // The admin can't delete their account while B's is there, and never B's.
+    let (status, err) = call(&app, "POST", "/api/v1/me/delete", token(&a), Some(json!({ "password": PASSWORD }))).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("admin_has_members")), "{kind}");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "unchanged", "{kind}: B's data is untouched");
+
+    let (status, _) = call(&app, "POST", "/api/v1/me/delete", token(&b), Some(json!({ "password": PASSWORD }))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+    // A's account, device and sample are as they were.
+    let (status, me) = call(&app, "GET", "/api/v1/me", token(&a), None).await;
+    assert_eq!((status, me), (StatusCode::OK, a.account.clone()), "{kind}");
+    assert_eq!(device_ids(&app, &a).await, std::slice::from_ref(&a.device_id), "{kind}");
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "unchanged", "{kind}: A's data is untouched");
+}
+
+/// Creates `user`'s own exercise `name`, the same as the catalogue's back squat, and returns its id.
+async fn create_exercise(app: &Router, user: &TestUser, name: &str) -> String {
+    let body = json!({ "name": name, "same_as": "back_squat" });
+    let (status, exercise) = call(app, "POST", "/api/v1/exercises", token(user), Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{exercise}");
+    common::text(&exercise, "id")
+}
+
+/// The names of `user`'s own exercises, as `GET /api/v1/exercises` lists them.
+async fn custom_exercise_names(app: &Router, user: &TestUser) -> Vec<String> {
+    let (status, list) = call(app, "GET", "/api/v1/exercises", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["exercises"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["source"] == "custom")
+        .map(|e| e["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// A routine named `name` with one exercise, `exercise`.
+fn routine_body(name: &str, exercise: &str) -> Value {
+    json!({ "name": name, "exercises": [{ "name": exercise, "sets": 3, "reps_min": 8, "reps_max": 10 }] })
+}
+
+/// Creates `user`'s routine `name` with one exercise and returns its id.
+async fn create_routine(app: &Router, user: &TestUser, name: &str, exercise: &str) -> String {
+    let (status, routine) =
+        call(app, "POST", "/api/v1/routines", token(user), Some(routine_body(name, exercise))).await;
+    assert_eq!(status, StatusCode::CREATED, "{routine}");
+    common::text(&routine, "id")
+}
+
+/// The names of `user`'s routines.
+async fn routine_names(app: &Router, user: &TestUser) -> Vec<String> {
+    let (status, list) = call(app, "GET", "/api/v1/routines", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["routines"].as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap().to_owned()).collect()
+}
+
+async fn exercises_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    create_exercise(&app, &a, "A's Squat").await;
+    create_exercise(&app, &b, "B's Squat").await;
+    // The admin is no exception: each sees the catalogue and only their own exercises.
+    assert_eq!(custom_exercise_names(&app, &a).await, ["A's Squat"], "{kind}");
+    assert_eq!(custom_exercise_names(&app, &b).await, ["B's Squat"], "{kind}");
+}
+
+async fn exercise_names_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same name for two users is two exercises: B's isn't refused because A has one.
+    let a_id = create_exercise(&app, &a, "Zercher Squat").await;
+    let b_id = create_exercise(&app, &b, "Zercher Squat").await;
+    assert_ne!(a_id, b_id, "{kind}");
+    // A second one of the same name is refused for its own user only.
+    let again = json!({ "name": "zercher squat", "same_as": "front_squat" });
+    let (status, err) = call(&app, "POST", "/api/v1/exercises", token(&b), Some(again)).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("exercise_name_taken")), "{kind}");
+    assert_eq!(custom_exercise_names(&app, &a).await, ["Zercher Squat"], "{kind}");
+}
+
+async fn unmapped_exercises_come_only_from_the_users_routines(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_routine = create_routine(&app, &a, "Day A", "A Mystery Lift").await;
+    let b_routine = create_routine(&app, &b, "Day B", "B Mystery Lift").await;
+    // A's own exercise of B's name maps nothing of B's.
+    create_exercise(&app, &a, "B Mystery Lift").await;
+    for (user, name, routine) in [(&a, "A Mystery Lift", &a_routine), (&b, "B Mystery Lift", &b_routine)] {
+        let (status, list) = call(&app, "GET", "/api/v1/exercises/unmapped", token(user), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {list}");
+        assert_eq!(list, json!({ "exercises": [{ "name": name, "routine_ids": [routine] }] }), "{kind}");
+    }
+}
+
+async fn a_user_cannot_change_another_users_exercise(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_id = create_exercise(&app, &a, "A's Lift").await;
+    let b_id = create_exercise(&app, &b, "B's Lift").await;
+    // Neither the member nor the admin can change the other's exercise: it is not found.
+    for (actor, owner_id) in [(&b, &a_id), (&a, &b_id)] {
+        let body = json!({ "name": "Taken Over", "same_as": "deadlift" });
+        let (status, err) = call(&app, "PUT", &format!("/api/v1/exercises/{owner_id}"), token(actor), Some(body)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(custom_exercise_names(&app, &a).await, ["A's Lift"], "{kind}");
+    assert_eq!(custom_exercise_names(&app, &b).await, ["B's Lift"], "{kind}");
+}
+
+async fn a_user_cannot_delete_another_users_exercise(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_id = create_exercise(&app, &a, "A's Lift").await;
+    let b_id = create_exercise(&app, &b, "B's Lift").await;
+    for (actor, owner_id) in [(&b, &a_id), (&a, &b_id)] {
+        let (status, err) = call(&app, "DELETE", &format!("/api/v1/exercises/{owner_id}"), token(actor), None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(custom_exercise_names(&app, &a).await, ["A's Lift"], "{kind}");
+    assert_eq!(custom_exercise_names(&app, &b).await, ["B's Lift"], "{kind}");
+}
+
+async fn routines_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    create_routine(&app, &a, "Upper A", "Bench Press").await;
+    create_routine(&app, &b, "Upper B", "Bench Press").await;
+    // The same name for two users is two routines.
+    create_routine(&app, &b, "Upper A", "Bench Press").await;
+    assert_eq!(routine_names(&app, &a).await, ["Upper A"], "{kind}");
+    assert_eq!(routine_names(&app, &b).await, ["Upper A", "Upper B"], "{kind}");
+}
+
+async fn a_routine_cannot_pick_another_users_exercise(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_exercise = create_exercise(&app, &a, "A's Lift").await;
+    // Neither user can name the other's exercise, the admin included: it isn't one they can pick.
+    for (actor, owner) in [(&b, &a), (&a, &b)] {
+        let owner_exercise =
+            if owner.user_id == a.user_id { a_exercise.clone() } else { create_exercise(&app, &b, "B's Lift").await };
+        let body = json!({
+            "name": "Picked", "exercises": [{ "name": "Lift", "exercise_id": owner_exercise, "sets": 3, "reps_min": 5 }],
+        });
+        let (status, err) = call(&app, "POST", "/api/v1/routines", token(actor), Some(body)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: {err}");
+        assert_eq!(err["fields"][0]["field"], "exercises[0].exercise_id", "{kind}");
+    }
+    // A picking A's own works.
+    let body = json!({
+        "name": "Picked", "exercises": [{ "name": "Lift", "exercise_id": a_exercise, "sets": 3, "reps_min": 5 }],
+    });
+    let (status, routine) = call(&app, "POST", "/api/v1/routines", token(&a), Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{kind}: {routine}");
+    assert_eq!(routine["exercises"][0]["exercise_id"], json!(a_exercise), "{kind}");
+    assert!(routine_names(&app, &b).await.is_empty(), "{kind}");
+}
+
+async fn a_user_cannot_read_another_users_routine(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_id = create_routine(&app, &a, "Day A", "Deadlift").await;
+    let b_id = create_routine(&app, &b, "Day B", "Deadlift").await;
+    for (actor, own, other) in [(&a, &a_id, &b_id), (&b, &b_id, &a_id)] {
+        let (status, err) = call(&app, "GET", &format!("/api/v1/routines/{other}"), token(actor), None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+        let (status, routine) = call(&app, "GET", &format!("/api/v1/routines/{own}"), token(actor), None).await;
+        assert_eq!((status, &routine["id"]), (StatusCode::OK, &json!(own)), "{kind}");
+    }
+}
+
+async fn a_user_cannot_replace_another_users_routine(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_id = create_routine(&app, &a, "Day A", "Deadlift").await;
+    let b_id = create_routine(&app, &b, "Day B", "Deadlift").await;
+    for (actor, other) in [(&b, &a_id), (&a, &b_id)] {
+        let body = routine_body("Taken Over", "Dip");
+        let (status, err) = call(&app, "PUT", &format!("/api/v1/routines/{other}"), token(actor), Some(body)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(routine_names(&app, &a).await, ["Day A"], "{kind}");
+    assert_eq!(routine_names(&app, &b).await, ["Day B"], "{kind}");
+}
+
+async fn a_user_cannot_delete_another_users_routine(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_id = create_routine(&app, &a, "Day A", "Deadlift").await;
+    let b_id = create_routine(&app, &b, "Day B", "Deadlift").await;
+    for (actor, other) in [(&b, &a_id), (&a, &b_id)] {
+        let (status, err) = call(&app, "DELETE", &format!("/api/v1/routines/{other}"), token(actor), None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(routine_names(&app, &a).await, ["Day A"], "{kind}");
+    assert_eq!(routine_names(&app, &b).await, ["Day B"], "{kind}");
+}
+/// Saves `user`'s check-in for `date` with `energy`, sending `key` as its `Idempotency-Key`; returns the answer.
+async fn put_check_in(app: &Router, user: &TestUser, date: &str, key: &str, energy: i64) -> (StatusCode, Value) {
+    let body = json!({ "utc_offset_min": 0, "energy": energy, "cycle": { "symptoms": ["cramps"] } });
+    let uri = format!("/api/v1/check-ins/{date}");
+    call_with(app, "PUT", &uri, token(user), &[("Idempotency-Key", key)], Some(body)).await
+}
+
+/// The energy of `user`'s check-in for `date`, or `None` when they have none.
+async fn energy_on(app: &Router, user: &TestUser, date: &str) -> Option<i64> {
+    let (status, check_in) = call(app, "GET", &format!("/api/v1/check-ins/{date}"), token(user), None).await;
+    match status {
+        StatusCode::OK => check_in["energy"].as_i64(),
+        StatusCode::NOT_FOUND => None,
+        _ => panic!("unexpected answer {status} {check_in}"),
+    }
+}
+
+async fn check_ins_and_their_keys_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same day and the same key from two users are two writes: B's is applied, not taken for a repeat of A's.
+    assert_eq!(put_check_in(&app, &a, "2026-03-02", "shared-key", 2).await.0, StatusCode::OK, "{kind}");
+    let (status, saved) = put_check_in(&app, &b, "2026-03-02", "shared-key", 5).await;
+    assert_eq!((status, &saved["energy"]), (StatusCode::OK, &json!(5)), "{kind}: {saved}");
+    assert_eq!(energy_on(&app, &a, "2026-03-02").await, Some(2), "{kind}: B's write left A's day alone");
+    assert_eq!(energy_on(&app, &b, "2026-03-02").await, Some(5), "{kind}");
+
+    // A key one user used on another day is still new to the other.
+    assert_eq!(put_check_in(&app, &a, "2026-03-03", "a-only-key", 3).await.0, StatusCode::OK, "{kind}");
+    assert_eq!(put_check_in(&app, &b, "2026-03-04", "a-only-key", 4).await.0, StatusCode::OK, "{kind}");
+    assert_eq!(energy_on(&app, &b, "2026-03-03").await, None, "{kind}");
+    assert_eq!(energy_on(&app, &a, "2026-03-04").await, None, "{kind}");
+}
+
+async fn a_check_in_is_read_only_by_its_user(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_check_in(&app, &b, "2026-03-02", "b-key", 4).await;
+    // The admin is no exception: B's day is not found for A.
+    assert_eq!(energy_on(&app, &a, "2026-03-02").await, None, "{kind}");
+    put_check_in(&app, &a, "2026-03-05", "a-key", 1).await;
+    assert_eq!(energy_on(&app, &b, "2026-03-05").await, None, "{kind}");
+    assert_eq!(energy_on(&app, &b, "2026-03-02").await, Some(4), "{kind}");
+}
+
+async fn check_in_lists_show_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_check_in(&app, &a, "2026-03-01", "a-key", 1).await;
+    put_check_in(&app, &b, "2026-03-02", "b-key", 4).await;
+    for (user, date) in [(&a, "2026-03-01"), (&b, "2026-03-02")] {
+        let uri = "/api/v1/check-ins?from=2026-01-01&to=2026-12-31";
+        let (status, list) = call(&app, "GET", uri, token(user), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {list}");
+        let dates: Vec<&str> =
+            list["check_ins"].as_array().unwrap().iter().map(|c| c["date"].as_str().unwrap()).collect();
+        assert_eq!(dates, [date], "{kind}");
     }
 }

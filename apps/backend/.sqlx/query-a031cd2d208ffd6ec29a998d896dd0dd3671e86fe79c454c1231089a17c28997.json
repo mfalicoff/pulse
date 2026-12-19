@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE routine_exercises SET exercise_id = NULL WHERE user_id = $1 AND exercise_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a031cd2d208ffd6ec29a998d896dd0dd3671e86fe79c454c1231089a17c28997"
+}

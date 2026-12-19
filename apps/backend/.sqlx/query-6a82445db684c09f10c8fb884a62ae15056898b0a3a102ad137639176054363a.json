@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO check_ins\n            (user_id, local_date, utc_offset_min, soreness, energy, alcohol_drinks, ill, cycle, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)\n         ON CONFLICT (user_id, local_date) DO UPDATE SET\n            utc_offset_min = excluded.utc_offset_min, soreness = excluded.soreness, energy = excluded.energy,\n            alcohol_drinks = excluded.alcohol_drinks, ill = excluded.ill, cycle = excluded.cycle,\n            updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "6a82445db684c09f10c8fb884a62ae15056898b0a3a102ad137639176054363a"
+}

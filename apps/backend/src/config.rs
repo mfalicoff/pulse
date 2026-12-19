@@ -23,6 +23,8 @@ pub const DEFAULT_READY_TIMEOUT_MS: u64 = 2000;
 /// The default files folder (raw FIT files and imports, one folder per user): `files` in the working directory, next
 /// to the default database. Compose sets `/data/files`, on the volume the backups copy.
 pub const DEFAULT_FILES_DIR: &str = "files";
+/// The default Garmin Personal API address.
+pub const DEFAULT_GARMIN_URL: &str = crate::garmin::DEFAULT_URL;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -41,6 +43,8 @@ pub struct Config {
     /// `PULSE_SECRET_KEY_FILE`: the server key that encrypts each user's secrets, or `None` when the variable is unset
     /// or names a file that doesn't exist. Without it the server runs, but storing or reading a secret is refused.
     pub secret_key: Option<ServerKey>,
+    /// `PULSE_GARMIN_URL`: the Garmin Personal API's base URL, without a trailing slash. Only tests change it.
+    pub garmin_url: String,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -97,6 +101,12 @@ impl Config {
 
         let secret_key = secret_key(&var)?;
 
+        let garmin_url = get("PULSE_GARMIN_URL")?.unwrap_or_else(|| DEFAULT_GARMIN_URL.to_owned());
+        if !(garmin_url.starts_with("http://") || garmin_url.starts_with("https://")) {
+            return Err(invalid("PULSE_GARMIN_URL", "an http:// or https:// URL"));
+        }
+        let garmin_url = garmin_url.trim_end_matches('/').to_owned();
+
         Ok(Config {
             bind,
             database_url,
@@ -105,6 +115,7 @@ impl Config {
             ready_timeout: Duration::from_millis(ready_timeout),
             files_dir,
             secret_key,
+            garmin_url,
         })
     }
 }
@@ -169,6 +180,7 @@ mod tests {
         assert_eq!(config.ready_timeout, Duration::from_millis(DEFAULT_READY_TIMEOUT_MS));
         assert_eq!(config.files_dir, PathBuf::from(DEFAULT_FILES_DIR));
         assert_eq!(config.secret_key, None);
+        assert_eq!(config.garmin_url, DEFAULT_GARMIN_URL);
     }
 
     #[test]
@@ -180,6 +192,7 @@ mod tests {
             ("PULSE_LOG", "debug"),
             ("PULSE_READY_TIMEOUT_MS", "500"),
             ("PULSE_FILES_DIR", "/data/files"),
+            ("PULSE_GARMIN_URL", "http://127.0.0.1:9100/"),
         ])
         .unwrap();
         assert_eq!(config.bind, "127.0.0.1:9000".parse().unwrap());
@@ -188,6 +201,7 @@ mod tests {
         assert_eq!(config.log, "debug");
         assert_eq!(config.ready_timeout, Duration::from_millis(500));
         assert_eq!(config.files_dir, PathBuf::from("/data/files"));
+        assert_eq!(config.garmin_url, "http://127.0.0.1:9100");
     }
 
     #[test]
@@ -223,6 +237,7 @@ mod tests {
         for (name, value) in [
             ("PULSE_BIND", "not an address"),
             ("PULSE_PLANNER_URL", "pulse-planner:8000"),
+            ("PULSE_GARMIN_URL", "personal.connectapi.garmin.com"),
             ("PULSE_READY_TIMEOUT_MS", "0"),
             ("PULSE_READY_TIMEOUT_MS", "soon"),
         ] {

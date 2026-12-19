@@ -228,7 +228,13 @@ class WriteQueue {
       final ApiResponse response;
       try {
         response = await _transport.send(
-          ApiRequest(write.method, write.path, body: write.body),
+          ApiRequest(
+            write.method,
+            write.path,
+            // Every attempt carries the write's id, so the server applies a retried write once.
+            headers: {'Idempotency-Key': write.id},
+            body: write.body,
+          ),
         );
       } on NetworkException {
         await _retryLater(write);

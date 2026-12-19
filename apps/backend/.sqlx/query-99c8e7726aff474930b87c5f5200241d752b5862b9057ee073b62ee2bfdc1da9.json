@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM idempotency_keys WHERE user_id = $1 AND created_at < $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "99c8e7726aff474930b87c5f5200241d752b5862b9057ee073b62ee2bfdc1da9"
+}

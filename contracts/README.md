@@ -30,6 +30,9 @@ These hold in both contracts, and in the fixtures.
 - **Errors** in `/api/v1` are `Error` (`code`, `message`, `request_id`, optional `fields`). The app branches on
   `code`; `message` never holds health values, keys or emails. Another user's data answers `404`, never `403`.
 - **Authentication:** every `/api/v1` path needs the bearer access token unless it says `security: []`.
+- **Retried writes** take the `Idempotency-Key` header (`#/components/parameters/IdempotencyKey`): the app sends
+  the same key with every attempt at one write, and a repeat of a key already applied for the user is not applied
+  again. A write the app's queue sends adds the parameter to its operation.
 - **Open objects** (`additionalProperties: true`) mark a part a later issue defines. A field, once added, keeps its
   name and meaning.
 

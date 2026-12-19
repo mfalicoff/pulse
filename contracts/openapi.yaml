@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.3.0
+  version: 0.4.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -11,6 +11,9 @@ info:
 
     The shared parts (errors, authentication), the process health checks and accounts. Each feature adds its paths
     under `/api/v1` and its schemas under `components`.
+
+    Writes the app queues and retries (check-ins, and later routine taps) take an `Idempotency-Key` header
+    (`#/components/parameters/IdempotencyKey`): a repeat of a key already applied for the user is not applied again.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -39,6 +42,15 @@ tags:
     description: |
       Samples the app reads from the phone's health store (Health Connect on Android, HealthKit on iOS) and uploads in
       batches. See `docs/pulse/data-sources.md`, "Health Connect and HealthKit".
+  - name: strength
+    description: |
+      Routines and the exercise catalogue: each exercise maps to the muscles it trains, and an exercise the catalogue
+      doesn't know is mapped once by the user. See `docs/pulse/data-sources.md`, "Strength workouts".
+  - name: check-ins
+    description: |
+      The morning check-in: soreness by body region, energy, yesterday's alcohol, illness and, for a user who tracks
+      their cycle, the period flow and cycle symptoms. One per user per local date. Recovery reads it: see
+      `docs/pulse/scoring.md`, "Recovery" and "Menstrual cycle".
 paths:
   /healthz:
     get:
@@ -224,6 +236,89 @@ paths:
                 $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/me/export:
+    get:
+      operationId: exportAccount
+      summary: Everything the account owns, as a zip archive.
+      description: |
+        A zip archive the user keeps, made when asked. It holds:
+
+        - `pulse-export.json`, an `AccountExport`: the account, its devices, the invites it created, its activities'
+          FIT files (as listed rows), its health samples, its own exercises, its routines and its check-ins;
+        - `fit/<name>.fit`, each activity's raw FIT file as it was received, named by `AccountExport`'s
+          `activity_files[].file`.
+
+        Left out: the Garmin and intervals.icu keys (never returned, even to their owner), sign-in tokens, the
+        server's job schedules, the keys of retried writes (`Idempotency-Key`), and data computed from the rest (parsed
+        activities, scores), which the server can compute again. Each feature that stores more of a user's data adds it
+        here.
+      tags: [account]
+      responses:
+        "200":
+          description: The archive, `pulse-export-YYYY-MM-DD.zip` (the UTC date) in `Content-Disposition`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Content-Disposition:
+              description: '`attachment; filename="pulse-export-YYYY-MM-DD.zip"`'
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/me/delete:
+    post:
+      operationId: deleteAccount
+      summary: Delete the account, every row and file of it.
+      description: |
+        Deletes the signed-in account at once: its devices and tokens (every device is signed out), its activities
+        and their files, its health samples, its keys, its jobs and the invites it created. Nothing is kept and it
+        can't be undone; offer the export (`GET /api/v1/me/export`) first. The email is then free for a new account.
+
+        The password is asked again, so a phone left signed in can't delete the account. The admin can delete their
+        account only as the server's last account; the server then waits for a new first account, which becomes the
+        admin.
+      tags: [account]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+      responses:
+        "204":
+          description: The account and everything it owned were deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: |
+            The password is wrong (`invalid_credentials`). The session still works: this isn't a sign-out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            The admin can't delete their account while other accounts are on the server (`admin_has_members`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/devices:
     get:
       operationId: listDevices
@@ -369,6 +464,389 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/exercises:
+    get:
+      operationId: listExercises
+      summary: The exercise catalogue and the account's own exercises.
+      description: |
+        The built-in catalogue, shared by every user, then the account's own exercises (those it mapped because the
+        catalogue didn't know them). Each lists the muscles it trains: primary (weight 1.0), secondary (0.5) or
+        stabiliser (0.25), as the fatigue model weighs them (`docs/pulse/scoring.md`, "Muscle readiness").
+      tags: [strength]
+      responses:
+        "200":
+          description: Every exercise the account can pick.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExerciseList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createExercise
+      summary: Map an exercise the catalogue doesn't know.
+      description: |
+        Done once per exercise: a routine exercise of the same name (ignoring case, punctuation and word order) finds it
+        from then on, in every routine. Either the same as a catalogue exercise (`same_as`), or with its own muscles and
+        modifier. The account's own exercise wins over a catalogue exercise of the same name.
+      tags: [strength]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExerciseRequest"
+      responses:
+        "201":
+          description: The exercise.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The account already has an exercise of that name (`exercise_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/exercises/unmapped:
+    get:
+      operationId: listUnmappedExercises
+      summary: The routine exercises nothing matches yet.
+      description: |
+        Each exercise of the account's routines that is neither in the catalogue nor one of the account's own, once
+        per name, with the routines that use it. Mapping it (`createExercise`) removes it from this list.
+      tags: [strength]
+      responses:
+        "200":
+          description: The unmapped exercises, by name. Empty when every exercise is mapped.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnmappedExerciseList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/exercises/{id}:
+    put:
+      operationId: updateExercise
+      summary: Change one of the account's own exercises.
+      description: Catalogue exercises can't be changed; their ids are not found here.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExerciseRequest"
+      responses:
+        "200":
+          description: The exercise.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The account already has another exercise of that name (`exercise_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteExercise
+      summary: Remove one of the account's own exercises.
+      description: Routine exercises that picked it go back to matching by name, and may become unmapped.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The exercise was removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/routines:
+    get:
+      operationId: listRoutines
+      summary: The account's routines.
+      tags: [strength]
+      responses:
+        "200":
+          description: Every routine of the account, by name.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutineList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createRoutine
+      summary: Add a routine.
+      description: |
+        A routine is a name and its exercises with template sets and reps, copied once from the user's MacroFactor
+        program (`docs/pulse/data-sources.md`, "Strength workouts"). Its name is unique in the account, ignoring case
+        and repeated spaces, so a strength session titled with it links to it.
+      tags: [strength]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineRequest"
+      responses:
+        "201":
+          description: The routine.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The account already has a routine of that name (`routine_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/routines/{id}:
+    get:
+      operationId: getRoutine
+      summary: One of the account's routines.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The routine.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: replaceRoutine
+      summary: Replace one of the account's routines.
+      description: Its name, usual length and exercises are replaced as a whole.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineRequest"
+      responses:
+        "200":
+          description: The routine.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The account already has another routine of that name (`routine_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteRoutine
+      summary: Remove one of the account's routines.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The routine was removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/check-ins:
+    get:
+      operationId: listCheckIns
+      summary: The account's check-ins in a range of days.
+      tags: [check-ins]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: The first local date, included.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+        - name: to
+          in: query
+          required: true
+          description: The last local date, included. At most 366 days after `from`, counting both.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+      responses:
+        "200":
+          description: The check-ins in the range, oldest first. Days without one are left out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckInList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/check-ins/{date}:
+    get:
+      operationId: getCheckIn
+      summary: The account's check-in for one day.
+      tags: [check-ins]
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: The user's local date the check-in is for, from 2000-01-01.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+      responses:
+        "200":
+          description: The day's check-in.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckIn"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: putCheckIn
+      summary: Save the account's check-in for one day.
+      description: |
+        Stores the day's check-in, replacing the one already there: the request holds every answer, and one left out
+        wasn't given. The day must have started somewhere (it is at most the date at UTC+14).
+
+        Send the write's `Idempotency-Key` so a retry is safe: a repeat of a key already applied changes nothing, even
+        if the day was saved again since, and answers with the day's check-in as it is now.
+      tags: [check-ins]
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: The user's local date the check-in is for, from 2000-01-01.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckInRequest"
+      responses:
+        "200":
+          description: The day's check-in as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckIn"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
 components:
   securitySchemes:
     bearerAuth:
@@ -464,6 +942,263 @@ components:
         is_admin:
           type: boolean
         created_at:
+          type: string
+          format: date-time
+    DeleteAccountRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          description: The account's password, at most 256 characters.
+    AccountExport:
+      type: object
+      description: |
+        `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
+        New fields may be added; `version` goes up only when a field changes meaning or goes away.
+      required:
+        - format
+        - version
+        - exported_at
+        - account
+        - devices
+        - invites
+        - activity_files
+        - health_samples
+        - custom_exercises
+        - routines
+        - check_ins
+      properties:
+        format:
+          type: string
+          const: pulse-export
+        version:
+          type: integer
+          description: 1 for this layout.
+        exported_at:
+          type: string
+          format: date-time
+        account:
+          $ref: "#/components/schemas/Account"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedDevice"
+        invites:
+          type: array
+          description: The invites the account created (the admin's), without their codes, which the server never kept.
+          items:
+            $ref: "#/components/schemas/ExportedInvite"
+        activity_files:
+          type: array
+          description: Each activity's FIT file, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedActivityFile"
+        health_samples:
+          type: array
+          description: Every sample uploaded from the phone's health store, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedHealthSample"
+        custom_exercises:
+          type: array
+          description: The exercises the account mapped because the catalogue didn't know them, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedCustomExercise"
+        routines:
+          type: array
+          description: The account's routines, oldest first, each with its exercises in order.
+          items:
+            $ref: "#/components/schemas/ExportedRoutine"
+        check_ins:
+          type: array
+          description: The account's morning check-ins, oldest day first.
+          items:
+            $ref: "#/components/schemas/ExportedCheckIn"
+    ExportedDevice:
+      type: object
+      required: [id, name, created_at, last_used_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+    ExportedInvite:
+      type: object
+      required: [id, created_at, expires_at]
+      properties:
+        id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+          description: When an account was created with it; absent while unused.
+    ExportedActivityFile:
+      type: object
+      required: [activity_id, file_size, parser_version, start, created_at, updated_at]
+      properties:
+        activity_id:
+          type: string
+        file:
+          type: string
+          description: |
+            The raw FIT file's path inside the archive (`fit/<name>.fit`). Absent when the server's copy was missing.
+        file_size:
+          type: integer
+          description: The raw file's size in bytes.
+        parser_version:
+          type: integer
+        start:
+          type: string
+          format: date-time
+        utc_offset_s:
+          type: integer
+          description: The watch's UTC offset in seconds, when the file records it.
+        local_date:
+          type: string
+          description: "`YYYY-MM-DD`, when the file records the local time."
+        sport:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedHealthSample:
+      type: object
+      required: [source, record_id, kind, start, utc_offset_min, local_date, data, time_unknown, created_at, updated_at]
+      properties:
+        source:
+          type: string
+          description: "`health_connect` or `healthkit`."
+        record_id:
+          type: string
+        kind:
+          type: string
+          description: A `HealthSample` kind (`weight`, `nutrition`, `sleep`…).
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+        local_date:
+          type: string
+        origin:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+          description: The kind's values, as in `HealthSample` (for a weight, its `kg`).
+        time_unknown:
+          type: boolean
+          description: A food entry stamped with a bulk sync time rather than when it was logged.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedCustomExercise:
+      type: object
+      required: [id, name, modifier, muscles, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        same_as:
+          type: string
+          description: The catalogue exercise it is the same as.
+        modifier:
+          type: string
+        muscles:
+          type: array
+          description: Its own muscles, as in `ExerciseRequest` (`muscle` and `role`); empty when it is `same_as` one.
+          items:
+            type: object
+            additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedRoutine:
+      type: object
+      required: [id, name, exercises, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        usual_minutes:
+          type: integer
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedRoutineExercise"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedRoutineExercise:
+      type: object
+      required: [name, sets, reps_min, reps_max]
+      properties:
+        name:
+          type: string
+        exercise_id:
+          type: string
+          description: The catalogue or custom exercise the user picked for it.
+        sets:
+          type: integer
+        reps_min:
+          type: integer
+        reps_max:
+          type: integer
+    ExportedCheckIn:
+      type: object
+      required: [local_date, utc_offset_min, soreness, ill, created_at, updated_at]
+      properties:
+        local_date:
+          type: string
+        utc_offset_min:
+          type: integer
+        soreness:
+          type: object
+          additionalProperties: true
+          description: A level per body region answered, as in `CheckIn`.
+        energy:
+          type: integer
+        alcohol_drinks:
+          type: integer
+        ill:
+          type: boolean
+        cycle:
+          type: object
+          additionalProperties: true
+          description: The period flow and cycle symptoms, as in `CheckIn`. Absent unless the user tracks their cycle.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
           type: string
           format: date-time
     Device:
@@ -802,6 +1537,335 @@ components:
         message:
           type: string
           description: Why, in plain words. Never the value.
+    LocalDate:
+      type: string
+      format: date
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      description: A local date, `YYYY-MM-DD`.
+      examples: ["2026-03-02"]
+    SorenessLevel:
+      type: string
+      enum: [none, light, sore, very]
+    Soreness:
+      type: object
+      description: How sore each body region is. A region left out wasn't answered.
+      properties:
+        quads:
+          $ref: "#/components/schemas/SorenessLevel"
+        hamstrings:
+          $ref: "#/components/schemas/SorenessLevel"
+        glutes:
+          $ref: "#/components/schemas/SorenessLevel"
+        calves:
+          $ref: "#/components/schemas/SorenessLevel"
+        back:
+          $ref: "#/components/schemas/SorenessLevel"
+        chest_arms:
+          $ref: "#/components/schemas/SorenessLevel"
+    CheckInCycle:
+      type: object
+      description: |
+        The cycle part, for a user who tracks their cycle. Never in logs or notifications, never in an admin view.
+      properties:
+        period_flow:
+          type: string
+          enum: [none, spotting, light, medium, heavy]
+          description: The period today. Left out when not answered.
+        symptoms:
+          type: array
+          description: Each symptom at most once.
+          uniqueItems: true
+          items:
+            type: string
+            enum: [cramps, bloating, headache, breast_tenderness, low_mood, tired, poor_sleep, cravings]
+    CheckInRequest:
+      type: object
+      required: [utc_offset_min]
+      properties:
+        utc_offset_min:
+          type: integer
+          minimum: -840
+          maximum: 840
+          description: The user's UTC offset when they checked in, in minutes east of UTC.
+        soreness:
+          $ref: "#/components/schemas/Soreness"
+        energy:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: 1 (drained) to 5 (great). Left out when not answered.
+        alcohol_drinks:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: Drinks the day before. Left out when not answered.
+        ill:
+          type: boolean
+          default: false
+          description: Feeling ill. Caps recovery at 33 and pauses strain targets and intensity suggestions.
+        cycle:
+          $ref: "#/components/schemas/CheckInCycle"
+    CheckIn:
+      type: object
+      required: [date, utc_offset_min, soreness, ill, created_at, updated_at]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        utc_offset_min:
+          type: integer
+        soreness:
+          $ref: "#/components/schemas/Soreness"
+        energy:
+          type: integer
+          minimum: 1
+          maximum: 5
+        alcohol_drinks:
+          type: integer
+          minimum: 0
+        ill:
+          type: boolean
+        cycle:
+          $ref: "#/components/schemas/CheckInCycle"
+        created_at:
+          type: string
+          format: date-time
+          description: When the day was first checked in.
+        updated_at:
+          type: string
+          format: date-time
+          description: When the day's check-in was last saved.
+    CheckInList:
+      type: object
+      required: [check_ins]
+      properties:
+        check_ins:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckIn"
+    Muscle:
+      type: string
+      description: |
+        The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
+        upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
+        calves.
+      enum:
+        - chest
+        - front_delts
+        - side_delts
+        - rear_delts
+        - biceps
+        - triceps
+        - forearms
+        - lats
+        - upper_back
+        - lower_back
+        - abs
+        - glutes
+        - quads
+        - hamstrings
+        - adductors
+        - calves
+    MuscleRole:
+      type: string
+      description: How much a muscle works in an exercise. Its weight is 1.0 primary, 0.5 secondary, 0.25 stabiliser.
+      enum: [primary, secondary, stabiliser]
+    ExerciseModifier:
+      type: string
+      description: |
+        The fatigue model's exercise modifier: `eccentric` (1.2) for long-length, eccentric-heavy lifts (Romanian
+        deadlifts, lunges, split squats, flyes), `machine` (0.8) for machines and cables, `standard` (1.0) otherwise.
+      enum: [eccentric, standard, machine]
+    MuscleLoad:
+      type: object
+      description: One muscle an exercise trains, its role and the weight the fatigue model gives it.
+      required: [muscle, role, weight]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        role:
+          $ref: "#/components/schemas/MuscleRole"
+        weight:
+          type: number
+          description: 1.0, 0.5 or 0.25, by role.
+    MuscleRequest:
+      type: object
+      required: [muscle, role]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        role:
+          $ref: "#/components/schemas/MuscleRole"
+    ExerciseSource:
+      type: string
+      description: "`catalogue`: built in, shared by every user. `custom`: the account's own, mapped by the user."
+      enum: [catalogue, custom]
+    Exercise:
+      type: object
+      description: |
+        An exercise and the muscles it trains, primary first. A custom one that is the same as a catalogue exercise
+        names it in `same_as` and has its muscles and modifier.
+      required: [id, name, source, modifier, muscles]
+      properties:
+        id:
+          type: string
+          description: A catalogue exercise's id is lower snake_case and never changes.
+        name:
+          type: string
+        source:
+          $ref: "#/components/schemas/ExerciseSource"
+        aliases:
+          type: array
+          description: Other names a catalogue exercise is matched by. Left out when there are none.
+          items:
+            type: string
+        same_as:
+          type: string
+          description: The catalogue exercise a custom one is the same as.
+        modifier:
+          $ref: "#/components/schemas/ExerciseModifier"
+        muscles:
+          type: array
+          items:
+            $ref: "#/components/schemas/MuscleLoad"
+        created_at:
+          type: string
+          format: date-time
+          description: Custom exercises only.
+        updated_at:
+          type: string
+          format: date-time
+          description: Custom exercises only.
+    ExerciseList:
+      type: object
+      required: [exercises]
+      properties:
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/Exercise"
+    ExerciseRequest:
+      type: object
+      description: |
+        An exercise of the account's own. `name` is 1 to 100 characters, unique in the account (ignoring case,
+        punctuation and word order). Give either `same_as`, a catalogue exercise's id (and no `muscles` or `modifier`),
+        or `muscles`: 1 to 16, each muscle once, at least one primary, with `modifier` (`standard` when left out).
+      required: [name]
+      properties:
+        name:
+          type: string
+        same_as:
+          type: string
+        muscles:
+          type: array
+          items:
+            $ref: "#/components/schemas/MuscleRequest"
+        modifier:
+          $ref: "#/components/schemas/ExerciseModifier"
+    UnmappedExercise:
+      type: object
+      required: [name, routine_ids]
+      properties:
+        name:
+          type: string
+          description: The name as the first routine that uses it writes it.
+        routine_ids:
+          type: array
+          items:
+            type: string
+    UnmappedExerciseList:
+      type: object
+      required: [exercises]
+      properties:
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnmappedExercise"
+    RoutineRequest:
+      type: object
+      description: |
+        A routine. `name` is 1 to 100 characters (spaces trimmed and collapsed), unique in the account ignoring case.
+        `usual_minutes`, how long it usually takes (1 to 600), scales its template sets by a session's real length.
+        1 to 50 exercises, in order.
+      required: [name, exercises]
+      properties:
+        name:
+          type: string
+        usual_minutes:
+          type: integer
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExerciseRequest"
+    RoutineExerciseRequest:
+      type: object
+      description: |
+        One exercise of a routine: its name as the program writes it (1 to 100 characters), 1 to 20 template sets of
+        `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `exercise_id` picks a
+        catalogue exercise or one of the account's own for it; without one, the name is matched.
+      required: [name, sets, reps_min]
+      properties:
+        name:
+          type: string
+        exercise_id:
+          type: string
+        sets:
+          type: integer
+        reps_min:
+          type: integer
+        reps_max:
+          type: integer
+    Routine:
+      type: object
+      required: [id, name, exercises, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        usual_minutes:
+          type: integer
+          description: Left out when not given.
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExercise"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RoutineExercise:
+      type: object
+      description: |
+        One exercise of a routine, with the exercise it resolved to: the one picked for it, else the account's own of
+        that name, else the catalogue's. Unmapped (`mapped` false, no `exercise_id`, no muscles) until the user maps it.
+      required: [name, mapped, sets, reps_min, reps_max, muscles]
+      properties:
+        name:
+          type: string
+        mapped:
+          type: boolean
+        exercise_id:
+          type: string
+        sets:
+          type: integer
+        reps_min:
+          type: integer
+        reps_max:
+          type: integer
+        muscles:
+          type: array
+          items:
+            $ref: "#/components/schemas/MuscleLoad"
+    RoutineList:
+      type: object
+      required: [routines]
+      properties:
+        routines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Routine"
     Health:
       type: object
       required: [status]
@@ -861,6 +1925,20 @@ components:
           description: The field's JSON path, such as `zones.bike.ftp`.
         message:
           type: string
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        A key the app makes for one write and sends with every attempt at it: 1 to 64 letters, digits, `-` or `_`,
+        such as a UUID. The first request with a key is applied; a repeat of the same request with that key, for the
+        same user, is not applied again and answers with the data as it is now. A key sent again with another request
+        (another path) answers `422 idempotency_key_reused`. Keys are remembered for 30 days. A malformed key answers
+        `400 invalid_request`.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{1,64}$"
   headers:
     X-Request-Id:
       description: The request id, as in the server's logs.
@@ -896,6 +1974,15 @@ components:
             $ref: "#/components/schemas/Error"
     NotFound:
       description: Nothing there for this user (`not_found`). Another user's data is also not found, never forbidden.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    IdempotencyKeyReused:
+      description: The `Idempotency-Key` was already used for another request (`idempotency_key_reused`). Nothing changed.
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"

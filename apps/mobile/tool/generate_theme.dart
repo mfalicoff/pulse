@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'dart_format.dart';
 import 'theme_generator.dart';
 
 Future<void> main(List<String> args) async {
@@ -22,7 +23,9 @@ Future<void> main(List<String> args) async {
       jsonDecode(await tokensFile.readAsString()) as Map<String, dynamic>;
 
   final expected = <String, List<int>>{
-    generatedDartPath: utf8.encode(await _format(generateTokensDart(tokens))),
+    generatedDartPath: utf8.encode(
+      await formatDart(generateTokensDart(tokens), 'tokens.g.dart'),
+    ),
     for (final MapEntry(key: asset, value: source) in iconFiles(tokens).entries)
       asset: await File('../../design/$source').readAsBytes(),
   };
@@ -70,42 +73,4 @@ bool _same(List<int> a, List<int> b) {
     if (a[i] != b[i]) return false;
   }
   return true;
-}
-
-/// Formats [source] with the SDK's `dart format`, the same formatter the checks run.
-Future<String> _format(String source) async {
-  final dir = await Directory.systemTemp.createTemp('pulse_theme');
-  try {
-    // Inside the package, so the formatter reads its language version and page width from pubspec and
-    // analysis_options; written to a temporary file so a failed run leaves the committed file alone.
-    final tmp = File('${dir.path}/tokens.g.dart');
-    await tmp.writeAsString(source);
-    final result = await Process.run(Platform.resolvedExecutable, [
-      'format',
-      '--language-version=${await _languageVersion()}',
-      '--page-width=${await _pageWidth()}',
-      tmp.path,
-    ]);
-    if (result.exitCode != 0) {
-      throw StateError('dart format failed: ${result.stderr}');
-    }
-    return await tmp.readAsString();
-  } finally {
-    await dir.delete(recursive: true);
-  }
-}
-
-Future<String> _languageVersion() async {
-  final pubspec = await File('pubspec.yaml').readAsString();
-  final match = RegExp(r'''sdk:\s*['"]?\^?(\d+\.\d+)''').firstMatch(pubspec);
-  if (match == null) throw StateError('no SDK constraint in pubspec.yaml');
-  return match[1]!;
-}
-
-Future<int> _pageWidth() async {
-  final options = File('analysis_options.yaml');
-  if (!options.existsSync()) return 80;
-  final match = RegExp(r'page_width:\s*(\d+)')
-      .firstMatch(await options.readAsString());
-  return match == null ? 80 : int.parse(match[1]!);
 }

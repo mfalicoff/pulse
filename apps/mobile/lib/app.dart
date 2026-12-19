@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'offline/write_queue.dart';
 import 'router.dart';
 import 'theme/motion.dart';
 import 'theme/pulse_theme.dart';
@@ -20,11 +23,41 @@ class ThemeModeController extends Notifier<ThemeMode> {
 final _dark = pulseTheme(Brightness.dark);
 final _light = pulseTheme(Brightness.light);
 
-class PulseApp extends ConsumerWidget {
+class PulseApp extends ConsumerStatefulWidget {
   const PulseApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PulseApp> createState() => _PulseAppState();
+}
+
+class _PulseAppState extends ConsumerState<PulseApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Writes made offline are retried when the app opens and whenever it comes back to the foreground.
+    _lifecycle = AppLifecycleListener(onResume: _retryWrites);
+    _retryWrites();
+  }
+
+  void _retryWrites() {
+    unawaited(
+      ref
+          .read(writeQueueProvider)
+          .flush(ignoreBackoff: true)
+          .onError<Object>((_, _) {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final motion = context.pulseMotion;
     return MaterialApp.router(
       title: 'Pulse',

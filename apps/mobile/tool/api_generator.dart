@@ -55,11 +55,15 @@ class _Generator {
       ),
       responses = _optionalMap(
         _map(spec['components'], 'components')['responses'],
+      ),
+      parameters = _optionalMap(
+        _map(spec['components'], 'components')['parameters'],
       );
 
   final Map<String, dynamic> spec;
   final Map<String, dynamic> schemas;
   final Map<String, dynamic> responses;
+  final Map<String, dynamic> parameters;
 
   /// Whether an operation returns a download's bytes, so the file imports `dart:typed_data`.
   var _usesBytes = false;
@@ -463,9 +467,10 @@ class _Generator {
     // Parameters.
     final pathParams = <_Param>[];
     final queryParams = <_Param>[];
+    final headerParams = <_Param>[];
     for (final (i, raw)
         in ((operation['parameters'] as List?) ?? const []).indexed) {
-      final p = _map(raw, '$where.parameters[$i]');
+      final p = _parameter(raw, '$where.parameters[$i]');
       final pName = p['name'] as String;
       final type = _type(
         _map(p['schema'], '$where.parameters.$pName'),
@@ -495,6 +500,11 @@ class _Generator {
           pathParams.add(param);
         case 'query':
           queryParams.add(param);
+        case 'header':
+          if (type.dart != 'String') {
+            throw FormatException('$where: header $pName must be a string');
+          }
+          headerParams.add(param);
         default:
           throw FormatException(
             '$where: parameters in ${p['in']} are not supported',
@@ -574,7 +584,7 @@ class _Generator {
       if (bodyType != null && bodyRequired) '${bodyType.dart} body',
     ];
     final named = [
-      for (final p in queryParams)
+      for (final p in [...queryParams, ...headerParams])
         p.required
             ? 'required ${p.type.dart} ${p.dart}'
             : '${p.type.dart}? ${p.dart}',
@@ -603,7 +613,7 @@ class _Generator {
         ),
       );
     final paramDocs = [
-      for (final p in [...pathParams, ...queryParams])
+      for (final p in [...pathParams, ...queryParams, ...headerParams])
         if (p.doc != null) '`${p.dart}`: ${p.doc}',
     ];
     if (paramDocs.isNotEmpty) {
@@ -634,6 +644,17 @@ class _Generator {
             "          if (${p.dart} case final v?) '${_escape(p.json)}': $inner,",
           );
         }
+      }
+      out.writeln('        },');
+    }
+    if (headerParams.isNotEmpty) {
+      out.writeln('        headers: {');
+      for (final p in headerParams) {
+        out.writeln(
+          p.required
+              ? "          '${_escape(p.json)}': ${p.dart},"
+              : "          '${_escape(p.json)}': ?${p.dart},",
+        );
       }
       out.writeln('        },');
     }
@@ -676,6 +697,20 @@ class _Generator {
     }
     _usesBytes = true;
     return _Type('Uint8List', (expr, _) => expr, (expr) => expr);
+  /// An operation's parameter, through its `$ref` to `#/components/parameters` when it is one.
+  Map<String, dynamic> _parameter(Object? raw, String where) {
+    final parameter = _map(raw, where);
+    final ref = parameter[r'$ref'];
+    if (ref == null) return parameter;
+    const prefix = '#/components/parameters/';
+    if (ref is! String || !ref.startsWith(prefix)) {
+      throw FormatException('$where: unsupported \$ref $ref');
+    }
+    final name = ref.substring(prefix.length);
+    if (!parameters.containsKey(name)) {
+      throw FormatException('$where: \$ref to unknown parameter $name');
+    }
+    return _map(parameters[name], 'components.parameters.$name');
   }
 
   Map<String, dynamic> _response(Object? raw, String where) {

@@ -44,7 +44,7 @@ Flutter 3.50 can launch the app on a simulator before it listens to the simulato
 | `lib/api/api.g.dart` | Generated from `contracts/openapi.yaml`: a class or enum per schema (`Error` is `ApiError`) and `PulseApi`, a method per operation. Never edit it |
 | `lib/api/api_client.dart` | The runtime under the generated client: `ApiRequest`, `ApiResponse`, `ApiTransport`, `HttpApiTransport`, and the errors, `ApiException` (the contract's `code`; `isTransient` for 5xx, 408 and 429) and `NetworkException` (no answer) |
 | `lib/auth/` | Signing in: `authProvider` (`AuthController`: `checkServer`, `chooseServer`, `signIn`, `register`, `signOut`), `deviceNameProvider` (the phone's model, sent as the device name), `apiProvider` (the `PulseApi` to use), the tokens in the Keychain or Keystore (`SecureSessionStore`), and `parseServerAddress` |
-| `lib/offline/` | `DayCache` (the last fetched day, shown with its timestamp offline) and `WriteQueue` (writes that wait for the server) |
+| `lib/offline/` | `DayCache` (the last fetched day, shown with its timestamp offline) and `WriteQueue` (writes that wait for the server, each attempt sent with the write's id as its `Idempotency-Key`) |
 | `lib/storage/` | `JsonStore`: small JSON files in the app's support directory. Never tokens |
 | `tool/` | The theme and API client generators, and `patch_flutter_tool.sh` with the Flutter SDK patches in `flutter_patches/` |
 | `integration_test/` | Tests of the built app on a device or simulator: it starts, loads its bundled assets and draws in the theme. CI runs them on an iPhone simulator |

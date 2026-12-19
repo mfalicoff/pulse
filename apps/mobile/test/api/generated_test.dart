@@ -103,9 +103,31 @@ void main() {
             'parameters': [
               {
                 'name': 'x',
-                'in': 'header',
+                'in': 'cookie',
                 'schema': {'type': 'string'},
               },
+            ],
+          }),
+        },
+      },
+      {
+        '/a': {
+          'get': op({
+            'parameters': [
+              {
+                'name': 'x',
+                'in': 'header',
+                'schema': {'type': 'integer'},
+              },
+            ],
+          }),
+        },
+      },
+      {
+        '/a': {
+          'get': op({
+            'parameters': [
+              {r'$ref': '#/components/parameters/Missing'},
             ],
           }),
         },
@@ -194,6 +216,41 @@ void main() {
       reason: 'only a client with a download imports it',
     );
   });
+
+  test(
+    'header parameters, shared through components, become named arguments',
+    () {
+      final out = generateApiDart({
+        ...minimal(
+          paths: {
+            '/a': {
+              'put': {
+                'operationId': 'putA',
+                'parameters': [
+                  {r'$ref': '#/components/parameters/Key'},
+                ],
+                'responses': {
+                  '204': {'description': 'ok'},
+                },
+              },
+            },
+          },
+        ),
+        'components': {
+          'schemas': <String, dynamic>{},
+          'parameters': {
+            'Key': {
+              'name': 'Idempotency-Key',
+              'in': 'header',
+              'schema': {'type': 'string'},
+            },
+          },
+        },
+      });
+      expect(out, contains('Future<void> putA({String? idempotencyKey})'));
+      expect(out, contains("'Idempotency-Key': ?idempotencyKey"));
+    },
+  );
 
   test(
     'names that would hide dart:core or clash with keywords are renamed',

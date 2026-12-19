@@ -11,6 +11,7 @@ use sqlx::AnyPool;
 
 use crate::account_data::handlers as account_data;
 use crate::auth::handlers as auth;
+use crate::check_ins::handlers as check_ins;
 use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
@@ -92,6 +93,9 @@ pub fn routes() -> Routes {
         .get("/api/v1/routines/{id}", routines::get_routine)
         .put("/api/v1/routines/{id}", routines::replace_routine)
         .delete("/api/v1/routines/{id}", routines::delete_routine)
+        .get("/api/v1/check-ins", check_ins::list_check_ins)
+        .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
+        .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
 }
 
 pub fn router(state: AppState) -> Router {

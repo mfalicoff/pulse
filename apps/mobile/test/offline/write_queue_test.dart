@@ -68,6 +68,29 @@ void main() {
     expect(await queue().pending(), isEmpty);
   });
 
+  test(
+    'every attempt at a write carries its id as the Idempotency-Key',
+    () async {
+      answer = 503;
+      final write = await queue().enqueue(
+        'POST',
+        '/api/v1/check-ins',
+        body: {'energy': 4},
+      );
+      await queue().flush();
+      answer = null;
+      await queue().flush(ignoreBackoff: true);
+
+      final attempts = server.requests
+          .where((r) => r.url.path == '/api/v1/check-ins')
+          .map((r) => r.headers['idempotency-key'])
+          .toList();
+      expect(attempts, [write.id, write.id]);
+      expect(write.id, matches(RegExp(r'^[0-9a-f]{32}$')));
+      expect(accepted, hasLength(1));
+    },
+  );
+
   test('keeps writes made offline and sends them in order later', () async {
     server.offline = true;
     await queue().enqueue('POST', '/api/v1/check-ins', body: {'n': 1});

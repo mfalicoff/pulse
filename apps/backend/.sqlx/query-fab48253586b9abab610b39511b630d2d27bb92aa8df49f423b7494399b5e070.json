@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO idempotency_keys (user_id, idempotency_key, request, created_at) VALUES ($1, $2, $3, $4)\n         ON CONFLICT (user_id, idempotency_key) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "fab48253586b9abab610b39511b630d2d27bb92aa8df49f423b7494399b5e070"
+}

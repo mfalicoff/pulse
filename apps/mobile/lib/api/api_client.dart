@@ -19,6 +19,7 @@ class ApiRequest {
     this.method,
     this.path, {
     this.query = const {},
+    this.headers = const {},
     this.body,
     this.authenticated = true,
   });
@@ -26,6 +27,9 @@ class ApiRequest {
   final String method;
   final String path;
   final Map<String, String> query;
+
+  /// Headers the operation takes, such as `Idempotency-Key`.
+  final Map<String, String> headers;
 
   /// The JSON body, if any.
   final Object? body;
@@ -145,6 +149,7 @@ class HttpApiTransport implements ApiTransport {
       queryParameters: request.query.isEmpty ? null : request.query,
     );
     final httpRequest = http.Request(request.method, uri)
+      ..headers.addAll(request.headers)
       ..headers['accept'] = 'application/json';
     if (accessToken != null) {
       httpRequest.headers['authorization'] = 'Bearer $accessToken';

@@ -76,6 +76,11 @@ pub struct GarminDay {
     pub sleep_light_seconds: Option<i64>,
     pub sleep_rem_seconds: Option<i64>,
     pub sleep_awake_seconds: Option<i64>,
+    /// The sleep window, Unix milliseconds (UTC), and the watch's offset that night in minutes.
+    pub sleep_start_at: Option<i64>,
+    pub sleep_end_at: Option<i64>,
+    pub sleep_utc_offset_min: Option<i64>,
+    pub nap_seconds: Option<i64>,
     pub resting_hr: Option<i64>,
     pub body_battery_high: Option<i64>,
     pub body_battery_low: Option<i64>,
@@ -189,9 +194,11 @@ pub async fn save_day(pool: &AnyPool, user: &UserScope, day: &DailyMetrics, at: 
     crate::query!(
         "INSERT INTO garmin_days
             (user_id, local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
-             sleep_rem_seconds, sleep_awake_seconds, resting_hr, body_battery_high, body_battery_low, stress_avg, steps,
-             spo2_avg, vo2max_run, vo2max_bike, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+             sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+             resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike,
+             created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
+                 $23)
          ON CONFLICT (user_id, local_date) DO UPDATE SET
             hrv_ms = COALESCE(excluded.hrv_ms, garmin_days.hrv_ms),
             sleep_seconds = COALESCE(excluded.sleep_seconds, garmin_days.sleep_seconds),
@@ -200,6 +207,10 @@ pub async fn save_day(pool: &AnyPool, user: &UserScope, day: &DailyMetrics, at: 
             sleep_light_seconds = COALESCE(excluded.sleep_light_seconds, garmin_days.sleep_light_seconds),
             sleep_rem_seconds = COALESCE(excluded.sleep_rem_seconds, garmin_days.sleep_rem_seconds),
             sleep_awake_seconds = COALESCE(excluded.sleep_awake_seconds, garmin_days.sleep_awake_seconds),
+            sleep_start_at = COALESCE(excluded.sleep_start_at, garmin_days.sleep_start_at),
+            sleep_end_at = COALESCE(excluded.sleep_end_at, garmin_days.sleep_end_at),
+            sleep_utc_offset_min = COALESCE(excluded.sleep_utc_offset_min, garmin_days.sleep_utc_offset_min),
+            nap_seconds = COALESCE(excluded.nap_seconds, garmin_days.nap_seconds),
             resting_hr = COALESCE(excluded.resting_hr, garmin_days.resting_hr),
             body_battery_high = COALESCE(excluded.body_battery_high, garmin_days.body_battery_high),
             body_battery_low = COALESCE(excluded.body_battery_low, garmin_days.body_battery_low),
@@ -218,6 +229,10 @@ pub async fn save_day(pool: &AnyPool, user: &UserScope, day: &DailyMetrics, at: 
         d.sleep_light_seconds,
         d.sleep_rem_seconds,
         d.sleep_awake_seconds,
+        d.sleep_start_at,
+        d.sleep_end_at,
+        d.sleep_utc_offset_min,
+        d.nap_seconds,
         d.resting_hr,
         d.body_battery_high,
         d.body_battery_low,
@@ -239,8 +254,8 @@ pub async fn days(pool: &AnyPool, user: &UserScope, from: &str, to: &str) -> Res
     crate::query_as!(
         GarminDay,
         "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
-                sleep_rem_seconds, sleep_awake_seconds, resting_hr, body_battery_high, body_battery_low, stress_avg,
-                steps, spo2_avg, vo2max_run, vo2max_bike
+                sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+                resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike
          FROM garmin_days
          WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3
          ORDER BY local_date",

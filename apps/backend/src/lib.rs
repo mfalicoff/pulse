@@ -32,5 +32,6 @@ pub mod routines;
 pub mod scope;
 pub mod secret_box;
 pub mod server_settings;
+pub mod sleep;
 pub mod user_secrets;
 pub mod zones;

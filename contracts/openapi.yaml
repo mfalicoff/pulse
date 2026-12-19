@@ -1661,6 +1661,20 @@ components:
           type: integer
         sleep_awake_seconds:
           type: integer
+        sleep_start:
+          type: string
+          format: date-time
+          description: When the night's sleep began (the sleep window, awake time included).
+        sleep_end:
+          type: string
+          format: date-time
+          description: When the night's sleep ended.
+        sleep_utc_offset_min:
+          type: integer
+          description: The watch's UTC offset in minutes that night.
+        nap_seconds:
+          type: integer
+          description: Naps on the calendar date.
         resting_hr:
           type: integer
         body_battery_high:

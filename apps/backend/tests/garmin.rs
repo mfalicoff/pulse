@@ -357,8 +357,11 @@ fn daily_answers(fake: &Shared, a: &str, b: &str) {
             { "dailySleepDTO": {
                 "calendarDate": a, "sleepTimeSeconds": 27000, "deepSleepSeconds": 5400.5, "lightSleepSeconds": 14400,
                 "remSleepSeconds": 6000, "awakeSleepSeconds": 1200, "sleepScores": { "overall": { "value": 81 } },
+                "sleepStartTimestampGMT": 1801434600000_i64, "sleepEndTimestampGMT": 1801463400000_i64,
+                "sleepStartTimestampLocal": 1801438200000_i64, "napTimeSeconds": 1800,
             }},
-            { "calendarDate": b, "sleepDurationInSeconds": 25200, "sleepScore": 74, "remSleepInSeconds": 4800 },
+            { "calendarDate": b, "sleepDurationInSeconds": 25200, "sleepScore": 74, "remSleepInSeconds": 4800,
+              "startTimeInSeconds": 1801609200, "durationInSeconds": 27000, "startTimeOffsetInSeconds": -18000 },
         ]),
     );
     set(
@@ -419,6 +422,10 @@ async fn reads_every_daily_metric() {
     expected.sleep_light_seconds = Some(14400);
     expected.sleep_rem_seconds = Some(6000);
     expected.sleep_awake_seconds = Some(1200);
+    expected.sleep_start_at = Some(1801434600000);
+    expected.sleep_end_at = Some(1801463400000);
+    expected.sleep_utc_offset_min = Some(60);
+    expected.nap_seconds = Some(1800);
     expected.resting_hr = Some(52);
     expected.body_battery_high = Some(90);
     expected.body_battery_low = Some(20);
@@ -435,6 +442,9 @@ async fn reads_every_daily_metric() {
     expected.sleep_seconds = Some(25200);
     expected.sleep_score = Some(74);
     expected.sleep_rem_seconds = Some(4800);
+    expected.sleep_start_at = Some(1801609200000);
+    expected.sleep_end_at = Some(1801636200000);
+    expected.sleep_utc_offset_min = Some(-300);
     expected.resting_hr = Some(54);
     expected.body_battery_high = Some(80); // 80.5 rounds half to even
     expected.body_battery_low = Some(15);

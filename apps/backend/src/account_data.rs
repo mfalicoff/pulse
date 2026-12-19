@@ -310,8 +310,8 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     let garmin_days = crate::query_as!(
         GarminDay,
         "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
-                sleep_rem_seconds, sleep_awake_seconds, resting_hr, body_battery_high, body_battery_low, stress_avg,
-                steps, spo2_avg, vo2max_run, vo2max_bike
+                sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+                resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike
          FROM garmin_days WHERE user_id = $1 ORDER BY local_date",
         user_id
     )

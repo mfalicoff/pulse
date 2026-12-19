@@ -211,6 +211,14 @@ pub struct GarminDay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sleep_awake_seconds: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_start: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_end: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_utc_offset_min: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nap_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body_battery_high: Option<i64>,
@@ -615,6 +623,10 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 sleep_light_seconds: d.sleep_light_seconds,
                 sleep_rem_seconds: d.sleep_rem_seconds,
                 sleep_awake_seconds: d.sleep_awake_seconds,
+                sleep_start: d.sleep_start_at.map(rfc3339),
+                sleep_end: d.sleep_end_at.map(rfc3339),
+                sleep_utc_offset_min: d.sleep_utc_offset_min,
+                nap_seconds: d.nap_seconds,
                 resting_hr: d.resting_hr,
                 body_battery_high: d.body_battery_high,
                 body_battery_low: d.body_battery_low,

@@ -25,7 +25,21 @@ tri-planner's readiness compares last night's HRV, sleep, resting HR and this mo
 
 ## Sleep (0–100)
 
-50% duration against tonight's need (baseline need + strain debt + sleep debt − naps), 20% consistency (bed and wake drift), 15% efficiency, 15% deep + REM against the user's own 30-day share.
+50% duration against tonight's need (baseline need + strain debt + sleep debt − naps), 20% consistency (bed and wake drift), 15% efficiency, 15% deep + REM against the user's own 30-day share. In Rust, `apps/backend/src/sleep.rs`.
+
+- **Nights and naps.** A night belongs to the local date it ends on, a nap to the date it starts on. Garmin's daily sleep summary gives the night (time asleep, the stages, awake time, the sleep window and its UTC offset) and the day's naps. On a date Garmin has no sleep for, the phone's sleep sessions count: sessions under 60 min apart are one night, and a session under 3 h asleep that starts between 10:00 and 20:00 local is a nap. Of the nights ending on one date, the longest counts.
+- **Need** for a night = baseline + strain adjustment + debt repayment − naps, never below 0:
+  - **Baseline:** 8 h until it is learned: the median sleep (the night plus the naps of the day before it) of the nights after a rest day (strain under 7) among the 60 before, once there are 7 of them, held within 7–10 h (adults need 7 h or more; Watson et al. 2015).
+  - **Strain:** 5 min per point of the day before's strain over 10 (strain 16 adds 30 min).
+  - **Debt:** each of the 7 nights before that slept (with the day before's naps) under the baseline adds the shortfall; a quarter of the total is added, at most 90 min. The debt is counted against the baseline, not each night's full need, so one short night isn't counted twice.
+  - **Naps:** the naps of the day before the night come off.
+- **Duration:** time asleep against the need, in proportion, 100 at or above it.
+- **Consistency:** bed and wake times as local clock times against their usual, the circular mean of the 7 nights before (at least 3 with times), so 23:50 and 00:10 are 20 min apart. The drift is the mean of the two differences: 100 at 30 min or less, 0 at 90 min, linear between (the model doc: within about 30 min is good, over 60 min is flagged).
+- **Efficiency:** asleep ÷ in bed (the sleep window; with Garmin and no window, asleep + awake): 0 at 70% or under, 100 at 90% or over, linear between.
+- **Restorative:** the night's deep + REM share of time asleep against the mean share of the 30 nights before (at least 7 with stages), in proportion, 100 at or above it.
+- **Missing inputs:** a part without its inputs drops out and the others re-weight: no bed and wake times, time in bed or stages for the night (`no_data`), or too few nights before to compare with (`building_baseline`). Duration always counts when there is a night. No night, no score; the need is still given.
+- **Calibrating:** the first 14 days from the user's first night have a need but no score.
+- The score is rounded to a whole number, a tie to the even one. Recovery measures last night's sleep from this need.
 
 ## Fuel (0–100, provisional during the day)
 

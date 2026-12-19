@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth.dart';
 import '../onboarding/onboarding_layout.dart';
+import '../routines/routes.dart';
 import '../theme/pulse_theme.dart';
 import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
@@ -154,7 +155,7 @@ class SettingsScreen extends StatelessWidget {
           title: 'Your data',
           child: SettingsList(
             children: [
-              // Connect data, Training zones and Routines open their own cards' screens.
+              // Connect data and Training zones open their own cards' screens once they're built.
               SettingsRow(
                 leading: tile(const PulseIconView(PulseIcon.sync)),
                 title: 'Connect data',
@@ -173,6 +174,7 @@ class SettingsScreen extends StatelessWidget {
                 title: 'Routines',
                 subtitle: 'Your MacroFactor program',
                 value: s.routines?.toString(),
+                onTap: open(RoutineRoutes.fromSettings),
                 chevron: true,
               ),
               SettingsRow(

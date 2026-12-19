@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM strength_links WHERE user_id = $1 AND routine_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "592549d03adc4ee153ea621b7196a12bf2adf8adb5b96a2b8f92e7d0d75a94cc"
+}

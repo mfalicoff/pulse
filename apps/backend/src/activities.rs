@@ -454,6 +454,31 @@ pub async fn recordings(
     Ok(out)
 }
 
+/// The user's recording `source_id` from `source` (`garmin`, `health_connect`, `healthkit`, `macrofactor`,
+/// `workouts-csv`), if they have it: a phone sample only when it is a workout.
+pub async fn recording(
+    pool: &AnyPool,
+    user: &UserScope,
+    source: &str,
+    source_id: &str,
+) -> Result<Option<Recording>, ActivitiesError> {
+    Ok(match source {
+        GARMIN => match source_id.parse::<i64>() {
+            Ok(id) if id.to_string() == source_id => {
+                garmin_store::activity(pool, user, id).await?.as_ref().map(from_garmin)
+            }
+            _ => None,
+        },
+        "health_connect" | "healthkit" => {
+            health_samples::get(pool, user, source, source_id).await?.as_ref().and_then(from_health_sample)
+        }
+        s if macrofactor::IMPORTED.contains(&s) => {
+            macrofactor::imported_workout(pool, user, source, source_id).await?.as_ref().map(from_imported)
+        }
+        _ => None,
+    })
+}
+
 /// The user's activities that started on local dates `from` to `to` (inclusive), one per real session, merged from
 /// every source ([`merge`]), in start order. `zone` is the user's time zone, for a recording without its own offset.
 pub async fn between(

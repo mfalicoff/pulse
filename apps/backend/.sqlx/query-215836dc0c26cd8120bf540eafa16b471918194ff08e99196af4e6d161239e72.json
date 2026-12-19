@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO strength_links (user_id, source, source_id, routine_id, linked_at)\n         SELECT $1, $2, $3, id, $4 FROM routines WHERE user_id = $1 AND id = $5\n         ON CONFLICT (user_id, source, source_id) DO UPDATE SET\n            routine_id = excluded.routine_id, linked_at = excluded.linked_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "215836dc0c26cd8120bf540eafa16b471918194ff08e99196af4e6d161239e72"
+}

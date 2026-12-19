@@ -248,9 +248,12 @@ async fn insert_exercises(
     Ok(())
 }
 
-/// Removes the user's routine `id` and its exercises. Returns whether there was one.
+/// Removes the user's routine `id`, its exercises and the sessions' picks of it. Returns whether there was one.
 pub async fn delete(pool: &AnyPool, user: &UserScope, id: &str) -> Result<bool, RoutineError> {
     let mut tx = pool.begin().await?;
+    crate::query!("DELETE FROM strength_links WHERE user_id = $1 AND routine_id = $2", user.user_id(), id)
+        .execute(&mut *tx)
+        .await?;
     crate::query!("DELETE FROM routine_exercises WHERE user_id = $1 AND routine_id = $2", user.user_id(), id)
         .execute(&mut *tx)
         .await?;
@@ -261,10 +264,11 @@ pub async fn delete(pool: &AnyPool, user: &UserScope, id: &str) -> Result<bool, 
     Ok(done.rows_affected() > 0)
 }
 
-/// Removes every routine of the user and their exercises, for the account delete. Returns how many routines it
+/// Removes every routine of the user, their exercises and the sessions' picks of them, for the account delete. Returns how many routines it
 /// removed.
 pub async fn delete_all(pool: &AnyPool, user: &UserScope) -> Result<u64, RoutineError> {
     let mut tx = pool.begin().await?;
+    crate::query!("DELETE FROM strength_links WHERE user_id = $1", user.user_id()).execute(&mut *tx).await?;
     crate::query!("DELETE FROM routine_exercises WHERE user_id = $1", user.user_id()).execute(&mut *tx).await?;
     let done = crate::query!("DELETE FROM routines WHERE user_id = $1", user.user_id()).execute(&mut *tx).await?;
     tx.commit().await?;

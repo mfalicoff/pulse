@@ -108,11 +108,38 @@
     },
     "connect": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect/default.light.png",
+          "date": "2026-12-19"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (states default): the API serves no calibration status, latest body weight or sleep goal yet, so calibration shows only from a Garmin history under 14 days and \"About you\" lists only the max heart rate; the screen draws the card's rows when given them and the goldens pass with the card's data. The first health permission reads \"Steps\", not \"Heart rate and HRV\" (Pulse reads no heart rate from the phone), and the calibration line says \"Recovery and sleep are calibrating\" instead of \"... scores are live\": a design decision.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-526/connect-data-screen-garmin-key-permissions-calibration#comment-14cf9b39"
+        }
+      ]
     },
     "tab-bar": {
       "verdict": {
@@ -288,10 +315,75 @@
     },
     "connect-garmin-key": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "entry",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/entry.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "entry",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/entry.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "invalid",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/invalid.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "invalid",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/invalid.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "saved",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/saved.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "saved",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/saved.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "expiring",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/expiring.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "expiring",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/connect-garmin-key/expiring.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "strength-detail": {

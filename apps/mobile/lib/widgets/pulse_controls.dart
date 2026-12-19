@@ -151,6 +151,9 @@ class PulseTextField extends StatefulWidget {
     this.autofocus = false,
     this.onSubmitted,
     this.onChanged,
+    this.fill,
+    this.trailing,
+    this.textStyle,
   });
 
   final String label;
@@ -178,6 +181,15 @@ class PulseTextField extends StatefulWidget {
   final bool autofocus;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
+
+  /// The well's fill in place of `surface-2`, such as `bg` on a sheet.
+  final Color Function(PulseColors colors)? fill;
+
+  /// An action at the end of the well, such as Paste.
+  final Widget? trailing;
+
+  /// The text's style in place of the field's own (its colour stays `ink`).
+  final TextStyle? textStyle;
 
   static const height = 52.0;
 
@@ -249,6 +261,9 @@ class _PulseTextFieldState extends State<PulseTextField> {
     } else if (hidden) {
       text = text.copyWith(letterSpacing: 16 * 0.2);
     }
+    if (widget.textStyle case final style?) {
+      text = style.copyWith(color: colors.ink);
+    }
     final small = PulseTextStyle.label.style;
     final label = small.copyWith(
       fontWeight: FontWeight.w600,
@@ -269,7 +284,7 @@ class _PulseTextFieldState extends State<PulseTextField> {
           // The 2-point border sits inside the box and adds to this, as `box-sizing: border-box` does in the card.
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: colors.surface2,
+            color: widget.fill?.call(colors) ?? colors.surface2,
             borderRadius: BorderRadius.circular(PulseRadius.md),
             border: Border.all(color: border, width: 2),
           ),
@@ -297,6 +312,10 @@ class _PulseTextFieldState extends State<PulseTextField> {
                   decoration: const InputDecoration.collapsed(hintText: null),
                 ),
               ),
+              if (widget.trailing case final trailing?) ...[
+                const SizedBox(width: PulseSpacing.space2),
+                trailing,
+              ],
               if (widget.obscure)
                 Semantics(
                   button: true,

@@ -219,7 +219,7 @@ ProviderContainer testContainer({
       sessionStoreProvider.overrideWithValue(sessions ?? MemorySessionStore()),
       jsonStoreProvider.overrideWithValue(store ?? MemoryJsonStore()),
       clockProvider.overrideWithValue(clock.call),
-      deviceNameProvider.overrideWithValue('Test phone'),
+      deviceNameProvider.overrideWithValue(const AsyncData('Test phone')),
     ],
   );
   return container;

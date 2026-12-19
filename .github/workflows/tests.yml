@@ -303,16 +303,23 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
       # The app built for the simulator and run there: integration_test/ checks it starts, loads its bundled assets and
-      # draws in the generated theme. A run takes a few minutes with the simulator build, so each attempt is time-boxed:
-      # a hung simulator fails the attempt quickly, the simulator is rebooted and the tests run once more. Only the
-      # second attempt fails the job.
+      # draws in the generated theme, and storage_test.dart round-trips the session through the Keychain. Each file
+      # runs in its own `flutter test` call: on iOS a second file in one call can hang while attaching to the app.
+      # A run takes a few minutes with the simulator build, so each attempt is time-boxed: a hung simulator fails
+      # the attempt quickly, the simulator is rebooted and the tests run once more. Only the second attempt fails
+      # the job.
       - name: Integration tests on the simulator
         id: integration
         timeout-minutes: 10
         continue-on-error: true
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
-        run: flutter test integration_test -d "$SIMULATOR"
+        run: |
+          for test in integration_test/*_test.dart; do
+            echo "::group::$test"
+            flutter test "$test" -d "$SIMULATOR"
+            echo "::endgroup::"
+          done
 
       - name: Reboot the simulator after a failed attempt
         if: steps.integration.outcome == 'failure'
@@ -330,7 +337,12 @@ jobs:
         timeout-minutes: 10
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
-        run: flutter test integration_test -d "$SIMULATOR"
+        run: |
+          for test in integration_test/*_test.dart; do
+            echo "::group::$test"
+            flutter test "$test" -d "$SIMULATOR"
+            echo "::endgroup::"
+          done
 
   design-tokens:
     name: Design tokens

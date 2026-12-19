@@ -41,6 +41,10 @@ pub struct ExportJson {
     pub garmin_activities: Vec<GarminActivity>,
     pub garmin_days: Vec<GarminDay>,
     pub macrofactor_imports: MacroFactorImports,
+    pub zone_versions: Vec<ZoneVersion>,
+    pub zone_suggestions: Vec<ZoneSuggestion>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zone_preferences: Option<ZonePreferences>,
 }
 
 #[derive(Debug, Serialize)]
@@ -371,6 +375,40 @@ fn macrofactor_imports(stored: &crate::macrofactor::Stored) -> MacroFactorImport
     }
 }
 
+#[derive(Debug, Serialize)]
+pub struct ZoneVersion {
+    pub kind: String,
+    pub effective_from: String,
+    pub method: String,
+    /// Each threshold with its value, source and date, as stored.
+    pub thresholds: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<Value>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ZoneSuggestion {
+    pub id: String,
+    pub kind: String,
+    pub threshold: String,
+    pub value: i64,
+    pub source: String,
+    pub detected_on: String,
+    pub basis: Value,
+    pub status: String,
+    pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ZonePreferences {
+    pub update_from_garmin: bool,
+    pub updated_at: String,
+}
+
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
 pub fn file_name(now: i64) -> String {
     format!("pulse-export-{}.zip", &rfc3339(now)[..10])
@@ -588,6 +626,39 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             })
             .collect(),
         macrofactor_imports: macrofactor_imports(&data.imports),
+        zone_versions: data
+            .zone_versions
+            .iter()
+            .map(|v| ZoneVersion {
+                kind: v.kind.clone(),
+                effective_from: v.effective_from.clone(),
+                method: v.method.clone(),
+                thresholds: stored_json(&v.thresholds, Value::is_object),
+                bounds: v.bounds.as_deref().map(|b| stored_json(b, Value::is_array)),
+                created_at: rfc3339(v.created_at),
+                updated_at: rfc3339(v.updated_at),
+            })
+            .collect(),
+        zone_suggestions: data
+            .zone_suggestions
+            .iter()
+            .map(|s| ZoneSuggestion {
+                id: s.id.clone(),
+                kind: s.kind.clone(),
+                threshold: s.threshold.clone(),
+                value: s.value,
+                source: s.source.clone(),
+                detected_on: s.detected_on.clone(),
+                basis: stored_json(&s.basis, Value::is_object),
+                status: s.status.clone(),
+                created_at: rfc3339(s.created_at),
+                decided_at: s.decided_at.map(rfc3339),
+            })
+            .collect(),
+        zone_preferences: data.zone_preferences.as_ref().map(|p| ZonePreferences {
+            update_from_garmin: p.update_from_garmin != 0,
+            updated_at: rfc3339(p.updated_at),
+        }),
     }
 }
 

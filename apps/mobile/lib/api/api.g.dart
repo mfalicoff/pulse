@@ -1265,6 +1265,178 @@ class ExportedMacroFactorImports {
   };
 }
 
+class ExportedZoneVersion {
+  const ExportedZoneVersion({
+    required this.kind,
+    required this.effectiveFrom,
+    required this.method,
+    required this.thresholds,
+    this.bounds,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ExportedZoneVersion.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedZoneVersion',
+  ]) => ExportedZoneVersion(
+    kind: _as<String>(json['kind'], '$where.kind'),
+    effectiveFrom: _as<String>(json['effective_from'], '$where.effective_from'),
+    method: _as<String>(json['method'], '$where.method'),
+    thresholds: _map(json['thresholds'], '$where.thresholds', (v, w) => v),
+    bounds: json['bounds'] == null
+        ? null
+        : _list(json['bounds'], '$where.bounds', (v, w) => _as<int>(v, w)),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String kind;
+
+  final String effectiveFrom;
+
+  final String method;
+
+  /// As in `ZoneThresholds`.
+  final Map<String, Object?> thresholds;
+
+  final List<int>? bounds;
+
+  final DateTime createdAt;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind,
+    'effective_from': effectiveFrom,
+    'method': method,
+    'thresholds': thresholds,
+    'bounds': ?bounds,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+enum ExportedZoneSuggestionStatus {
+  pending('pending'),
+  accepted('accepted'),
+  dismissed('dismissed');
+
+  const ExportedZoneSuggestionStatus(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ExportedZoneSuggestionStatus fromJson(
+    Object? json, [
+    String where = 'ExportedZoneSuggestionStatus',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+class ExportedZoneSuggestion {
+  const ExportedZoneSuggestion({
+    required this.id,
+    required this.kind,
+    required this.threshold,
+    required this.value,
+    required this.source,
+    required this.detectedOn,
+    required this.basis,
+    required this.status,
+    required this.createdAt,
+    this.decidedAt,
+  });
+
+  factory ExportedZoneSuggestion.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedZoneSuggestion',
+  ]) => ExportedZoneSuggestion(
+    id: _as<String>(json['id'], '$where.id'),
+    kind: _as<String>(json['kind'], '$where.kind'),
+    threshold: _as<String>(json['threshold'], '$where.threshold'),
+    value: _as<int>(json['value'], '$where.value'),
+    source: _as<String>(json['source'], '$where.source'),
+    detectedOn: _as<String>(json['detected_on'], '$where.detected_on'),
+    basis: _map(json['basis'], '$where.basis', (v, w) => v),
+    status: ExportedZoneSuggestionStatus.fromJson(
+      json['status'],
+      '$where.status',
+    ),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    decidedAt: json['decided_at'] == null
+        ? null
+        : _dateTime(json['decided_at'], '$where.decided_at'),
+  );
+
+  final String id;
+
+  final String kind;
+
+  final String threshold;
+
+  final int value;
+
+  final String source;
+
+  final String detectedOn;
+
+  final Map<String, Object?> basis;
+
+  final ExportedZoneSuggestionStatus status;
+
+  final DateTime createdAt;
+
+  final DateTime? decidedAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'kind': kind,
+    'threshold': threshold,
+    'value': value,
+    'source': source,
+    'detected_on': detectedOn,
+    'basis': basis,
+    'status': status.value,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    if (decidedAt case final value?)
+      'decided_at': value.toUtc().toIso8601String(),
+  };
+}
+
+class ExportedZonePreferences {
+  const ExportedZonePreferences({
+    required this.updateFromGarmin,
+    required this.updatedAt,
+  });
+
+  factory ExportedZonePreferences.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedZonePreferences',
+  ]) => ExportedZonePreferences(
+    updateFromGarmin: _as<bool>(
+      json['update_from_garmin'],
+      '$where.update_from_garmin',
+    ),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final bool updateFromGarmin;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'update_from_garmin': updateFromGarmin,
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
 /// `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
 /// New fields may be added; `version` goes up only when a field changes meaning or goes away.
 class AccountExport {
@@ -1283,6 +1455,9 @@ class AccountExport {
     this.garminActivities,
     this.garminDays,
     required this.macrofactorImports,
+    required this.zoneVersions,
+    required this.zoneSuggestions,
+    this.zonePreferences,
   });
 
   factory AccountExport.fromJson(
@@ -1363,6 +1538,27 @@ class AccountExport {
       ),
       '$where.macrofactor_imports',
     ),
+    zoneVersions: _list(
+      json['zone_versions'],
+      '$where.zone_versions',
+      (v, w) =>
+          ExportedZoneVersion.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    zoneSuggestions: _list(
+      json['zone_suggestions'],
+      '$where.zone_suggestions',
+      (v, w) =>
+          ExportedZoneSuggestion.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    zonePreferences: json['zone_preferences'] == null
+        ? null
+        : ExportedZonePreferences.fromJson(
+            _as<Map<String, dynamic>>(
+              json['zone_preferences'],
+              '$where.zone_preferences',
+            ),
+            '$where.zone_preferences',
+          ),
   );
 
   final String format;
@@ -1402,6 +1598,15 @@ class AccountExport {
 
   final ExportedMacroFactorImports macrofactorImports;
 
+  /// Every version of the account's zones, by kind and date.
+  final List<ExportedZoneVersion> zoneVersions;
+
+  /// The threshold suggestions, pending, accepted or dismissed, oldest first.
+  final List<ExportedZoneSuggestion> zoneSuggestions;
+
+  /// Absent when the account never changed them.
+  final ExportedZonePreferences? zonePreferences;
+
   Map<String, dynamic> toJson() => {
     'format': format,
     'version': version,
@@ -1419,6 +1624,9 @@ class AccountExport {
     if (garminDays case final value?)
       'garmin_days': [for (final v in value) v.toJson()],
     'macrofactor_imports': macrofactorImports.toJson(),
+    'zone_versions': [for (final v in zoneVersions) v.toJson()],
+    'zone_suggestions': [for (final v in zoneSuggestions) v.toJson()],
+    if (zonePreferences case final value?) 'zone_preferences': value.toJson(),
   };
 }
 
@@ -2948,6 +3156,544 @@ class CheckInList {
   };
 }
 
+/// Heart rate for running, cycling and every other sport, run pace, power and swim pace.
+enum ZoneKind {
+  heartRateRunning('heart_rate_running'),
+  heartRateCycling('heart_rate_cycling'),
+  heartRateOther('heart_rate_other'),
+  runPace('run_pace'),
+  power('power'),
+  swimPace('swim_pace');
+
+  const ZoneKind(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ZoneKind fromJson(Object? json, [String where = 'ZoneKind']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// How the zones are worked out. Heart rate: `lthr` (% of LTHR, Friel; the default), `heart_rate_reserve` (%
+/// of heart rate reserve, Karvonen), `max_hr` (% of max HR), `garmin` (the watch's boundaries) or `custom`
+/// (boundaries the user typed). Run pace: `threshold_pace`. Power: `coggan` (Coggan's seven levels, % of FTP).
+/// Swim pace: `css` (offsets from CSS).
+enum ZoneMethod {
+  lthr('lthr'),
+  heartRateReserve('heart_rate_reserve'),
+  maxHr('max_hr'),
+  garmin('garmin'),
+  custom('custom'),
+  thresholdPace('threshold_pace'),
+  coggan('coggan'),
+  css('css');
+
+  const ZoneMethod(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ZoneMethod fromJson(Object? json, [String where = 'ZoneMethod']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The unit of a kind's boundaries. Run paces are per km and swim paces per 100 m, whatever unit the app shows.
+enum ZoneUnit {
+  bpm('bpm'),
+  w('w'),
+  sPerKm('s_per_km'),
+  sPer100m('s_per_100m');
+
+  const ZoneUnit(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ZoneUnit fromJson(Object? json, [String where = 'ZoneUnit']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+enum ThresholdName {
+  lthrBpm('lthr_bpm'),
+  maxHrBpm('max_hr_bpm'),
+  restingHrBpm('resting_hr_bpm'),
+  ftpW('ftp_w'),
+  thresholdPaceSPerKm('threshold_pace_s_per_km'),
+  cssSPer100m('css_s_per_100m');
+
+  const ThresholdName(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ThresholdName fromJson(
+    Object? json, [
+    String where = 'ThresholdName',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// Where a threshold came from. `workout` is a value a workout implied (a 5-minute power best).
+enum ThresholdSource {
+  manual('manual'),
+  garmin('garmin'),
+  test('test'),
+  race('race'),
+  workout('workout');
+
+  const ThresholdSource(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ThresholdSource fromJson(
+    Object? json, [
+    String where = 'ThresholdSource',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+class Threshold {
+  const Threshold({required this.value, required this.source, this.measuredOn});
+
+  factory Threshold.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'Threshold',
+  ]) => Threshold(
+    value: _as<int>(json['value'], '$where.value'),
+    source: ThresholdSource.fromJson(json['source'], '$where.source'),
+    measuredOn: json['measured_on'] == null
+        ? null
+        : _as<String>(json['measured_on'], '$where.measured_on'),
+  );
+
+  /// In the threshold's unit, which its name ends with.
+  final int value;
+
+  final ThresholdSource source;
+
+  final String? measuredOn;
+
+  Map<String, dynamic> toJson() => {
+    'value': value,
+    'source': source.value,
+    'measured_on': ?measuredOn,
+  };
+}
+
+/// A kind's thresholds; one never set is left out. Heart rate kinds keep `lthr_bpm` (80–230), `max_hr_bpm`
+/// (100–240) and `resting_hr_bpm` (25–120, below max); run pace `threshold_pace_s_per_km` (120–1200); power
+/// `ftp_w` (30–2000); swim pace `css_s_per_100m` (45–300).
+class ZoneThresholds {
+  const ZoneThresholds({
+    this.lthrBpm,
+    this.maxHrBpm,
+    this.restingHrBpm,
+    this.ftpW,
+    this.thresholdPaceSPerKm,
+    this.cssSPer100m,
+  });
+
+  factory ZoneThresholds.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ZoneThresholds',
+  ]) => ZoneThresholds(
+    lthrBpm: json['lthr_bpm'] == null
+        ? null
+        : Threshold.fromJson(
+            _as<Map<String, dynamic>>(json['lthr_bpm'], '$where.lthr_bpm'),
+            '$where.lthr_bpm',
+          ),
+    maxHrBpm: json['max_hr_bpm'] == null
+        ? null
+        : Threshold.fromJson(
+            _as<Map<String, dynamic>>(json['max_hr_bpm'], '$where.max_hr_bpm'),
+            '$where.max_hr_bpm',
+          ),
+    restingHrBpm: json['resting_hr_bpm'] == null
+        ? null
+        : Threshold.fromJson(
+            _as<Map<String, dynamic>>(
+              json['resting_hr_bpm'],
+              '$where.resting_hr_bpm',
+            ),
+            '$where.resting_hr_bpm',
+          ),
+    ftpW: json['ftp_w'] == null
+        ? null
+        : Threshold.fromJson(
+            _as<Map<String, dynamic>>(json['ftp_w'], '$where.ftp_w'),
+            '$where.ftp_w',
+          ),
+    thresholdPaceSPerKm: json['threshold_pace_s_per_km'] == null
+        ? null
+        : Threshold.fromJson(
+            _as<Map<String, dynamic>>(
+              json['threshold_pace_s_per_km'],
+              '$where.threshold_pace_s_per_km',
+            ),
+            '$where.threshold_pace_s_per_km',
+          ),
+    cssSPer100m: json['css_s_per_100m'] == null
+        ? null
+        : Threshold.fromJson(
+            _as<Map<String, dynamic>>(
+              json['css_s_per_100m'],
+              '$where.css_s_per_100m',
+            ),
+            '$where.css_s_per_100m',
+          ),
+  );
+
+  final Threshold? lthrBpm;
+
+  final Threshold? maxHrBpm;
+
+  final Threshold? restingHrBpm;
+
+  final Threshold? ftpW;
+
+  final Threshold? thresholdPaceSPerKm;
+
+  final Threshold? cssSPer100m;
+
+  Map<String, dynamic> toJson() => {
+    if (lthrBpm case final value?) 'lthr_bpm': value.toJson(),
+    if (maxHrBpm case final value?) 'max_hr_bpm': value.toJson(),
+    if (restingHrBpm case final value?) 'resting_hr_bpm': value.toJson(),
+    if (ftpW case final value?) 'ftp_w': value.toJson(),
+    if (thresholdPaceSPerKm case final value?)
+      'threshold_pace_s_per_km': value.toJson(),
+    if (cssSPer100m case final value?) 'css_s_per_100m': value.toJson(),
+  };
+}
+
+/// One zone, in the kind's unit. Heart rate and power: `low` to `high`, both included, the next zone starting one
+/// above; zone 1 has no `low` unless the method gives one, and the last zone no `high`. Paces: neighbouring zones
+/// share their boundary; zone 1 is the slowest (only `low`: slower than it) and zone 5 the fastest (only `high`:
+/// faster than it).
+class Zone {
+  const Zone({required this.number, this.low, this.high});
+
+  factory Zone.fromJson(Map<String, dynamic> json, [String where = 'Zone']) =>
+      Zone(
+        number: _as<int>(json['number'], '$where.number'),
+        low: json['low'] == null ? null : _as<int>(json['low'], '$where.low'),
+        high: json['high'] == null
+            ? null
+            : _as<int>(json['high'], '$where.high'),
+      );
+
+  final int number;
+
+  final int? low;
+
+  final int? high;
+
+  Map<String, dynamic> toJson() => {
+    'number': number,
+    'low': ?low,
+    'high': ?high,
+  };
+}
+
+class KindZones {
+  const KindZones({
+    required this.kind,
+    required this.unit,
+    required this.method,
+    this.effectiveFrom,
+    required this.thresholds,
+    this.bounds,
+    this.zones,
+    required this.missing,
+  });
+
+  factory KindZones.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'KindZones',
+  ]) => KindZones(
+    kind: ZoneKind.fromJson(json['kind'], '$where.kind'),
+    unit: ZoneUnit.fromJson(json['unit'], '$where.unit'),
+    method: ZoneMethod.fromJson(json['method'], '$where.method'),
+    effectiveFrom: json['effective_from'] == null
+        ? null
+        : _as<String>(json['effective_from'], '$where.effective_from'),
+    thresholds: ZoneThresholds.fromJson(
+      _as<Map<String, dynamic>>(json['thresholds'], '$where.thresholds'),
+      '$where.thresholds',
+    ),
+    bounds: json['bounds'] == null
+        ? null
+        : _list(json['bounds'], '$where.bounds', (v, w) => _as<int>(v, w)),
+    zones: json['zones'] == null
+        ? null
+        : _list(
+            json['zones'],
+            '$where.zones',
+            (v, w) => Zone.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
+    missing: _list(
+      json['missing'],
+      '$where.missing',
+      (v, w) => _as<String>(v, w),
+    ),
+  );
+
+  final ZoneKind kind;
+
+  final ZoneUnit unit;
+
+  final ZoneMethod method;
+
+  /// The date the version in effect starts on. Absent when the kind was never set up.
+  final String? effectiveFrom;
+
+  final ZoneThresholds thresholds;
+
+  final List<int>? bounds;
+
+  /// Easiest first, five zones (seven for power). Absent when something is missing.
+  final List<Zone>? zones;
+
+  /// What the set-up lacks to give zones (threshold names, or `bounds`). Empty when `zones` is there.
+  final List<String> missing;
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind.value,
+    'unit': unit.value,
+    'method': method.value,
+    'effective_from': ?effectiveFrom,
+    'thresholds': thresholds.toJson(),
+    'bounds': ?bounds,
+    if (zones case final value?) 'zones': [for (final v in value) v.toJson()],
+    'missing': missing,
+  };
+}
+
+class ZoneSuggestion {
+  const ZoneSuggestion({
+    required this.id,
+    required this.kind,
+    required this.threshold,
+    required this.value,
+    this.current,
+    required this.source,
+    required this.detectedOn,
+    required this.basis,
+    required this.createdAt,
+  });
+
+  factory ZoneSuggestion.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ZoneSuggestion',
+  ]) => ZoneSuggestion(
+    id: _as<String>(json['id'], '$where.id'),
+    kind: ZoneKind.fromJson(json['kind'], '$where.kind'),
+    threshold: ThresholdName.fromJson(json['threshold'], '$where.threshold'),
+    value: _as<int>(json['value'], '$where.value'),
+    current: json['current'] == null
+        ? null
+        : _as<int>(json['current'], '$where.current'),
+    source: ThresholdSource.fromJson(json['source'], '$where.source'),
+    detectedOn: _as<String>(json['detected_on'], '$where.detected_on'),
+    basis: _map(
+      json['basis'],
+      '$where.basis',
+      (v, w) => _as<num>(v, w).toDouble(),
+    ),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+  );
+
+  final String id;
+
+  final ZoneKind kind;
+
+  final ThresholdName threshold;
+
+  /// The suggested value.
+  final int value;
+
+  /// The kind's latest value of this threshold, when it has one.
+  final int? current;
+
+  final ThresholdSource source;
+
+  final String detectedOn;
+
+  /// The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`).
+  final Map<String, double> basis;
+
+  final DateTime createdAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'kind': kind.value,
+    'threshold': threshold.value,
+    'value': value,
+    'current': ?current,
+    'source': source.value,
+    'detected_on': detectedOn,
+    'basis': basis,
+    'created_at': createdAt.toUtc().toIso8601String(),
+  };
+}
+
+class Zones {
+  const Zones({
+    this.date,
+    required this.kinds,
+    required this.suggestions,
+    required this.updateFromGarmin,
+  });
+
+  factory Zones.fromJson(Map<String, dynamic> json, [String where = 'Zones']) =>
+      Zones(
+        date: json['date'] == null
+            ? null
+            : _as<String>(json['date'], '$where.date'),
+        kinds: _list(
+          json['kinds'],
+          '$where.kinds',
+          (v, w) => KindZones.fromJson(_as<Map<String, dynamic>>(v, w), w),
+        ),
+        suggestions: _list(
+          json['suggestions'],
+          '$where.suggestions',
+          (v, w) => ZoneSuggestion.fromJson(_as<Map<String, dynamic>>(v, w), w),
+        ),
+        updateFromGarmin: _as<bool>(
+          json['update_from_garmin'],
+          '$where.update_from_garmin',
+        ),
+      );
+
+  /// The date asked for. Absent when the latest zones were asked for.
+  final String? date;
+
+  /// Every kind, in the order of `ZoneKind`.
+  final List<KindZones> kinds;
+
+  /// The pending threshold suggestions, oldest first.
+  final List<ZoneSuggestion> suggestions;
+
+  /// Whether a new max HR, LTHR or FTP the watch detects is suggested.
+  final bool updateFromGarmin;
+
+  Map<String, dynamic> toJson() => {
+    'date': ?date,
+    'kinds': [for (final v in kinds) v.toJson()],
+    'suggestions': [for (final v in suggestions) v.toJson()],
+    'update_from_garmin': updateFromGarmin,
+  };
+}
+
+class ZoneSetupRequest {
+  const ZoneSetupRequest({
+    required this.effectiveFrom,
+    required this.method,
+    this.thresholds,
+    this.bounds,
+  });
+
+  factory ZoneSetupRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ZoneSetupRequest',
+  ]) => ZoneSetupRequest(
+    effectiveFrom: _as<String>(json['effective_from'], '$where.effective_from'),
+    method: ZoneMethod.fromJson(json['method'], '$where.method'),
+    thresholds: json['thresholds'] == null
+        ? null
+        : ZoneThresholds.fromJson(
+            _as<Map<String, dynamic>>(json['thresholds'], '$where.thresholds'),
+            '$where.thresholds',
+          ),
+    bounds: json['bounds'] == null
+        ? null
+        : _list(json['bounds'], '$where.bounds', (v, w) => _as<int>(v, w)),
+  );
+
+  /// The local date the zones start on, from 2000-01-01. Usually today.
+  final String effectiveFrom;
+
+  final ZoneMethod method;
+
+  final ZoneThresholds? thresholds;
+
+  final List<int>? bounds;
+
+  Map<String, dynamic> toJson() => {
+    'effective_from': effectiveFrom,
+    'method': method.value,
+    if (thresholds case final value?) 'thresholds': value.toJson(),
+    'bounds': ?bounds,
+  };
+}
+
+class AcceptZoneSuggestionRequest {
+  const AcceptZoneSuggestionRequest({required this.effectiveFrom});
+
+  factory AcceptZoneSuggestionRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'AcceptZoneSuggestionRequest',
+  ]) => AcceptZoneSuggestionRequest(
+    effectiveFrom: _as<String>(json['effective_from'], '$where.effective_from'),
+  );
+
+  /// The local date the new threshold starts on. Usually today.
+  final String effectiveFrom;
+
+  Map<String, dynamic> toJson() => {'effective_from': effectiveFrom};
+}
+
+class ZonePreferences {
+  const ZonePreferences({required this.updateFromGarmin});
+
+  factory ZonePreferences.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ZonePreferences',
+  ]) => ZonePreferences(
+    updateFromGarmin: _as<bool>(
+      json['update_from_garmin'],
+      '$where.update_from_garmin',
+    ),
+  );
+
+  final bool updateFromGarmin;
+
+  Map<String, dynamic> toJson() => {'update_from_garmin': updateFromGarmin};
+}
+
 /// The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
 /// upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
 /// calves.
@@ -3834,8 +4580,8 @@ class PulseApi {
   /// A zip archive the user keeps, made when asked. It holds:
   ///
   /// - `pulse-export.json`, an `AccountExport`: the account, its devices, the invites it created, its activities'
-  ///   FIT files (as listed rows), its health samples, its own exercises, its routines, its check-ins, and its
-  ///   Garmin activities and days;
+  ///   FIT files (as listed rows), its health samples, its own exercises, its routines, its check-ins, its Garmin
+  ///   activities and days, its MacroFactor imports and its zones;
   /// - `fit/<name>.fit`, each activity's raw FIT file as it was received, named by `AccountExport`'s
   ///   `activity_files[].file`.
   ///
@@ -4372,6 +5118,111 @@ class PulseApi {
     return MacroFactorImport.fromJson(
       _as<Map<String, dynamic>>(response.json, 'importMacroFactor'),
       'importMacroFactor',
+    );
+  }
+
+  /// The account's zones of every kind, its pending threshold suggestions and its zone preferences.
+  /// `date`: The local date whose zones to give: each kind's version that starts on or before it. Left out, the latest
+  /// version of each kind.
+  ///
+  /// `GET /api/v1/zones`.
+  Future<Zones> getZones({String? date}) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/zones',
+        query: {'date': ?date},
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return Zones.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getZones'),
+      'getZones',
+    );
+  }
+
+  /// Set up one kind of zones from a date.
+  ///
+  /// Saves the kind's method, thresholds and (for Garmin's or custom heart rate zones) boundaries as its version
+  /// from `effective_from`, replacing a version that starts the same day. Days before it keep their zones. The date
+  /// must have started somewhere (it is at most the date at UTC+14).
+  ///
+  /// `PUT /api/v1/zones/{kind}`.
+  Future<KindZones> putZones(ZoneKind kind, ZoneSetupRequest body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/zones/${Uri.encodeComponent(kind.toString())}',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return KindZones.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'putZones'),
+      'putZones',
+    );
+  }
+
+  /// Accept a suggested threshold.
+  ///
+  /// The kind's set-up in effect on `effective_from` (or its default) takes the suggested threshold, saved as the
+  /// kind's version from `effective_from`.
+  ///
+  /// `POST /api/v1/zone-suggestions/{id}/accept`.
+  Future<KindZones> acceptZoneSuggestion(
+    String id,
+    AcceptZoneSuggestionRequest body,
+  ) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/zone-suggestions/${Uri.encodeComponent(id)}/accept',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return KindZones.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'acceptZoneSuggestion'),
+      'acceptZoneSuggestion',
+    );
+  }
+
+  /// Dismiss a suggested threshold. The zones stay as they are.
+  ///
+  /// `POST /api/v1/zone-suggestions/{id}/dismiss`.
+  Future<void> dismissZoneSuggestion(String id) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/zone-suggestions/${Uri.encodeComponent(id)}/dismiss',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 204) throw ApiException.fromResponse(response);
+  }
+
+  /// Set the account's zone preferences.
+  ///
+  /// `update_from_garmin` off ignores a new max HR, LTHR or FTP the watch detects, and dismisses the pending
+  /// suggestions from Garmin.
+  ///
+  /// `PUT /api/v1/zone-preferences`.
+  Future<ZonePreferences> putZonePreferences(ZonePreferences body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/zone-preferences',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return ZonePreferences.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'putZonePreferences'),
+      'putZonePreferences',
     );
   }
 }

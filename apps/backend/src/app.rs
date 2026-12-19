@@ -25,6 +25,7 @@ use crate::macrofactor::handlers as macrofactor;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
+use crate::zones::handlers as zones;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -104,6 +105,11 @@ pub fn routes() -> Routes {
         .post("/api/v1/garmin/sync", garmin::request_garmin_sync)
         .get("/api/v1/imports/macrofactor", macrofactor::last_import)
         .post("/api/v1/imports/macrofactor", macrofactor::import)
+        .get("/api/v1/zones", zones::get_zones)
+        .put("/api/v1/zones/{kind}", zones::put_zones)
+        .post("/api/v1/zone-suggestions/{id}/accept", zones::accept_suggestion)
+        .post("/api/v1/zone-suggestions/{id}/dismiss", zones::dismiss_suggestion)
+        .put("/api/v1/zone-preferences", zones::put_preferences)
 }
 
 pub fn router(state: AppState) -> Router {

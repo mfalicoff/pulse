@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id, kind, threshold, value, source, detected_on, basis, created_at\n         FROM zone_suggestions WHERE user_id = $1 AND id = $2 AND status = $3",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "threshold",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "threshold"
+          }
+        }
+      },
+      {
+        "name": "value",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "value"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "detected_on",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "detected_on"
+          }
+        }
+      },
+      {
+        "name": "basis",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "basis"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3bc1ea66c9d232a915bd7508cce8317482ab967cb2f81bc0d9216dcd8df13c5d"
+}

@@ -39,6 +39,7 @@ const REPOSITORIES: &[&str] = &[
     "routines.rs",
     "garmin/store.rs",
     "macrofactor.rs",
+    "zones/repo.rs",
 ];
 
 /// Where `UserScope::authenticated` may be called: where authentication proves who the user is.

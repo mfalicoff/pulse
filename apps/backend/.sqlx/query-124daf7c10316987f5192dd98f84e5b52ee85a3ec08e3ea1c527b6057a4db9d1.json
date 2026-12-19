@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO zone_preferences (user_id, update_from_garmin, updated_at) VALUES ($1, $2, $3)\n         ON CONFLICT (user_id) DO UPDATE SET\n            update_from_garmin = excluded.update_from_garmin, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "124daf7c10316987f5192dd98f84e5b52ee85a3ec08e3ea1c527b6057a4db9d1"
+}

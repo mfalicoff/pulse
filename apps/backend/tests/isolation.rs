@@ -108,6 +108,19 @@ fn cases() -> Vec<Case> {
         isolated_with_db!("post", "/api/v1/garmin/sync", a_garmin_sync_request_runs_only_the_users_own),
         isolated!("get", "/api/v1/imports/macrofactor", the_last_import_is_each_users_own),
         isolated_with_db!("post", "/api/v1/imports/macrofactor", an_import_replaces_only_the_users_own_days),
+        isolated_with_db!("get", "/api/v1/zones", zones_show_only_the_users_own),
+        isolated!("put", "/api/v1/zones/{kind}", zones_saved_are_each_users_own),
+        isolated_with_db!(
+            "post",
+            "/api/v1/zone-suggestions/{id}/accept",
+            a_user_cannot_accept_another_users_suggestion
+        ),
+        isolated_with_db!(
+            "post",
+            "/api/v1/zone-suggestions/{id}/dismiss",
+            a_user_cannot_dismiss_another_users_suggestion
+        ),
+        isolated!("put", "/api/v1/zone-preferences", zone_preferences_are_each_users_own),
     ]
 }
 
@@ -779,4 +792,123 @@ async fn an_import_replaces_only_the_users_own_days(app: Router, users: TwoUsers
     assert!(stored_b.sets.iter().all(|s| s.exercise == "Bench Press"), "{kind}");
     assert_eq!(stored_a.leg_days.len(), 2, "{kind}: the bench day has no leg sets, A's squat days keep theirs");
     assert!(stored_b.leg_days.is_empty(), "{kind}");
+}
+
+/// Sets `user`'s FTP to `ftp` from 2026-03-01.
+async fn put_ftp(app: &Router, user: &TestUser, ftp: i64) {
+    let body = json!({
+        "effective_from": "2026-03-01", "method": "coggan",
+        "thresholds": { "ftp_w": { "value": ftp, "source": "manual" } },
+    });
+    let (status, saved) = call(app, "PUT", "/api/v1/zones/power", token(user), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+/// `user`'s zones now.
+async fn zones_of(app: &Router, user: &TestUser) -> Value {
+    let (status, zones) = call(app, "GET", "/api/v1/zones", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{zones}");
+    zones
+}
+
+/// The FTP in `user`'s latest power zones.
+async fn ftp_of(app: &Router, user: &TestUser) -> Option<i64> {
+    let zones = zones_of(app, user).await;
+    let power = zones["kinds"].as_array().unwrap().iter().find(|k| k["kind"] == "power").unwrap().clone();
+    power["thresholds"]["ftp_w"]["value"].as_i64()
+}
+
+/// Suggests an FTP of `value` from a workout to `user`, through the repository; returns its id.
+async fn suggest_ftp(pool: &AnyPool, user: &TestUser, value: i64) -> String {
+    use pulse_api::zones::repo::{self as zones, NewSuggestion, Suggested};
+    use pulse_api::zones::{ThresholdName, ThresholdSource, ZoneKind};
+    let new = NewSuggestion {
+        kind: ZoneKind::Power,
+        threshold: ThresholdName::FtpW,
+        value,
+        source: ThresholdSource::Workout,
+        detected_on: "2026-03-03".to_owned(),
+        basis: Default::default(),
+    };
+    match zones::suggest(pool, &user.scope(), &new, 1_772_600_000_000).await.unwrap() {
+        Suggested::Stored(id) => id,
+        other => panic!("not stored: {other:?}"),
+    }
+}
+
+fn suggestion_ids(zones: &Value) -> Vec<String> {
+    zones["suggestions"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap().to_owned()).collect()
+}
+
+async fn zones_show_only_the_users_own(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_ftp(&app, &b, 250).await;
+    let suggested = suggest_ftp(&pool, &b, 262).await;
+    // The admin is no exception: none of B's zones or suggestions show for A.
+    let zones = zones_of(&app, &a).await;
+    assert_eq!(ftp_of(&app, &a).await, None, "{kind}");
+    assert_eq!(suggestion_ids(&zones), Vec::<String>::new(), "{kind}");
+    assert_eq!(ftp_of(&app, &b).await, Some(250), "{kind}");
+    assert_eq!(suggestion_ids(&zones_of(&app, &b).await), [suggested], "{kind}");
+}
+
+async fn zones_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same kind and date from two users are two versions.
+    put_ftp(&app, &a, 300).await;
+    put_ftp(&app, &b, 200).await;
+    assert_eq!(ftp_of(&app, &a).await, Some(300), "{kind}: B's save left A's zones alone");
+    assert_eq!(ftp_of(&app, &b).await, Some(200), "{kind}");
+}
+
+async fn a_user_cannot_accept_another_users_suggestion(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let of_b = suggest_ftp(&pool, &b, 262).await;
+    let of_a = suggest_ftp(&pool, &a, 280).await;
+    let body = json!({ "effective_from": "2026-03-04" });
+    for (actor, other) in [(&a, &of_b), (&b, &of_a)] {
+        let uri = format!("/api/v1/zone-suggestions/{other}/accept");
+        let (status, err) = call(&app, "POST", &uri, token(actor), Some(body.clone())).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(ftp_of(&app, &a).await, None, "{kind}");
+    assert_eq!(ftp_of(&app, &b).await, None, "{kind}");
+    // Each still pending for its own user, who can accept it.
+    let (status, _) =
+        call(&app, "POST", &format!("/api/v1/zone-suggestions/{of_b}/accept"), token(&b), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    assert_eq!(ftp_of(&app, &b).await, Some(262), "{kind}");
+    assert_eq!(suggestion_ids(&zones_of(&app, &a).await), [of_a], "{kind}");
+}
+
+async fn a_user_cannot_dismiss_another_users_suggestion(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let of_b = suggest_ftp(&pool, &b, 262).await;
+    let of_a = suggest_ftp(&pool, &a, 280).await;
+    for (actor, other) in [(&a, &of_b), (&b, &of_a)] {
+        let uri = format!("/api/v1/zone-suggestions/{other}/dismiss");
+        let (status, err) = call(&app, "POST", &uri, token(actor), None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(suggestion_ids(&zones_of(&app, &a).await), [of_a], "{kind}");
+    assert_eq!(suggestion_ids(&zones_of(&app, &b).await), [of_b], "{kind}");
+}
+
+async fn zone_preferences_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let off = json!({ "update_from_garmin": false });
+    let (status, _) = call(&app, "PUT", "/api/v1/zone-preferences", token(&b), Some(off)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    assert_eq!(zones_of(&app, &a).await["update_from_garmin"], json!(true), "{kind}: B's choice left A's alone");
+    assert_eq!(zones_of(&app, &b).await["update_from_garmin"], json!(false), "{kind}");
 }

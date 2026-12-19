@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM zone_suggestions WHERE user_id = $1 AND kind = $2 AND threshold = $3 AND status = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "0282bc0715a12efc13c03974d941194e7a51c1293dadaac89e3f23a144bebd6e"
+}

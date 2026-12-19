@@ -560,7 +560,7 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key.clone())).await);
         garmin.lock().unwrap().refuse_key = None;
         all.push(send_as(&g, admin_auth, "put", "/api/v1/garmin/key", Some(garmin_key)).await);
-        let scope = pulse_api::scope::UserScope::system(admin_id);
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
         pulse_api::garmin::store::finish_sync(&up_db, &scope, "2026-10-23", "2026-12-20", 1_800_000_000_000)
             .await
             .unwrap();
@@ -583,6 +583,71 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(huge)).await);
     all.push(send(&up, "post", "/api/v1/imports/macrofactor", Some(import)).await);
     all.push(send(&up, "get", "/api/v1/imports/macrofactor", None).await);
+
+    // Zones: power set up (FTP) and heart rate with custom bounds; one refused; a suggestion accepted and one dismissed,
+    // each again (not found); the zones on a date and the latest with a pending suggestion; the preferences; no token.
+    {
+        use pulse_api::zones::repo::{self as zones, NewSuggestion};
+        use pulse_api::zones::{ThresholdName, ThresholdSource, ZoneKind};
+        let power = json!({
+            "effective_from": "2026-03-01", "method": "coggan",
+            "thresholds": { "ftp_w": { "value": 250, "source": "test", "measured_on": "2026-02-27" } },
+        });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zones/power", Some(power.clone())).await);
+        let custom = json!({
+            "effective_from": "2026-03-01", "method": "custom", "bounds": [130, 145, 160, 175],
+            "thresholds": { "max_hr_bpm": { "value": 190, "source": "manual" } },
+        });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zones/heart_rate_running", Some(custom)).await);
+        let refused = json!({ "effective_from": "2999-01-01", "method": "css" });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zones/power", Some(refused)).await);
+        all.push(send(&up, "put", "/api/v1/zones/power", Some(power)).await);
+
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        let suggestion = |threshold, value, source| NewSuggestion {
+            kind: ZoneKind::Power,
+            threshold,
+            value,
+            source,
+            detected_on: "2026-03-03".to_owned(),
+            basis: [("best_20min_w".to_owned(), 281.0), ("days".to_owned(), 90.0)].into(),
+        };
+        let at = 1_772_600_000_000;
+        let stored = |s| match s {
+            zones::Suggested::Stored(id) => id,
+            other => panic!("not stored: {other:?}"),
+        };
+        let accepted = stored(
+            zones::suggest(&up_db, &scope, &suggestion(ThresholdName::FtpW, 262, ThresholdSource::Workout), at)
+                .await
+                .unwrap(),
+        );
+        let path = format!("/api/v1/zone-suggestions/{accepted}/accept");
+        let today = json!({ "effective_from": "2026-03-04" });
+        all.push(send_as(&up, admin_auth, "post", &path, Some(json!({ "effective_from": "2026-02-30" }))).await);
+        all.push(send_as(&up, admin_auth, "post", &path, Some(today.clone())).await);
+        all.push(send_as(&up, admin_auth, "post", &path, Some(today.clone())).await);
+        all.push(send(&up, "post", &path, Some(today)).await);
+        let dismissed = stored(
+            zones::suggest(&up_db, &scope, &suggestion(ThresholdName::FtpW, 240, ThresholdSource::Garmin), at)
+                .await
+                .unwrap(),
+        );
+        let path = format!("/api/v1/zone-suggestions/{dismissed}/dismiss");
+        all.push(send_as(&up, admin_auth, "post", &path, None).await);
+        all.push(send_as(&up, admin_auth, "post", &path, None).await);
+        all.push(send(&up, "post", &path, None).await);
+        zones::suggest(&up_db, &scope, &suggestion(ThresholdName::FtpW, 270, ThresholdSource::Garmin), at)
+            .await
+            .unwrap();
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/zones", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/zones?date=2026-03-02", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/zones?date=2026-02-30", None).await);
+        all.push(send(&up, "get", "/api/v1/zones", None).await);
+        let preferences = json!({ "update_from_garmin": false });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/zone-preferences", Some(preferences.clone())).await);
+        all.push(send(&up, "put", "/api/v1/zone-preferences", Some(preferences)).await);
+    }
 
     // The account export and delete, last: the admin exports (with everything above), the member deletes their account,
     // after a refused password and an empty one; the admin can't delete theirs while the member is there.
@@ -719,6 +784,17 @@ async fn the_exports_json_is_the_contracts_account_export() {
     let uploaded = send_as(&app, Some(&token), "post", "/api/v1/health/samples", Some(batch)).await;
     assert_eq!(uploaded.body.as_ref().map(|b| b["stored"].clone()), Some(json!(3)), "{:?}", uploaded.body);
 
+    // Zones with a threshold of each shape, and preferences, so every zone field is exported.
+    let zones = json!({
+        "effective_from": "2026-03-01", "method": "custom", "bounds": [130, 145, 160, 175],
+        "thresholds": { "lthr_bpm": { "value": 170, "source": "garmin", "measured_on": "2026-02-20" } },
+    });
+    let saved = send_as(&app, Some(&token), "put", "/api/v1/zones/heart_rate_other", Some(zones)).await;
+    assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
+    let off = json!({ "update_from_garmin": false });
+    let saved = send_as(&app, Some(&token), "put", "/api/v1/zone-preferences", Some(off)).await;
+    assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
+
     let ex = send_as(&app, Some(&token), "get", "/api/v1/me/export", None).await;
     assert_eq!(ex.status, StatusCode::OK);
     let bytes = ex.binary.expect("a zip archive");
@@ -726,6 +802,8 @@ async fn the_exports_json_is_the_contracts_account_export() {
     let json: Value = serde_json::from_reader(archive.by_name("pulse-export.json").unwrap()).unwrap();
     assert_eq!(json["health_samples"].as_array().unwrap().len(), 3, "{json}");
     assert_eq!(json["invites"].as_array().unwrap().len(), 1, "{json}");
+    assert_eq!(json["zone_versions"][0]["bounds"], json!([130, 145, 160, 175]), "{json}");
+    assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{json}");
     assert_eq!(json["garmin_activities"].as_array().unwrap().len(), 2, "{json}");
     assert_eq!(json["garmin_days"].as_array().unwrap().len(), 2, "{json}");
     contract.validate("/components/schemas/AccountExport", &json).unwrap_or_else(|e| panic!("{e}\n{json}"));

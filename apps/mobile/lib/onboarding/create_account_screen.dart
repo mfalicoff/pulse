@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth.dart';
+import '../connect/routes.dart';
 import '../theme/pulse_theme.dart';
 import '../widgets/pulse_controls.dart';
 import 'onboarding_layout.dart';
@@ -112,6 +114,8 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
             password: _password.text,
             inviteCode: widget.first ? null : _invite.text,
           );
+      // A new account starts by connecting its data, as the welcome card leads on to the connect card.
+      if (mounted) GoRouter.maybeOf(context)?.go(ConnectRoutes.connect);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {

@@ -1,0 +1,33 @@
+{
+  "description": "Overlapping by exactly half of the shorter counts as one recording.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 150,
+        "avg_power": null,
+        "duration_s": 2400.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "run",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "running"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 1200.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "run",
+        "start": "2031-05-05T13:30:00+00:00",
+        "type_key": "running"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

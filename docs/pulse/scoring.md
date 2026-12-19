@@ -17,11 +17,11 @@ Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0�
 
 ## Recovery (0–100, each morning)
 
-tri-planner's readiness compares last night's HRV, sleep, resting HR and this morning's body battery with the user's own baselines (`readiness.normal_range`, `seven_day_baseline`, `usual_sleep`) and gives green, yellow or red. Pulse keeps that verdict and adds a number:
+tri-planner's readiness compares last night's HRV, sleep, resting HR and this morning's body battery with the user's own baselines (`readiness.normal_range`, `seven_day_baseline`, `usual_sleep`) and gives green, yellow or red. In Rust, `apps/backend/src/readiness.rs`, which matches `contracts/fixtures/readiness`. Pulse keeps that verdict and adds a number (`apps/backend/src/recovery.rs`):
 
-- z-scores against the same baselines: ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise.
-- Score = 100 × Φ(weighted z / 1.2), where Φ is the normal CDF, then bounded by the readiness verdict so the two never disagree: green → 67–100, yellow → 34–66, red → 0–33.
-- Caps: illness check-in → at most 33; energy deficit over 25% → at most 66. First 14 days: "calibrating".
+- z-scores against the same baselines (the 28 nights before the day, at least 14 of them, as readiness): ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise. Each z is the value's distance from the window's mean in the window's sample standard deviations, held within ±3 so one extreme night can't outweigh the rest. Sleep is measured from tonight's need (the sleep score's) or, until there is one, from the usual night (the median); stress is Garmin's daily average. An input with no value for the night, or too few nights for a baseline, is listed as missing.
+- Score = 100 × Φ(weighted z / 1.2), where Φ is the normal CDF, rounded to a whole number, then bounded by the readiness verdict so the two never disagree: green → 67–100, yellow → 34–66, red → 0–33. No verdict, or no weighted input (only body battery), means no score.
+- Caps: illness check-in → at most 33; energy deficit over 25% (of the day's energy target) → at most 66. A cap is shown only when it lowered the score. First 14 days, counted from the user's first night of data: "calibrating", no score.
 
 ## Sleep (0–100)
 
@@ -29,7 +29,15 @@ tri-planner's readiness compares last night's HRV, sleep, resting HR and this mo
 
 ## Fuel (0–100, provisional during the day)
 
-35% energy against target, 35% protein against target, 20% carbs against the day's training need, 10% timing (protein spread over the day, no large meal within 2 h of bed). Targets come from tri-planner's `nutrition.py` (carbs and protein by planned training, energy availability, the weight trend).
+35% energy against target, 35% protein against target, 20% carbs against the day's training need, 10% timing (protein spread over the day, no large meal within 2 h of bed). Targets come from tri-planner's `nutrition.py` (carbs and protein by planned training, energy availability, the weight trend), ported to `apps/backend/src/nutrition.rs`, which matches `contracts/fixtures/nutrition`. The score is `apps/backend/src/fuel.rs`.
+
+- **Energy:** intake against the day's expenditure: MacroFactor's when it sent one, otherwise the resting estimate for the trend weight plus the training's calories (`nutrition.energy_days`). 100 within 10% either side, 0 at 50% either side, linear between.
+- **Protein:** intake against the bottom of the day's range (1.6–2.0 g/kg): in proportion up to it, 100 at or above it.
+- **Carbs:** intake against the day's range (`nutrition.day_targets`: the band by the day's planned training, loading before a race, the under-fuelling raise): in proportion up to its bottom, 100 within it, then down to 0 at twice its top.
+- **Timing:** food entries within 30 minutes of each other are one meal. The protein spread is the meals with at least 0.3 g/kg of protein (at least 20 g, and 20 g without a weight), full marks at 3. With a bedtime, a meal holding 30% or more of the day's energy that starts in the 2 h before bed scores the bed half 0, otherwise 100; timing is the average of the two halves, or the spread alone without a bedtime. Entries whose time is unknown (data-sources.md, "Health Connect and HealthKit") count toward the totals but are left out of timing.
+- **Missing inputs:** a part without its inputs drops out and the other weights re-normalise, and the score names what is missing: no expenditure and no weight (energy), no weight (protein and carbs), no entry with a known time (timing), no bedtime (the bed half). Daily totals alone (a MacroFactor import) score everything but timing. With no food logged there is no score.
+- **Provisional:** until the day is over the score compares what has been eaten so far with the whole day's targets, so it rises through the day; it is marked provisional and becomes final once the day ends.
+- The score is rounded to a whole number, a tie to the even one.
 
 ## Muscle readiness (per muscle and overall)
 

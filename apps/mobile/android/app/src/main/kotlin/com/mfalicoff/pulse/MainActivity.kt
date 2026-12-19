@@ -8,6 +8,21 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    // Health Connect's "why does Pulse read this" links open the Connect screen with each type explained.
+    override fun getInitialRoute(): String? =
+        if (explainsHealthPermissions(intent)) CONNECT_EXPLAINED else super.getInitialRoute()
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (explainsHealthPermissions(intent)) {
+            flutterEngine?.navigationChannel?.pushRouteInformation(CONNECT_EXPLAINED)
+        }
+    }
+
+    private fun explainsHealthPermissions(intent: Intent?): Boolean =
+        intent?.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" ||
+            intent?.action == "android.intent.action.VIEW_PERMISSION_USAGE"
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Whether the phone lets Pulse raise notifications, and its settings page for them (settings: notifications).
@@ -30,3 +45,6 @@ class MainActivity : FlutterActivity() {
             }
     }
 }
+
+// The app's route for the Connect screen with every health permission's explanation open (ConnectRoutes.explain).
+private const val CONNECT_EXPLAINED = "/connect?explain=true"

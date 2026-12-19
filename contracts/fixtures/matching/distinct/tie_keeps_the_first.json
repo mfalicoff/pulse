@@ -1,0 +1,33 @@
+{
+  "description": "Two recordings equal in every way: the one given first stays.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 1800.0,
+        "source": "healthkit",
+        "source_id": "hk1",
+        "sport": "run",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "running"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 1800.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "run",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "running"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "healthkit",
+      "source_id": "hk1"
+    }
+  ]
+}

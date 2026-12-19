@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_secrets (user_id, kind, ciphertext, last4, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $5)\n         ON CONFLICT (user_id, kind) DO UPDATE\n            SET ciphertext = excluded.ciphertext, last4 = excluded.last4, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "6e15bbd4c0961294076dd0d3e8eea0420e2fe7eeadebe78f63f4956b3a7e26ef"
+}

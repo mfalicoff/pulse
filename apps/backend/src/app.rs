@@ -15,6 +15,7 @@ use crate::db;
 use crate::error::ApiError;
 use crate::health;
 use crate::request_id::{self, RequestId};
+use crate::secret_box::ServerKey;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -24,6 +25,8 @@ pub struct AppState {
     pub ready_timeout: Duration,
     /// The files folder (`PULSE_FILES_DIR`): raw FIT files and imports, one folder per user.
     pub files_dir: PathBuf,
+    /// The server key (`PULSE_SECRET_KEY_FILE`) that encrypts each user's secrets; `None` when it isn't configured.
+    pub secret_key: Option<ServerKey>,
 }
 
 impl AppState {
@@ -38,6 +41,7 @@ impl AppState {
             planner_url: config.planner_url.clone(),
             ready_timeout: config.ready_timeout,
             files_dir: config.files_dir.clone(),
+            secret_key: config.secret_key.clone(),
         })
     }
 }

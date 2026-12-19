@@ -1,6 +1,7 @@
 #!/bin/sh
 # The restore drill, automated: starts a throwaway copy of the stack, writes a marker row and a marker file, backs up,
-# changes both, restores the backup with restore.sh and checks both are back. Then removes the copy and its volume.
+# changes both, restores the backup with restore.sh and checks both are back, and that the server key is loaded but
+# never in the archive. Then removes the copy and its volume.
 #
 #   ./drill.sh                      # with the images compose.yaml names (PULSE_IMAGE_PREFIX, PULSE_VERSION)
 #   COMPOSE="podman compose" ./drill.sh
@@ -18,10 +19,16 @@ PULSE_BACKUP_DIR=$(mktemp -d)
 export PULSE_BACKUP_DIR
 # The backup service runs as uid 10001.
 chmod 777 "$PULSE_BACKUP_DIR"
+# A throwaway server key, made for the drill and removed with it, readable by pulse-api's uid 10001.
+PULSE_SECRETS_DIR=$(mktemp -d)
+export PULSE_SECRETS_DIR
+chmod 755 "$PULSE_SECRETS_DIR"
+head -c 32 /dev/urandom | base64 >"$PULSE_SECRETS_DIR/secret_key"
+chmod 644 "$PULSE_SECRETS_DIR/secret_key"
 
 cleanup() {
 	$COMPOSE down --volumes --remove-orphans >/dev/null 2>&1 || true
-	rm -rf "$PULSE_BACKUP_DIR" 2>/dev/null || true
+	rm -rf "$PULSE_BACKUP_DIR" "$PULSE_SECRETS_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -46,6 +53,7 @@ wait_ready() {
 step "Starting the stack ($COMPOSE_PROJECT_NAME)"
 $COMPOSE up -d --no-build
 wait_ready
+$COMPOSE logs --no-color pulse-api | grep -q '"server key loaded"' || fail "pulse-api did not load the server key"
 
 step "Writing the markers"
 db "INSERT INTO server_settings (key, value, updated_at) VALUES ('drill', 'before', 0)"
@@ -58,6 +66,7 @@ for found in "$PULSE_BACKUP_DIR"/pulse-*.tar.gz; do
 	[ -e "$found" ] && archive=$(basename "$found")
 done
 [ -n "$archive" ] || fail "no backup archive in the backup folder"
+! tar -tzf "$PULSE_BACKUP_DIR/$archive" | grep -q secret_key || fail "the backup archive holds the server key"
 
 step "Changing the data after the backup"
 db "UPDATE server_settings SET value = 'after' WHERE key = 'drill'"

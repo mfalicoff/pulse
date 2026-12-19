@@ -14,3 +14,4 @@ secrets/
 
 # Backups made by deploy/compose.yaml
 deploy/backups/
+deploy/secrets/

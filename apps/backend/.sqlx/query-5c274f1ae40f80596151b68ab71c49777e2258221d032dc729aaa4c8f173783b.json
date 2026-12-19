@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO imported_leg_days (user_id, source, local_date, leg_sets, leg_volume_kg)\n                 VALUES ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "5c274f1ae40f80596151b68ab71c49777e2258221d032dc729aaa4c8f173783b"
+}

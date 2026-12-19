@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.4.0
+  version: 0.5.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -51,6 +51,10 @@ tags:
       The morning check-in: soreness by body region, energy, yesterday's alcohol, illness and, for a user who tracks
       their cycle, the period flow and cycle symptoms. One per user per local date. Recovery reads it: see
       `docs/pulse/scoring.md`, "Recovery" and "Menstrual cycle".
+  - name: imports
+    description: |
+      History imported from files: MacroFactor's `.xlsx` export (daily nutrition, workouts with their sets, leg sets
+      per day) or a CSV of workouts. Never required. See `docs/pulse/data-sources.md`, "MacroFactor exports".
 paths:
   /healthz:
     get:
@@ -847,6 +851,82 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
+  /api/v1/imports/macrofactor:
+    get:
+      operationId: getMacroFactorImport
+      summary: The account's last import.
+      tags: [imports]
+      responses:
+        "200":
+          description: The last import, absent before the first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LastMacroFactorImport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: importMacroFactor
+      summary: Import MacroFactor's export or a CSV of workouts.
+      description: |
+        Reads the file (an `.xlsx` workbook, told by its content, else a CSV) and stores what it holds for the days it
+        covers, its first to last date, replacing what earlier imports from the same source stored for those days. A
+        re-import of overlapping days adds nothing twice; an export without a Workout Log keeps the workouts stored
+        before. Nutrition values no person can have, and days after today in `time_zone`, are skipped and counted.
+
+        From the export: the Quick Export sheet's daily nutrition, the Workout Log's workouts and their sets (each
+        workout at local noon on its day in `time_zone`: the export has no time of day), and the leg sets and volume
+        per day from the Muscle Groups sheets (counted from exercise names where they don't cover a day). From a CSV:
+        a header row with `date` and `exercise`, and optionally `sets`, `reps`, `weight (kg)` or `weight (lb)`,
+        `workout` and `duration` (minutes).
+
+        A file that can't be imported answers `422 import_rejected`, with a message written for the user and the
+        reason's code as the `file_base64` field's message: `empty_file`, `not_a_workbook`, `workbook_unreadable`,
+        `not_a_macrofactor_export`, `quick_export_without_date`, `workout_log_without_date_or_exercise`, `no_days`,
+        `csv_not_utf8`, `csv_unreadable`, `csv_without_date_or_exercise`, `csv_weight_unit_unknown` or
+        `csv_without_rows`. A file over 50 MB answers `413 file_too_large`.
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MacroFactorImportRequest"
+      responses:
+        "200":
+          description: What the import stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MacroFactorImport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: The file is over 50 MB (`file_too_large`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The file can't be imported (`import_rejected`); the reason's code is in `fields`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -968,6 +1048,7 @@ components:
         - custom_exercises
         - routines
         - check_ins
+        - macrofactor_imports
       properties:
         format:
           type: string
@@ -1014,6 +1095,8 @@ components:
           description: The account's morning check-ins, oldest day first.
           items:
             $ref: "#/components/schemas/ExportedCheckIn"
+        macrofactor_imports:
+          $ref: "#/components/schemas/ExportedMacroFactorImports"
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]
@@ -1201,6 +1284,162 @@ components:
         updated_at:
           type: string
           format: date-time
+    MacroFactorImportRequest:
+      type: object
+      required: [time_zone, file_base64]
+      properties:
+        time_zone:
+          type: string
+          description: The IANA time zone the user is in, such as `Europe/Paris`.
+          examples: [Europe/Paris]
+        file_base64:
+          type: string
+          description: The file, in standard base64. At most 50 MB once decoded.
+    MacroFactorImport:
+      type: object
+      required: [source, imported_at, time_zone, first, last, workouts, days, skipped, summary]
+      properties:
+        source:
+          type: string
+          description: "`macrofactor` for the `.xlsx` export, `workouts-csv` for a CSV of workouts."
+        imported_at:
+          type: string
+          format: date-time
+        time_zone:
+          type: string
+          description: The IANA time zone the import ran in.
+        first:
+          $ref: "#/components/schemas/LocalDate"
+        last:
+          $ref: "#/components/schemas/LocalDate"
+        workouts:
+          type: integer
+          description: The workouts stored.
+        days:
+          type: integer
+          description: The days of nutrition stored.
+        skipped:
+          type: integer
+          description: Nutrition values skipped, because no person can have them or their day is after today.
+        summary:
+          type: string
+          description: |
+            The import in one line, as Settings shows it, such as "Last import Feb 14: Jan 1 – Feb 14, 31 workouts" (the
+            dates in its time zone).
+    LastMacroFactorImport:
+      type: object
+      properties:
+        last_import:
+          $ref: "#/components/schemas/MacroFactorImport"
+    ExportedMacroFactorImports:
+      type: object
+      required: [nutrition_days, workouts, leg_days]
+      properties:
+        last_import:
+          $ref: "#/components/schemas/ExportedMacroFactorImport"
+        nutrition_days:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedNutritionDay"
+        workouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedImportedWorkout"
+        leg_days:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedLegDay"
+    ExportedMacroFactorImport:
+      type: object
+      required: [source, imported_at, time_zone, first, last, workouts, days, skipped]
+      properties:
+        source:
+          type: string
+        imported_at:
+          type: string
+          format: date-time
+        time_zone:
+          type: string
+        first:
+          type: string
+        last:
+          type: string
+        workouts:
+          type: integer
+        days:
+          type: integer
+        skipped:
+          type: integer
+    ExportedNutritionDay:
+      type: object
+      required: [source, local_date, values, updated_at]
+      properties:
+        source:
+          type: string
+        local_date:
+          type: string
+        values:
+          type: object
+          description: The fields stored, by name (`calories_kcal`, `protein_g`, `weight_kg`, `steps`, …), in metric.
+          additionalProperties:
+            type: number
+        updated_at:
+          type: string
+          format: date-time
+    ExportedImportedWorkout:
+      type: object
+      required: [source, workout_id, local_date, name, start, utc_offset_min, duration_s, sets, imported_at]
+      properties:
+        source:
+          type: string
+        workout_id:
+          type: string
+        local_date:
+          type: string
+        name:
+          type: string
+        start:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+        duration_s:
+          type: number
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedImportedSet"
+        imported_at:
+          type: string
+          format: date-time
+    ExportedImportedSet:
+      type: object
+      required: [exercise, warmup]
+      properties:
+        exercise:
+          type: string
+        set_type:
+          type: string
+        warmup:
+          type: boolean
+        weight_kg:
+          type: number
+        reps:
+          type: number
+        rir:
+          type: number
+    ExportedLegDay:
+      type: object
+      required: [source, local_date, leg_sets]
+      properties:
+        source:
+          type: string
+        local_date:
+          type: string
+        leg_sets:
+          type: number
+        leg_volume_kg:
+          type: number
     Device:
       type: object
       required: [id, name, created_at, last_used_at, current]

@@ -20,6 +20,7 @@ use crate::garmin::Garmin;
 use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
+use crate::macrofactor::handlers as macrofactor;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
@@ -96,6 +97,8 @@ pub fn routes() -> Routes {
         .get("/api/v1/check-ins", check_ins::list_check_ins)
         .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
         .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
+        .get("/api/v1/imports/macrofactor", macrofactor::last_import)
+        .post("/api/v1/imports/macrofactor", macrofactor::import)
 }
 
 pub fn router(state: AppState) -> Router {

@@ -21,7 +21,7 @@ docker build -t pulse-planner .          # the image deploy/compose.yaml runs (D
 uv run python -m tri_planner.planner_fixtures   # regenerate contracts/fixtures/planner/ after a change to the planner's answers
 ```
 
-All three must pass before you push. CI runs them in `tests.yml`. The tests include `tests/test_fixtures.py`, which fails when `contracts/fixtures/` no longer matches what the Python gives: a change to `zones.py`, `load.py`, `readiness.py`, `nutrition.py`, `macrofactor.py`, `watch_workouts.py`, `send_workouts.py` or the workout library they read (`workouts.py`) regenerates the fixtures in the same pull request.
+All three must pass before you push. CI runs them in `tests.yml`. The tests include `tests/test_fixtures.py`, which fails when `contracts/fixtures/` no longer matches what the Python gives: a change to `zones.py`, `load.py`, `readiness.py`, `nutrition.py`, `macrofactor.py`, `watch_workouts.py`, `send_workouts.py`, `matching.py` or the workout library they read (`workouts.py`) regenerates the fixtures in the same pull request.
 
 ## Rules
 

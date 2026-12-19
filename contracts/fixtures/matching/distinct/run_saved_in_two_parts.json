@@ -1,0 +1,37 @@
+{
+  "description": "Two runs one after the other, overlapping by less than half the shorter, both count.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 150,
+        "avg_power": null,
+        "duration_s": 1800.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "run",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "running"
+      },
+      {
+        "avg_hr": 152,
+        "avg_power": null,
+        "duration_s": 1200.0,
+        "source": "garmin",
+        "source_id": "g2",
+        "sport": "run",
+        "start": "2031-05-05T13:28:00+00:00",
+        "type_key": "running"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g2"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "description": "Three recordings of one ride: only the one with power stays.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 7200.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "bike",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "biking"
+      },
+      {
+        "avg_hr": 128,
+        "avg_power": 180,
+        "duration_s": 7080.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "bike",
+        "start": "2031-05-05T13:01:00+00:00",
+        "type_key": "road_biking"
+      },
+      {
+        "avg_hr": 129,
+        "avg_power": null,
+        "duration_s": 7020.0,
+        "source": "healthkit",
+        "source_id": "hk1",
+        "sport": "bike",
+        "start": "2031-05-05T13:02:00+00:00",
+        "type_key": "cycling"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

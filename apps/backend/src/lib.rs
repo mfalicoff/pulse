@@ -3,6 +3,7 @@
 
 pub mod account_data;
 pub mod accounts;
+pub mod activities;
 pub mod activity_files;
 pub mod app;
 pub mod auth;

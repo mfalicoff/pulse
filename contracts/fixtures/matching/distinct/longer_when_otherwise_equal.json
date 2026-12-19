@@ -1,0 +1,33 @@
+{
+  "description": "Two recordings without power or heart rate: the longer stays.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 2400.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "swim",
+        "start": "2031-05-05T06:00:00+00:00",
+        "type_key": "swimming_pool"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 2700.0,
+        "source": "healthkit",
+        "source_id": "hk1",
+        "sport": "swim",
+        "start": "2031-05-05T06:02:00+00:00",
+        "type_key": "swimming"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "healthkit",
+      "source_id": "hk1"
+    }
+  ]
+}

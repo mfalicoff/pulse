@@ -1092,6 +1092,23 @@ pub async fn last_import(pool: &AnyPool, user: &UserScope) -> Result<Option<Last
     .await?)
 }
 
+/// The user's imported workouts on local dates `from` to `to` (inclusive, `YYYY-MM-DD`), from every source, oldest
+/// first.
+pub async fn workouts(pool: &AnyPool, user: &UserScope, from: &str, to: &str) -> Result<Vec<WorkoutRow>, sqlx::Error> {
+    crate::query_as!(
+        WorkoutRow,
+        "SELECT source, workout_id, local_date, name, start_at, utc_offset_min, duration_s, imported_at
+         FROM imported_workouts
+         WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3
+         ORDER BY start_at, source, workout_id",
+        user.user_id(),
+        from,
+        to
+    )
+    .fetch_all(pool)
+    .await
+}
+
 /// Everything the user's imports stored, for the account export (inside its transaction) and the tests.
 pub async fn stored(conn: &mut sqlx::AnyConnection, user: &UserScope) -> Result<Stored, sqlx::Error> {
     let user_id = user.user_id();

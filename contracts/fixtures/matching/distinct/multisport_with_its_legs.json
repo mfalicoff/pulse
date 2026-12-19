@@ -1,0 +1,61 @@
+{
+  "description": "A triathlon whose swim, ride and run were synced too counts as its legs only.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 150,
+        "avg_power": null,
+        "duration_s": 9000.0,
+        "source": "garmin",
+        "source_id": "g0",
+        "sport": "other",
+        "start": "2031-05-05T07:00:00+00:00",
+        "type_key": "triathlon"
+      },
+      {
+        "avg_hr": 140,
+        "avg_power": null,
+        "duration_s": 1800.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "swim",
+        "start": "2031-05-05T06:59:30+00:00",
+        "type_key": "open_water_swimming"
+      },
+      {
+        "avg_hr": 148,
+        "avg_power": 200,
+        "duration_s": 4500.0,
+        "source": "garmin",
+        "source_id": "g2",
+        "sport": "bike",
+        "start": "2031-05-05T07:33:00+00:00",
+        "type_key": "cycling"
+      },
+      {
+        "avg_hr": 160,
+        "avg_power": null,
+        "duration_s": 2400.0,
+        "source": "garmin",
+        "source_id": "g3",
+        "sport": "run",
+        "start": "2031-05-05T08:50:00+00:00",
+        "type_key": "running"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g2"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g3"
+    }
+  ]
+}

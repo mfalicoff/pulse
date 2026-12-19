@@ -242,7 +242,8 @@ jobs:
   ios:
     name: iOS build and tests
     runs-on: macos-latest
-    timeout-minutes: 40
+    # Setup, build and tests take about 15 minutes; the rest covers the time-boxed simulator steps and one retry.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/mobile
@@ -283,9 +284,11 @@ jobs:
           path: apps/mobile/build/design_cards/ios/
           if-no-files-found: ignore
 
-      # The first available iPhone simulator on the newest iOS runtime the image has.
+      # The first available iPhone simulator on the newest iOS runtime the image has. Booting usually takes a few
+      # minutes; a simulator that never finishes booting fails here instead of holding the job.
       - name: Boot an iPhone simulator
         id: simulator
+        timeout-minutes: 10
         run: |
           udid=$(xcrun simctl list devices available --json | jq -r '
             [.devices | to_entries[] | select(.key | contains(".iOS-")) | .key as $runtime
@@ -300,8 +303,31 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
       # The app built for the simulator and run there: integration_test/ checks it starts, loads its bundled assets and
-      # draws in the generated theme.
+      # draws in the generated theme. A run takes a few minutes with the simulator build, so each attempt is time-boxed:
+      # a hung simulator fails the attempt quickly, the simulator is rebooted and the tests run once more. Only the
+      # second attempt fails the job.
       - name: Integration tests on the simulator
+        id: integration
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+        run: flutter test integration_test -d "$SIMULATOR"
+
+      - name: Reboot the simulator after a failed attempt
+        if: steps.integration.outcome == 'failure'
+        timeout-minutes: 5
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+        run: |
+          echo "::warning::Integration tests failed or timed out on the first attempt; rebooting the simulator and retrying."
+          xcrun simctl shutdown "$SIMULATOR" || true
+          xcrun simctl boot "$SIMULATOR"
+          xcrun simctl bootstatus "$SIMULATOR" -b
+
+      - name: Integration tests on the simulator (retry)
+        if: steps.integration.outcome == 'failure'
+        timeout-minutes: 10
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
         run: flutter test integration_test -d "$SIMULATOR"

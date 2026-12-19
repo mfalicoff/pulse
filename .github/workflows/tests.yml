@@ -317,7 +317,7 @@ jobs:
         run: |
           for test in integration_test/*_test.dart; do
             echo "::group::$test"
-            flutter test "$test" -d "$SIMULATOR"
+            flutter test "$test" -d "$SIMULATOR" --verbose
             echo "::endgroup::"
           done
 
@@ -340,7 +340,7 @@ jobs:
         run: |
           for test in integration_test/*_test.dart; do
             echo "::group::$test"
-            flutter test "$test" -d "$SIMULATOR"
+            flutter test "$test" -d "$SIMULATOR" --verbose
             echo "::endgroup::"
           done
 

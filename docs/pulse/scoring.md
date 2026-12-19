@@ -93,6 +93,19 @@ tri-planner's five-zone table (`zones.py`: bike power at 55, 75, 90 and 105% of 
 
 Shown when the recording has the data (the model doc's "Workout views and metrics by type" lists each section): NP, IF, TSS, variability index, efficiency factor, power and pace curves, aerobic and power:HR decoupling, time in zone, splits, running dynamics, recovery HR at 60 and 120 s (compared within the same sport), training effect, muscle load, energy and carbs used.
 
+Computed from the activity's parsed FIT file (`apps/backend/src/workout_metrics.rs`) and the zones in force on its local date, so a past workout keeps the zones it was recorded with. Training is the recording's seconds with each record held until the next; a gap of more than 10 s between records, a timer pause and anything after the workout ends (where the timer stopped for good, or the session's end) are left out.
+
+- **NP, IF, TSS:** scored as the day's load scores the activity (Training load, above), against the thresholds in the zones: FTP from the power zones, threshold pace and CSS from the pace zones, LTHR and resting heart rate from the sport's heart rate zones. IF follows TSS's method: NP / FTP, speed (grade-adjusted on foot) / threshold speed, speed / CSS speed, or the heart rate reserve share. No IF or TSS when only duration × effort would score it.
+- **Variability index:** NP / average power.
+- **Efficiency factor:** NP / average heart rate with power; else metres per minute (grade-adjusted on foot) / average heart rate.
+- **Decoupling:** the training split in two halves of equal time; output per beat in each (moving speed for pace:HR, power for power:HR), and how much less the second half bought: (first − second) / first, in percent. At least 20 minutes of training.
+- **Power curve:** the best average power over 1, 5, 10, 15 and 30 s, 1, 2, 5, 10, 20 and 30 min, 1, 1.5 and 2 h, as long as the recording allows.
+- **Pace curve:** the fastest 400 m, 1 km, 1 mile, 5 km, 10 km, half and full marathon on foot, and 100, 200, 400, 800 and 1500 m in the water, in seconds of training.
+- **Time in zone:** each second with a value counted in its zone: heart rate in the sport's heart rate zones, power in the power zones (rides), moving pace in the run or swim pace zones. A value between two whole-number zones (151.5 bpm) counts in the lower; a pace on a shared boundary counts in the slower zone. A kind never set up, or lacking its threshold, is listed as missing.
+- **Splits:** by kilometre or mile (the user's unit) of the distance stream, timer time, with average heart rate, power and cadence and the ascent and descent; a last split under 50 m is left out. The laps the watch recorded are kept as they are, with average power as a share of FTP.
+- **Recovery HR:** the last heart rate of the workout against the reading nearest 60 and 120 s after it ends (within 5 s), from the records the watch keeps after the timer stops. The usual drop for a sport is the median of its earlier drops, from 3 of them.
+- Each metric the recording or the set-up can't give is listed as missing: no heart rate, power or distance, no threshold, too short to decouple, no heart rate after the end.
+
 ## Menstrual cycle (opt-in)
 
 Off by default; turned on in Settings by the user. Sources: Health Connect / HealthKit cycle data, or periods logged in Pulse, plus symptoms in the check-in.

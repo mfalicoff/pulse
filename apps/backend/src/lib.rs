@@ -36,4 +36,5 @@ pub mod sleep;
 pub mod strain;
 pub mod strength;
 pub mod user_secrets;
+pub mod workout_metrics;
 pub mod zones;

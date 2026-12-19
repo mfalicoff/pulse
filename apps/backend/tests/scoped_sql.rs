@@ -24,7 +24,7 @@ use common::rust_sql::{files, manifest_dir, sql_strings_in_rust};
 use regex::Regex;
 
 /// The modules allowed to hold SQL, relative to `src/`. A new repository module is added here.
-const REPOSITORIES: &[&str] = &["accounts.rs", "activity_files.rs", "server_settings.rs", "health.rs"];
+const REPOSITORIES: &[&str] = &["accounts.rs", "activity_files.rs", "server_settings.rs", "health.rs", "jobs/repo.rs"];
 
 /// Where `UserScope::authenticated` may be called: where authentication proves who the user is.
 const AUTHENTICATION: &[&str] = &["scope.rs", "accounts.rs", "auth/mod.rs", "auth/handlers.rs"];

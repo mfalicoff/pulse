@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_jobs (user_id, kind, next_run_at) VALUES ($1, $2, $3)\n         ON CONFLICT (user_id, kind) DO UPDATE SET next_run_at = excluded.next_run_at\n         WHERE user_jobs.next_run_at > excluded.next_run_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "c7765fce599085eb5ef8a56782340aaf2395dbb14d6622097ac871486dd413d0"
+}

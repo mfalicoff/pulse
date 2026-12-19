@@ -47,6 +47,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
 | `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
+| `src/jobs/` | The shared job scheduler (`mod.rs`): the `Job` trait, `registered()` (every job `pulse-api` runs), the staggered schedules, the per-user lock and the run loop; its repository (`repo.rs`, `user_jobs` and `user_job_locks`); and the status endpoints (`handlers.rs`), each user's own jobs and the admin's job health |
 | `src/json.rs` | `ApiJson`, the JSON body extractor that refuses a bad body with the contract's `Error` |
 | `src/instant.rs` | Instants as RFC 3339 UTC strings for the API |
 | `migrations/` | The schema, one `<UTC timestamp>_<name>.sql` per change, applied at start-up |
@@ -63,6 +64,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/scoped_sql.rs` | The isolation lint: SQL only in the repository modules, every query on a table with `user_id` scoped by it, repositories taking `&UserScope`, no handler minting a scope |
 | `tests/common/rust_sql.rs` | The SQL string literals of a Rust file, for the two lints |
 | `tests/contract.rs` | The handlers against `contracts/openapi.yaml`: the same operations, and one exchange per documented response, each checked against its schema |
+| `tests/jobs.rs` | The scheduler with invented jobs and users: staggering, the per-user lock and its lease, outcomes and error codes, timeouts and panics, on SQLite and Postgres |
 | `tests/logs.rs` | The log format. Alone in its binary: tracing caches which lines are wanted per process, so a test logger shared with other tests can miss lines |
 
 ## Configuration
@@ -113,6 +115,6 @@ The rules are in [architecture.md, "Multi-user"](../../docs/pulse/architecture.m
 - **Ported code.** A module ported from `apps/planner` passes its fixtures in `contracts/fixtures/<module>/`, with any float tolerance stated in the test. A change to a ported rule changes the Python, regenerates the fixtures and changes the Rust in one pull request.
 - **Secrets.** Each user's Garmin and intervals.icu keys are encrypted with `PULSE_SECRET_KEY` (read from a file), returned only as their last 4 characters, and never logged. Changes to the encryption scheme or to the account and token rules are human-only.
 - **Logs.** JSON, with a request id. Never health values, keys, emails or cycle data, in logs or in error messages.
-- **Jobs.** Jobs run per user on the shared scheduler, with a per-user lock, and are staggered so users don't all sync at the same minute.
+- **Jobs.** Jobs run per user on the shared scheduler (`src/jobs/`), with a per-user lock, and are staggered so users don't all sync at the same minute. A new job implements `Job` (a stable snake_case `kind`, how often it runs, and `run` for one user, with that user's `UserScope`) and joins `jobs::registered()`. It returns `Outcome::NothingToDo` when the user has nothing for it (no Garmin connected), and fails with a `JobError` code (`key_expired`), never an error's text: the code is stored and shown on the status endpoints. A run that needs to happen now (after connecting Garmin, after a sync) calls `jobs::repo::request_run`. A run holds the user's lock for at most `jobs::LEASE` and is cut off then.
 - **Deleting an account** deletes every row and file of that user. A new table or file folder joins the delete and the export.
 - **Test data.** Tests seed invented users and data, never real health data.

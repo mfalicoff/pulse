@@ -11,6 +11,7 @@ pub mod error;
 pub mod fit;
 pub mod health;
 pub mod instant;
+pub mod jobs;
 pub mod json;
 pub mod logging;
 pub mod request_id;

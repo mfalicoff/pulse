@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use pulse_api::app::{self, AppState};
 use pulse_api::config::Config;
-use pulse_api::{db, logging};
+use pulse_api::{db, jobs, logging};
 
 /// `pulse-api` serves the API; `pulse-api migrate` applies the migrations and exits.
 #[tokio::main]
@@ -46,6 +46,11 @@ async fn main() -> ExitCode {
     if migrate_only {
         return ExitCode::SUCCESS;
     }
+
+    // The per-user jobs (the syncs, the score refresh, …) run on their own task for as long as the server does.
+    let scheduler = jobs::Scheduler::new(state.clone(), jobs::registered());
+    let _jobs = scheduler.spawn();
+    tracing::info!(jobs = jobs::registered().len(), "job scheduler started");
 
     let listener = match tokio::net::TcpListener::bind(config.bind).await {
         Ok(listener) => listener,

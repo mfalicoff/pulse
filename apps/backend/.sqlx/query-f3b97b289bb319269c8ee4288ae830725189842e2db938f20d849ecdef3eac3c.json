@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user_jobs SET last_started_at = $1 WHERE user_id = $2 AND kind = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "f3b97b289bb319269c8ee4288ae830725189842e2db938f20d849ecdef3eac3c"
+}

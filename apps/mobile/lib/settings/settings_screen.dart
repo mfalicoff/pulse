@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth.dart';
+import '../connect/connect_data.dart';
+import '../connect/routes.dart';
 import '../onboarding/onboarding_layout.dart';
 import '../routines/routes.dart';
 import '../theme/pulse_theme.dart';
@@ -76,6 +78,7 @@ final settingsSummaryProvider = FutureProvider.autoDispose<SettingsSummary?>((
   final devices = maybe(() => api.listDevices());
   final routines = maybe(() => api.listRoutines());
   final jobs = account.isAdmin ? maybe(() => api.getAdminJobs()) : null;
+  final connect = maybe(() => ref.watch(connectProvider.future));
   final units = await ref.watch(unitSettingsProvider.future);
   final notifications = await ref.watch(notificationSettingsProvider.future);
   return SettingsSummary(
@@ -83,6 +86,7 @@ final settingsSummaryProvider = FutureProvider.autoDispose<SettingsSummary?>((
     admin: account.isAdmin,
     server: serverLabel(server),
     version: ref.watch(appVersionProvider),
+    connected: (await connect)?.connectedCount,
     routines: (await routines)?.routines.length,
     units: units.system,
     notificationsOn: notifications.enabledCount,
@@ -155,14 +159,15 @@ class SettingsScreen extends StatelessWidget {
           title: 'Your data',
           child: SettingsList(
             children: [
-              // Connect data and Training zones open their own cards' screens once they're built.
               SettingsRow(
                 leading: tile(const PulseIconView(PulseIcon.sync)),
                 title: 'Connect data',
                 subtitle: 'Garmin, Health Connect, MacroFactor',
                 value: s.connected == null ? null : '${s.connected} on',
+                onTap: open(ConnectRoutes.connect),
                 chevron: true,
               ),
+              // Training zones opens its card's screen once it's built.
               SettingsRow(
                 leading: tile(const DraftIconView(DraftIcon.zones)),
                 title: 'Training zones',

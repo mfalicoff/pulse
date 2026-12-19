@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'auth/auth.dart';
+import 'connect/connect_screen.dart';
+import 'connect/routes.dart';
 import 'onboarding/create_account_screen.dart';
 import 'onboarding/routes.dart';
 import 'onboarding/server_screen.dart';
@@ -53,6 +55,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: OnboardingRoutes.create,
         builder: (context, state) => CreateAccountScreen(
           first: state.uri.queryParameters['first'] == 'true',
+        ),
+      ),
+      GoRoute(
+        path: ConnectRoutes.connect,
+        builder: (context, state) => ConnectRoute(
+          explain: state.uri.queryParameters['explain'] == 'true',
         ),
       ),
       routinesRoute(),

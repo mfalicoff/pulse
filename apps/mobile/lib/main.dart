@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'health/background_sync.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(_fontLicenses);
+  // The background upload; a failure to schedule it leaves the upload on app open.
+  unawaited(scheduleBackgroundSync().onError<Object>((_, _) {}));
   runApp(const ProviderScope(child: PulseApp()));
 }
 

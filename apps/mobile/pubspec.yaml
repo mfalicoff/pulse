@@ -17,6 +17,9 @@ dependencies:
   http: ^1.7.0
   material_ui: ^1.1.0
   path_provider: ^2.1.7
+  pulse_health:
+    path: packages/pulse_health
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_test:

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'health/health_sync.dart';
 import 'offline/write_queue.dart';
 import 'router.dart';
 import 'theme/motion.dart';
@@ -36,16 +37,24 @@ class _PulseAppState extends ConsumerState<PulseApp> {
   @override
   void initState() {
     super.initState();
-    // Writes made offline are retried when the app opens and whenever it comes back to the foreground.
-    _lifecycle = AppLifecycleListener(onResume: _retryWrites);
-    _retryWrites();
+    // Writes made offline are retried, and the phone's health data uploaded, when the app opens and whenever it
+    // comes back to the foreground.
+    _lifecycle = AppLifecycleListener(onResume: _catchUp);
+    _catchUp();
   }
 
-  void _retryWrites() {
+  void _catchUp() {
     unawaited(
       ref
           .read(writeQueueProvider)
           .flush(ignoreBackoff: true)
+          .onError<Object>((_, _) {}),
+    );
+    unawaited(
+      ref
+          .read(healthSyncProvider)
+          .run()
+          .then<void>((_) {})
           .onError<Object>((_, _) {}),
     );
   }

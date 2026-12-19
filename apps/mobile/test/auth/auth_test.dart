@@ -236,6 +236,76 @@ void main() {
       expect(server.refreshCalls, 1);
     });
 
+    group('with the background upload in another isolate', () {
+      // A second container on the same token store stands in for the background task's isolate.
+      late ProviderContainer background;
+      setUp(() {
+        background = testContainer(
+          server: server,
+          clock: clock,
+          sessions: sessions,
+          store: store,
+        );
+      });
+      tearDown(() => background.dispose());
+
+      test('the app uses tokens the other isolate renewed', () async {
+        await signIn();
+        await container.read(apiProvider).getMe(); // Loads the tokens here.
+        clock.advance(const Duration(minutes: 20));
+
+        await background.read(apiProvider).getMe();
+        expect(server.refreshCalls, 1);
+        await container.read(apiProvider).getMe();
+
+        // Renewing again with the used refresh token would have revoked the device.
+        expect(server.refreshCalls, 1);
+        expect((await state()).signedIn, isTrue);
+        expect(
+          server.requests.last.headers['authorization'],
+          'Bearer ${sessions.session!.session.accessToken}',
+        );
+      });
+
+      test('the app renews with the latest refresh token', () async {
+        await signIn();
+        await container.read(apiProvider).getMe();
+        clock.advance(const Duration(minutes: 20));
+        await background.read(apiProvider).getMe();
+        clock.advance(const Duration(minutes: 20));
+
+        await container.read(apiProvider).getMe();
+
+        expect(server.refreshCalls, 2);
+        expect((await state()).signedIn, isTrue);
+        await background.read(apiProvider).getMe();
+        expect((await background.read(authProvider.future)).signedIn, isTrue);
+      });
+
+      test(
+        'the app signs out when the other isolate found the session expired',
+        () async {
+          await signIn();
+          await container.read(apiProvider).getMe();
+          server
+            ..revokeAll()
+            ..expireAccessTokens();
+          await expectLater(
+            background.read(apiProvider).getMe(),
+            throwsA(isA<SessionExpiredException>()),
+          );
+          final refreshes = server.refreshCalls;
+
+          await expectLater(
+            container.read(apiProvider).getMe(),
+            throwsA(isA<SessionExpiredException>()),
+          );
+          expect(server.refreshCalls, refreshes);
+          expect((await state()).signedIn, isFalse);
+        },
+      );
+    });
+
     test('concurrent requests share one renewal', () async {
       await signIn();
       clock.advance(const Duration(minutes: 20));

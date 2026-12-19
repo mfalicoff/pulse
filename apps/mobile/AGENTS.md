@@ -20,12 +20,15 @@ dart run tool/generate_api.dart          # after contracts/openapi.yaml changes;
 On the Mac (Xcode and its iOS simulators):
 
 ```bash
+tool/patch_flutter_tool.sh               # once per Flutter SDK: the simulator VM service fix (below)
 flutter build ios --debug --no-codesign  # the device build, without signing
 xcrun simctl list devices available      # pick an iPhone, then boot it
 flutter test integration_test -d <udid>  # integration_test/ on that simulator
 ```
 
 All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs them on the Flutter version it pins: on Linux the checks above and a debug APK (`flutter build apk --debug`, which needs the Android SDK and JDK 17 or newer); on a macOS runner the iOS build without signing, `flutter test` (so the design-card goldens for `ios` run on macOS; their captures are the `design-cards-ios` artifact) and the integration tests on the newest iPhone simulator. Native dependencies come through Swift Package Manager; there is no Podfile. On the Mac, an `ios` change runs the Mac commands too.
+
+Flutter 3.50 can launch the app on a simulator before it listens to the simulator's log, miss the Dart VM service URL, and wait forever after "Waiting for VM Service port to be available..." ([flutter#181771](https://github.com/flutter/flutter/issues/181771)). `tool/patch_flutter_tool.sh` applies the upstream fix from `tool/flutter_patches/` to the Flutter SDK, and CI runs it before the iOS steps. It fails when a patch no longer applies: when the pinned Flutter contains the fix, delete the patch.
 
 ## Layout
 
@@ -42,7 +45,7 @@ All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs t
 | `lib/auth/` | Signing in: `authProvider` (`AuthController`: `chooseServer`, `signIn`, `register`, `signOut`), `apiProvider` (the `PulseApi` to use), the tokens in the Keychain or Keystore (`SecureSessionStore`), and `parseServerAddress` |
 | `lib/offline/` | `DayCache` (the last fetched day, shown with its timestamp offline) and `WriteQueue` (writes that wait for the server) |
 | `lib/storage/` | `JsonStore`: small JSON files in the app's support directory. Never tokens |
-| `tool/` | The theme and API client generators |
+| `tool/` | The theme and API client generators, and `patch_flutter_tool.sh` with the Flutter SDK patches in `flutter_patches/` |
 | `integration_test/` | Tests of the built app on a device or simulator: it starts, loads its bundled assets and draws in the theme. CI runs them on an iPhone simulator |
 | `test/design_cards/` | The golden-test harness: `testDesignCard` renders a screen at its card's size and compares it with the card's render ([design cards, golden tests](../../design/cards/README.md#golden-tests)) |
 | `assets/fonts/` | Inter and Space Grotesk, variable fonts under the SIL Open Font License, registered with the app's licences |

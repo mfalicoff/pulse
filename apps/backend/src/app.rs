@@ -14,7 +14,10 @@ use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
 use crate::health;
+use crate::health_samples::handlers as health_samples;
+use crate::jobs::handlers as jobs;
 use crate::request_id::{self, RequestId};
+use crate::secret_box::ServerKey;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -24,6 +27,8 @@ pub struct AppState {
     pub ready_timeout: Duration,
     /// The files folder (`PULSE_FILES_DIR`): raw FIT files and imports, one folder per user.
     pub files_dir: PathBuf,
+    /// The server key (`PULSE_SECRET_KEY_FILE`) that encrypts each user's secrets; `None` when it isn't configured.
+    pub secret_key: Option<ServerKey>,
 }
 
 impl AppState {
@@ -38,6 +43,7 @@ impl AppState {
             planner_url: config.planner_url.clone(),
             ready_timeout: config.ready_timeout,
             files_dir: config.files_dir.clone(),
+            secret_key: config.secret_key.clone(),
         })
     }
 }
@@ -64,6 +70,9 @@ pub fn routes() -> Routes {
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)
+        .get("/api/v1/jobs", jobs::list_jobs)
+        .get("/api/v1/admin/jobs", jobs::admin_jobs)
+        .post("/api/v1/health/samples", health_samples::upload)
 }
 
 pub fn router(state: AppState) -> Router {

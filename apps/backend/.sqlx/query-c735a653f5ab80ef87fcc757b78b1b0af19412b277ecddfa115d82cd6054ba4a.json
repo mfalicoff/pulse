@@ -1,0 +1,134 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT j.user_id, j.kind, j.next_run_at, j.last_started_at, j.last_finished_at, j.last_status, j.last_error,\n                  j.last_success_at, j.failing_since, l.locked_until AS running_until\n           FROM user_jobs j\n           LEFT JOIN user_job_locks l ON l.user_id = j.user_id AND l.kind = j.kind AND l.locked_until > $1\n           ORDER BY j.user_id, j.kind",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "next_run_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "next_run_at"
+          }
+        }
+      },
+      {
+        "name": "last_started_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "last_started_at"
+          }
+        }
+      },
+      {
+        "name": "last_finished_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "last_finished_at"
+          }
+        }
+      },
+      {
+        "name": "last_status",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "last_status"
+          }
+        }
+      },
+      {
+        "name": "last_error",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "name": "last_success_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "last_success_at"
+          }
+        }
+      },
+      {
+        "name": "failing_since",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "failing_since"
+          }
+        }
+      },
+      {
+        "name": "running_until",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_job_locks",
+            "name": "locked_until"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "c735a653f5ab80ef87fcc757b78b1b0af19412b277ecddfa115d82cd6054ba4a"
+}

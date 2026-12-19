@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_jobs (user_id, kind, next_run_at) VALUES ($1, $2, $3)\n         ON CONFLICT (user_id, kind) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "846106a9d7f7f548725bd2af2116d679370ddaa07a4cb85297ca416088850688"
+}

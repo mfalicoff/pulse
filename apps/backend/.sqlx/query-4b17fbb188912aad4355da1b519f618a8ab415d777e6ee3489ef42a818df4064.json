@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_job_locks (user_id, holder, kind, locked_until) VALUES ($1, $2, $3, $4)\n         ON CONFLICT (user_id) DO UPDATE\n         SET holder = excluded.holder, kind = excluded.kind, locked_until = excluded.locked_until\n         WHERE user_job_locks.locked_until <= $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "4b17fbb188912aad4355da1b519f618a8ab415d777e6ee3489ef42a818df4064"
+}

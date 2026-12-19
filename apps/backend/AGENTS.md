@@ -44,9 +44,14 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/server_settings.rs` | Server-wide settings (key and value), the first repository |
 | `src/fit.rs` | FIT parsing with `fitparser`: an activity's sessions, laps, per-record streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses, as `ParsedFit`. `PARSER_VERSION` goes up whenever its output changes |
 | `src/activity_files.rs` | Each user's FIT files: the raw file under `PULSE_FILES_DIR/<user_id>/fit/`, the parsed JSON in `activity_fit_files`; save, read, re-parse after a parser change, delete one or all of a user's |
+| `src/secret_box.rs` | The server key (`ServerKey`) and the encryption of each user's secrets: XChaCha20-Poly1305, the user id and kind as associated data, stored as `v1:<key id>:<base64>` ([architecture.md, "Secrets per user"](../../docs/pulse/architecture.md#multi-user)) |
+| `src/user_secrets.rs` | Each user's secrets (Garmin, intervals.icu) in `user_secrets`: store, list by last 4, reveal for a job, delete one or all of a user's |
+| `src/health_samples.rs` | Each user's samples from Health Connect and HealthKit (food, weight, body fat, workouts, the menstrual cycle, steps, sleep) in `health_samples`, one row per platform record: the idempotent batch apply, the "time unknown" food rule, and reads by kind and time |
+| `src/health_samples/handlers.rs` | `POST /api/v1/health/samples`: the envelope checks, and each sample read and checked on its own, a bad one rejected without blocking the batch |
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
 | `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
+| `src/jobs/` | The shared job scheduler (`mod.rs`): the `Job` trait, `registered()` (every job `pulse-api` runs), the staggered schedules, the per-user lock and the run loop; its repository (`repo.rs`, `user_jobs` and `user_job_locks`); and the status endpoints (`handlers.rs`), each user's own jobs and the admin's job health |
 | `src/json.rs` | `ApiJson`, the JSON body extractor that refuses a bad body with the contract's `Error` |
 | `src/instant.rs` | Instants as RFC 3339 UTC strings for the API |
 | `migrations/` | The schema, one `<UTC timestamp>_<name>.sql` per change, applied at start-up |
@@ -59,10 +64,13 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/common/` | Fresh migrated databases per test: a SQLite file, and a Postgres database when `PULSE_TEST_POSTGRES_URL` is set |
 | `tests/portable_sql.rs` | The portable SQL lint over `migrations/` and the SQL strings in `src/` |
 | `tests/auth.rs` | Accounts, sign-in, refresh rotation and reuse, devices and invites, through the router on SQLite and Postgres |
+| `tests/user_secrets.rs` | The secrets repository on SQLite and Postgres, two users: last 4 only, no key, another key, a ciphertext moved to another user's row |
 | `tests/isolation.rs` | The two-user isolation tests: one case per operation of `routes`, run on a fresh server with the admin and a member (`common::TwoUsers`); an operation without a case fails the build |
 | `tests/scoped_sql.rs` | The isolation lint: SQL only in the repository modules, every query on a table with `user_id` scoped by it, repositories taking `&UserScope`, no handler minting a scope |
 | `tests/common/rust_sql.rs` | The SQL string literals of a Rust file, for the two lints |
 | `tests/contract.rs` | The handlers against `contracts/openapi.yaml`: the same operations, and one exchange per documented response, each checked against its schema |
+| `tests/jobs.rs` | The scheduler with invented jobs and users: staggering, the per-user lock and its lease, outcomes and error codes, timeouts and panics, on SQLite and Postgres |
+| `tests/health_samples.rs` | Health sample uploads through the router, on SQLite and Postgres: idempotency, edits, deletions, "time unknown" food, local dates, rejected samples |
 | `tests/logs.rs` | The log format. Alone in its binary: tracing caches which lines are wanted per process, so a test logger shared with other tests can miss lines |
 
 ## Configuration
@@ -77,6 +85,7 @@ Every setting `X` comes from the variable `PULSE_X`, or from the file `PULSE_X_F
 | `PULSE_LOG` | `info` | The log filter (`tracing_subscriber::EnvFilter` syntax, such as `info,pulse_api=debug`) |
 | `PULSE_READY_TIMEOUT_MS` | `2000` | How long each `/readyz` check, and the database's connection wait, may take |
 | `PULSE_FILES_DIR` | `files` | The raw files folder (FIT files, imports), one folder per user inside it. Compose sets `/data/files`, which the backups copy |
+| `PULSE_SECRET_KEY_FILE` | unset | The server key file: 32 random bytes as base64 (`openssl rand -base64 32`). Only the `_FILE` form is read; setting `PULSE_SECRET_KEY` itself is refused. A malformed or unreadable file stops start-up; a missing one leaves the key unset, and storing or reading a user's secret answers `NotConfigured`. Compose mounts it from `deploy/secrets`, outside the backups |
 
 A new setting goes in `Config`, this table and its tests.
 
@@ -111,8 +120,8 @@ The rules are in [architecture.md, "Multi-user"](../../docs/pulse/architecture.m
 - **Times.** Instants are stored in UTC. Each activity and health day keeps its local date and UTC offset, so a time-zone change never moves history.
 - **The contract.** Handlers match `contracts/openapi.yaml`, and `tests/contract.rs` fails the build when they don't. Add a route in `routes` (`src/app.rs`) with its method and the contract's path template (`.get("/api/v1/activities/{id}", handler)`), never with `Router::route`. Add an exchange to `exchanges` in `tests/contract.rs` for each response the operation documents; each is checked for its status, headers, body and request body against the contract. A change to the API changes the contract in the same pull request and regenerates the Dart client. It stays backward compatible with released app versions unless the issue says otherwise.
 - **Ported code.** A module ported from `apps/planner` passes its fixtures in `contracts/fixtures/<module>/`, with any float tolerance stated in the test. A change to a ported rule changes the Python, regenerates the fixtures and changes the Rust in one pull request.
-- **Secrets.** Each user's Garmin and intervals.icu keys are encrypted with `PULSE_SECRET_KEY` (read from a file), returned only as their last 4 characters, and never logged. Changes to the encryption scheme or to the account and token rules are human-only.
+- **Secrets.** Each user's Garmin and intervals.icu keys are encrypted with `PULSE_SECRET_KEY` (read from a file), returned only as their last 4 characters, and never logged. They go through `src/user_secrets.rs` only: `list` and `get` show the last 4 and decrypt nothing; `reveal` is for the job that calls the service, and its `Secret` (whose `Debug` hides it) never goes into a response, a log line or an error. The export leaves secrets out; the account delete calls `delete_all`. Changes to the encryption scheme (`src/secret_box.rs`) or to the account and token rules are human-only.
 - **Logs.** JSON, with a request id. Never health values, keys, emails or cycle data, in logs or in error messages.
-- **Jobs.** Jobs run per user on the shared scheduler, with a per-user lock, and are staggered so users don't all sync at the same minute.
+- **Jobs.** Jobs run per user on the shared scheduler (`src/jobs/`), with a per-user lock, and are staggered so users don't all sync at the same minute. A new job implements `Job` (a stable snake_case `kind`, how often it runs, and `run` for one user, with that user's `UserScope`) and joins `jobs::registered()`. It returns `Outcome::NothingToDo` when the user has nothing for it (no Garmin connected), and fails with a `JobError` code (`key_expired`), never an error's text: the code is stored and shown on the status endpoints. A run that needs to happen now (after connecting Garmin, after a sync) calls `jobs::repo::request_run`. A run holds the user's lock for at most `jobs::LEASE` and is cut off then.
 - **Deleting an account** deletes every row and file of that user. A new table or file folder joins the delete and the export.
 - **Test data.** Tests seed invented users and data, never real health data.

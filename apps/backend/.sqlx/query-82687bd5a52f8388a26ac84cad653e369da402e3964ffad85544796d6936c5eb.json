@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT kind, start_at, end_at, utc_offset_min, origin, data FROM health_samples\n             WHERE user_id = $1 AND source = $2 AND record_id = $3",
+  "describe": {
+    "columns": [
+      {
+        "name": "kind",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "start_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "start_at"
+          }
+        }
+      },
+      {
+        "name": "end_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "end_at"
+          }
+        }
+      },
+      {
+        "name": "utc_offset_min",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "utc_offset_min"
+          }
+        }
+      },
+      {
+        "name": "origin",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "origin"
+          }
+        }
+      },
+      {
+        "name": "data",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "data"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "82687bd5a52f8388a26ac84cad653e369da402e3964ffad85544796d6936c5eb"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE health_samples SET time_unknown = $1\n             WHERE user_id = $2 AND source = $3 AND kind = $4 AND start_at = $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "edf986b1d708c23f48a004511bc8fab94be3f93566dc3ab1fbbc97cbb721a50b"
+}

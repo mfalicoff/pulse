@@ -19,6 +19,8 @@ One server runs Pulse for several people: a Compose stack of `pulse-api`, `pulse
 | `pulse-planner` | `localhost/pulse/pulse-planner` | The planner, reachable only by `pulse-api` on the stack's network. Stores nothing |
 | `pulse-backup` | `pulse-api`'s image | The nightly backup into `./backups` |
 
+`pulse-api` also mounts `./secrets` read-only for the server key ([Server key](#server-key)); nothing else reads it.
+
 The volume `pulse-data` holds `/data/pulse.db` (the SQLite database) and `/data/files` (the raw files: FIT files and imports, one folder per user). The images aren't published to a registry yet: you build them from this checkout with `docker compose build` (amd64 or arm64, whichever the machine is; CI builds both in `.github/workflows/images.yml`). They are named `${PULSE_IMAGE_PREFIX}/pulse-api:${PULSE_VERSION}` (default `localhost/pulse/…:local`). Containers run as uid 10001.
 
 ## Install
@@ -29,11 +31,23 @@ On a Linux machine with Docker (or Podman with `podman compose`) and Tailscale:
 git clone https://github.com/mfalicoff/pulse.git && cd pulse/deploy
 cp .env.example .env                      # optional: change what you need
 mkdir -p backups && sudo chown 10001 backups
+mkdir -p secrets && (umask 077 && openssl rand -base64 32 > secrets/secret_key)   # the server key: back it up now
+sudo chown 10001 secrets/secret_key
 docker compose build
 docker compose up -d
 docker compose ps                         # pulse-api and pulse-planner healthy
 curl -fsS http://127.0.0.1:8080/readyz
 ```
+
+### Server key
+
+`pulse-api` encrypts each user's Garmin and intervals.icu keys with the server key ([architecture.md, Multi-user](../docs/pulse/architecture.md#multi-user)): 32 random bytes as base64 in `secrets/secret_key` (`PULSE_SECRETS_DIR`, default `./secrets`), mounted read-only at `/run/pulse-secrets` and named by `PULSE_SECRET_KEY_FILE`. The file must be readable by uid 10001 and by nobody else.
+
+- A malformed key file, or one `pulse-api` can't read, stops it from starting, with a log line naming `PULSE_SECRET_KEY` (never its contents).
+- Without a key file, `pulse-api` starts and logs `server key not configured`; everything works except storing or using someone's Garmin or intervals.icu key.
+- Never replace or lose the key once people have connected their accounts: the stored keys can only be read with the one that wrote them, and each person would have to enter theirs again. Key rotation isn't supported yet.
+
+The key is not in the backups (it lives outside `pulse-data`). Keep a copy somewhere as private as the backups but apart from them, such as a password manager.
 
 Then put Caddy in front: copy `Caddyfile.example` into your Caddyfile, replace the Tailscale name and address, and reload Caddy. Caddy gets the `*.ts.net` certificate from the local `tailscaled`. Keep `pulse-api` on loopback (`PULSE_PUBLISH`): Caddy is the only way in.
 
@@ -58,7 +72,7 @@ git pull && docker compose build && docker compose up -d
 docker compose run --rm pulse-backup once
 ```
 
-The archives hold everyone's health data. Copy them off the machine (to another disk or a second machine on the tailnet, for example with `rsync` from a cron job after `PULSE_BACKUP_AT`), and keep those copies as private as the server. The server key that encrypts each user's Garmin and intervals.icu keys (`PULSE_SECRET_KEY`, read from a file, [architecture.md](../docs/pulse/architecture.md)) is never in an archive: once the stack has one, back it up separately, since the stored keys can't be read without it.
+The archives hold everyone's health data. Copy them off the machine (to another disk or a second machine on the tailnet, for example with `rsync` from a cron job after `PULSE_BACKUP_AT`), and keep those copies as private as the server. The server key that encrypts each user's Garmin and intervals.icu keys (`secrets/secret_key`, [Server key](#server-key)) is never in an archive: back it up separately, since the stored keys can't be read without it.
 
 Backups cover SQLite, Pulse's database today. On Postgres, use `pg_dump` instead.
 
@@ -95,4 +109,4 @@ It starts a throwaway copy of the stack (project `pulse-drill`, its own volume a
 
 ### A new machine
 
-The same, on a fresh install: follow [Install](#install), copy the archive into `backups/` (and the server key into place, once the stack has one), then run `./restore.sh` with the archive.
+The same, on a fresh install: follow [Install](#install), copy the archive into `backups/` and the server key into `secrets/secret_key` (owned by uid 10001, mode 600) before the first `docker compose up`, then run `./restore.sh` with the archive.

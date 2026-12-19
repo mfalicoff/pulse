@@ -218,6 +218,12 @@ fn escape(token: &str) -> String {
 
 /// The router on a fresh, migrated SQLite file. Keep the directory alive as long as the router.
 async fn app(planner_url: &str) -> (Router, tempfile::TempDir) {
+    let (router, _pool, dir) = app_with_db(planner_url).await;
+    (router, dir)
+}
+
+/// [`app`], and its database, to seed what no endpoint writes.
+async fn app_with_db(planner_url: &str) -> (Router, sqlx::AnyPool, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let database_url = format!("sqlite://{}?mode=rwc", dir.path().join("pulse.db").display());
     let config = Config::load(|name| match name {
@@ -229,7 +235,8 @@ async fn app(planner_url: &str) -> (Router, tempfile::TempDir) {
     .unwrap();
     let state = AppState::from_config(&config).unwrap();
     pulse_api::db::migrate(&state.db).await.unwrap();
-    (router(state), dir)
+    let pool = state.db.clone();
+    (router(state), pool, dir)
 }
 
 /// A stand-in for `pulse-planner` that answers `/healthz`, on a free local port.
@@ -285,7 +292,7 @@ fn field(ex: &Exchange, pointer: &str) -> String {
 
 /// One exchange per response the contract documents.
 async fn exchanges() -> Vec<Exchange> {
-    let (up, _up_dir) = app(&fake_planner().await).await;
+    let (up, up_db, _up_dir) = app_with_db(&fake_planner().await).await;
     let (planner_down, _down_dir) = app(&closed_port().await).await;
     let mut all = vec![
         send(&up, "get", "/healthz", None).await,
@@ -298,6 +305,7 @@ async fn exchanges() -> Vec<Exchange> {
     let admin_signup = json!({ "email": "admin@example.com", "password": "invented-pass-1", "device_name": "Phone A" });
     let admin = send(&up, "post", "/api/v1/auth/register", Some(admin_signup.clone())).await;
     let admin_token = field(&admin, "/access_token");
+    let admin_id = field(&admin, "/account/id");
     let admin_refresh = field(&admin, "/refresh_token");
     all.push(admin);
     all.push(send(&up, "post", "/api/v1/auth/register", Some(admin_signup)).await);
@@ -345,6 +353,50 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "delete", &format!("/api/v1/devices/{second_device}"), None).await);
     all.push(send_as(&up, admin_auth, "delete", &format!("/api/v1/devices/{second_device}"), None).await);
     all.push(send(&up, "delete", "/api/v1/devices/anything", None).await);
+
+    // Jobs: one that failed after an earlier success, so every optional field is served, and one never run.
+    {
+        use pulse_api::jobs::repo::{self, RunStatus};
+        let scope = pulse_api::scope::UserScope::system(admin_id);
+        let (t0, next) = (1_800_000_000_000, 1_800_003_600_000);
+        repo::schedule(&up_db, &scope, "garmin_sync", t0).await.unwrap();
+        repo::started(&up_db, &scope, "garmin_sync", t0).await.unwrap();
+        repo::finished(&up_db, &scope, "garmin_sync", RunStatus::Ok, None, t0 + 1_000, next).await.unwrap();
+        repo::started(&up_db, &scope, "garmin_sync", next).await.unwrap();
+        repo::finished(
+            &up_db,
+            &scope,
+            "garmin_sync",
+            RunStatus::Failed,
+            Some("key_expired"),
+            next + 1_000,
+            next + 3_600_000,
+        )
+        .await
+        .unwrap();
+        repo::schedule(&up_db, &scope, "score_refresh", next).await.unwrap();
+    }
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/jobs", None).await);
+    all.push(send(&up, "get", "/api/v1/jobs", None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/admin/jobs", None).await);
+    all.push(send(&up, "get", "/api/v1/admin/jobs", None).await);
+    all.push(send_as(&up, Some(&member_token), "get", "/api/v1/admin/jobs", None).await);
+    // Health samples: a batch with one stored and one rejected sample, a refused envelope (an empty deletion id), and no token.
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [
+            {
+                "record_id": "invented-weight-1", "kind": "weight", "start": "2026-03-02T06:15:00Z",
+                "utc_offset_min": 60, "origin": "com.example.scale", "weight": { "kg": 70.5 },
+            },
+            { "record_id": "invented-steps-1", "kind": "steps", "start": "2026-03-02T06:15:00Z", "utc_offset_min": 60 },
+        ],
+        "deleted_record_ids": ["invented-gone-1"],
+    });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(batch.clone())).await);
+    let empty_deletion = json!({ "source": "healthkit", "samples": [], "deleted_record_ids": [""] });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(empty_deletion)).await);
+    all.push(send(&up, "post", "/api/v1/health/samples", Some(batch)).await);
     all
 }
 

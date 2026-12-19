@@ -8,6 +8,8 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::secret_box::ServerKey;
+
 /// The default address `pulse-api` listens on.
 pub const DEFAULT_BIND: &str = "0.0.0.0:8080";
 /// The default database: a SQLite file in the working directory, created if missing.
@@ -36,6 +38,9 @@ pub struct Config {
     pub ready_timeout: Duration,
     /// `PULSE_FILES_DIR`: the folder for raw files (FIT files, imports), one folder per user inside it.
     pub files_dir: PathBuf,
+    /// `PULSE_SECRET_KEY_FILE`: the server key that encrypts each user's secrets, or `None` when the variable is unset
+    /// or names a file that doesn't exist. Without it the server runs, but storing or reading a secret is refused.
+    pub secret_key: Option<ServerKey>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -44,6 +49,8 @@ pub enum ConfigError {
     Both { name: String },
     #[error("cannot read the file named by {name}_FILE")]
     File { name: String },
+    #[error("{name}_FILE names a file that is not valid: {expected}")]
+    InvalidFile { name: String, expected: &'static str },
     #[error("{name} is not valid: {expected}")]
     Invalid { name: String, expected: &'static str },
 }
@@ -88,6 +95,8 @@ impl Config {
 
         let files_dir = PathBuf::from(get("PULSE_FILES_DIR")?.unwrap_or_else(|| DEFAULT_FILES_DIR.to_owned()));
 
+        let secret_key = secret_key(&var)?;
+
         Ok(Config {
             bind,
             database_url,
@@ -95,8 +104,29 @@ impl Config {
             log,
             ready_timeout: Duration::from_millis(ready_timeout),
             files_dir,
+            secret_key,
         })
     }
+}
+
+/// The server key, from the file `PULSE_SECRET_KEY_FILE` names (`docs/pulse/architecture.md`, "Secrets per user"): 32
+/// bytes as base64. A file that doesn't exist leaves the key unset; one that exists but can't be read or doesn't hold
+/// a key stops start-up. The key is never taken from `PULSE_SECRET_KEY` itself, which would put it in the environment.
+fn secret_key(var: &impl Fn(&str) -> Option<String>) -> Result<Option<ServerKey>, ConfigError> {
+    const NAME: &str = "PULSE_SECRET_KEY";
+    if var(NAME).is_some_and(|value| !value.trim().is_empty()) {
+        return Err(invalid(NAME, "unset; put the key in a file and name it with PULSE_SECRET_KEY_FILE"));
+    }
+    let Some(path) = var(&format!("{NAME}_FILE")).filter(|path| !path.trim().is_empty()) else { return Ok(None) };
+    let text = match std::fs::read_to_string(PathBuf::from(path)) {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(ConfigError::File { name: NAME.to_owned() }),
+    };
+    ServerKey::from_base64(&text).map(Some).map_err(|_| ConfigError::InvalidFile {
+        name: NAME.to_owned(),
+        expected: "32 random bytes as base64 (openssl rand -base64 32)",
+    })
 }
 
 /// One setting: `name`, or the contents of the file `name_FILE` names, with surrounding whitespace removed. An empty
@@ -138,6 +168,7 @@ mod tests {
         assert_eq!(config.log, DEFAULT_LOG);
         assert_eq!(config.ready_timeout, Duration::from_millis(DEFAULT_READY_TIMEOUT_MS));
         assert_eq!(config.files_dir, PathBuf::from(DEFAULT_FILES_DIR));
+        assert_eq!(config.secret_key, None);
     }
 
     #[test]
@@ -204,5 +235,50 @@ mod tests {
     fn empty_values_count_as_unset() {
         let config = load(&[("PULSE_LOG", "  ")]).unwrap();
         assert_eq!(config.log, DEFAULT_LOG);
+    }
+
+    fn temp_file(contents: &str) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("pulse-config-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("secret_key");
+        std::fs::write(&path, contents).unwrap();
+        (dir, path)
+    }
+
+    #[test]
+    fn reads_the_server_key_from_its_file() {
+        use base64::Engine;
+        let encoded = base64::engine::general_purpose::STANDARD.encode([9u8; 32]);
+        let (dir, path) = temp_file(&format!("{encoded}\n"));
+        let config = load(&[("PULSE_SECRET_KEY_FILE", path.to_str().unwrap())]).unwrap();
+        assert_eq!(config.secret_key, Some(ServerKey::from_bytes([9u8; 32])));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_server_key_file_leaves_the_key_unset() {
+        let config = load(&[("PULSE_SECRET_KEY_FILE", "/nowhere/pulse-secret-key")]).unwrap();
+        assert_eq!(config.secret_key, None);
+    }
+
+    #[test]
+    fn a_malformed_server_key_file_is_refused_without_its_contents() {
+        for contents in ["", "invented-not-base64", "aW52ZW50ZWQ=\n"] {
+            let (dir, path) = temp_file(contents);
+            let err = load(&[("PULSE_SECRET_KEY_FILE", path.to_str().unwrap())]).unwrap_err();
+            assert!(
+                matches!(err, ConfigError::InvalidFile { ref name, .. } if name == "PULSE_SECRET_KEY"),
+                "{contents:?}"
+            );
+            assert!(!err.to_string().contains("invented") && !err.to_string().contains("aW52"), "{err}");
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_server_key_is_never_read_from_the_environment() {
+        let err = load(&[("PULSE_SECRET_KEY", "aW52ZW50ZWQtaW52ZW50ZWQtaW52ZW50ZWQtaW52ZW4=")]).unwrap_err();
+        assert!(matches!(err, ConfigError::Invalid { ref name, .. } if name == "PULSE_SECRET_KEY"));
+        assert!(!err.to_string().contains("aW52"), "{err}");
     }
 }

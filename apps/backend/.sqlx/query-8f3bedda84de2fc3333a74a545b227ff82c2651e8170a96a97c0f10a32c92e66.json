@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT user_id, kind, next_run_at FROM user_jobs\n         WHERE kind = $1 AND next_run_at <= $2\n         ORDER BY next_run_at, user_id\n         LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "next_run_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_jobs",
+            "name": "next_run_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8f3bedda84de2fc3333a74a545b227ff82c2651e8170a96a97c0f10a32c92e66"
+}

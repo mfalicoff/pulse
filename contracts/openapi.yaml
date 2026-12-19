@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.2.0
+  version: 0.3.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -31,6 +31,14 @@ tags:
     description: The signed-in account and its devices.
   - name: admin
     description: The admin's tools. Never anyone's health data.
+  - name: jobs
+    description: |
+      The per-user jobs (the Garmin sync, the score refresh, the sends, the notifications), each run on a schedule
+      staggered per user, one at a time per user. Each job's next run and how its last run went; never health data.
+  - name: health-data
+    description: |
+      Samples the app reads from the phone's health store (Health Connect on Android, HealthKit on iOS) and uploads in
+      batches. See `docs/pulse/data-sources.md`, "Health Connect and HealthKit".
 paths:
   /healthz:
     get:
@@ -283,6 +291,84 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      summary: The account's jobs.
+      description: Each job scheduled for the account, when it runs next and how its last run went, by kind.
+      tags: [jobs]
+      responses:
+        "200":
+          description: The account's jobs. Empty until the scheduler first schedules them, seconds after sign-up.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/jobs:
+    get:
+      operationId: getAdminJobs
+      summary: Job health across users (admin only).
+      description: |
+        Each job's health across the users it runs for, and each user's jobs, by user id. Job times, statuses and
+        error codes only, never anyone's health data.
+      tags: [admin, jobs]
+      responses:
+        "200":
+          description: The job health.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminJobs"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/health/samples:
+    post:
+      operationId: uploadHealthSamples
+      summary: Upload a batch of samples from the phone's health store.
+      description: |
+        Idempotent: each sample carries its platform record id, unique per `source`. A sample the server already has
+        with the same content is ignored (`unchanged`); one whose content changed (the record was edited) replaces it
+        (`updated`). Each id in `deleted_record_ids` deletes that record; an id the server doesn't have is ignored. The
+        samples are applied first, then the deletions, in one transaction, so a batch can be sent again safely when its
+        answer was lost.
+
+        A sample that is malformed or out of range is skipped and listed in `rejected`; the rest of the batch is
+        stored. A batch whose envelope is wrong (unknown `source`, too many samples or deletions, a bad deletion id) is
+        refused whole with `400 invalid_request`.
+
+        Food entries stamped in bulk with one sync time are marked "time unknown" and left out of the timing rules:
+        see `docs/pulse/data-sources.md`.
+      tags: [health-data]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthSampleBatch"
+      responses:
+        "200":
+          description: The batch was applied. Rejected samples, if any, are listed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSampleUploadResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -429,6 +515,293 @@ components:
         expires_at:
           type: string
           format: date-time
+    JobStatus:
+      type: object
+      description: One job for one user. The `last_` fields are left out until its first run.
+      required: [kind, next_run_at, running]
+      properties:
+        kind:
+          type: string
+          description: The job, a stable snake_case name.
+          examples: [garmin_sync]
+        next_run_at:
+          type: string
+          format: date-time
+          description: When it runs next. In the past while it waits for a free slot or for another of the user's jobs.
+        running:
+          type: boolean
+          description: Whether it is running now.
+        last_started_at:
+          type: string
+          format: date-time
+        last_finished_at:
+          type: string
+          format: date-time
+        last_status:
+          $ref: "#/components/schemas/JobRunStatus"
+        last_error:
+          type: string
+          description: When the last run failed, why, as a stable snake_case code.
+          examples: [key_expired, timed_out]
+        last_success_at:
+          type: string
+          format: date-time
+          description: When a run last did its work.
+        failing_since:
+          type: string
+          format: date-time
+          description: While runs fail, when the first of those failures finished.
+    JobRunStatus:
+      type: string
+      description: |
+        How a run ended: `ok` did its work, `skipped` had nothing to do (such as no Garmin connected), `failed` failed
+        with an error code.
+      enum: [ok, skipped, failed]
+    JobList:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobStatus"
+    JobHealth:
+      type: object
+      description: One job across every user it runs for.
+      required: [kind, users, failing, running]
+      properties:
+        kind:
+          type: string
+          examples: [garmin_sync]
+        users:
+          type: integer
+          description: How many users it runs for.
+        failing:
+          type: integer
+          description: How many of them it failed for on its last run.
+        running:
+          type: integer
+          description: How many of them it is running for now.
+        last_finished_at:
+          type: string
+          format: date-time
+          description: When its latest run, for any user, finished.
+    UserJobs:
+      type: object
+      required: [user_id, jobs]
+      properties:
+        user_id:
+          type: string
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobStatus"
+    AdminJobs:
+      type: object
+      required: [kinds, users]
+      properties:
+        kinds:
+          type: array
+          description: Each job, by kind.
+          items:
+            $ref: "#/components/schemas/JobHealth"
+        users:
+          type: array
+          description: Each user's jobs, for the users the scheduler has scheduled.
+          items:
+            $ref: "#/components/schemas/UserJobs"
+    HealthSampleBatch:
+      type: object
+      description: |
+        One upload from the app: new and changed samples, and deleted records, from one platform. The body is at most
+        2 MB.
+      required: [source, samples]
+      properties:
+        source:
+          $ref: "#/components/schemas/HealthSource"
+        samples:
+          type: array
+          description: At most 1000 samples.
+          items:
+            $ref: "#/components/schemas/HealthSample"
+        deleted_record_ids:
+          type: array
+          description: |
+            At most 1000 platform record ids (1 to 256 characters each) of records deleted from the health store.
+          items:
+            type: string
+    HealthSource:
+      type: string
+      description: The health store the samples come from.
+      enum: [health_connect, healthkit]
+    HealthSampleKind:
+      type: string
+      description: |
+        What a sample measures. Each kind carries its values in the field of the same name (`nutrition`, `weight`,
+        `body_fat`, `workout`, `menstruation_flow`, `steps`, `sleep`); `menstruation_period` carries none.
+      enum: [nutrition, weight, body_fat, workout, menstruation_period, menstruation_flow, steps, sleep]
+    HealthSample:
+      type: object
+      description: |
+        One record of the health store. `start` and `end` are instants; an instant record (a weight, a food entry)
+        leaves `end` out. `end` is not before `start`, a sample spans at most 31 days, and `start` is at most a day in
+        the future. The local date is `start` at `utc_offset_min`.
+      required: [record_id, kind, start, utc_offset_min]
+      properties:
+        record_id:
+          type: string
+          description: |
+            The platform's id for the record (Health Connect's record id, HealthKit's sample UUID), 1 to 256
+            characters. On HealthKit, one food entry is one sample: the app groups a food's nutrient samples and sends
+            the food correlation's id, or the first nutrient sample's.
+        kind:
+          $ref: "#/components/schemas/HealthSampleKind"
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+          description: The record's UTC offset in minutes, -840 to 840. The phone's offset when the record has none.
+        origin:
+          type: string
+          description: |
+            The app that wrote the record, as the platform names it (an Android package name, an iOS bundle id), at
+            most 256 characters. Used to recognise MacroFactor's food and workouts.
+        nutrition:
+          $ref: "#/components/schemas/NutritionValues"
+        weight:
+          $ref: "#/components/schemas/WeightValues"
+        body_fat:
+          $ref: "#/components/schemas/BodyFatValues"
+        workout:
+          $ref: "#/components/schemas/WorkoutValues"
+        menstruation_flow:
+          $ref: "#/components/schemas/MenstruationFlowValues"
+        steps:
+          $ref: "#/components/schemas/StepsValues"
+        sleep:
+          $ref: "#/components/schemas/SleepValues"
+    NutritionValues:
+      type: object
+      description: One food entry. At least one amount; each from 0 to 100000.
+      properties:
+        meal_type:
+          type: string
+          enum: [unknown, breakfast, lunch, dinner, snack]
+        energy_kcal:
+          type: number
+        protein_g:
+          type: number
+        carbohydrate_g:
+          type: number
+        fat_g:
+          type: number
+        fibre_g:
+          type: number
+        alcohol_g:
+          type: number
+    WeightValues:
+      type: object
+      required: [kg]
+      properties:
+        kg:
+          type: number
+          description: Above 0, at most 1000.
+    BodyFatValues:
+      type: object
+      required: [percent]
+      properties:
+        percent:
+          type: number
+          description: 0 to 100.
+    WorkoutValues:
+      type: object
+      description: An exercise session. Its sets, if any, come from a routine or an import, never from here.
+      required: [activity_type]
+      properties:
+        activity_type:
+          type: string
+          description: |
+            The platform's exercise type, in lower snake_case (`strength_training`, `running`), 1 to 100 characters.
+        title:
+          type: string
+          description: The session's title, such as the workout's name, at most 200 characters.
+    MenstruationFlowValues:
+      type: object
+      required: [flow]
+      properties:
+        flow:
+          type: string
+          enum: [unknown, light, medium, heavy]
+    StepsValues:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+          description: Steps between `start` and `end`, 0 to 1000000.
+    SleepValues:
+      type: object
+      description: A sleep session's stages, when the platform has them (at most 500).
+      properties:
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/SleepStage"
+    SleepStage:
+      type: object
+      required: [stage, start, end]
+      properties:
+        stage:
+          type: string
+          enum: [unknown, awake, in_bed, out_of_bed, asleep, light, deep, rem]
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+          description: Not before `start`.
+    HealthSampleUploadResult:
+      type: object
+      required: [stored, updated, unchanged, deleted, rejected]
+      properties:
+        stored:
+          type: integer
+          description: Samples the server didn't have.
+        updated:
+          type: integer
+          description: Samples that replaced a changed record.
+        unchanged:
+          type: integer
+          description: Samples the server already had as they are.
+        deleted:
+          type: integer
+          description: Records deleted. Ids the server didn't have are not counted.
+        rejected:
+          type: array
+          description: The samples that were skipped, and why. Send them again only once they are fixed.
+          items:
+            $ref: "#/components/schemas/RejectedHealthSample"
+    RejectedHealthSample:
+      type: object
+      required: [index, field, message]
+      properties:
+        index:
+          type: integer
+          description: The sample's position in `samples`, from 0.
+        record_id:
+          type: string
+          description: The sample's `record_id`, when it had a usable one.
+        field:
+          type: string
+          description: The refused field's path within the sample, such as `weight.kg`.
+        message:
+          type: string
+          description: Why, in plain words. Never the value.
     Health:
       type: object
       required: [status]

@@ -9,6 +9,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod fit;
+pub mod garmin;
 pub mod health;
 pub mod health_samples;
 pub mod instant;

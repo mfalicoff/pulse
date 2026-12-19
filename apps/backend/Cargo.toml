@@ -30,6 +30,8 @@ tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
 uuid = { version = "1.29.3", features = ["v4"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+# Garmin sends an activity's original file in a ZIP (`src/garmin.rs`).
+zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 regex = "1"

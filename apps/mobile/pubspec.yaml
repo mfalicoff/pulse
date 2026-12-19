@@ -19,6 +19,7 @@ dependencies:
   path_provider: ^2.1.7
   pulse_health:
     path: packages/pulse_health
+  share_plus: ^13.3.1
   workmanager: ^0.10.10
 
 dev_dependencies:

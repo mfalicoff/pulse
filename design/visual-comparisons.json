@@ -455,74 +455,371 @@
     },
     "settings": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "member",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings/member.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "member",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings/member.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "settings-account": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-account/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-account/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "change-password",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-account/change-password.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "change-password",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-account/change-password.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "settings-devices": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-devices/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-devices/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "signed-out",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-devices/signed-out.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "signed-out",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-devices/signed-out.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "settings-notifications": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-notifications/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-notifications/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "blocked",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-notifications/blocked.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "blocked",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-notifications/blocked.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "settings-units": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-units/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-units/default.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "settings-cycle": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-cycle/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-cycle/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "on",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-cycle/on.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "on",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-cycle/on.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "settings-export": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-export/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-export/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "preparing",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-export/preparing.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "preparing",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-export/preparing.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "ready",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-export/ready.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "ready",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-export/ready.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "settings-delete": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-delete/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-delete/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "admin",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-delete/admin.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "admin",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-delete/admin.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "admin": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/admin/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/admin/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "invite-created",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/admin/invite-created.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "invite-created",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/admin/invite-created.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "check-in-cycle": {

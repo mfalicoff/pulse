@@ -4,6 +4,7 @@ import 'package:pulse/api/api_client.dart';
 import 'package:pulse/auth/auth.dart';
 import 'package:pulse/onboarding/routes.dart';
 import 'package:pulse/router.dart';
+import 'package:pulse/settings/routes.dart';
 
 void main() {
   final server = Uri.parse('https://pulse.example.com');
@@ -64,5 +65,35 @@ void main() {
     expect(go(signedIn, OnboardingRoutes.signIn), '/');
     expect(go(signedIn, OnboardingRoutes.welcome), '/');
     expect(go(signedIn, '/'), isNull);
+  });
+
+  test('only the admin opens Users and invites', () {
+    final admin = AuthState(server: server, session: session);
+    expect(adminRedirect(AsyncData(admin), SettingsRoutes.admin), isNull);
+    final member = AuthState(
+      server: server,
+      session: StoredSession(
+        server: server,
+        session: Session(
+          tokenType: 'Bearer',
+          accessToken: 'access-2',
+          accessExpiresAt: DateTime.utc(2026, 3, 2, 6, 30),
+          refreshToken: 'refresh-2',
+          refreshExpiresAt: DateTime.utc(2026, 5, 1),
+          deviceId: 'dev-2',
+          account: Account(
+            id: 'acct-2',
+            email: 'swimmer@example.com',
+            isAdmin: false,
+            createdAt: DateTime.utc(2026, 1, 6),
+          ),
+        ),
+      ),
+    );
+    expect(
+      adminRedirect(AsyncData(member), SettingsRoutes.admin),
+      SettingsRoutes.settings,
+    );
+    expect(adminRedirect(AsyncData(member), SettingsRoutes.units), isNull);
   });
 }

@@ -40,6 +40,7 @@ pub struct ExportJson {
     pub check_ins: Vec<CheckIn>,
     pub garmin_activities: Vec<GarminActivity>,
     pub garmin_days: Vec<GarminDay>,
+    pub macrofactor_imports: MacroFactorImports,
 }
 
 #[derive(Debug, Serialize)]
@@ -221,6 +222,153 @@ pub struct GarminDay {
     pub vo2max_run: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vo2max_bike: Option<f64>,
+}
+
+/// What the user's MacroFactor and workout CSV imports stored.
+#[derive(Debug, Serialize)]
+pub struct MacroFactorImports {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_import: Option<LastImport>,
+    pub nutrition_days: Vec<NutritionDay>,
+    pub workouts: Vec<ImportedWorkout>,
+    pub leg_days: Vec<LegDay>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LastImport {
+    pub source: String,
+    pub imported_at: String,
+    pub time_zone: String,
+    pub first: String,
+    pub last: String,
+    pub workouts: i64,
+    pub days: i64,
+    pub skipped: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NutritionDay {
+    pub source: String,
+    pub local_date: String,
+    /// The fields the import stored, by name; a field it didn't is absent.
+    pub values: serde_json::Map<String, Value>,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ImportedWorkout {
+    pub source: String,
+    pub workout_id: String,
+    pub local_date: String,
+    pub name: String,
+    pub start: String,
+    pub utc_offset_min: i64,
+    pub duration_s: f64,
+    pub sets: Vec<ImportedSet>,
+    pub imported_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ImportedSet {
+    pub exercise: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub set_type: Option<String>,
+    pub warmup: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight_kg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reps: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rir: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LegDay {
+    pub source: String,
+    pub local_date: String,
+    pub leg_sets: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leg_volume_kg: Option<f64>,
+}
+
+fn macrofactor_imports(stored: &crate::macrofactor::Stored) -> MacroFactorImports {
+    MacroFactorImports {
+        last_import: stored.last_import.as_ref().map(|l| LastImport {
+            source: l.source.clone(),
+            imported_at: rfc3339(l.imported_at),
+            time_zone: l.time_zone.clone(),
+            first: l.first_date.clone(),
+            last: l.last_date.clone(),
+            workouts: l.workouts,
+            days: l.days,
+            skipped: l.skipped,
+        }),
+        nutrition_days: stored
+            .nutrition_days
+            .iter()
+            .map(|d| {
+                let fields = [
+                    d.calories_kcal,
+                    d.carbohydrate_g,
+                    d.protein_g,
+                    d.fat_g,
+                    d.weight_kg,
+                    d.expenditure_kcal,
+                    d.trend_weight_kg,
+                    d.steps,
+                ];
+                let values = crate::macrofactor::NUTRITION_FIELDS
+                    .iter()
+                    .zip(fields)
+                    .filter_map(|(name, v)| v.map(|v| ((*name).to_owned(), serde_json::json!(v))))
+                    .collect();
+                NutritionDay {
+                    source: d.source.clone(),
+                    local_date: d.local_date.clone(),
+                    values,
+                    updated_at: rfc3339(d.updated_at),
+                }
+            })
+            .collect(),
+        workouts: stored
+            .workouts
+            .iter()
+            .map(|w| ImportedWorkout {
+                source: w.source.clone(),
+                workout_id: w.workout_id.clone(),
+                local_date: w.local_date.clone(),
+                name: w.name.clone(),
+                start: rfc3339(w.start_at),
+                utc_offset_min: w.utc_offset_min,
+                duration_s: w.duration_s,
+                // In order: the rows are sorted by source, workout and position.
+                sets: stored
+                    .sets
+                    .iter()
+                    .filter(|s| s.source == w.source && s.workout_id == w.workout_id)
+                    .map(|s| ImportedSet {
+                        exercise: s.exercise.clone(),
+                        set_type: s.set_type.clone(),
+                        warmup: s.warmup != 0,
+                        weight_kg: s.weight_kg,
+                        reps: s.reps,
+                        rir: s.rir,
+                    })
+                    .collect(),
+                imported_at: rfc3339(w.imported_at),
+            })
+            .collect(),
+        leg_days: stored
+            .leg_days
+            .iter()
+            .map(|l| LegDay {
+                source: l.source.clone(),
+                local_date: l.local_date.clone(),
+                leg_sets: l.leg_sets,
+                leg_volume_kg: l.leg_volume_kg,
+            })
+            .collect(),
+    }
 }
 
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
@@ -439,6 +587,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 vo2max_bike: d.vo2max_bike,
             })
             .collect(),
+        macrofactor_imports: macrofactor_imports(&data.imports),
     }
 }
 

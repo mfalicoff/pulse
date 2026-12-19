@@ -21,6 +21,7 @@ use crate::garmin::handlers as garmin;
 use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
+use crate::macrofactor::handlers as macrofactor;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
@@ -101,6 +102,8 @@ pub fn routes() -> Routes {
         .put("/api/v1/garmin/key", garmin::put_garmin_key)
         .delete("/api/v1/garmin/key", garmin::delete_garmin_key)
         .post("/api/v1/garmin/sync", garmin::request_garmin_sync)
+        .get("/api/v1/imports/macrofactor", macrofactor::last_import)
+        .post("/api/v1/imports/macrofactor", macrofactor::import)
 }
 
 pub fn router(state: AppState) -> Router {

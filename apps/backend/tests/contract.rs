@@ -17,6 +17,7 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use axum::routing::get;
 use axum::{Json, Router};
+use base64::Engine;
 use http_body_util::BodyExt;
 use pulse_api::app::{AppState, router, routes};
 use pulse_api::config::Config;
@@ -567,6 +568,21 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send_as(&g, admin_auth, "post", "/api/v1/garmin/sync", None).await);
         all.push(send_as(&g, admin_auth, "delete", "/api/v1/garmin/key", None).await);
     }
+    // Imports: none yet, a CSV, the last import, a rejected file, a bad time zone, a file too large, and no token.
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/imports/macrofactor", None).await);
+    let csv = base64::engine::general_purpose::STANDARD
+        .encode("date,exercise,sets,reps,weight (kg)\n2026-03-02,Back Squat,3,5,100\n2026-03-02,Bench Press,2,8,60\n");
+    let import = json!({ "time_zone": "Europe/Paris", "file_base64": csv });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(import.clone())).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/imports/macrofactor", None).await);
+    let empty = json!({ "time_zone": "Europe/Paris", "file_base64": "" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(empty)).await);
+    let nowhere = json!({ "time_zone": "Mars/Olympus_Mons", "file_base64": "%%%" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(nowhere)).await);
+    let huge = json!({ "time_zone": "UTC", "file_base64": "A".repeat(70 * 1024 * 1024) });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/imports/macrofactor", Some(huge)).await);
+    all.push(send(&up, "post", "/api/v1/imports/macrofactor", Some(import)).await);
+    all.push(send(&up, "get", "/api/v1/imports/macrofactor", None).await);
 
     // The account export and delete, last: the admin exports (with everything above), the member deletes their account,
     // after a refused password and an empty one; the admin can't delete theirs while the member is there.

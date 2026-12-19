@@ -38,6 +38,7 @@ const REPOSITORIES: &[&str] = &[
     "exercises.rs",
     "routines.rs",
     "garmin/store.rs",
+    "macrofactor.rs",
 ];
 
 /// Where `UserScope::authenticated` may be called: where authentication proves who the user is.

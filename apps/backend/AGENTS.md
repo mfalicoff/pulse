@@ -64,6 +64,9 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/routines/handlers.rs` | `/api/v1/routines`: list, create, read, replace and delete, each exercise answered with what it resolved to |
 | `src/check_ins.rs` | Each user's morning check-ins in `check_ins`, one per local date: soreness by region, energy, alcohol, illness, and the cycle part in its own column; save (replacing the day), read a day, list a range |
 | `src/check_ins/handlers.rs` | `PUT` and `GET /api/v1/check-ins/{date}`, `GET /api/v1/check-ins?from&to`: the date and answer checks, and the `Idempotency-Key` of the save |
+| `src/macrofactor.rs` | MacroFactor's `.xlsx` export and the workout CSV, ported from tri-planner's `macrofactor.py`: daily nutrition, workouts with their sets, leg sets per day, each import replacing its source's days in `imported_nutrition_days`, `imported_workouts`, `imported_strength_sets` and `imported_leg_days` with the summary in `import_summaries`; `without_duplicates` (imported workouts a watch also recorded) and `leg_days` (one source per day). Times through `Zone`, the IANA database built into the binary (`jiff-tzdb`), so offsets match the Python's on every machine |
+| `src/macrofactor/xlsx.rs`, `src/macrofactor/csv.rs` | The workbook read as openpyxl reads it (cells, shared and inline strings, date formats and Excel serial days, `<dimension>`), and CPython's `csv.Sniffer` and reader |
+| `src/macrofactor/handlers.rs` | `POST` and `GET /api/v1/imports/macrofactor`: the file in base64 with the user's time zone, rejections as `422 import_rejected` with the reason's code, and the last import |
 | `src/idempotency.rs` | The `Idempotency-Key` of the app's queued writes, per user in `idempotency_keys`: the header's check, and `claim` in the write's transaction (new, a repeat not applied again, or reused with another request), kept 30 days |
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
@@ -77,6 +80,8 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/api.rs` | HTTP tests through the router (no listener) |
 | `tests/db.rs` | Migrations and repositories, on SQLite and Postgres |
 | `tests/load.rs` | `src/load.rs` against every case in `contracts/fixtures/load` (absolute tolerance `1e-9`); a fixture function without a runner fails it |
+| `tests/macrofactor.rs` | `src/macrofactor.rs` against every case in `contracts/fixtures/macrofactor` (absolute tolerance `1e-9`), `save` through the repository on SQLite and Postgres |
+| `tests/common/xlsx.rs` | A small `.xlsx` writer for invented workbooks in the router tests |
 | `tests/common/fixtures.rs` | Loading a module's golden cases from `contracts/fixtures/` and comparing a result with the Python's output, naming the JSON path of the first difference |
 | `tests/fit.rs`, `tests/activity_files.rs` | FIT parsing and the FIT file store, on synthetic FIT files |
 | `tests/garmin.rs` | The Garmin client against a fake Garmin on a local port, with invented keys, tokens and data: the token cache, paging, FIT downloads, daily metrics, errors |

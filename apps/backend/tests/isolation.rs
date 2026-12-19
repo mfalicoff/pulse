@@ -106,6 +106,8 @@ fn cases() -> Vec<Case> {
         isolated_with_db!("put", "/api/v1/garmin/key", a_garmin_key_replaces_only_the_users_own),
         isolated_with_db!("delete", "/api/v1/garmin/key", disconnecting_garmin_leaves_the_other_users_key),
         isolated_with_db!("post", "/api/v1/garmin/sync", a_garmin_sync_request_runs_only_the_users_own),
+        isolated!("get", "/api/v1/imports/macrofactor", the_last_import_is_each_users_own),
+        isolated_with_db!("post", "/api/v1/imports/macrofactor", an_import_replaces_only_the_users_own_days),
     ]
 }
 
@@ -737,4 +739,44 @@ async fn a_garmin_sync_request_runs_only_the_users_own(
     let due = jobs::due(&pool, "garmin_sync", pulse_api::db::now_ms(), 10).await.unwrap();
     let users: Vec<&str> = due.iter().map(|d| d.user.user_id()).collect();
     assert_eq!(users, [a.user_id.as_str()], "{kind}");
+}
+
+/// Imports a CSV of invented workouts for `user`: one row per day of `days`, `exercise` as its exercise.
+async fn import_csv(app: &Router, user: &TestUser, days: &[&str], exercise: &str) -> (StatusCode, Value) {
+    use base64::Engine;
+    let mut csv = String::from("date,exercise,sets,reps,weight (kg)\n");
+    for day in days {
+        csv.push_str(&format!("{day},{exercise},3,5,100\n"));
+    }
+    let file = base64::engine::general_purpose::STANDARD.encode(csv);
+    let body = json!({ "time_zone": "Europe/Paris", "file_base64": file });
+    call(app, "POST", "/api/v1/imports/macrofactor", token(user), Some(body)).await
+}
+
+async fn the_last_import_is_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (status, imported) = import_csv(&app, &b, &["2026-03-02"], "Back Squat").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {imported}");
+    // The admin is no exception: A has no import.
+    let (status, last) = call(&app, "GET", "/api/v1/imports/macrofactor", token(&a), None).await;
+    assert_eq!((status, last.get("last_import")), (StatusCode::OK, None), "{kind}: {last}");
+    let (_, last) = call(&app, "GET", "/api/v1/imports/macrofactor", token(&b), None).await;
+    assert_eq!(last["last_import"]["first"], json!("2026-03-02"), "{kind}: {last}");
+}
+
+async fn an_import_replaces_only_the_users_own_days(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    assert_eq!(import_csv(&app, &a, &["2026-03-02", "2026-03-03"], "Back Squat").await.0, StatusCode::OK, "{kind}");
+    // B's import of the same days replaces nothing of A's.
+    assert_eq!(import_csv(&app, &b, &["2026-03-02"], "Bench Press").await.0, StatusCode::OK, "{kind}");
+    let mut conn = pool.acquire().await.unwrap();
+    let stored_a = pulse_api::macrofactor::stored(&mut conn, &a.scope()).await.unwrap();
+    let stored_b = pulse_api::macrofactor::stored(&mut conn, &b.scope()).await.unwrap();
+    let ids = |s: &pulse_api::macrofactor::Stored| s.workouts.iter().map(|w| w.workout_id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&stored_a), ["2026-03-02#1", "2026-03-03#1"], "{kind}");
+    assert_eq!(ids(&stored_b), ["2026-03-02#1"], "{kind}");
+    assert!(stored_a.sets.iter().all(|s| s.exercise == "Back Squat"), "{kind}");
+    assert!(stored_b.sets.iter().all(|s| s.exercise == "Bench Press"), "{kind}");
+    assert_eq!(stored_a.leg_days.len(), 2, "{kind}: the bench day has no leg sets, A's squat days keep theirs");
+    assert!(stored_b.leg_days.is_empty(), "{kind}");
 }

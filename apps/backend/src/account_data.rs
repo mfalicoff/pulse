@@ -49,6 +49,11 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("garmin_activities", Exported::As("garmin_activities")),
     ("garmin_days", Exported::As("garmin_days")),
     ("garmin_sync", Exported::No("where the next Garmin sync starts and when the key expires, not the user's data")),
+    ("imported_nutrition_days", Exported::As("macrofactor_imports")),
+    ("imported_workouts", Exported::As("macrofactor_imports")),
+    ("imported_strength_sets", Exported::As("macrofactor_imports")),
+    ("imported_leg_days", Exported::As("macrofactor_imports")),
+    ("import_summaries", Exported::As("macrofactor_imports")),
     (
         "idempotency_keys",
         Exported::No("the keys of the app's retried writes: they name requests already applied, not the user's data"),
@@ -159,6 +164,8 @@ pub struct UserData {
     pub check_ins: Vec<CheckInRow>,
     pub garmin_activities: Vec<GarminActivity>,
     pub garmin_days: Vec<GarminDay>,
+    /// What the user's MacroFactor and workout CSV imports stored.
+    pub imports: crate::macrofactor::Stored,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -270,6 +277,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_all(&mut *tx)
     .await?;
+    let imports = crate::macrofactor::stored(&mut tx, user).await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -283,6 +291,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         check_ins,
         garmin_activities,
         garmin_days,
+        imports,
     })
 }
 
@@ -329,6 +338,7 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM garmin_activities WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM garmin_days WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM garmin_sync WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::macrofactor::delete_all(&mut tx, user).await?;
 
     // The invites the user created, and the mark of the one they signed up with.
     crate::query!("DELETE FROM invites WHERE created_by = $1", user_id).execute(&mut *tx).await?;

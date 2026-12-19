@@ -964,6 +964,307 @@ class ExportedGarminDay {
   };
 }
 
+class ExportedMacroFactorImport {
+  const ExportedMacroFactorImport({
+    required this.source,
+    required this.importedAt,
+    required this.timeZone,
+    required this.first,
+    required this.last,
+    required this.workouts,
+    required this.days,
+    required this.skipped,
+  });
+
+  factory ExportedMacroFactorImport.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedMacroFactorImport',
+  ]) => ExportedMacroFactorImport(
+    source: _as<String>(json['source'], '$where.source'),
+    importedAt: _dateTime(json['imported_at'], '$where.imported_at'),
+    timeZone: _as<String>(json['time_zone'], '$where.time_zone'),
+    first: _as<String>(json['first'], '$where.first'),
+    last: _as<String>(json['last'], '$where.last'),
+    workouts: _as<int>(json['workouts'], '$where.workouts'),
+    days: _as<int>(json['days'], '$where.days'),
+    skipped: _as<int>(json['skipped'], '$where.skipped'),
+  );
+
+  final String source;
+
+  final DateTime importedAt;
+
+  final String timeZone;
+
+  final String first;
+
+  final String last;
+
+  final int workouts;
+
+  final int days;
+
+  final int skipped;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'imported_at': importedAt.toUtc().toIso8601String(),
+    'time_zone': timeZone,
+    'first': first,
+    'last': last,
+    'workouts': workouts,
+    'days': days,
+    'skipped': skipped,
+  };
+}
+
+class ExportedNutritionDay {
+  const ExportedNutritionDay({
+    required this.source,
+    required this.localDate,
+    required this.values,
+    required this.updatedAt,
+  });
+
+  factory ExportedNutritionDay.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedNutritionDay',
+  ]) => ExportedNutritionDay(
+    source: _as<String>(json['source'], '$where.source'),
+    localDate: _as<String>(json['local_date'], '$where.local_date'),
+    values: _map(
+      json['values'],
+      '$where.values',
+      (v, w) => _as<num>(v, w).toDouble(),
+    ),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String source;
+
+  final String localDate;
+
+  /// The fields stored, by name (`calories_kcal`, `protein_g`, `weight_kg`, `steps`, …), in metric.
+  final Map<String, double> values;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'local_date': localDate,
+    'values': values,
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+class ExportedImportedSet {
+  const ExportedImportedSet({
+    required this.exercise,
+    this.setType,
+    required this.warmup,
+    this.weightKg,
+    this.reps,
+    this.rir,
+  });
+
+  factory ExportedImportedSet.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedImportedSet',
+  ]) => ExportedImportedSet(
+    exercise: _as<String>(json['exercise'], '$where.exercise'),
+    setType: json['set_type'] == null
+        ? null
+        : _as<String>(json['set_type'], '$where.set_type'),
+    warmup: _as<bool>(json['warmup'], '$where.warmup'),
+    weightKg: json['weight_kg'] == null
+        ? null
+        : _as<num>(json['weight_kg'], '$where.weight_kg').toDouble(),
+    reps: json['reps'] == null
+        ? null
+        : _as<num>(json['reps'], '$where.reps').toDouble(),
+    rir: json['rir'] == null
+        ? null
+        : _as<num>(json['rir'], '$where.rir').toDouble(),
+  );
+
+  final String exercise;
+
+  final String? setType;
+
+  final bool warmup;
+
+  final double? weightKg;
+
+  final double? reps;
+
+  final double? rir;
+
+  Map<String, dynamic> toJson() => {
+    'exercise': exercise,
+    'set_type': ?setType,
+    'warmup': warmup,
+    'weight_kg': ?weightKg,
+    'reps': ?reps,
+    'rir': ?rir,
+  };
+}
+
+class ExportedImportedWorkout {
+  const ExportedImportedWorkout({
+    required this.source,
+    required this.workoutId,
+    required this.localDate,
+    required this.name,
+    required this.start,
+    required this.utcOffsetMin,
+    required this.durationS,
+    required this.sets,
+    required this.importedAt,
+  });
+
+  factory ExportedImportedWorkout.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedImportedWorkout',
+  ]) => ExportedImportedWorkout(
+    source: _as<String>(json['source'], '$where.source'),
+    workoutId: _as<String>(json['workout_id'], '$where.workout_id'),
+    localDate: _as<String>(json['local_date'], '$where.local_date'),
+    name: _as<String>(json['name'], '$where.name'),
+    start: _dateTime(json['start'], '$where.start'),
+    utcOffsetMin: _as<int>(json['utc_offset_min'], '$where.utc_offset_min'),
+    durationS: _as<num>(json['duration_s'], '$where.duration_s').toDouble(),
+    sets: _list(
+      json['sets'],
+      '$where.sets',
+      (v, w) =>
+          ExportedImportedSet.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    importedAt: _dateTime(json['imported_at'], '$where.imported_at'),
+  );
+
+  final String source;
+
+  final String workoutId;
+
+  final String localDate;
+
+  final String name;
+
+  final DateTime start;
+
+  final int utcOffsetMin;
+
+  final double durationS;
+
+  final List<ExportedImportedSet> sets;
+
+  final DateTime importedAt;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'workout_id': workoutId,
+    'local_date': localDate,
+    'name': name,
+    'start': start.toUtc().toIso8601String(),
+    'utc_offset_min': utcOffsetMin,
+    'duration_s': durationS,
+    'sets': [for (final v in sets) v.toJson()],
+    'imported_at': importedAt.toUtc().toIso8601String(),
+  };
+}
+
+class ExportedLegDay {
+  const ExportedLegDay({
+    required this.source,
+    required this.localDate,
+    required this.legSets,
+    this.legVolumeKg,
+  });
+
+  factory ExportedLegDay.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedLegDay',
+  ]) => ExportedLegDay(
+    source: _as<String>(json['source'], '$where.source'),
+    localDate: _as<String>(json['local_date'], '$where.local_date'),
+    legSets: _as<num>(json['leg_sets'], '$where.leg_sets').toDouble(),
+    legVolumeKg: json['leg_volume_kg'] == null
+        ? null
+        : _as<num>(json['leg_volume_kg'], '$where.leg_volume_kg').toDouble(),
+  );
+
+  final String source;
+
+  final String localDate;
+
+  final double legSets;
+
+  final double? legVolumeKg;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'local_date': localDate,
+    'leg_sets': legSets,
+    'leg_volume_kg': ?legVolumeKg,
+  };
+}
+
+class ExportedMacroFactorImports {
+  const ExportedMacroFactorImports({
+    this.lastImport,
+    required this.nutritionDays,
+    required this.workouts,
+    required this.legDays,
+  });
+
+  factory ExportedMacroFactorImports.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedMacroFactorImports',
+  ]) => ExportedMacroFactorImports(
+    lastImport: json['last_import'] == null
+        ? null
+        : ExportedMacroFactorImport.fromJson(
+            _as<Map<String, dynamic>>(
+              json['last_import'],
+              '$where.last_import',
+            ),
+            '$where.last_import',
+          ),
+    nutritionDays: _list(
+      json['nutrition_days'],
+      '$where.nutrition_days',
+      (v, w) =>
+          ExportedNutritionDay.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    workouts: _list(
+      json['workouts'],
+      '$where.workouts',
+      (v, w) =>
+          ExportedImportedWorkout.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    legDays: _list(
+      json['leg_days'],
+      '$where.leg_days',
+      (v, w) => ExportedLegDay.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final ExportedMacroFactorImport? lastImport;
+
+  final List<ExportedNutritionDay> nutritionDays;
+
+  final List<ExportedImportedWorkout> workouts;
+
+  final List<ExportedLegDay> legDays;
+
+  Map<String, dynamic> toJson() => {
+    if (lastImport case final value?) 'last_import': value.toJson(),
+    'nutrition_days': [for (final v in nutritionDays) v.toJson()],
+    'workouts': [for (final v in workouts) v.toJson()],
+    'leg_days': [for (final v in legDays) v.toJson()],
+  };
+}
+
 /// `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
 /// New fields may be added; `version` goes up only when a field changes meaning or goes away.
 class AccountExport {
@@ -981,6 +1282,7 @@ class AccountExport {
     required this.checkIns,
     this.garminActivities,
     this.garminDays,
+    required this.macrofactorImports,
   });
 
   factory AccountExport.fromJson(
@@ -1054,6 +1356,13 @@ class AccountExport {
             (v, w) =>
                 ExportedGarminDay.fromJson(_as<Map<String, dynamic>>(v, w), w),
           ),
+    macrofactorImports: ExportedMacroFactorImports.fromJson(
+      _as<Map<String, dynamic>>(
+        json['macrofactor_imports'],
+        '$where.macrofactor_imports',
+      ),
+      '$where.macrofactor_imports',
+    ),
   );
 
   final String format;
@@ -1091,6 +1400,8 @@ class AccountExport {
   /// The daily metrics synced from Garmin, oldest day first.
   final List<ExportedGarminDay>? garminDays;
 
+  final ExportedMacroFactorImports macrofactorImports;
+
   Map<String, dynamic> toJson() => {
     'format': format,
     'version': version,
@@ -1107,6 +1418,7 @@ class AccountExport {
       'garmin_activities': [for (final v in value) v.toJson()],
     if (garminDays case final value?)
       'garmin_days': [for (final v in value) v.toJson()],
+    'macrofactor_imports': macrofactorImports.toJson(),
   };
 }
 
@@ -1253,6 +1565,123 @@ class GarminKeyRequest {
   final String key;
 
   Map<String, dynamic> toJson() => {'key': key};
+}
+
+class MacroFactorImportRequest {
+  const MacroFactorImportRequest({
+    required this.timeZone,
+    required this.fileBase64,
+  });
+
+  factory MacroFactorImportRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'MacroFactorImportRequest',
+  ]) => MacroFactorImportRequest(
+    timeZone: _as<String>(json['time_zone'], '$where.time_zone'),
+    fileBase64: _as<String>(json['file_base64'], '$where.file_base64'),
+  );
+
+  /// The IANA time zone the user is in, such as `Europe/Paris`.
+  final String timeZone;
+
+  /// The file, in standard base64. At most 50 MB once decoded.
+  final String fileBase64;
+
+  Map<String, dynamic> toJson() => {
+    'time_zone': timeZone,
+    'file_base64': fileBase64,
+  };
+}
+
+class MacroFactorImport {
+  const MacroFactorImport({
+    required this.source,
+    required this.importedAt,
+    required this.timeZone,
+    required this.first,
+    required this.last,
+    required this.workouts,
+    required this.days,
+    required this.skipped,
+    required this.summary,
+  });
+
+  factory MacroFactorImport.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'MacroFactorImport',
+  ]) => MacroFactorImport(
+    source: _as<String>(json['source'], '$where.source'),
+    importedAt: _dateTime(json['imported_at'], '$where.imported_at'),
+    timeZone: _as<String>(json['time_zone'], '$where.time_zone'),
+    first: _as<String>(json['first'], '$where.first'),
+    last: _as<String>(json['last'], '$where.last'),
+    workouts: _as<int>(json['workouts'], '$where.workouts'),
+    days: _as<int>(json['days'], '$where.days'),
+    skipped: _as<int>(json['skipped'], '$where.skipped'),
+    summary: _as<String>(json['summary'], '$where.summary'),
+  );
+
+  /// `macrofactor` for the `.xlsx` export, `workouts-csv` for a CSV of workouts.
+  final String source;
+
+  final DateTime importedAt;
+
+  /// The IANA time zone the import ran in.
+  final String timeZone;
+
+  final String first;
+
+  final String last;
+
+  /// The workouts stored.
+  final int workouts;
+
+  /// The days of nutrition stored.
+  final int days;
+
+  /// Nutrition values skipped, because no person can have them or their day is after today.
+  final int skipped;
+
+  /// The import in one line, as Settings shows it, such as "Last import Feb 14: Jan 1 – Feb 14, 31 workouts" (the
+  /// dates in its time zone).
+  final String summary;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'imported_at': importedAt.toUtc().toIso8601String(),
+    'time_zone': timeZone,
+    'first': first,
+    'last': last,
+    'workouts': workouts,
+    'days': days,
+    'skipped': skipped,
+    'summary': summary,
+  };
+}
+
+class LastMacroFactorImport {
+  const LastMacroFactorImport({this.lastImport});
+
+  factory LastMacroFactorImport.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'LastMacroFactorImport',
+  ]) => LastMacroFactorImport(
+    lastImport: json['last_import'] == null
+        ? null
+        : MacroFactorImport.fromJson(
+            _as<Map<String, dynamic>>(
+              json['last_import'],
+              '$where.last_import',
+            ),
+            '$where.last_import',
+          ),
+  );
+
+  final MacroFactorImport? lastImport;
+
+  Map<String, dynamic> toJson() => {
+    if (lastImport case final value?) 'last_import': value.toJson(),
+  };
 }
 
 class Device {
@@ -3892,6 +4321,58 @@ class PulseApi {
       ApiRequest('POST', '/api/v1/garmin/sync', authenticated: true),
     );
     if (response.statusCode != 202) throw ApiException.fromResponse(response);
+  }
+
+  /// The account's last import.
+  ///
+  /// `GET /api/v1/imports/macrofactor`.
+  Future<LastMacroFactorImport> getMacroFactorImport() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/imports/macrofactor', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return LastMacroFactorImport.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getMacroFactorImport'),
+      'getMacroFactorImport',
+    );
+  }
+
+  /// Import MacroFactor's export or a CSV of workouts.
+  ///
+  /// Reads the file (an `.xlsx` workbook, told by its content, else a CSV) and stores what it holds for the days it
+  /// covers, its first to last date, replacing what earlier imports from the same source stored for those days. A
+  /// re-import of overlapping days adds nothing twice; an export without a Workout Log keeps the workouts stored
+  /// before. Nutrition values no person can have, and days after today in `time_zone`, are skipped and counted.
+  ///
+  /// From the export: the Quick Export sheet's daily nutrition, the Workout Log's workouts and their sets (each
+  /// workout at local noon on its day in `time_zone`: the export has no time of day), and the leg sets and volume
+  /// per day from the Muscle Groups sheets (counted from exercise names where they don't cover a day). From a CSV:
+  /// a header row with `date` and `exercise`, and optionally `sets`, `reps`, `weight (kg)` or `weight (lb)`,
+  /// `workout` and `duration` (minutes).
+  ///
+  /// A file that can't be imported answers `422 import_rejected`, with a message written for the user and the
+  /// reason's code as the `file_base64` field's message: `empty_file`, `not_a_workbook`, `workbook_unreadable`,
+  /// `not_a_macrofactor_export`, `quick_export_without_date`, `workout_log_without_date_or_exercise`, `no_days`,
+  /// `csv_not_utf8`, `csv_unreadable`, `csv_without_date_or_exercise`, `csv_weight_unit_unknown` or
+  /// `csv_without_rows`. A file over 50 MB answers `413 file_too_large`.
+  ///
+  /// `POST /api/v1/imports/macrofactor`.
+  Future<MacroFactorImport> importMacroFactor(
+    MacroFactorImportRequest body,
+  ) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/imports/macrofactor',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return MacroFactorImport.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'importMacroFactor'),
+      'importMacroFactor',
+    );
   }
 }
 

@@ -123,7 +123,52 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     let headers = [("Idempotency-Key", key.as_str())];
     let (status, saved) = call_with(app, "PUT", "/api/v1/check-ins/2026-03-02", token, &headers, Some(check_in)).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
+    let (status, imported) = import_export(app, user, n).await;
+    assert_eq!(status, StatusCode::OK, "{imported}");
     Seeded { fit, record_id }
+}
+
+/// Imports an invented MacroFactor export for `user`: a day of nutrition, a workout of squats and the leg sets from
+/// the Muscle Groups sheet, so every import table gets a row.
+async fn import_export(app: &Router, user: &TestUser, n: u8) -> (StatusCode, Value) {
+    use base64::Engine;
+    let sheets: Vec<(&str, Vec<Vec<common::xlsx::Cell>>)> = {
+        use common::xlsx::Cell::{Num, Text};
+        vec![
+            (
+                "Quick Export",
+                vec![
+                    vec![Text("Date"), Text("Calories (kcal)"), Text("Weight (kg)")],
+                    vec![Text("2026-03-02"), Num(2400.0 + f64::from(n)), Num(60.0 + f64::from(n))],
+                ],
+            ),
+            (
+                "Workout Log",
+                vec![
+                    vec![
+                        Text("Date"),
+                        Text("Workout"),
+                        Text("Exercise"),
+                        Text("Set Type"),
+                        Text("Weight (kg)"),
+                        Text("Reps"),
+                    ],
+                    vec![
+                        Text("2026-03-02"),
+                        Text("Invented Legs"),
+                        Text("Back Squat"),
+                        Text("Standard"),
+                        Num(80.0),
+                        Num(5.0),
+                    ],
+                ],
+            ),
+            ("Muscle Groups - Sets", vec![vec![Text("Date"), Text("Quads")], vec![Text("2026-03-02"), Num(3.0)]]),
+        ]
+    };
+    let file = base64::engine::general_purpose::STANDARD.encode(common::xlsx::workbook(&sheets));
+    let body = json!({ "time_zone": "Europe/Paris", "file_base64": file });
+    call(app, "POST", "/api/v1/imports/macrofactor", Some(&user.access_token), Some(body)).await
 }
 
 /// The tables of the live schema with a `user_id` column.
@@ -282,6 +327,12 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         assert_eq!(garmin_activities.len(), 1, "{kind}");
         assert_eq!(garmin_activities[0]["name"], json!("Invented Garmin run 2"), "{kind}");
         assert_eq!(json["garmin_days"], json!([{ "local_date": "2026-03-02", "steps": 9_002 }]), "{kind}");
+        let imports = &json["macrofactor_imports"];
+        assert_eq!(imports["last_import"]["workouts"], json!(1), "{kind}: {imports}");
+        assert_eq!(imports["nutrition_days"][0]["values"]["weight_kg"], json!(62.0), "{kind}: {imports}");
+        assert_eq!(imports["workouts"][0]["name"], json!("Invented Legs"), "{kind}");
+        assert_eq!(imports["workouts"][0]["sets"][0]["exercise"], json!("Back Squat"), "{kind}");
+        assert_eq!(imports["leg_days"][0]["leg_sets"], json!(3.0), "{kind}");
 
         // Nothing of A's, and no secret: not the key nor its last 4, no password hash, no token.
         let text = String::from_utf8_lossy(&entries[1].1);

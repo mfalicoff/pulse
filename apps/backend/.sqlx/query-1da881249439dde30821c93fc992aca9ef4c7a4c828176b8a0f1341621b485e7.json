@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM imported_workouts\n             WHERE user_id = $1 AND source = $2 AND local_date >= $3 AND local_date <= $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "1da881249439dde30821c93fc992aca9ef4c7a4c828176b8a0f1341621b485e7"
+}

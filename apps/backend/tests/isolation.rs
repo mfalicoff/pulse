@@ -17,16 +17,23 @@ use axum::Router;
 use axum::http::StatusCode;
 use common::{PASSWORD, TestUser, TwoUsers, call};
 use pulse_api::app::{Operation, routes};
+use pulse_api::jobs::repo::{self as jobs, RunStatus};
 use serde_json::{Value, json};
+use sqlx::AnyPool;
 
 type CaseFuture = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// A check: given the router and the two users of a fresh server, and the database kind for assertion messages.
 type Check = fn(Router, TwoUsers, &'static str) -> CaseFuture;
 
+/// A check that also seeds data straight through the repositories, on the server's database.
+type DbCheck = fn(Router, TwoUsers, AnyPool, &'static str) -> CaseFuture;
+
 enum Coverage {
     /// The operation reaches user data: this check shows each user only their own.
     Isolated(Check),
+    /// The same, for data no endpoint writes (the scheduler's, for example): the check seeds it through the pool.
+    IsolatedWithDb(DbCheck),
     /// The operation serves no user's data, for this reason.
     NoUserData(&'static str),
 }
@@ -43,6 +50,16 @@ macro_rules! isolated {
             method: $method,
             path: $path,
             coverage: Coverage::Isolated(|app, users, kind| Box::pin($check(app, users, kind))),
+        }
+    };
+}
+
+macro_rules! isolated_with_db {
+    ($method:literal, $path:literal, $check:ident) => {
+        Case {
+            method: $method,
+            path: $path,
+            coverage: Coverage::IsolatedWithDb(|app, users, pool, kind| Box::pin($check(app, users, pool, kind))),
         }
     };
 }
@@ -64,6 +81,8 @@ fn cases() -> Vec<Case> {
         isolated!("get", "/api/v1/devices", devices_list_only_the_users_own),
         isolated!("delete", "/api/v1/devices/{id}", a_user_cannot_revoke_another_users_device),
         isolated!("post", "/api/v1/admin/invites", only_the_admin_creates_invites),
+        isolated_with_db!("get", "/api/v1/jobs", jobs_list_only_the_users_own),
+        isolated_with_db!("get", "/api/v1/admin/jobs", only_the_admin_sees_job_health_and_no_health_data),
     ]
 }
 
@@ -87,11 +106,17 @@ fn every_operation_has_an_isolation_case() {
 #[tokio::test]
 async fn every_isolated_operation_keeps_each_users_data_to_them() {
     for case in cases() {
-        let Coverage::Isolated(check) = case.coverage else { continue };
+        if let Coverage::NoUserData(_) = case.coverage {
+            continue;
+        }
         for test_db in common::databases().await {
             let app = common::app(&test_db.pool);
             let users = common::two_users(&app).await;
-            check(app, users, test_db.kind).await;
+            match case.coverage {
+                Coverage::Isolated(check) => check(app, users, test_db.kind).await,
+                Coverage::IsolatedWithDb(check) => check(app, users, test_db.pool.clone(), test_db.kind).await,
+                Coverage::NoUserData(_) => unreachable!(),
+            }
             test_db.close().await;
         }
     }
@@ -207,4 +232,65 @@ async fn only_the_admin_creates_invites(app: Router, users: TwoUsers, kind: &'st
     let mut keys: Vec<&str> = invite.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
     assert_eq!(keys, ["code", "created_at", "expires_at", "id"], "{kind}");
+}
+
+/// Seeds a schedule of `kind` for `user`, and a failed last run when `failed`.
+async fn seed_job(pool: &AnyPool, user: &TestUser, kind: &str, failed: bool) {
+    let scope = user.scope();
+    jobs::schedule(pool, &scope, kind, 4_000_000_000_000).await.unwrap();
+    if failed {
+        jobs::started(pool, &scope, kind, 3_000_000_000_000).await.unwrap();
+        let at = 3_000_000_060_000;
+        jobs::finished(pool, &scope, kind, RunStatus::Failed, Some("key_expired"), at, 4_000_000_000_000)
+            .await
+            .unwrap();
+    }
+}
+
+/// The kinds of the jobs `user` lists.
+async fn job_kinds(app: &Router, user: &TestUser) -> Vec<String> {
+    let (status, list) = call(app, "GET", "/api/v1/jobs", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["jobs"].as_array().unwrap().iter().map(|j| j["kind"].as_str().unwrap().to_owned()).collect()
+}
+
+async fn jobs_list_only_the_users_own(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    seed_job(&pool, &a, "a_only_job", false).await;
+    seed_job(&pool, &b, "b_only_job", true).await;
+    seed_job(&pool, &b, "shared_job", false).await;
+    seed_job(&pool, &a, "shared_job", false).await;
+
+    // The admin is no exception: A sees only A's jobs, and none of B's failures.
+    assert_eq!(job_kinds(&app, &a).await, ["a_only_job", "shared_job"], "{kind}");
+    assert_eq!(job_kinds(&app, &b).await, ["b_only_job", "shared_job"], "{kind}");
+    let (_, list) = call(&app, "GET", "/api/v1/jobs", token(&a), None).await;
+    assert!(list["jobs"].as_array().unwrap().iter().all(|j| j.get("last_error").is_none()), "{kind}: {list}");
+}
+
+async fn only_the_admin_sees_job_health_and_no_health_data(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    seed_job(&pool, &a, "garmin_sync", false).await;
+    seed_job(&pool, &b, "garmin_sync", true).await;
+
+    let (status, err) = call(&app, "GET", "/api/v1/admin/jobs", token(&b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("forbidden")), "{kind}");
+
+    let (status, health) = call(&app, "GET", "/api/v1/admin/jobs", token(&a), None).await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {health}");
+    assert_eq!(health["kinds"][0]["users"], json!(2), "{kind}: {health}");
+    assert_eq!(health["kinds"][0]["failing"], json!(1), "{kind}: {health}");
+    // Users by id with their job times and codes: no email, nothing else of theirs.
+    let text = health.to_string();
+    assert!(!text.contains(&a.email) && !text.contains(&b.email), "{kind}: {health}");
+    for user in health["users"].as_array().unwrap() {
+        let mut keys: Vec<&str> = user.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["jobs", "user_id"], "{kind}");
+    }
 }

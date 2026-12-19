@@ -55,7 +55,7 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
   - **Cipher:** XChaCha20-Poly1305 with a random 24-byte nonce per encryption. The user id and the secret's kind are bound as associated data, so a ciphertext can't be moved to another user or another kind of secret.
   - **Stored format:** one text column `v1:<key id>:<base64 of nonce and ciphertext>`, so key rotation can be added later without a migration. Rotation (an old and a new key and a re-encrypt command) is out of scope for v1.
   - **Last 4:** stored in plain text in its own column, so listing a user's connections never decrypts anything.
-- **Jobs per user:** the Garmin sync, score refresh, sends and notifications run per user on a shared scheduler with a per-user lock, staggered so many users don't sync at the same minute.
+- **Jobs per user:** the Garmin sync, score refresh, sends and notifications run per user on a shared scheduler with a per-user lock, staggered so many users don't sync at the same minute. Each user sees when their jobs last ran and run next (`GET /api/v1/jobs`), and the admin sees job health across users (`GET /api/v1/admin/jobs`): times, statuses and error codes, never health data.
 - **Deleting an account** deletes every row and file of that user, and the export (JSON + FIT files) is available before.
 - **Admin** sees users, last sync and job health, never anyone's health data.
 

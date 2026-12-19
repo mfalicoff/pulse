@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.id FROM users u\n         WHERE NOT EXISTS (SELECT 1 FROM user_jobs j WHERE j.user_id = u.id AND j.kind = $1)\n         ORDER BY u.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3222a8dfa4356500bfc6b7df6b57b2fc0ce78a6f6bc24d1161b3d65a758919fd"
+}

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.2.0
+  version: 0.3.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -31,6 +31,10 @@ tags:
     description: The signed-in account and its devices.
   - name: admin
     description: The admin's tools. Never anyone's health data.
+  - name: jobs
+    description: |
+      The per-user jobs (the Garmin sync, the score refresh, the sends, the notifications), each run on a schedule
+      staggered per user, one at a time per user. Each job's next run and how its last run went; never health data.
 paths:
   /healthz:
     get:
@@ -283,6 +287,46 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      summary: The account's jobs.
+      description: Each job scheduled for the account, when it runs next and how its last run went, by kind.
+      tags: [jobs]
+      responses:
+        "200":
+          description: The account's jobs. Empty until the scheduler first schedules them, seconds after sign-up.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/jobs:
+    get:
+      operationId: getAdminJobs
+      summary: Job health across users (admin only).
+      description: |
+        Each job's health across the users it runs for, and each user's jobs, by user id. Job times, statuses and
+        error codes only, never anyone's health data.
+      tags: [admin, jobs]
+      responses:
+        "200":
+          description: The job health.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminJobs"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -429,6 +473,101 @@ components:
         expires_at:
           type: string
           format: date-time
+    JobStatus:
+      type: object
+      description: One job for one user. The `last_` fields are left out until its first run.
+      required: [kind, next_run_at, running]
+      properties:
+        kind:
+          type: string
+          description: The job, a stable snake_case name.
+          examples: [garmin_sync]
+        next_run_at:
+          type: string
+          format: date-time
+          description: When it runs next. In the past while it waits for a free slot or for another of the user's jobs.
+        running:
+          type: boolean
+          description: Whether it is running now.
+        last_started_at:
+          type: string
+          format: date-time
+        last_finished_at:
+          type: string
+          format: date-time
+        last_status:
+          $ref: "#/components/schemas/JobRunStatus"
+        last_error:
+          type: string
+          description: When the last run failed, why, as a stable snake_case code.
+          examples: [key_expired, timed_out]
+        last_success_at:
+          type: string
+          format: date-time
+          description: When a run last did its work.
+        failing_since:
+          type: string
+          format: date-time
+          description: While runs fail, when the first of those failures finished.
+    JobRunStatus:
+      type: string
+      description: |
+        How a run ended: `ok` did its work, `skipped` had nothing to do (such as no Garmin connected), `failed` failed
+        with an error code.
+      enum: [ok, skipped, failed]
+    JobList:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobStatus"
+    JobHealth:
+      type: object
+      description: One job across every user it runs for.
+      required: [kind, users, failing, running]
+      properties:
+        kind:
+          type: string
+          examples: [garmin_sync]
+        users:
+          type: integer
+          description: How many users it runs for.
+        failing:
+          type: integer
+          description: How many of them it failed for on its last run.
+        running:
+          type: integer
+          description: How many of them it is running for now.
+        last_finished_at:
+          type: string
+          format: date-time
+          description: When its latest run, for any user, finished.
+    UserJobs:
+      type: object
+      required: [user_id, jobs]
+      properties:
+        user_id:
+          type: string
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobStatus"
+    AdminJobs:
+      type: object
+      required: [kinds, users]
+      properties:
+        kinds:
+          type: array
+          description: Each job, by kind.
+          items:
+            $ref: "#/components/schemas/JobHealth"
+        users:
+          type: array
+          description: Each user's jobs, for the users the scheduler has scheduled.
+          items:
+            $ref: "#/components/schemas/UserJobs"
     Health:
       type: object
       required: [status]

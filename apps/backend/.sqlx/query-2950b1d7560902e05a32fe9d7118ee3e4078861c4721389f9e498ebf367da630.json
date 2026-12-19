@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM user_job_locks WHERE user_id = $1 AND holder = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "2950b1d7560902e05a32fe9d7118ee3e4078861c4721389f9e498ebf367da630"
+}

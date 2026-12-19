@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
 use crate::health;
+use crate::jobs::handlers as jobs;
 use crate::request_id::{self, RequestId};
 use crate::secret_box::ServerKey;
 
@@ -68,6 +69,8 @@ pub fn routes() -> Routes {
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)
+        .get("/api/v1/jobs", jobs::list_jobs)
+        .get("/api/v1/admin/jobs", jobs::admin_jobs)
 }
 
 pub fn router(state: AppState) -> Router {

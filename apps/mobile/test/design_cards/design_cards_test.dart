@@ -1,7 +1,9 @@
 // Tests of the golden-test harness itself. Screens' own golden tests live next to the screens' other tests and call
 // testDesignCard.
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse/theme/pulse_theme.dart';
@@ -118,6 +120,182 @@ void main() {
         200, 200, 200, 255, //
         255, 0, 64, 255,
       ]);
+    });
+  });
+
+  group('comparePixels on edges', () {
+    // Three pixels in a row: background, an anti-aliased edge, ink.
+    Uint8List row(List<int> greys) => Uint8List.fromList([
+      for (final g in greys) ...[g, g, g, 255],
+    ]);
+
+    test('an edge drawn with more ink is left out', () {
+      final card = row([0, 100, 255]);
+      final capture = row([0, 160, 255]);
+      final diff = comparePixels(card, capture, 3, 1);
+      expect(diff.differing, 0);
+      expect(diff.onEdges, 1);
+      expect(diff.mask, [0, 2, 0]);
+      expect(diff.box, isNull);
+    });
+
+    test('a pixel away from any edge still differs', () {
+      final card = row([100, 100, 100]);
+      final capture = row([100, 160, 100]);
+      final diff = comparePixels(card, capture, 3, 1);
+      expect(diff.differing, 1);
+      expect(diff.onEdges, 0);
+    });
+
+    test('ink where the card has no edge within a point still differs', () {
+      // The capture's glyph sits two pixels right of the card's.
+      final card = row([255, 0, 0, 0, 0]);
+      final capture = row([0, 0, 255, 0, 0]);
+      final diff = comparePixels(card, capture, 5, 1);
+      expect(diff.mask, [1, 0, 1, 0, 0]);
+    });
+
+    test('an edge in a colour the card has nowhere near still differs', () {
+      // Grey ink on black in the card, green in the capture.
+      final card = Uint8List.fromList([0, 0, 0, 255, 200, 200, 200, 255]);
+      final capture = Uint8List.fromList([0, 0, 0, 255, 50, 200, 120, 255]);
+      final diff = comparePixels(card, capture, 2, 1);
+      expect(diff.differing, 1);
+      expect(diff.onEdges, 0);
+    });
+
+    test('the diff leaves edge pixels grey', () {
+      final card = row([0, 100, 255]);
+      final capture = row([0, 160, 255]);
+      final diff = comparePixels(card, capture, 3, 1);
+      final image = diffPixels(card, capture, diff);
+      expect(image.sublist(4, 8), [130, 130, 130, 255]);
+    });
+  });
+
+  // Real text, rendered twice by Flutter: what text rendering may change (sub-pixel placement, a touch more ink)
+  // matches, and what the type rules fix (place, size, weight, colour) deviates.
+  group('text', () {
+    const size = Size(360, 200);
+    const words =
+        'Recovery is high today.\nSleep was long and steady,\nso a hard session fits.';
+    final key = GlobalKey();
+
+    Future<Uint8List> render(
+      WidgetTester tester, {
+      double dx = 0,
+      double dy = 0,
+      double fontSize = 22,
+      double weight = 600,
+      Color? colour,
+    }) async {
+      await tester.runAsync(loadPulseFonts);
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final colours = PulseColors.dark;
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: ColoredBox(
+            color: colours.bg,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Padding(
+                padding: EdgeInsets.only(left: 16 + dx, top: 16 + dy),
+                child: Text(
+                  words,
+                  style: PulseTextStyle.titleM.style.copyWith(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                    fontVariations: [FontVariation('wght', weight)],
+                    color: colour ?? colours.ink,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        image.dispose();
+        return bytes!.buffer.asUint8List();
+      }))!;
+    }
+
+    Future<PixelDiff> compareText(
+      WidgetTester tester,
+      Future<Uint8List> Function() changed,
+    ) async {
+      final card = await render(tester);
+      final capture = await changed();
+      return comparePixels(
+        card,
+        capture,
+        size.width.toInt(),
+        size.height.toInt(),
+      );
+    }
+
+    testWidgets('the same text matches', (tester) async {
+      final diff = await compareText(tester, () => render(tester));
+      expect(diff.differing, 0);
+      expect(diff.onEdges, 0);
+    });
+
+    testWidgets('text half a point to the side matches', (tester) async {
+      final diff = await compareText(
+        tester,
+        () => render(tester, dx: 0.5, dy: 0.5),
+      );
+      expect(diff.onEdges, greaterThan(0));
+      expect(diff.verdict(), 'matches', reason: diff.describe());
+    });
+
+    testWidgets('text drawn with a little more ink matches', (tester) async {
+      final diff = await compareText(tester, () => render(tester, weight: 620));
+      expect(diff.verdict(), 'matches', reason: diff.describe());
+    });
+
+    testWidgets('text moved two points deviates', (tester) async {
+      final diff = await compareText(tester, () => render(tester, dy: 2));
+      expect(diff.verdict(), 'deviates', reason: diff.describe());
+    });
+
+    testWidgets('text in another weight deviates', (tester) async {
+      final diff = await compareText(tester, () => render(tester, weight: 700));
+      expect(diff.verdict(), 'deviates', reason: diff.describe());
+    });
+
+    testWidgets('text in another size deviates', (tester) async {
+      final diff = await compareText(
+        tester,
+        () => render(tester, fontSize: 23),
+      );
+      expect(diff.verdict(), 'deviates', reason: diff.describe());
+    });
+
+    testWidgets('text in another colour deviates', (tester) async {
+      final diff = await compareText(
+        tester,
+        () => render(tester, colour: PulseColors.dark.inkMuted),
+      );
+      expect(diff.verdict(), 'deviates', reason: diff.describe());
+    });
+
+    testWidgets('text in another domain colour deviates', (tester) async {
+      final diff = await compareText(
+        tester,
+        () => render(tester, colour: PulseColors.dark.recovery),
+      );
+      expect(diff.verdict(), 'deviates', reason: diff.describe());
     });
   });
 

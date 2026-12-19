@@ -29,8 +29,8 @@ const designDir = '../../design';
 /// Where captures and diffs go, by platform and card. `scripts/design_cards.py record` reads them from here.
 const designCardsOutputDir = 'build/design_cards';
 
-/// A pixel differs when one of its colour channels is more than this far from the card's (anti-aliasing and font
-/// hinting stay under it). The same as `TOLERANCE` in `scripts/design_cards.py`.
+/// A pixel differs when one of its colour channels is more than this far from the card's. The same as `TOLERANCE`
+/// in `scripts/design_cards.py`.
 const designCardTolerance = 24;
 
 /// A screen matches its card when at most this share of its pixels differ. The same as `THRESHOLD` in
@@ -139,7 +139,7 @@ class DesignCardState {
   String toString() => '${card.id} $state $theme $platform';
 }
 
-/// The pixels that differ between two images of the same size, as [designCardTolerance] counts them.
+/// The pixels that differ between two images of the same size, as [comparePixels] counts them.
 class PixelDiff {
   const PixelDiff({
     required this.width,
@@ -147,15 +147,19 @@ class PixelDiff {
     required this.differing,
     required this.mask,
     this.box,
+    this.onEdges = 0,
   });
 
   final int width;
   final int height;
 
-  /// How many pixels differ.
+  /// How many pixels differ, leaving out the ones on edges ([onEdges]).
   final int differing;
 
-  /// One byte per pixel: 1 where the pixel differs.
+  /// How many pixels differ only as the anti-aliasing of an edge does, and are left out of [differing].
+  final int onEdges;
+
+  /// One byte per pixel: 1 where the pixel differs (and counts), 2 where it differs on an edge (and doesn't).
   final Uint8List mask;
 
   /// The box the differing pixels fall in (left, top, right, bottom, exclusive), or null when none differ.
@@ -175,12 +179,26 @@ class PixelDiff {
         ? ''
         : ', within (${box!.$1}, ${box!.$2}, ${box!.$3}, ${box!.$4})';
     return '$differing of $total pixels differ '
-        '(${(share * 100).toStringAsFixed(2)}%$where): ${verdict()}';
+        '(${(share * 100).toStringAsFixed(2)}%$where; '
+        '$onEdges more on edges left out): ${verdict()}';
   }
 }
 
 /// Compares two RGBA buffers of [width] × [height] pixels on their colour channels (alpha is ignored, as the
 /// renders have none). A pixel differs when any channel is more than [tolerance] away.
+///
+/// Text rendering may differ from the card (`design/visual-acceptance.md`): Flutter draws glyph edges with more ink
+/// than the browser that renders the cards, which alone is about 1% of a text-heavy screen. So a differing pixel is
+/// left out when it is only an edge drawn differently, which needs all of these:
+///
+/// - it is within 1 point of an edge in both images: its 3 × 3 neighbourhood holds two colours more than
+///   [tolerance] apart in the card and in the capture;
+/// - the capture's colour lies within the range of colours of the card's neighbourhood, and the card's within the
+///   capture's, channel by channel and give or take [tolerance]: it is a blend of the colours already there.
+///
+/// Text in the wrong colour has colours that aren't in the card's neighbourhood, and text that is moved more than a
+/// point, or in another size or weight, puts ink where the card has none within a point, so each still differs.
+/// `compare_images` in `scripts/design_cards.py` applies the same rule.
 PixelDiff comparePixels(
   Uint8List expected,
   Uint8List actual,
@@ -195,34 +213,96 @@ PixelDiff comparePixels(
       'got ${expected.length} and ${actual.length} bytes',
     );
   }
+  final (expectedLow, expectedHigh) = _neighbourhood(expected, width, height);
+  final (actualLow, actualHigh) = _neighbourhood(actual, width, height);
+  bool nearEdge(Uint8List low, Uint8List high, int i) =>
+      high[i] - low[i] > tolerance ||
+      high[i + 1] - low[i + 1] > tolerance ||
+      high[i + 2] - low[i + 2] > tolerance;
+  bool within(Uint8List colour, Uint8List low, Uint8List high, int i) {
+    for (var c = i; c < i + 3; c++) {
+      if (colour[c] < low[c] - tolerance || colour[c] > high[c] + tolerance) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   final mask = Uint8List(pixels);
-  var differing = 0;
+  var differing = 0, onEdges = 0;
   var left = width, top = height, right = 0, bottom = 0;
   for (var p = 0; p < pixels; p++) {
     final i = p * 4;
-    if ((expected[i] - actual[i]).abs() > tolerance ||
-        (expected[i + 1] - actual[i + 1]).abs() > tolerance ||
-        (expected[i + 2] - actual[i + 2]).abs() > tolerance) {
-      mask[p] = 1;
-      differing++;
-      final x = p % width, y = p ~/ width;
-      left = math.min(left, x);
-      top = math.min(top, y);
-      right = math.max(right, x + 1);
-      bottom = math.max(bottom, y + 1);
+    if ((expected[i] - actual[i]).abs() <= tolerance &&
+        (expected[i + 1] - actual[i + 1]).abs() <= tolerance &&
+        (expected[i + 2] - actual[i + 2]).abs() <= tolerance) {
+      continue;
     }
+    if (nearEdge(expectedLow, expectedHigh, i) &&
+        nearEdge(actualLow, actualHigh, i) &&
+        within(actual, expectedLow, expectedHigh, i) &&
+        within(expected, actualLow, actualHigh, i)) {
+      mask[p] = 2;
+      onEdges++;
+      continue;
+    }
+    mask[p] = 1;
+    differing++;
+    final x = p % width, y = p ~/ width;
+    left = math.min(left, x);
+    top = math.min(top, y);
+    right = math.max(right, x + 1);
+    bottom = math.max(bottom, y + 1);
   }
   return PixelDiff(
     width: width,
     height: height,
     differing: differing,
+    onEdges: onEdges,
     mask: mask,
     box: differing == 0 ? null : (left, top, right, bottom),
   );
 }
 
+/// Each pixel's 3 × 3 neighbourhood (clipped at the image's edges): the lowest and the highest value of each
+/// channel, as two RGBA buffers.
+(Uint8List, Uint8List) _neighbourhood(Uint8List rgba, int width, int height) {
+  // Separable: the minimum and maximum along each row, then along each column of those.
+  final rowLow = Uint8List(rgba.length), rowHigh = Uint8List(rgba.length);
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final i = (y * width + x) * 4;
+      final from = x > 0 ? i - 4 : i, to = x < width - 1 ? i + 4 : i;
+      for (var c = 0; c < 3; c++) {
+        final a = rgba[from + c], b = rgba[i + c], d = rgba[to + c];
+        rowLow[i + c] = math.min(a, math.min(b, d));
+        rowHigh[i + c] = math.max(a, math.max(b, d));
+      }
+    }
+  }
+  final low = Uint8List(rgba.length), high = Uint8List(rgba.length);
+  final stride = width * 4;
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final i = (y * width + x) * 4;
+      final from = y > 0 ? i - stride : i, to = y < height - 1 ? i + stride : i;
+      for (var c = 0; c < 3; c++) {
+        low[i + c] = math.min(
+          rowLow[from + c],
+          math.min(rowLow[i + c], rowLow[to + c]),
+        );
+        high[i + c] = math.max(
+          rowHigh[from + c],
+          math.max(rowHigh[i + c], rowHigh[to + c]),
+        );
+      }
+    }
+  }
+  return (low, high);
+}
+
 /// The diff image `scripts/design_cards.py compare --diff` draws: the card and the capture blended in grey, with
-/// the differing pixels in red.
+/// the differing pixels in red (the ones left out on edges stay grey).
 Uint8List diffPixels(Uint8List expected, Uint8List actual, PixelDiff diff) {
   final out = Uint8List(diff.total * 4);
   for (var p = 0; p < diff.total; p++) {

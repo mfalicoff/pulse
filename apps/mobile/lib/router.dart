@@ -2,18 +2,74 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'auth/auth.dart';
+import 'onboarding/create_account_screen.dart';
+import 'onboarding/routes.dart';
+import 'onboarding/server_screen.dart';
+import 'onboarding/sign_in_screen.dart';
+import 'onboarding/welcome_screen.dart';
+
 /// The app's routes. Screens are added by their own issues, each built from its design card in `design/cards`.
+///
+/// Until the app is signed in, only the onboarding routes open: the first launch starts on Welcome, and a phone that
+/// knows its server (signed out, or its session expired) starts on Sign in. Signing in leaves onboarding for `/`.
 final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ValueNotifier<AsyncValue<AuthState>>(ref.read(authProvider));
+  ref
+    ..listen(authProvider, (_, next) => auth.value = next)
+    ..onDispose(auth.dispose);
+
   final router = GoRouter(
+    refreshListenable: auth,
+    redirect: (context, state) =>
+        onboardingRedirect(auth.value, state.uri.path),
     routes: [
       GoRoute(path: '/', builder: (context, state) => const StartPage()),
+      GoRoute(
+        path: OnboardingRoutes.welcome,
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
+        path: OnboardingRoutes.server,
+        builder: (context, state) => const ServerScreen(),
+      ),
+      GoRoute(
+        path: OnboardingRoutes.signIn,
+        builder: (context, state) => const SignInScreen(),
+      ),
+      GoRoute(
+        path: OnboardingRoutes.create,
+        builder: (context, state) => CreateAccountScreen(
+          first: state.uri.queryParameters['first'] == 'true',
+        ),
+      ),
     ],
   );
   ref.onDispose(router.dispose);
   return router;
 });
 
-/// The empty start route: the app background and nothing else. The first screen issue replaces it with the
+/// Where the app goes instead of [path] for the sign-in state [auth], or null to stay.
+String? onboardingRedirect(AsyncValue<AuthState> auth, String path) {
+  final state = auth.value;
+  // Still reading the stored session: stay on the empty start page until it's known.
+  if (state == null) return auth.hasError ? OnboardingRoutes.welcome : null;
+  final onboarding = OnboardingRoutes.contains(path);
+  if (state.signedIn) return onboarding ? '/' : null;
+  if (!onboarding) {
+    return state.server == null
+        ? OnboardingRoutes.welcome
+        : OnboardingRoutes.signIn;
+  }
+  // Sign-in and sign-up need a chosen server.
+  if (state.server == null &&
+      (path == OnboardingRoutes.signIn || path == OnboardingRoutes.create)) {
+    return OnboardingRoutes.server;
+  }
+  return null;
+}
+
+/// The signed-in start route: the app background and nothing else, until the Today screen replaces it with the
 /// screen its design card describes.
 class StartPage extends StatelessWidget {
   const StartPage({super.key});

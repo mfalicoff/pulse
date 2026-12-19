@@ -35,14 +35,15 @@ Flutter 3.50 can launch the app on a simulator before it listens to the simulato
 | Path | What |
 | --- | --- |
 | `lib/main.dart`, `lib/app.dart` | Entry point, the `ProviderScope`, `PulseApp` (`MaterialApp.router`) and `themeModeProvider` (follows the system until a setting changes it) |
-| `lib/router.dart` | `routerProvider`, the go_router routes. Each screen issue adds its route |
+| `lib/router.dart` | `routerProvider`, the go_router routes. Each screen issue adds its route. `onboardingRedirect` keeps a signed-out app on the onboarding routes (Welcome on a first launch, Sign in once a server is known) and sends a signed-in one to `/` |
+| `lib/onboarding/` | Welcome, the server address, Sign in and Create account (the `welcome` and `sign-in` cards), their shared page (`OnboardingPage`) and their routes (`OnboardingRoutes`) |
 | `lib/theme/tokens.g.dart` | Generated from `design/tokens.json`: `PulseColors` and `PulseShadows` (theme extensions, dark and light), `PulseTextStyle`, `PulseFonts`, `PulseSpacing`, `PulseRadius`, `PulseDurations`, `PulseCurves` and `PulseIcon`. Never edit it |
 | `lib/theme/pulse_theme.dart` | `pulseTheme(brightness)`: the `ThemeData` built from the tokens, `context.pulseColors`, `context.pulseShadows`, and the screen push transition |
 | `lib/theme/motion.dart` | `context.pulseMotion`: reduced motion |
-| `lib/widgets/` | Shared widgets, such as `PulseIconView` |
+| `lib/widgets/` | Shared widgets: `PulseIconView`, and the design system's `PulseButton`, `PulseTextField` and `PulseBanner` |
 | `lib/api/api.g.dart` | Generated from `contracts/openapi.yaml`: a class or enum per schema (`Error` is `ApiError`) and `PulseApi`, a method per operation. Never edit it |
 | `lib/api/api_client.dart` | The runtime under the generated client: `ApiRequest`, `ApiResponse`, `ApiTransport`, `HttpApiTransport`, and the errors, `ApiException` (the contract's `code`; `isTransient` for 5xx, 408 and 429) and `NetworkException` (no answer) |
-| `lib/auth/` | Signing in: `authProvider` (`AuthController`: `chooseServer`, `signIn`, `register`, `signOut`), `apiProvider` (the `PulseApi` to use), the tokens in the Keychain or Keystore (`SecureSessionStore`), and `parseServerAddress` |
+| `lib/auth/` | Signing in: `authProvider` (`AuthController`: `checkServer`, `chooseServer`, `signIn`, `register`, `signOut`), `deviceNameProvider` (the phone's model, sent as the device name), `apiProvider` (the `PulseApi` to use), the tokens in the Keychain or Keystore (`SecureSessionStore`), and `parseServerAddress` |
 | `lib/offline/` | `DayCache` (the last fetched day, shown with its timestamp offline) and `WriteQueue` (writes that wait for the server) |
 | `lib/storage/` | `JsonStore`: small JSON files in the app's support directory. Never tokens |
 | `tool/` | The theme and API client generators, and `patch_flutter_tool.sh` with the Flutter SDK patches in `flutter_patches/` |

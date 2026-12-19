@@ -83,11 +83,38 @@
     },
     "welcome": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/welcome/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/welcome/default.light.png",
+          "date": "2026-12-19"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "Font rasterisation: Flutter's renderer draws glyph edges with about 10% more ink than the card's Chrome render, so text-heavy appearances differ on 0.5 to 1% of their pixels although every text block sits where the card puts it. Text rendering may differ (visual-acceptance.md), but the pixel comparison counts it.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-525/welcome-sign-in-and-create-account-from-invite#comment-37098dbc"
+        }
+      ]
     },
     "connect": {
       "verdict": {
@@ -131,11 +158,152 @@
     },
     "sign-in": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "server",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/server.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "server",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/server.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "server-error",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/server-error.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "server-error",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/server-error.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "sign-in",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/sign-in.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "sign-in",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/sign-in.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "sign-in-error",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/sign-in-error.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "sign-in-error",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/sign-in-error.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "create",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/create.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "create",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/create.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "create-invalid",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/create-invalid.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "create-invalid",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/create-invalid.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "first-admin",
+          "theme": "dark",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/first-admin.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "first-admin",
+          "theme": "light",
+          "verdict": "deviates",
+          "capture": "design/captures/android/sign-in/first-admin.light.png",
+          "date": "2026-12-19"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "Create account has no Name field (states create, create-invalid and first-admin): the API has nowhere to store an account's name yet, so the fields below the invite code sit 100 points higher than the card's.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-525/welcome-sign-in-and-create-account-from-invite#comment-14f1605e"
+        },
+        {
+          "description": "The server-found banner leaves out \"version 1.0\" (state server): the server status doesn't report its version yet, so the line reads \"pulse.example.net · sign in or join with an invite\" and wraps differently.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-525/welcome-sign-in-and-create-account-from-invite#comment-7d618f55"
+        },
+        {
+          "description": "Font rasterisation: Flutter's renderer draws glyph edges with about 10% more ink than the card's Chrome render, so text-heavy appearances differ on 0.5 to 1% of their pixels although every text block sits where the card puts it. Text rendering may differ (visual-acceptance.md), but the pixel comparison counts it.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-525/welcome-sign-in-and-create-account-from-invite#comment-37098dbc"
+        }
+      ]
     },
     "connect-garmin-key": {
       "verdict": {

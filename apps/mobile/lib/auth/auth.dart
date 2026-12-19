@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -42,12 +43,47 @@ final sessionStoreProvider = Provider<SessionStore>(
 /// The current time. Tests replace it.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// How this device is listed under the account's devices.
-final deviceNameProvider = Provider<String>((ref) {
+/// How this device is listed under the account's devices: the phone's model, such as "Pixel 9" or "iPhone 16", so
+/// someone with two phones can tell them apart. Falls back to a generic name when the model can't be read.
+final deviceNameProvider = FutureProvider<String>((ref) async {
+  try {
+    final info = DeviceInfoPlugin();
+    if (Platform.isIOS) {
+      final ios = await info.iosInfo;
+      return deviceNameFrom(model: ios.modelName, fallback: 'iPhone');
+    }
+    if (Platform.isAndroid) {
+      final android = await info.androidInfo;
+      return deviceNameFrom(
+        brand: android.manufacturer,
+        model: android.model,
+        fallback: 'Android phone',
+      );
+    }
+  } on Object {
+    // A model that can't be read isn't worth failing sign-in for.
+  }
   if (Platform.isIOS) return 'iPhone';
   if (Platform.isAndroid) return 'Android phone';
   return 'Pulse app';
 });
+
+/// The device name the server stores: "[brand] [model]", without repeating a brand the model already starts with,
+/// trimmed to the contract's 100 characters, or [fallback] when there is no model.
+String deviceNameFrom({
+  String? brand,
+  required String model,
+  required String fallback,
+}) {
+  final m = model.trim();
+  if (m.isEmpty) return fallback;
+  var b = brand?.trim() ?? '';
+  if (b.isNotEmpty) b = b[0].toUpperCase() + b.substring(1);
+  final name = b.isEmpty || m.toLowerCase().startsWith(b.toLowerCase())
+      ? m
+      : '$b $m';
+  return name.length <= 100 ? name : name.substring(0, 100).trimRight();
+}
 
 /// Whether this app is signed in, and to which server.
 final authProvider = AsyncNotifierProvider<AuthController, AuthState>(
@@ -147,26 +183,33 @@ class AuthController extends AsyncNotifier<AuthState> {
   PulseApi _api(Uri server) =>
       PulseApi(HttpApiTransport(ref.read(httpClientProvider), server));
 
-  /// Checks that [address] is a Pulse server and makes it the server to sign in to. Returns whether the server waits
-  /// for its first account, which signs up without an invite.
+  /// Checks that [address] is a Pulse server, without choosing it: the server screen looks the address up while it
+  /// is typed. Returns the normalised address and the server's status.
   ///
   /// Throws [ServerAddressException] for an address that can't be one, [NetworkException] when nothing answers,
   /// and [NotPulseServerException] when something else answers.
-  Future<ServerStatus> chooseServer(String address) async {
-    final current = await future;
-    if (current.signedIn) {
-      throw StateError('Sign out before choosing another server');
-    }
+  Future<(Uri, ServerStatus)> checkServer(String address) async {
     final server = parseServerAddress(address);
-    final ServerStatus status;
     try {
-      status = await _api(server).getServerStatus();
+      return (server, await _api(server).getServerStatus());
     } on FormatException {
       throw const NotPulseServerException();
     } on ApiException catch (e) {
       if (e.isTransient) rethrow;
       throw const NotPulseServerException();
     }
+  }
+
+  /// Checks that [address] is a Pulse server and makes it the server to sign in to. Returns whether the server waits
+  /// for its first account, which signs up without an invite.
+  ///
+  /// Throws like [checkServer].
+  Future<ServerStatus> chooseServer(String address) async {
+    final current = await future;
+    if (current.signedIn) {
+      throw StateError('Sign out before choosing another server');
+    }
+    final (server, status) = await checkServer(address);
     await ref.read(jsonStoreProvider).write(serverKey, server.toString());
     state = AsyncData(AuthState(server: server));
     return status;
@@ -180,7 +223,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       SignInRequest(
         email: email.trim(),
         password: password,
-        deviceName: ref.read(deviceNameProvider),
+        deviceName: await ref.read(deviceNameProvider.future),
       ),
     );
     await _signedIn(server, session);
@@ -200,7 +243,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       RegisterRequest(
         email: email.trim(),
         password: password,
-        deviceName: ref.read(deviceNameProvider),
+        deviceName: await ref.read(deviceNameProvider.future),
         inviteCode: code == null || code.isEmpty ? null : code,
       ),
     );

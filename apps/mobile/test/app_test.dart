@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse/app.dart';
 import 'package:pulse/auth/auth.dart';
-import 'package:pulse/router.dart';
+import 'package:pulse/onboarding/welcome_screen.dart';
 import 'package:pulse/storage/json_store.dart';
 import 'package:pulse/theme/pulse_theme.dart';
 
@@ -24,19 +24,19 @@ void main() {
   }
 
   Color background(WidgetTester tester) =>
-      Theme.of(tester.element(find.byType(StartPage))).scaffoldBackgroundColor;
+      Theme.of(tester.element(find.byType(WelcomeScreen)))
+          .scaffoldBackgroundColor;
 
-  testWidgets(
-    'starts on the start route in the dark theme when the system is dark',
-    (tester) async {
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      await pumpApp(tester);
+  testWidgets('starts on Welcome in the dark theme when the system is dark', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester);
 
-      expect(find.byType(StartPage), findsOneWidget);
-      expect(background(tester), PulseColors.dark.bg);
-    },
-  );
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(background(tester), PulseColors.dark.bg);
+  });
 
   testWidgets('follows a light system', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
@@ -56,7 +56,7 @@ void main() {
 
     expect(background(tester), PulseColors.dark.bg);
     expect(
-      tester.element(find.byType(StartPage)).pulseColors,
+      tester.element(find.byType(WelcomeScreen)).pulseColors,
       PulseColors.dark,
     );
   });

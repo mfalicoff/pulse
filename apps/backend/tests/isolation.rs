@@ -78,6 +78,8 @@ fn cases() -> Vec<Case> {
         isolated!("post", "/api/v1/auth/sign-in", sign_in_opens_only_the_users_own_account),
         isolated!("post", "/api/v1/auth/refresh", refresh_renews_only_the_tokens_own_device),
         isolated!("get", "/api/v1/me", me_is_each_users_own_account),
+        isolated!("get", "/api/v1/me/export", the_export_holds_only_the_users_own_data),
+        isolated!("post", "/api/v1/me/delete", deleting_an_account_leaves_the_other_users_data),
         isolated!("get", "/api/v1/devices", devices_list_only_the_users_own),
         isolated!("delete", "/api/v1/devices/{id}", a_user_cannot_revoke_another_users_device),
         isolated!("post", "/api/v1/admin/invites", only_the_admin_creates_invites),
@@ -337,4 +339,66 @@ async fn health_samples_reach_only_the_users_own(app: Router, users: TwoUsers, k
         assert_eq!(resend_weight(&app, owner, owner_kg).await, "unchanged", "{kind}: the other's record is untouched");
         assert_eq!(resend_weight(&app, actor, actor_kg).await, "stored", "{kind}: the actor's own was deleted");
     }
+}
+
+/// `user`'s export: the `pulse-export.json` of the archive.
+async fn exported(app: &Router, user: &TestUser) -> Value {
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let req = Request::builder()
+        .uri("/api/v1/me/export")
+        .header(header::AUTHORIZATION, format!("Bearer {}", user.access_token))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    serde_json::from_reader(archive.by_name("pulse-export.json").unwrap()).unwrap()
+}
+
+async fn the_export_holds_only_the_users_own_data(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "stored", "{kind}");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "stored", "{kind}");
+
+    // The admin is no exception: each export holds the user's own account, device and sample, and nothing of the
+    // other's.
+    for (user, other, kg) in [(&a, &b, 61.0), (&b, &a, 72.0)] {
+        let export = exported(&app, user).await;
+        assert_eq!(export["account"], user.account, "{kind}");
+        let devices: Vec<&Value> = export["devices"].as_array().unwrap().iter().map(|d| &d["id"]).collect();
+        assert_eq!(devices, [&json!(user.device_id)], "{kind}");
+        let samples = export["health_samples"].as_array().unwrap();
+        assert_eq!(samples.len(), 1, "{kind}");
+        assert_eq!(samples[0]["data"], json!({ "kg": kg }), "{kind}");
+        let text = export.to_string();
+        assert!(!text.contains(&other.email) && !text.contains(&other.user_id), "{kind}: {export}");
+    }
+}
+
+async fn deleting_an_account_leaves_the_other_users_data(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "stored", "{kind}");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "stored", "{kind}");
+
+    // The request names no account: B's password deletes B, and A's password can't be used by B.
+    let with_a_password = json!({ "password": "not-b-password" });
+    let (status, _) = call(&app, "POST", "/api/v1/me/delete", token(&b), Some(with_a_password)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{kind}");
+    // The admin can't delete their account while B's is there, and never B's.
+    let (status, err) = call(&app, "POST", "/api/v1/me/delete", token(&a), Some(json!({ "password": PASSWORD }))).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("admin_has_members")), "{kind}");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "unchanged", "{kind}: B's data is untouched");
+
+    let (status, _) = call(&app, "POST", "/api/v1/me/delete", token(&b), Some(json!({ "password": PASSWORD }))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+    // A's account, device and sample are as they were.
+    let (status, me) = call(&app, "GET", "/api/v1/me", token(&a), None).await;
+    assert_eq!((status, me), (StatusCode::OK, a.account.clone()), "{kind}");
+    assert_eq!(device_ids(&app, &a).await, std::slice::from_ref(&a.device_id), "{kind}");
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "unchanged", "{kind}: A's data is untouched");
 }

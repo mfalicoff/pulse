@@ -64,6 +64,24 @@ pub async fn databases() -> Vec<TestDb> {
     dbs
 }
 
+/// [`databases`], each with an account for every id of `user_ids` (an invented email, no usable password), for the
+/// repository tests whose rows need their user to exist.
+pub async fn databases_with_users(user_ids: &[&str]) -> Vec<TestDb> {
+    let dbs = databases().await;
+    for db in &dbs {
+        for id in user_ids {
+            sqlx::query("INSERT INTO users (id, email, password_hash, is_admin, created_at) VALUES ($1, $2, $3, 0, 0)")
+                .bind(*id)
+                .bind(format!("{id}@example.com"))
+                .bind("not-a-hash")
+                .execute(&db.pool)
+                .await
+                .unwrap_or_else(|err| panic!("{}: {err}", db.kind));
+        }
+    }
+    dbs
+}
+
 fn empty_sqlite() -> TestDb {
     let dir = tempfile::tempdir().unwrap();
     let url = format!("sqlite://{}?mode=rwc", dir.path().join("pulse.db").display());
@@ -107,8 +125,9 @@ fn the_database_name_is_replaced() {
     assert_eq!(with_database("postgres://u@h", "t1"), "postgres://u@h/t1");
 }
 
-/// The router on `pool`, for HTTP tests that need a database. The planner address is never called, and no endpoint
-/// these tests call writes to the files folder, so it points at a folder that doesn't exist.
+/// The router on `pool`, for HTTP tests that need a database. The planner address is never called. No endpoint these
+/// tests call stores a file, so the files folder is a shared one in the temporary folder: the account export writes
+/// only an unnamed temporary file there, and the account delete removes only the deleted user's own folder.
 pub fn app(pool: &AnyPool) -> axum::Router {
     pulse_api::app::router(pulse_api::app::AppState {
         db: pool.clone(),

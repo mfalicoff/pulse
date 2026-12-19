@@ -47,7 +47,7 @@ fn files_under(dir: &Path) -> Vec<String> {
 
 #[tokio::test]
 async fn a_saved_file_is_kept_on_disk_and_read_back_parsed() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let files = tempfile::tempdir().unwrap();
         let bytes = fit_file(30, 140);
@@ -75,7 +75,7 @@ async fn a_saved_file_is_kept_on_disk_and_read_back_parsed() {
 
 #[tokio::test]
 async fn saving_again_replaces_the_row_and_the_file() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let files = tempfile::tempdir().unwrap();
 
@@ -99,7 +99,7 @@ async fn saving_again_replaces_the_row_and_the_file() {
 
 #[tokio::test]
 async fn a_file_that_does_not_parse_stores_nothing() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let files = tempfile::tempdir().unwrap();
 
@@ -119,7 +119,7 @@ async fn a_file_that_does_not_parse_stores_nothing() {
 
 #[tokio::test]
 async fn one_user_never_sees_another_users_fit_files() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let files = tempfile::tempdir().unwrap();
 
@@ -151,7 +151,7 @@ async fn one_user_never_sees_another_users_fit_files() {
 
 #[tokio::test]
 async fn deleting_one_activity_removes_its_row_and_file() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let files = tempfile::tempdir().unwrap();
         activity_files::save(pool, files.path(), &alice(), "garmin:1", &fit_file(30, 140)).await.unwrap();
@@ -166,7 +166,7 @@ async fn deleting_one_activity_removes_its_row_and_file() {
 
 #[tokio::test]
 async fn files_from_an_older_parser_are_parsed_again() {
-    for test_db in common::databases().await {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
         let (pool, kind) = (&test_db.pool, test_db.kind);
         let files = tempfile::tempdir().unwrap();
         activity_files::save(pool, files.path(), &alice(), "garmin:1", &fit_file(30, 140)).await.unwrap();
@@ -193,6 +193,20 @@ async fn files_from_an_older_parser_are_parsed_again() {
             "{kind}: only the given user's files are parsed again"
         );
         assert_eq!(activity_files::reparse_outdated(pool, files.path(), &alice()).await.unwrap(), 0, "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn a_file_for_a_user_that_does_not_exist_is_refused_and_not_kept() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        // The foreign key to `users`: a job writing for an account deleted meanwhile stores nothing.
+        let gone = UserScope::system("user-deleted");
+        let saved = activity_files::save(pool, files.path(), &gone, "garmin:1", &fit_file(5, 120)).await;
+        assert!(matches!(saved, Err(StoreError::Database(_))), "{kind}: {saved:?}");
+        assert!(files_under(files.path()).is_empty(), "{kind}: the raw file was removed again");
         test_db.close().await;
     }
 }

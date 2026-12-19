@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.3.0
+  version: 0.4.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -224,6 +224,88 @@ paths:
                 $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/me/export:
+    get:
+      operationId: exportAccount
+      summary: Everything the account owns, as a zip archive.
+      description: |
+        A zip archive the user keeps, made when asked. It holds:
+
+        - `pulse-export.json`, an `AccountExport`: the account, its devices, the invites it created, its activities'
+          FIT files (as listed rows) and its health samples;
+        - `fit/<name>.fit`, each activity's raw FIT file as it was received, named by `AccountExport`'s
+          `activity_files[].file`.
+
+        Left out: the Garmin and intervals.icu keys (never returned, even to their owner), sign-in tokens, the
+        server's job schedules, and data computed from the rest (parsed activities, scores), which the server can
+        compute again. Each feature that stores more of a user's data adds it here.
+      tags: [account]
+      responses:
+        "200":
+          description: The archive, `pulse-export-YYYY-MM-DD.zip` (the UTC date) in `Content-Disposition`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Content-Disposition:
+              description: '`attachment; filename="pulse-export-YYYY-MM-DD.zip"`'
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/me/delete:
+    post:
+      operationId: deleteAccount
+      summary: Delete the account, every row and file of it.
+      description: |
+        Deletes the signed-in account at once: its devices and tokens (every device is signed out), its activities
+        and their files, its health samples, its keys, its jobs and the invites it created. Nothing is kept and it
+        can't be undone; offer the export (`GET /api/v1/me/export`) first. The email is then free for a new account.
+
+        The password is asked again, so a phone left signed in can't delete the account. The admin can delete their
+        account only as the server's last account; the server then waits for a new first account, which becomes the
+        admin.
+      tags: [account]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+      responses:
+        "204":
+          description: The account and everything it owned were deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: |
+            The password is wrong (`invalid_credentials`). The session still works: this isn't a sign-out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            The admin can't delete their account while other accounts are on the server (`admin_has_members`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/devices:
     get:
       operationId: listDevices
@@ -464,6 +546,149 @@ components:
         is_admin:
           type: boolean
         created_at:
+          type: string
+          format: date-time
+    DeleteAccountRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          description: The account's password, at most 256 characters.
+    AccountExport:
+      type: object
+      description: |
+        `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
+        New fields may be added; `version` goes up only when a field changes meaning or goes away.
+      required: [format, version, exported_at, account, devices, invites, activity_files, health_samples]
+      properties:
+        format:
+          type: string
+          const: pulse-export
+        version:
+          type: integer
+          description: 1 for this layout.
+        exported_at:
+          type: string
+          format: date-time
+        account:
+          $ref: "#/components/schemas/Account"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedDevice"
+        invites:
+          type: array
+          description: The invites the account created (the admin's), without their codes, which the server never kept.
+          items:
+            $ref: "#/components/schemas/ExportedInvite"
+        activity_files:
+          type: array
+          description: Each activity's FIT file, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedActivityFile"
+        health_samples:
+          type: array
+          description: Every sample uploaded from the phone's health store, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedHealthSample"
+    ExportedDevice:
+      type: object
+      required: [id, name, created_at, last_used_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+    ExportedInvite:
+      type: object
+      required: [id, created_at, expires_at]
+      properties:
+        id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+          description: When an account was created with it; absent while unused.
+    ExportedActivityFile:
+      type: object
+      required: [activity_id, file_size, parser_version, start, created_at, updated_at]
+      properties:
+        activity_id:
+          type: string
+        file:
+          type: string
+          description: |
+            The raw FIT file's path inside the archive (`fit/<name>.fit`). Absent when the server's copy was missing.
+        file_size:
+          type: integer
+          description: The raw file's size in bytes.
+        parser_version:
+          type: integer
+        start:
+          type: string
+          format: date-time
+        utc_offset_s:
+          type: integer
+          description: The watch's UTC offset in seconds, when the file records it.
+        local_date:
+          type: string
+          description: "`YYYY-MM-DD`, when the file records the local time."
+        sport:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedHealthSample:
+      type: object
+      required: [source, record_id, kind, start, utc_offset_min, local_date, data, time_unknown, created_at, updated_at]
+      properties:
+        source:
+          type: string
+          description: "`health_connect` or `healthkit`."
+        record_id:
+          type: string
+        kind:
+          type: string
+          description: A `HealthSample` kind (`weight`, `nutrition`, `sleep`…).
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+        local_date:
+          type: string
+        origin:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+          description: The kind's values, as in `HealthSample` (for a weight, its `kg`).
+        time_unknown:
+          type: boolean
+          description: A food entry stamped with a bulk sync time rather than when it was logged.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
           type: string
           format: date-time
     Device:

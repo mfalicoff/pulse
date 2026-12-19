@@ -35,7 +35,10 @@ struct Exchange {
     request_body: Option<Value>,
     status: StatusCode,
     headers: HeaderMap,
+    /// A JSON body.
     body: Option<Value>,
+    /// A body that isn't JSON (a file download), as its bytes.
+    binary: Option<Vec<u8>>,
 }
 
 impl Contract {
@@ -163,6 +166,24 @@ impl Contract {
             }
         }
 
+        if ex.binary.is_some() {
+            // A download: its content type must be one the contract documents, other than JSON.
+            let documented: Vec<&String> = response["content"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|c| c.0)
+                .filter(|t| t.as_str() != "application/json")
+                .collect();
+            let content_type = ex.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+            if !documented.iter().any(|t| content_type.starts_with(t.as_str())) {
+                return Err(format!(
+                    "{what} {}: content type {content_type:?}, the contract documents {documented:?}",
+                    ex.status
+                ));
+            }
+            return Ok((ex.method.clone(), template, status));
+        }
         match (response.pointer("/content/application~1json/schema"), &ex.body) {
             (Some(_), Some(body)) => {
                 let content_type = ex.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
@@ -230,6 +251,7 @@ async fn app_with_db(planner_url: &str) -> (Router, sqlx::AnyPool, tempfile::Tem
         "PULSE_DATABASE_URL" => Some(database_url.clone()),
         "PULSE_PLANNER_URL" => Some(planner_url.to_owned()),
         "PULSE_READY_TIMEOUT_MS" => Some("500".to_owned()),
+        "PULSE_FILES_DIR" => Some(dir.path().join("files").display().to_string()),
         _ => None,
     })
     .unwrap();
@@ -277,8 +299,16 @@ async fn send_as(app: &Router, token: Option<&str>, method: &str, uri: &str, req
     let status = res.status();
     let headers = res.headers().clone();
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
-    let body = if bytes.is_empty() { None } else { Some(serde_json::from_slice(&bytes).expect("a JSON body")) };
-    Exchange { method: method.to_owned(), uri: uri.to_owned(), request_body, status, headers, body }
+    let json = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|t| t.starts_with("application/json"));
+    let (body, binary) = match (bytes.is_empty(), json) {
+        (true, _) => (None, None),
+        (false, true) => (Some(serde_json::from_slice(&bytes).expect("a JSON body")), None),
+        (false, false) => (None, Some(bytes.to_vec())),
+    };
+    Exchange { method: method.to_owned(), uri: uri.to_owned(), request_body, status, headers, body, binary }
 }
 
 /// A field of an exchange's JSON body, as a string.
@@ -397,6 +427,20 @@ async fn exchanges() -> Vec<Exchange> {
     let empty_deletion = json!({ "source": "healthkit", "samples": [], "deleted_record_ids": [""] });
     all.push(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(empty_deletion)).await);
     all.push(send(&up, "post", "/api/v1/health/samples", Some(batch)).await);
+
+    // The account export and delete: the admin exports (with the sample above), the member deletes their account,
+    // after a refused password and an empty one; the admin can't delete theirs while the member is there.
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/me/export", None).await);
+    all.push(send(&up, "get", "/api/v1/me/export", None).await);
+    let member_auth = Some(member_token.as_str());
+    let wrong = json!({ "password": "not-the-password" });
+    all.push(send_as(&up, member_auth, "post", "/api/v1/me/delete", Some(wrong)).await);
+    all.push(send_as(&up, member_auth, "post", "/api/v1/me/delete", Some(json!({ "password": "" }))).await);
+    let admin_password = json!({ "password": "invented-pass-1" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/me/delete", Some(admin_password.clone())).await);
+    let member_password = json!({ "password": "invented-pass-2" });
+    all.push(send_as(&up, member_auth, "post", "/api/v1/me/delete", Some(member_password.clone())).await);
+    all.push(send(&up, "post", "/api/v1/me/delete", Some(member_password)).await);
     all
 }
 
@@ -430,6 +474,46 @@ async fn every_documented_response_is_served_and_matches_the_contract() {
     assert!(errors.is_empty(), "responses that don't match contracts/openapi.yaml:\n{}", errors.join("\n"));
     let missing: Vec<_> = contract.responses().difference(&covered).cloned().collect();
     assert!(missing.is_empty(), "documented responses no exchange in tests/contract.rs serves: {missing:?}");
+}
+
+#[tokio::test]
+async fn the_exports_json_is_the_contracts_account_export() {
+    let contract = Contract::load();
+    let (app, _dir) = app(&closed_port().await).await;
+    let signup = json!({ "email": "export@example.com", "password": "invented-pass-1", "device_name": "Phone" });
+    let session = send(&app, "post", "/api/v1/auth/register", Some(signup)).await;
+    let token = field(&session, "/access_token");
+    let invite = send_as(&app, Some(&token), "post", "/api/v1/admin/invites", None).await;
+    assert_eq!(invite.status, StatusCode::CREATED);
+    // A sample of each shape: an instant, a span with values, and a kind without values.
+    let batch = json!({
+        "source": "healthkit",
+        "samples": [
+            {
+                "record_id": "invented-1", "kind": "weight", "start": "2026-03-02T06:15:00Z", "utc_offset_min": -300,
+                "origin": "com.example.scale", "weight": { "kg": 70.5 },
+            },
+            {
+                "record_id": "invented-2", "kind": "steps", "start": "2026-03-02T06:00:00Z",
+                "end": "2026-03-02T07:00:00Z", "utc_offset_min": -300, "steps": { "count": 1200 },
+            },
+            {
+                "record_id": "invented-3", "kind": "menstruation_period", "start": "2026-03-01T00:00:00Z",
+                "end": "2026-03-02T00:00:00Z", "utc_offset_min": -300,
+            },
+        ],
+    });
+    let uploaded = send_as(&app, Some(&token), "post", "/api/v1/health/samples", Some(batch)).await;
+    assert_eq!(uploaded.body.as_ref().map(|b| b["stored"].clone()), Some(json!(3)), "{:?}", uploaded.body);
+
+    let ex = send_as(&app, Some(&token), "get", "/api/v1/me/export", None).await;
+    assert_eq!(ex.status, StatusCode::OK);
+    let bytes = ex.binary.expect("a zip archive");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let json: Value = serde_json::from_reader(archive.by_name("pulse-export.json").unwrap()).unwrap();
+    assert_eq!(json["health_samples"].as_array().unwrap().len(), 3, "{json}");
+    assert_eq!(json["invites"].as_array().unwrap().len(), 1, "{json}");
+    contract.validate("/components/schemas/AccountExport", &json).unwrap_or_else(|e| panic!("{e}\n{json}"));
 }
 
 #[tokio::test]
@@ -501,7 +585,36 @@ fn exchange(method: &str, uri: &str, request: Option<Value>, status: u16, body: 
         status: StatusCode::from_u16(status).unwrap(),
         headers,
         body,
+        binary: None,
     }
+}
+
+const DOWNLOAD: &str = r##"
+openapi: 3.1.0
+info: { title: Sample, version: 0.0.0 }
+paths:
+  /archive:
+    get:
+      responses:
+        "200":
+          description: An archive.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+"##;
+
+#[test]
+fn the_checker_takes_a_documented_download_and_refuses_another_type() {
+    let c = Contract::parse(DOWNLOAD);
+    let download = |content_type: &str| {
+        let mut ex = exchange("get", "/archive", None, 200, None);
+        ex.headers.insert(header::CONTENT_TYPE, content_type.parse().unwrap());
+        ex.binary = Some(b"PK".to_vec());
+        ex
+    };
+    assert!(c.check(&download("application/zip")).is_ok());
+    assert!(c.check(&download("text/plain")).unwrap_err().contains("content type"));
+    assert!(c.check(&exchange("get", "/archive", None, 200, None)).unwrap_err().contains("isn't JSON"));
 }
 
 #[test]

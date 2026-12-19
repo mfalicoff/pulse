@@ -26,6 +26,7 @@ use crate::app::AppState;
 use crate::fit::ParsedFit;
 use crate::instant;
 use crate::jobs::{Job, JobError, JobFuture, Outcome};
+use crate::notifications;
 use crate::scope::UserScope;
 use crate::secret_box::{Secret, SecretKind};
 use crate::user_secrets::{self, SecretError};
@@ -115,8 +116,19 @@ pub fn days_left(expires_at: i64, now: i64) -> i64 {
 }
 
 /// One run for `user` at `now` (Unix milliseconds): nothing to do without a Garmin key, a failure with `key_expired`
-/// for an expired one, otherwise a [`sync`].
+/// for an expired one, otherwise a [`sync`]. A key about to expire or expired raises a `garmin` notification once per
+/// key, and so does a sync that has been failing for [`FAILING_NOTIFY_MS`].
 pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Outcome, JobError> {
+    let result = run_sync(state, user, now).await;
+    if let Err(error) = &result
+        && error.code != super::GarminError::KeyExpired.code()
+    {
+        notify_failing(state, user, now).await;
+    }
+    result
+}
+
+async fn run_sync(state: &AppState, user: &UserScope, now: i64) -> Result<Outcome, JobError> {
     let pool = &state.db;
     // `get` decrypts nothing, so a user without a key needs no server key.
     if user_secrets::get(pool, user, SecretKind::Garmin).await.map_err(secret_error)?.is_none() {
@@ -130,7 +142,11 @@ pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Outc
     };
     let expires_at = super::key_expires_at(&key);
     store::set_key_expiry(pool, user, expires_at, now).await?;
-    match KeyExpiry::at(expires_at, now) {
+    let expiry = KeyExpiry::at(expires_at, now);
+    if let Some(expires_at) = expires_at {
+        notify_key(state, user, expiry, expires_at, now).await;
+    }
+    match expiry {
         KeyExpiry::Expired => return Err(super::GarminError::KeyExpired.into()),
         KeyExpiry::Expiring => tracing::info!(job = KIND, "the user's Garmin key expires within the warning period"),
         KeyExpiry::Ok | KeyExpiry::Unknown => {}
@@ -144,6 +160,68 @@ pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Outc
         "Garmin sync finished"
     );
     Ok(Outcome::Done)
+}
+
+/// The app route of the Connect data screen, where a new key is added.
+const CONNECT_ROUTE: &str = "/connect";
+
+/// Raises the key's `garmin` notification when it expires within [`WARN_DAYS`] or has expired: once per key and
+/// state, since the event is named by the key's expiry. A notification that can't be stored doesn't stop the sync.
+async fn notify_key(state: &AppState, user: &UserScope, expiry: KeyExpiry, expires_at: i64, now: i64) {
+    let (event_key, title, body) = match expiry {
+        KeyExpiry::Expiring => {
+            let when = match days_left(expires_at, now) {
+                0 => "today".to_owned(),
+                1 => "tomorrow".to_owned(),
+                n => format!("in {n} days"),
+            };
+            (
+                format!("garmin_key_expiring:{expires_at}"),
+                "Your Garmin key expires soon",
+                format!("It stops working {when}. Add a new key in Connect data to keep syncing."),
+            )
+        }
+        KeyExpiry::Expired => (
+            format!("garmin_key_expired:{expires_at}"),
+            "Your Garmin key has expired",
+            "Garmin sync has stopped. Add a new key in Connect data to start it again.".to_owned(),
+        ),
+        KeyExpiry::Ok | KeyExpiry::Unknown => return,
+    };
+    raise(state, user, &event_key, title, &body, now).await;
+}
+
+/// How long the sync must have been failing before it raises a notification.
+pub const FAILING_NOTIFY_MS: i64 = DAY_MS;
+
+/// After a failed run: raises the `garmin` notification once per streak of failures, when the streak (as the
+/// scheduler recorded it before this run) is at least [`FAILING_NOTIFY_MS`] old.
+async fn notify_failing(state: &AppState, user: &UserScope, now: i64) {
+    let Ok(states) = crate::jobs::repo::states(&state.db, user, now).await else {
+        tracing::warn!(job = KIND, "the sync's failure streak could not be read");
+        return;
+    };
+    let since = states.iter().find(|s| s.kind == KIND).and_then(|s| s.failing_since);
+    let Some(since) = since.filter(|since| now - since >= FAILING_NOTIFY_MS) else {
+        return;
+    };
+    raise(
+        state,
+        user,
+        &format!("garmin_sync_failing:{since}"),
+        "Garmin sync keeps failing",
+        "It hasn't worked for a day. Check your key in Connect data.",
+        now,
+    )
+    .await;
+}
+
+async fn raise(state: &AppState, user: &UserScope, event_key: &str, title: &str, body: &str, now: i64) {
+    let notification =
+        notifications::Raise { kind: notifications::Kind::Garmin, event_key, title, body, target: Some(CONNECT_ROUTE) };
+    if notifications::raise(&state.db, user, &notification, now).await.is_err() {
+        tracing::warn!(job = KIND, "a Garmin notification could not be stored");
+    }
 }
 
 /// Pulls the user's activities, their FIT files and the daily metrics with `key`, from the first date to ask for

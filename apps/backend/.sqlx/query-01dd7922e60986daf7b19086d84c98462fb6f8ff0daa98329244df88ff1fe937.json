@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT which_routine, morning_recovery, check_in_reminder, check_in_time, garmin, quiet_hours, quiet_from,\n                quiet_to, updated_at\n         FROM notification_settings WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "which_routine",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "which_routine"
+          }
+        }
+      },
+      {
+        "name": "morning_recovery",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "morning_recovery"
+          }
+        }
+      },
+      {
+        "name": "check_in_reminder",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "check_in_reminder"
+          }
+        }
+      },
+      {
+        "name": "check_in_time",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "check_in_time"
+          }
+        }
+      },
+      {
+        "name": "garmin",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "garmin"
+          }
+        }
+      },
+      {
+        "name": "quiet_hours",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "quiet_hours"
+          }
+        }
+      },
+      {
+        "name": "quiet_from",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "quiet_from"
+          }
+        }
+      },
+      {
+        "name": "quiet_to",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "quiet_to"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "notification_settings",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "01dd7922e60986daf7b19086d84c98462fb6f8ff0daa98329244df88ff1fe937"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM notifications WHERE user_id = $1 AND created_at < $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "db57f6e6aab414eb58669b13a2b485a9862f8b26f8a323823ad7af70fa252c74"
+}

@@ -209,6 +209,77 @@ async fn the_key_decides_whether_a_run_calls_garmin() {
     }
 }
 
+/// The `garmin` notifications `user` has, oldest first: (title, body).
+async fn garmin_notifications(pool: &AnyPool, user: &UserScope) -> Vec<(String, String)> {
+    let mut all = pulse_api::notifications::inbox(pool, user, None, 100).await.unwrap().unwrap();
+    all.reverse();
+    all.into_iter()
+        .map(|n| {
+            assert_eq!((n.kind, n.target.as_deref()), (pulse_api::notifications::Kind::Garmin, Some("/connect")));
+            (n.title, n.body)
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn the_key_and_a_failing_sync_raise_a_notification_once() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (garmin, url) = fake_garmin::start().await;
+        let state = fake_garmin::state(pool, files.path(), &url);
+
+        // A key expiring in 10 days, synced twice: one notification.
+        save_key(pool, &alice(), &key_expiring_in(10, "a")).await;
+        for _ in 0..2 {
+            assert_eq!(sync::run_at(&state, &alice(), now()).await, Ok(Outcome::Done), "{kind}");
+        }
+        let expiring = (
+            "Your Garmin key expires soon".to_owned(),
+            "It stops working in 10 days. Add a new key in Connect data to keep syncing.".to_owned(),
+        );
+        assert_eq!(garmin_notifications(pool, &alice()).await, std::slice::from_ref(&expiring), "{kind}");
+
+        // Once it has expired: another, once, and no "keeps failing" for an expired key.
+        let later = now() + 11 * DAY_MS;
+        for _ in 0..2 {
+            assert_eq!(sync::run_at(&state, &alice(), later).await, Err(JobError::new("key_expired")), "{kind}");
+        }
+        let expired = (
+            "Your Garmin key has expired".to_owned(),
+            "Garmin sync has stopped. Add a new key in Connect data to start it again.".to_owned(),
+        );
+        assert_eq!(garmin_notifications(pool, &alice()).await, [expiring, expired], "{kind}");
+
+        // A key Garmin refuses: nothing while the failures are under a day old, then one notification per streak.
+        save_key(pool, &bob(), "invented-garmin-key-b-2222").await;
+        fake(&garmin).refuse_key = Some(401);
+        jobs::schedule(pool, &bob(), KIND, now()).await.unwrap();
+        jobs::finished(pool, &bob(), KIND, RunStatus::Failed, Some("key_rejected"), now() - DAY_MS + 60_000, now())
+            .await
+            .unwrap();
+        assert!(sync::run_at(&state, &bob(), now()).await.is_err(), "{kind}");
+        assert!(garmin_notifications(pool, &bob()).await.is_empty(), "{kind}: failing for under a day");
+        for _ in 0..2 {
+            assert!(sync::run_at(&state, &bob(), now() + 60_000).await.is_err(), "{kind}");
+        }
+        let failing = (
+            "Garmin sync keeps failing".to_owned(),
+            "It hasn't worked for a day. Check your key in Connect data.".to_owned(),
+        );
+        assert_eq!(garmin_notifications(pool, &bob()).await, [failing], "{kind}");
+
+        // Turned off: nothing more.
+        let off = pulse_api::notifications::Settings { garmin: false, ..Default::default() };
+        pulse_api::notifications::set_settings(pool, &bob(), &off, now()).await.unwrap();
+        jobs::finished(pool, &bob(), KIND, RunStatus::Ok, None, now(), now()).await.unwrap();
+        jobs::finished(pool, &bob(), KIND, RunStatus::Failed, Some("key_rejected"), now(), now()).await.unwrap();
+        assert!(sync::run_at(&state, &bob(), now() + 2 * DAY_MS).await.is_err(), "{kind}");
+        assert_eq!(garmin_notifications(pool, &bob()).await.len(), 1, "{kind}");
+        test_db.close().await;
+    }
+}
+
 #[tokio::test]
 async fn the_scheduler_runs_the_sync_for_each_user() {
     for test_db in common::databases_with_users(&["user-a", "user-b"]).await {

@@ -152,6 +152,23 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     let (status, saved) =
         call(app, "PUT", "/api/v1/zone-preferences", token, Some(json!({ "update_from_garmin": false }))).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
+
+    // Notifications: the settings, one raised and shown on the sign-up device.
+    let settings = json!({
+        "which_routine": true, "morning_recovery": false, "check_in_reminder": true, "check_in_time": "07:30",
+        "garmin": true, "quiet_hours": false, "quiet_from": "22:00", "quiet_to": "06:30",
+    });
+    let (status, saved) = call(app, "PUT", "/api/v1/notification-settings", token, Some(settings)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let raise = pulse_api::notifications::Raise {
+        kind: pulse_api::notifications::Kind::Garmin,
+        event_key: "invented-event",
+        title: "Invented title",
+        body: "Invented body",
+        target: None,
+    };
+    let id = pulse_api::notifications::raise(pool, &scope, &raise, 3_000).await.unwrap().unwrap();
+    pulse_api::notifications::delivered(pool, &scope, &user.device_id, &[id], 3_000).await.unwrap();
     Seeded { fit, record_id }
 }
 
@@ -371,6 +388,8 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
             "{kind}"
         );
         assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{kind}");
+        assert_eq!(json["notification_settings"]["morning_recovery"], json!(false), "{kind}");
+        assert_eq!(json.get("notifications"), None, "{kind}");
         let links = json["strength_links"].as_array().unwrap();
         assert_eq!(links.len(), 1, "{kind}");
         assert_eq!(

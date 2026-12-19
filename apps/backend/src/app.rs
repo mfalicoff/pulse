@@ -24,6 +24,7 @@ use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
 use crate::macrofactor::handlers as macrofactor;
+use crate::notifications::handlers as notifications;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
@@ -118,6 +119,12 @@ pub fn routes() -> Routes {
         .post("/api/v1/zone-suggestions/{id}/accept", zones::accept_suggestion)
         .post("/api/v1/zone-suggestions/{id}/dismiss", zones::dismiss_suggestion)
         .put("/api/v1/zone-preferences", zones::put_preferences)
+        .get("/api/v1/notifications", notifications::inbox)
+        .get("/api/v1/notifications/pending", notifications::pending)
+        .post("/api/v1/notifications/delivered", notifications::delivered)
+        .post("/api/v1/notifications/{id}/opened", notifications::opened)
+        .get("/api/v1/notification-settings", notifications::get_settings)
+        .put("/api/v1/notification-settings", notifications::put_settings)
 }
 
 pub fn router(state: AppState) -> Router {

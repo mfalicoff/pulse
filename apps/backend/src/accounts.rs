@@ -376,6 +376,9 @@ async fn issue_tokens(
 }
 
 async fn revoke_in(tx: &mut Transaction<'_, Any>, user_id: &str, device_id: &str) -> Result<bool, sqlx::Error> {
+    crate::query!("DELETE FROM notification_deliveries WHERE device_id = $1 AND user_id = $2", device_id, user_id)
+        .execute(&mut **tx)
+        .await?;
     crate::query!("DELETE FROM access_tokens WHERE device_id = $1 AND user_id = $2", device_id, user_id)
         .execute(&mut **tx)
         .await?;

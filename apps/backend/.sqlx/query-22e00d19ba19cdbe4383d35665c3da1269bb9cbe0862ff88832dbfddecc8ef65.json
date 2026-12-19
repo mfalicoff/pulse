@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM notification_deliveries WHERE user_id = $1 AND notification_id IN\n            (SELECT id FROM notifications WHERE user_id = $1 AND created_at < $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "22e00d19ba19cdbe4383d35665c3da1269bb9cbe0862ff88832dbfddecc8ef65"
+}

@@ -14,6 +14,7 @@ pub mod health_samples;
 pub mod instant;
 pub mod jobs;
 pub mod json;
+pub mod load;
 pub mod logging;
 pub mod request_id;
 pub mod scope;

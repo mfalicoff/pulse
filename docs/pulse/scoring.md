@@ -5,8 +5,8 @@ Pulse's scores are built on tri-planner's model (its `docs/training-science.md` 
 ## Training load (from tri-planner)
 
 - **TSS per activity**, from the best data it has, in this order: power against FTP, grade-adjusted pace against threshold pace, swim pace against CSS, heart rate against threshold HR, then duration × perceived effort. 100 = one hour at threshold. Reference: `load.activity_stress`.
-- **Strength:** from template or real hard sets and the session's length, as tri-planner scores a strength activity.
-- **Fitness (CTL)** = 42-day exponentially weighted mean of daily TSS; **fatigue (ATL)** = 7-day; **form (TSB)** = CTL − ATL. Acute:chronic ratio and weekly ramp from the same series.
+- **Strength:** from template or real hard sets and the session's length, as tri-planner scores a strength activity (its TSS is duration × perceived effort: moderate, or the intensity of the matching activity in the user's settings, `load.activity_effort`).
+- **Fitness (CTL)** = 42-day exponentially weighted mean of daily TSS; **fatigue (ATL)** = 7-day; **form (TSB)** = CTL − ATL. Each day moves fitness 1/42 and fatigue 1/7 of the way towards that day's TSS. From the same series: the **acute:chronic ratio** = ATL ÷ CTL (none while CTL is 0), and the **weekly ramp** = CTL on the day minus CTL 7 days before (none with under 8 days), the planner's `ramp` signal. Reference: `load.load_series`; in Rust, `apps/backend/src/load.rs`, which matches `contracts/fixtures/load`.
 - TRIMP (Banister, heart-rate reserve) is kept only as a fallback for an activity with heart rate and nothing else when no threshold HR is set.
 
 ## Strain (0–21, live)

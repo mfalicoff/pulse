@@ -397,6 +397,74 @@ async fn exchanges() -> Vec<Exchange> {
     let empty_deletion = json!({ "source": "healthkit", "samples": [], "deleted_record_ids": [""] });
     all.push(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(empty_deletion)).await);
     all.push(send(&up, "post", "/api/v1/health/samples", Some(batch)).await);
+
+    // Exercises: one of the account's own the same as a catalogue exercise, one with its own muscles, a refused one,
+    // a name taken, and no token.
+    let same_as = json!({ "name": "Invented Smith Squat", "same_as": "back_squat" });
+    let created = send_as(&up, admin_auth, "post", "/api/v1/exercises", Some(same_as.clone())).await;
+    let smith = field(&created, "/id");
+    all.push(created);
+    let own = json!({
+        "name": "Invented Sled Push", "modifier": "machine",
+        "muscles": [{ "muscle": "quads", "role": "primary" }, { "muscle": "calves", "role": "secondary" }],
+    });
+    let created = send_as(&up, admin_auth, "post", "/api/v1/exercises", Some(own.clone())).await;
+    let sled = field(&created, "/id");
+    all.push(created);
+    let too_long = json!({ "name": "x".repeat(101), "same_as": "back_squat" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/exercises", Some(too_long.clone())).await);
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/exercises", Some(same_as.clone())).await);
+    all.push(send(&up, "post", "/api/v1/exercises", Some(same_as.clone())).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/exercises", None).await);
+    all.push(send(&up, "get", "/api/v1/exercises", None).await);
+    let renamed = json!({ "name": "Invented Smith Machine Squat", "same_as": "hack_squat" });
+    all.push(send_as(&up, admin_auth, "put", &format!("/api/v1/exercises/{smith}"), Some(renamed.clone())).await);
+    all.push(send_as(&up, admin_auth, "put", &format!("/api/v1/exercises/{smith}"), Some(too_long)).await);
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/exercises/back_squat", Some(renamed.clone())).await);
+    all.push(send_as(&up, admin_auth, "put", &format!("/api/v1/exercises/{sled}"), Some(renamed.clone())).await);
+    all.push(send(&up, "put", &format!("/api/v1/exercises/{smith}"), Some(renamed)).await);
+
+    // Routines: one with a mapped and an unmapped exercise, a refused one, a name taken, and no token.
+    let routine = json!({
+        "name": "Invented Upper A", "usual_minutes": 55,
+        "exercises": [
+            { "name": "Bench Press", "sets": 3, "reps_min": 6, "reps_max": 8 },
+            { "name": "Invented Mystery Row", "sets": 2, "reps_min": 10 },
+            { "name": "Sled", "exercise_id": sled.clone(), "sets": 2, "reps_min": 12 },
+        ],
+    });
+    let created = send_as(&up, admin_auth, "post", "/api/v1/routines", Some(routine.clone())).await;
+    let routine_id = field(&created, "/id");
+    all.push(created);
+    let no_sets = json!({ "name": "Invented Lower", "exercises": [{ "name": "Squat", "sets": 0, "reps_min": 5 }] });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/routines", Some(no_sets.clone())).await);
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/routines", Some(routine.clone())).await);
+    all.push(send(&up, "post", "/api/v1/routines", Some(routine.clone())).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/routines", None).await);
+    all.push(send(&up, "get", "/api/v1/routines", None).await);
+    all.push(send_as(&up, admin_auth, "get", &format!("/api/v1/routines/{routine_id}"), None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/routines/invented-missing", None).await);
+    all.push(send(&up, "get", &format!("/api/v1/routines/{routine_id}"), None).await);
+    let lower = json!({ "name": "Invented Lower", "exercises": [{ "name": "Squat", "sets": 3, "reps_min": 5 }] });
+    let other = send_as(&up, admin_auth, "post", "/api/v1/routines", Some(lower.clone())).await;
+    let lower_id = field(&other, "/id");
+    let path = format!("/api/v1/routines/{routine_id}");
+    all.push(send_as(&up, admin_auth, "put", &path, Some(routine.clone())).await);
+    all.push(send_as(&up, admin_auth, "put", &path, Some(no_sets)).await);
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/routines/invented-missing", Some(routine.clone())).await);
+    all.push(send_as(&up, admin_auth, "put", &format!("/api/v1/routines/{lower_id}"), Some(routine.clone())).await);
+    all.push(send(&up, "put", &path, Some(routine)).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/exercises/unmapped", None).await);
+    all.push(send(&up, "get", "/api/v1/exercises/unmapped", None).await);
+
+    // Deletes last: the routine, the exercise, each again (not found), and no token.
+    all.push(send_as(&up, admin_auth, "delete", &path, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &path, None).await);
+    all.push(send(&up, "delete", &path, None).await);
+    let path = format!("/api/v1/exercises/{sled}");
+    all.push(send_as(&up, admin_auth, "delete", &path, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &path, None).await);
+    all.push(send(&up, "delete", &path, None).await);
     all
 }
 

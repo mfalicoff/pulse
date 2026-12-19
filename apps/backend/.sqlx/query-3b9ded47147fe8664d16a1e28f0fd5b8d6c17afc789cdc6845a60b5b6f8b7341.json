@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM routine_exercises WHERE user_id = $1 AND routine_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "3b9ded47147fe8664d16a1e28f0fd5b8d6c17afc789cdc6845a60b5b6f8b7341"
+}

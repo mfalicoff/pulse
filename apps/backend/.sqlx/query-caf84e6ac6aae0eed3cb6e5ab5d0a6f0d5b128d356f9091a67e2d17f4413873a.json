@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO custom_exercises (id, user_id, name, name_key, same_as, modifier, muscles, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "caf84e6ac6aae0eed3cb6e5ab5d0a6f0d5b128d356f9091a67e2d17f4413873a"
+}

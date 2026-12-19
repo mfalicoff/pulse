@@ -48,6 +48,11 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/user_secrets.rs` | Each user's secrets (Garmin, intervals.icu) in `user_secrets`: store, list by last 4, reveal for a job, delete one or all of a user's |
 | `src/health_samples.rs` | Each user's samples from Health Connect and HealthKit (food, weight, body fat, workouts, the menstrual cycle, steps, sleep) in `health_samples`, one row per platform record: the idempotent batch apply, the "time unknown" food rule, and reads by kind and time |
 | `src/health_samples/handlers.rs` | `POST /api/v1/health/samples`: the envelope checks, and each sample read and checked on its own, a bad one rejected without blocking the batch |
+| `src/exercises.rs` | Exercises and the muscles they train: the 16 muscles, roles and their weights (1.0, 0.5, 0.25), the modifier, name matching (`exercise_key`), each user's own exercises in `custom_exercises` (an exercise the catalogue doesn't know, mapped once), and `Resolver`, which finds the exercise a routine exercise means |
+| `src/exercises/catalogue.rs` | The built-in exercise catalogue, shared by every user and never stored. A catalogue id never changes once released |
+| `src/exercises/handlers.rs` | `/api/v1/exercises`: the catalogue with the user's own exercises, mapping an exercise, and the routine exercises still unmapped |
+| `src/routines.rs` | Each user's routines in `routines` and `routine_exercises`: names unique per user (`routine_key`), exercises in order with template sets and reps |
+| `src/routines/handlers.rs` | `/api/v1/routines`: list, create, read, replace and delete, each exercise answered with what it resolved to |
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
 | `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
@@ -71,6 +76,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/contract.rs` | The handlers against `contracts/openapi.yaml`: the same operations, and one exchange per documented response, each checked against its schema |
 | `tests/jobs.rs` | The scheduler with invented jobs and users: staggering, the per-user lock and its lease, outcomes and error codes, timeouts and panics, on SQLite and Postgres |
 | `tests/health_samples.rs` | Health sample uploads through the router, on SQLite and Postgres: idempotency, edits, deletions, "time unknown" food, local dates, rejected samples |
+| `tests/routines.rs` | Routines and exercises through the router, on SQLite and Postgres: the CRUD, unique names, mapping an unknown exercise once, picks, the account delete's calls |
 | `tests/logs.rs` | The log format. Alone in its binary: tracing caches which lines are wanted per process, so a test logger shared with other tests can miss lines |
 
 ## Configuration

@@ -1,76 +1,210 @@
-//! The two-user isolation tests: two invented users on one server, and every endpoint that serves user data, checked
-//! so neither sees nor changes the other's. Another user's data answers `404`, never `403`. A new endpoint adds its
-//! case here.
+//! The two-user isolation tests (`docs/pulse/architecture.md`, "Multi-user"): two invented users on one server, the
+//! admin `a` and the member `b` (`common::TwoUsers`), and every operation of `pulse-api` checked so neither sees nor
+//! changes the other's data. Another user's data answers `404`, never `403`.
+//!
+//! [`cases`] holds one entry per operation of `app::routes()`, and
+//! [`every_operation_has_an_isolation_case`] fails when an operation has none, so a new endpoint can't ship without
+//! its case. An endpoint that serves no user's data says why instead. Each case runs on a fresh server, on SQLite and
+//! on Postgres.
 
 mod common;
 
+use std::collections::BTreeSet;
+use std::future::Future;
+use std::pin::Pin;
+
+use axum::Router;
 use axum::http::StatusCode;
-use common::{call, invite, sign_up, text};
-use serde_json::Value;
+use common::{PASSWORD, TestUser, TwoUsers, call};
+use pulse_api::app::{Operation, routes};
+use serde_json::{Value, json};
 
-/// Two users: an admin and a member, each signed in on one device.
-async fn two_users(app: &axum::Router) -> (Value, Value) {
-    let a = sign_up(app, "user-a@example.com", None).await;
-    let code = invite(app, &text(&a, "access_token")).await;
-    let b = sign_up(app, "user-b@example.com", Some(&code)).await;
-    (a, b)
+type CaseFuture = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// A check: given the router and the two users of a fresh server, and the database kind for assertion messages.
+type Check = fn(Router, TwoUsers, &'static str) -> CaseFuture;
+
+enum Coverage {
+    /// The operation reaches user data: this check shows each user only their own.
+    Isolated(Check),
+    /// The operation serves no user's data, for this reason.
+    NoUserData(&'static str),
+}
+
+struct Case {
+    method: &'static str,
+    path: &'static str,
+    coverage: Coverage,
+}
+
+macro_rules! isolated {
+    ($method:literal, $path:literal, $check:ident) => {
+        Case {
+            method: $method,
+            path: $path,
+            coverage: Coverage::Isolated(|app, users, kind| Box::pin($check(app, users, kind))),
+        }
+    };
+}
+
+fn no_user_data(method: &'static str, path: &'static str, why: &'static str) -> Case {
+    Case { method, path, coverage: Coverage::NoUserData(why) }
+}
+
+/// One case per operation. A new endpoint adds its case here.
+fn cases() -> Vec<Case> {
+    vec![
+        no_user_data("get", "/healthz", "liveness: answers whether the process serves requests"),
+        no_user_data("get", "/readyz", "readiness: names the failing dependency, never a user's data"),
+        no_user_data("get", "/api/v1/server", "whether the server waits for its first account"),
+        isolated!("post", "/api/v1/auth/register", sign_up_cannot_take_another_users_email),
+        isolated!("post", "/api/v1/auth/sign-in", sign_in_opens_only_the_users_own_account),
+        isolated!("post", "/api/v1/auth/refresh", refresh_renews_only_the_tokens_own_device),
+        isolated!("get", "/api/v1/me", me_is_each_users_own_account),
+        isolated!("get", "/api/v1/devices", devices_list_only_the_users_own),
+        isolated!("delete", "/api/v1/devices/{id}", a_user_cannot_revoke_another_users_device),
+        isolated!("post", "/api/v1/admin/invites", only_the_admin_creates_invites),
+    ]
+}
+
+#[test]
+fn every_operation_has_an_isolation_case() {
+    let operations: BTreeSet<Operation> = routes().operations().iter().copied().collect();
+    let mut covered = BTreeSet::new();
+    for case in cases() {
+        let op = Operation { method: case.method, path: case.path };
+        assert!(covered.insert(op), "{} {} has two isolation cases", case.method, case.path);
+        if let Coverage::NoUserData(why) = case.coverage {
+            assert!(!why.trim().is_empty(), "{} {}: say why it serves no user data", case.method, case.path);
+        }
+    }
+    let missing: Vec<_> = operations.difference(&covered).map(|op| format!("{} {}", op.method, op.path)).collect();
+    let stale: Vec<_> = covered.difference(&operations).map(|op| format!("{} {}", op.method, op.path)).collect();
+    assert!(missing.is_empty(), "operations without an isolation case in tests/isolation.rs: {missing:?}");
+    assert!(stale.is_empty(), "isolation cases for operations app::routes() doesn't serve: {stale:?}");
 }
 
 #[tokio::test]
-async fn me_is_each_users_own_account() {
-    for test_db in common::databases().await {
-        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
-        let (a, b) = two_users(&app).await;
-        for user in [&a, &b] {
-            let (status, me) = call(&app, "GET", "/api/v1/me", Some(&text(user, "access_token")), None).await;
-            assert_eq!(status, StatusCode::OK, "{kind}");
-            assert_eq!(me, user["account"], "{kind}");
+async fn every_isolated_operation_keeps_each_users_data_to_them() {
+    for case in cases() {
+        let Coverage::Isolated(check) = case.coverage else { continue };
+        for test_db in common::databases().await {
+            let app = common::app(&test_db.pool);
+            let users = common::two_users(&app).await;
+            check(app, users, test_db.kind).await;
+            test_db.close().await;
         }
-        test_db.close().await;
     }
 }
 
-#[tokio::test]
-async fn devices_list_only_the_users_own() {
-    for test_db in common::databases().await {
-        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
-        let (a, b) = two_users(&app).await;
-        for user in [&a, &b] {
-            let (_, list) = call(&app, "GET", "/api/v1/devices", Some(&text(user, "access_token")), None).await;
-            let ids: Vec<&str> =
-                list["devices"].as_array().unwrap().iter().map(|d| d["id"].as_str().unwrap()).collect();
-            assert_eq!(ids, [user["device_id"].as_str().unwrap()], "{kind}");
-        }
-        test_db.close().await;
-    }
+fn token(user: &TestUser) -> Option<&str> {
+    Some(&user.access_token)
 }
 
-#[tokio::test]
-async fn a_user_cannot_revoke_another_users_device() {
-    for test_db in common::databases().await {
-        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
-        let (a, b) = two_users(&app).await;
-        let uri = format!("/api/v1/devices/{}", text(&a, "device_id"));
-        let (status, err) = call(&app, "DELETE", &uri, Some(&text(&b, "access_token")), None).await;
-        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+/// The ids of the devices `user` lists.
+async fn device_ids(app: &Router, user: &TestUser) -> Vec<String> {
+    let (status, list) = call(app, "GET", "/api/v1/devices", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["devices"].as_array().unwrap().iter().map(|d| d["id"].as_str().unwrap().to_owned()).collect()
+}
 
-        // A's device and tokens still work.
-        let (status, _) = call(&app, "GET", "/api/v1/me", Some(&text(&a, "access_token")), None).await;
+async fn sign_up_cannot_take_another_users_email(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // An invite in hand doesn't let anyone register an email that is already an account.
+    let code = common::invite(&app, &a.access_token).await;
+    let body =
+        json!({ "email": b.email, "password": "another-password-2", "device_name": "Phone", "invite_code": code });
+    let (status, err) = call(&app, "POST", "/api/v1/auth/register", None, Some(body)).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("email_taken")), "{kind}");
+
+    // B's account and devices are untouched.
+    assert_eq!(device_ids(&app, &b).await, std::slice::from_ref(&b.device_id), "{kind}");
+    let (_, me) = call(&app, "GET", "/api/v1/me", token(&b), None).await;
+    assert_eq!(me, b.account, "{kind}");
+}
+
+async fn sign_in_opens_only_the_users_own_account(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // A wrong password for A's email opens nothing and adds no device to A.
+    let wrong = json!({ "email": a.email, "password": "not-the-password", "device_name": "Phone" });
+    let (status, err) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(wrong)).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::UNAUTHORIZED, Some("invalid_credentials")), "{kind}");
+    assert_eq!(device_ids(&app, &a).await, std::slice::from_ref(&a.device_id), "{kind}");
+
+    // B signing in gets B's account, and the new device is B's alone.
+    let body = json!({ "email": b.email, "password": PASSWORD, "device_name": "Tablet" });
+    let (status, session) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {session}");
+    assert_eq!(session["account"], b.account, "{kind}");
+    let new_device = common::text(&session, "device_id");
+    assert_eq!(device_ids(&app, &b).await, [b.device_id.clone(), new_device], "{kind}");
+    assert_eq!(device_ids(&app, &a).await, std::slice::from_ref(&a.device_id), "{kind}");
+}
+
+async fn refresh_renews_only_the_tokens_own_device(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let mut renewed = Vec::new();
+    for user in [&a, &b] {
+        let body = json!({ "refresh_token": user.refresh_token });
+        let (status, session) = call(&app, "POST", "/api/v1/auth/refresh", None, Some(body)).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {session}");
+        assert_eq!(session["account"], user.account, "{kind}");
+        assert_eq!(session["device_id"], json!(user.device_id), "{kind}");
+        renewed.push(TestUser { access_token: common::text(&session, "access_token"), ..user.clone() });
+    }
+    // A's used refresh token presented again revokes A's device, and only A's.
+    let again = json!({ "refresh_token": a.refresh_token });
+    let (status, _) = call(&app, "POST", "/api/v1/auth/refresh", None, Some(again)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+    let (status, _) = call(&app, "GET", "/api/v1/me", token(&renewed[0]), None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}: A's device is revoked");
+    assert_eq!(
+        device_ids(&app, &renewed[1]).await,
+        std::slice::from_ref(&b.device_id),
+        "{kind}: B's device is untouched"
+    );
+}
+
+async fn me_is_each_users_own_account(app: Router, users: TwoUsers, kind: &'static str) {
+    for user in [&users.a, &users.b] {
+        let (status, me) = call(&app, "GET", "/api/v1/me", token(user), None).await;
         assert_eq!(status, StatusCode::OK, "{kind}");
-        let refresh = serde_json::json!({ "refresh_token": text(&a, "refresh_token") });
+        assert_eq!(me, user.account, "{kind}");
+    }
+}
+
+async fn devices_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    // The admin is no exception: A sees only A's devices.
+    for user in [&users.a, &users.b] {
+        assert_eq!(device_ids(&app, user).await, std::slice::from_ref(&user.device_id), "{kind}");
+    }
+}
+
+async fn a_user_cannot_revoke_another_users_device(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // Neither the member nor the admin can revoke the other's device: it is not found.
+    for (actor, owner) in [(&b, &a), (&a, &b)] {
+        let uri = format!("/api/v1/devices/{}", owner.device_id);
+        let (status, err) = call(&app, "DELETE", &uri, token(actor), None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    // Both devices and their tokens still work.
+    for user in [&a, &b] {
+        let (status, _) = call(&app, "GET", "/api/v1/me", token(user), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        let refresh = json!({ "refresh_token": user.refresh_token });
         let (status, _) = call(&app, "POST", "/api/v1/auth/refresh", None, Some(refresh)).await;
         assert_eq!(status, StatusCode::OK, "{kind}");
-        test_db.close().await;
     }
 }
 
-#[tokio::test]
-async fn only_the_admin_creates_invites() {
-    for test_db in common::databases().await {
-        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
-        let (_, b) = two_users(&app).await;
-        let (status, _) = call(&app, "POST", "/api/v1/admin/invites", Some(&text(&b, "access_token")), None).await;
-        assert_eq!(status, StatusCode::FORBIDDEN, "{kind}");
-        test_db.close().await;
-    }
+async fn only_the_admin_creates_invites(app: Router, users: TwoUsers, kind: &'static str) {
+    let (status, err) = call(&app, "POST", "/api/v1/admin/invites", token(&users.b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("forbidden")), "{kind}");
+    let (status, invite): (_, Value) = call(&app, "POST", "/api/v1/admin/invites", token(&users.a), None).await;
+    assert_eq!(status, StatusCode::CREATED, "{kind}");
+    // The invite names no account: it carries only its own id, code and times.
+    let mut keys: Vec<&str> = invite.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["code", "created_at", "expires_at", "id"], "{kind}");
 }

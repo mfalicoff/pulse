@@ -1,13 +1,15 @@
 //! The accounts repository: users, invites, devices and their tokens (`docs/pulse/architecture.md`, "Multi-user").
 //!
 //! Two kinds of lookup find a user without one being signed in, because they are how a user is found: an email at
-//! sign-in, and the hash of a token. Everything else takes the authenticated user's id and is scoped by it, so one user
-//! can never read or revoke another's devices.
+//! sign-in, and the hash of a token. Their queries are marked `isolation: unscoped` for `tests/scoped_sql.rs`.
+//! Everything else takes the authenticated user's [`UserScope`] and is scoped by it, so one user can never read or
+//! revoke another's devices.
 //!
 //! Tokens and invite codes are stored as their SHA-256 ([`crate::auth::tokens::hash`]), never their value.
 
 use sqlx::{Any, AnyPool, Transaction};
 
+use crate::scope::UserScope;
 use crate::server_settings;
 
 /// How long an access token lasts: 15 minutes.
@@ -80,8 +82,8 @@ pub enum RegisterError {
 /// What presenting a refresh token did.
 #[derive(Debug)]
 pub enum Refreshed {
-    /// The token was live: here are the device's new tokens.
-    Rotated { user_id: String, tokens: Tokens },
+    /// The token was live: here are the device's new tokens, for the user the token proved.
+    Rotated { user: UserScope, tokens: Tokens },
     /// Unknown or expired: nothing changed.
     Invalid,
     /// Already used: the device was revoked.
@@ -95,13 +97,15 @@ pub async fn setup_required(pool: &AnyPool) -> Result<bool, sqlx::Error> {
 
 /// The account with this (normalised) email: how sign-in finds a user.
 pub async fn user_by_email(pool: &AnyPool, email: &str) -> Result<Option<User>, sqlx::Error> {
+    // isolation: unscoped, sign-in finds the account by its email before anyone is signed in
     crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE email = $1", email)
         .fetch_optional(pool)
         .await
 }
 
 /// The signed-in user's own account.
-pub async fn user(pool: &AnyPool, user_id: &str) -> Result<Option<User>, sqlx::Error> {
+pub async fn user(pool: &AnyPool, user: &UserScope) -> Result<Option<User>, sqlx::Error> {
+    let user_id = user.user_id();
     crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE id = $1", user_id)
         .fetch_optional(pool)
         .await
@@ -118,6 +122,7 @@ pub async fn register(
     now: i64,
 ) -> Result<(User, Tokens), RegisterError> {
     let mut tx = pool.begin().await?;
+    // isolation: unscoped, sign-up checks that no account uses the email yet
     let taken = crate::query_scalar!(i64, r#"SELECT count(*) AS "count!" FROM users WHERE email = $1"#, email)
         .fetch_one(&mut *tx)
         .await?;
@@ -126,6 +131,7 @@ pub async fn register(
     }
 
     let id = uuid::Uuid::new_v4().to_string();
+    // isolation: unscoped, creates the account, whose id is new
     let inserted = crate::query!(
         "INSERT INTO users (id, email, password_hash, is_admin, created_at) VALUES ($1, $2, $3, 0, $4)",
         &id,
@@ -183,8 +189,9 @@ pub async fn register(
     Ok((user, tokens))
 }
 
-/// Signs `user_id` in on a new device, after its password was checked.
-pub async fn sign_in(pool: &AnyPool, user_id: &str, device_name: &str, now: i64) -> Result<Tokens, sqlx::Error> {
+/// Signs the user in on a new device, after its password was checked.
+pub async fn sign_in(pool: &AnyPool, user: &UserScope, device_name: &str, now: i64) -> Result<Tokens, sqlx::Error> {
+    let user_id = user.user_id();
     let mut tx = pool.begin().await?;
     let device_id = create_device(&mut tx, user_id, device_name, now).await?;
     let tokens = issue_tokens(&mut tx, user_id, &device_id, now).await?;
@@ -196,6 +203,7 @@ pub async fn sign_in(pool: &AnyPool, user_id: &str, device_name: &str, now: i64)
 /// was copied, so its device is revoked.
 pub async fn refresh(pool: &AnyPool, refresh_hash: &str, now: i64) -> Result<Refreshed, sqlx::Error> {
     let mut tx = pool.begin().await?;
+    // isolation: unscoped, the refresh token is how its user is found
     let row = crate::query_as!(
         RefreshRow,
         "SELECT device_id, user_id, expires_at, used_at FROM refresh_tokens WHERE token_hash = $1",
@@ -214,9 +222,10 @@ pub async fn refresh(pool: &AnyPool, refresh_hash: &str, now: i64) -> Result<Ref
         return Ok(Refreshed::Invalid);
     }
     let used = crate::query!(
-        "UPDATE refresh_tokens SET used_at = $1 WHERE token_hash = $2 AND used_at IS NULL",
+        "UPDATE refresh_tokens SET used_at = $1 WHERE token_hash = $2 AND user_id = $3 AND used_at IS NULL",
         now,
-        refresh_hash
+        refresh_hash,
+        &row.user_id
     )
     .execute(&mut *tx)
     .await?
@@ -238,11 +247,12 @@ pub async fn refresh(pool: &AnyPool, refresh_hash: &str, now: i64) -> Result<Ref
     .await?;
     let tokens = issue_tokens(&mut tx, &row.user_id, &row.device_id, now).await?;
     tx.commit().await?;
-    Ok(Refreshed::Rotated { user_id: row.user_id, tokens })
+    Ok(Refreshed::Rotated { user: UserScope::authenticated(row.user_id), tokens })
 }
 
 /// Who a live access token belongs to, if it is one.
 pub async fn session(pool: &AnyPool, access_hash: &str, now: i64) -> Result<Option<Session>, sqlx::Error> {
+    // isolation: unscoped, the access token is how its user is found
     crate::query_as!(
         Session,
         "SELECT a.user_id, a.device_id, u.is_admin
@@ -256,7 +266,8 @@ pub async fn session(pool: &AnyPool, access_hash: &str, now: i64) -> Result<Opti
 }
 
 /// The user's signed-in devices, oldest first.
-pub async fn devices(pool: &AnyPool, user_id: &str) -> Result<Vec<Device>, sqlx::Error> {
+pub async fn devices(pool: &AnyPool, user: &UserScope) -> Result<Vec<Device>, sqlx::Error> {
+    let user_id = user.user_id();
     crate::query_as!(
         Device,
         "SELECT id, name, created_at, last_used_at FROM devices WHERE user_id = $1 ORDER BY created_at, id",
@@ -267,17 +278,17 @@ pub async fn devices(pool: &AnyPool, user_id: &str) -> Result<Vec<Device>, sqlx:
 }
 
 /// Signs one of the user's devices out: deletes it and its tokens. Returns whether the user had that device.
-pub async fn revoke_device(pool: &AnyPool, user_id: &str, device_id: &str) -> Result<bool, sqlx::Error> {
+pub async fn revoke_device(pool: &AnyPool, user: &UserScope, device_id: &str) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    let found = revoke_in(&mut tx, user_id, device_id).await?;
+    let found = revoke_in(&mut tx, user.user_id(), device_id).await?;
     tx.commit().await?;
     Ok(found)
 }
 
-/// Stores a new invite from the admin `created_by`. Returns its id.
+/// Stores a new invite from the admin `created_by`. Returns its id. The caller checked that `created_by` is the admin.
 pub async fn create_invite(
     pool: &AnyPool,
-    created_by: &str,
+    created_by: &UserScope,
     code_hash: &str,
     now: i64,
     expires_at: i64,
@@ -287,7 +298,7 @@ pub async fn create_invite(
         "INSERT INTO invites (id, code_hash, created_by, created_at, expires_at) VALUES ($1, $2, $3, $4, $5)",
         &id,
         code_hash,
-        created_by,
+        created_by.user_id(),
         now,
         expires_at
     )

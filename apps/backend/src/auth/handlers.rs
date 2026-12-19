@@ -14,6 +14,7 @@ use crate::error::{ApiError, FieldError};
 use crate::instant::rfc3339;
 use crate::json::ApiJson;
 use crate::request_id::RequestId;
+use crate::scope::UserScope;
 
 /// The shortest password accepted at sign-up.
 pub const MIN_PASSWORD_CHARS: usize = 8;
@@ -200,7 +201,9 @@ pub async fn sign_in(
             &id,
         ));
     };
-    let tokens = accounts::sign_in(&state.db, &user.id, &device_name, db::now_ms()).await.map_err(db_error(&id))?;
+    // The password proved who this is.
+    let scope = UserScope::authenticated(user.id.clone());
+    let tokens = accounts::sign_in(&state.db, &scope, &device_name, db::now_ms()).await.map_err(db_error(&id))?;
     Ok(Json(session(&user, tokens)))
 }
 
@@ -217,8 +220,8 @@ pub async fn refresh(
     }
     let refreshed = accounts::refresh(&state.db, &tokens::hash(token), db::now_ms()).await.map_err(db_error(&id))?;
     match refreshed {
-        Refreshed::Rotated { user_id, tokens } => {
-            let user = accounts::user(&state.db, &user_id).await.map_err(db_error(&id))?;
+        Refreshed::Rotated { user, tokens } => {
+            let user = accounts::user(&state.db, &user).await.map_err(db_error(&id))?;
             let user = user.ok_or_else(|| ApiError::unauthorized(&id))?;
             Ok(Json(session(&user, tokens)))
         }
@@ -236,7 +239,7 @@ pub async fn me(
     Extension(id): Extension<RequestId>,
     auth: AuthUser,
 ) -> Result<Json<Account>, ApiError> {
-    let user = accounts::user(&state.db, &auth.user_id).await.map_err(db_error(&id))?;
+    let user = accounts::user(&state.db, &auth.scope).await.map_err(db_error(&id))?;
     let user = user.ok_or_else(|| ApiError::unauthorized(&id))?;
     Ok(Json(account(&user)))
 }
@@ -247,7 +250,7 @@ pub async fn devices(
     Extension(id): Extension<RequestId>,
     auth: AuthUser,
 ) -> Result<Json<DeviceList>, ApiError> {
-    let devices = accounts::devices(&state.db, &auth.user_id).await.map_err(db_error(&id))?;
+    let devices = accounts::devices(&state.db, &auth.scope).await.map_err(db_error(&id))?;
     let devices = devices
         .into_iter()
         .map(|d| Device {
@@ -269,7 +272,7 @@ pub async fn revoke_device(
     auth: AuthUser,
     Path(device_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    let found = accounts::revoke_device(&state.db, &auth.user_id, &device_id).await.map_err(db_error(&id))?;
+    let found = accounts::revoke_device(&state.db, &auth.scope, &device_id).await.map_err(db_error(&id))?;
     if found {
         tracing::info!("device revoked");
         Ok(StatusCode::NO_CONTENT)
@@ -310,7 +313,7 @@ pub async fn create_invite(
     let expires_at = now + days * DAY_MS;
     let invite_id = accounts::create_invite(
         &state.db,
-        &admin.user_id,
+        &admin.scope,
         &tokens::hash(&tokens::normalize_invite_code(&code)),
         now,
         expires_at,

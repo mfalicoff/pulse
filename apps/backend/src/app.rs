@@ -14,8 +14,8 @@ use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
 use crate::health;
-use crate::jobs::handlers as jobs;
 use crate::health_samples::handlers as health_samples;
+use crate::jobs::handlers as jobs;
 use crate::request_id::{self, RequestId};
 use crate::secret_box::ServerKey;
 

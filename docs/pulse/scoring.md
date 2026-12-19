@@ -17,11 +17,11 @@ Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0�
 
 ## Recovery (0–100, each morning)
 
-tri-planner's readiness compares last night's HRV, sleep, resting HR and this morning's body battery with the user's own baselines (`readiness.normal_range`, `seven_day_baseline`, `usual_sleep`) and gives green, yellow or red. Pulse keeps that verdict and adds a number:
+tri-planner's readiness compares last night's HRV, sleep, resting HR and this morning's body battery with the user's own baselines (`readiness.normal_range`, `seven_day_baseline`, `usual_sleep`) and gives green, yellow or red. In Rust, `apps/backend/src/readiness.rs`, which matches `contracts/fixtures/readiness`. Pulse keeps that verdict and adds a number (`apps/backend/src/recovery.rs`):
 
-- z-scores against the same baselines: ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise.
-- Score = 100 × Φ(weighted z / 1.2), where Φ is the normal CDF, then bounded by the readiness verdict so the two never disagree: green → 67–100, yellow → 34–66, red → 0–33.
-- Caps: illness check-in → at most 33; energy deficit over 25% → at most 66. First 14 days: "calibrating".
+- z-scores against the same baselines (the 28 nights before the day, at least 14 of them, as readiness): ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise. Each z is the value's distance from the window's mean in the window's sample standard deviations, held within ±3 so one extreme night can't outweigh the rest. Sleep is measured from tonight's need (the sleep score's) or, until there is one, from the usual night (the median); stress is Garmin's daily average. An input with no value for the night, or too few nights for a baseline, is listed as missing.
+- Score = 100 × Φ(weighted z / 1.2), where Φ is the normal CDF, rounded to a whole number, then bounded by the readiness verdict so the two never disagree: green → 67–100, yellow → 34–66, red → 0–33. No verdict, or no weighted input (only body battery), means no score.
+- Caps: illness check-in → at most 33; energy deficit over 25% (of the day's energy target) → at most 66. A cap is shown only when it lowered the score. First 14 days, counted from the user's first night of data: "calibrating", no score.
 
 ## Sleep (0–100)
 

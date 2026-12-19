@@ -22,6 +22,8 @@ pub mod json;
 pub mod load;
 pub mod logging;
 pub mod macrofactor;
+pub mod readiness;
+pub mod recovery;
 pub mod request_id;
 pub mod routines;
 pub mod scope;

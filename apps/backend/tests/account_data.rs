@@ -18,6 +18,7 @@ use http_body_util::BodyExt;
 use pulse_api::account_data::{Exported, USER_TABLES};
 use pulse_api::activity_files;
 use pulse_api::app::{AppState, router};
+use pulse_api::garmin::store as garmin;
 use pulse_api::jobs::repo as jobs;
 use pulse_api::secret_box::{SecretKind, ServerKey};
 use pulse_api::user_secrets;
@@ -57,7 +58,8 @@ struct Seeded {
 }
 
 /// Gives `user` a row in every table that holds user data: a health sample, a FIT file (and its raw file), a secret, a
-/// job and the job lock, an exercise of their own, a routine using it, and a check-in sent with an `Idempotency-Key`,
+/// job and the job lock, a Garmin activity, day and sync progress, an exercise of their own, a routine using it, and a
+/// check-in sent with an `Idempotency-Key`,
 /// besides the device and tokens of sign-up.
 async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8, secret: &str) -> Seeded {
     let record_id = format!("invented-weight-{n}");
@@ -76,6 +78,28 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     activity_files::save(pool, files, &scope, &format!("garmin:{n}"), &fit).await.unwrap();
     user_secrets::put(pool, Some(&key()), &scope, SecretKind::Garmin, secret).await.unwrap();
     jobs::schedule(pool, &scope, "garmin_sync", 4_000_000_000_000).await.unwrap();
+    let activity = garmin::GarminActivity {
+        garmin_id: i64::from(n),
+        type_key: "running".into(),
+        sport: "run".into(),
+        name: Some(format!("Invented Garmin run {n}")),
+        start_at: 1_772_416_800_000,
+        utc_offset_min: Some(60),
+        local_date: "2026-03-02".into(),
+        duration_s: 1800.0,
+        distance_m: None,
+        avg_hr: Some(140.0),
+        max_hr: None,
+        avg_power: None,
+        max_power: None,
+        calories: None,
+        fit_file: "stored".into(),
+    };
+    garmin::save_activity(pool, &scope, &activity, 1).await.unwrap();
+    let mut day = pulse_api::garmin::DailyMetrics::empty("2026-03-02".parse().unwrap());
+    day.steps = Some(9_000 + i64::from(n));
+    garmin::save_day(pool, &scope, &day, 1).await.unwrap();
+    garmin::finish_sync(pool, &scope, "2026-01-05", "2026-03-03", 1).await.unwrap();
     assert!(jobs::try_lock(pool, &scope, "test", "garmin_sync", 1_000, 2_000).await.unwrap());
 
     let token = Some(user.access_token.as_str());
@@ -254,6 +278,10 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         assert_eq!(check_ins[0]["energy"], json!(2), "{kind}");
         assert_eq!(check_ins[0]["soreness"], json!({ "quads": "sore" }), "{kind}");
         assert_eq!(check_ins[0]["cycle"]["period_flow"], json!("light"), "{kind}");
+        let garmin_activities = json["garmin_activities"].as_array().unwrap();
+        assert_eq!(garmin_activities.len(), 1, "{kind}");
+        assert_eq!(garmin_activities[0]["name"], json!("Invented Garmin run 2"), "{kind}");
+        assert_eq!(json["garmin_days"], json!([{ "local_date": "2026-03-02", "steps": 9_002 }]), "{kind}");
 
         // Nothing of A's, and no secret: not the key nor its last 4, no password hash, no token.
         let text = String::from_utf8_lossy(&entries[1].1);
@@ -268,6 +296,9 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
             b.refresh_token.as_str(),
             "garmin_sync",
             "Invented Day 1",
+            "Invented Garmin run 1",
+            "history_from",
+            "synced_through",
             "invented-key-2",
         ] {
             assert!(!text.contains(absent), "{kind}: the export holds {absent:?}");

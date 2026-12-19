@@ -161,7 +161,9 @@ pub async fn delete_all(pool: &AnyPool, user: &UserScope) -> Result<u64, SecretE
     Ok(done.rows_affected())
 }
 
-fn validate(value: &str) -> Result<Secret, SecretError> {
+/// `value` (surrounding whitespace removed) as a secret, if [`put`] would take it: [`MIN_SECRET_CHARS`] to
+/// [`MAX_SECRET_CHARS`] characters with no spaces. Lets a handler check a key before sending it anywhere.
+pub fn validate(value: &str) -> Result<Secret, SecretError> {
     let value = value.trim();
     let chars = value.chars().count();
     if !(MIN_SECRET_CHARS..=MAX_SECRET_CHARS).contains(&chars)

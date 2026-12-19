@@ -17,7 +17,10 @@ use axum::Router;
 use axum::http::StatusCode;
 use common::{PASSWORD, TestUser, TwoUsers, call, call_with};
 use pulse_api::app::{Operation, routes};
+use pulse_api::garmin::store as garmin;
 use pulse_api::jobs::repo::{self as jobs, RunStatus};
+use pulse_api::secret_box::SecretKind;
+use pulse_api::user_secrets;
 use serde_json::{Value, json};
 use sqlx::AnyPool;
 
@@ -99,6 +102,10 @@ fn cases() -> Vec<Case> {
         isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
         isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
         isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
+        isolated_with_db!("get", "/api/v1/garmin", the_garmin_connection_shown_is_the_users_own),
+        isolated_with_db!("put", "/api/v1/garmin/key", a_garmin_key_replaces_only_the_users_own),
+        isolated_with_db!("delete", "/api/v1/garmin/key", disconnecting_garmin_leaves_the_other_users_key),
+        isolated_with_db!("post", "/api/v1/garmin/sync", a_garmin_sync_request_runs_only_the_users_own),
     ]
 }
 
@@ -643,4 +650,91 @@ async fn check_in_lists_show_only_the_users_own(app: Router, users: TwoUsers, ki
             list["check_ins"].as_array().unwrap().iter().map(|c| c["date"].as_str().unwrap()).collect();
         assert_eq!(dates, [date], "{kind}");
     }
+}
+
+/// Saves `key` as `user`'s Garmin key, straight through the repository.
+async fn seed_garmin_key(pool: &AnyPool, user: &TestUser, key: &str) {
+    let server_key = common::fake_garmin::server_key();
+    user_secrets::put(pool, Some(&server_key), &user.scope(), SecretKind::Garmin, key).await.unwrap();
+}
+
+/// The last 4 characters of the Garmin key `user` sees, `None` when not connected.
+async fn garmin_last4(app: &Router, user: &TestUser) -> Option<String> {
+    let (status, body) = call(app, "GET", "/api/v1/garmin", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    body["key"]["last4"].as_str().map(str::to_owned)
+}
+
+async fn the_garmin_connection_shown_is_the_users_own(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_garmin_key(&pool, &b, "invented-garmin-key-b-2222").await;
+    garmin::finish_sync(&pool, &b.scope(), "2027-01-01", "2027-03-01", 1_800_000_000_000).await.unwrap();
+    // The admin is no exception: A sees no key and no sync of B's.
+    let (_, body) = call(&app, "GET", "/api/v1/garmin", token(&a), None).await;
+    assert_eq!(body, json!({ "connected": false }), "{kind}");
+    let (_, body) = call(&app, "GET", "/api/v1/garmin", token(&b), None).await;
+    assert_eq!((&body["key"]["last4"], &body["history_from"]), (&json!("2222"), &json!("2027-01-01")), "{kind}");
+}
+
+async fn a_garmin_key_replaces_only_the_users_own(_app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let (_garmin, url) = common::fake_garmin::start().await;
+    let app = common::fake_garmin::app(&pool, files.path(), &url);
+    for (user, key) in [(&a, "invented-garmin-key-a-1111"), (&b, "invented-garmin-key-b-2222")] {
+        let (status, body) = call(&app, "PUT", "/api/v1/garmin/key", token(user), Some(json!({ "key": key }))).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {body}");
+    }
+    assert_eq!(garmin_last4(&app, &a).await.as_deref(), Some("1111"), "{kind}: B's key didn't replace A's");
+    assert_eq!(garmin_last4(&app, &b).await.as_deref(), Some("2222"), "{kind}");
+}
+
+async fn disconnecting_garmin_leaves_the_other_users_key(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_garmin_key(&pool, &a, "invented-garmin-key-a-1111").await;
+    // B has no key: B's delete is not found, and A's key stays.
+    let (status, _) = call(&app, "DELETE", "/api/v1/garmin/key", token(&b), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
+    assert_eq!(garmin_last4(&app, &a).await.as_deref(), Some("1111"), "{kind}");
+    seed_garmin_key(&pool, &b, "invented-garmin-key-b-2222").await;
+    let (status, _) = call(&app, "DELETE", "/api/v1/garmin/key", token(&a), None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+    assert_eq!(garmin_last4(&app, &b).await.as_deref(), Some("2222"), "{kind}");
+}
+
+async fn a_garmin_sync_request_runs_only_the_users_own(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_garmin_key(&pool, &a, "invented-garmin-key-a-1111").await;
+    for user in [&a, &b] {
+        jobs::schedule(&pool, &user.scope(), "garmin_sync", 4_000_000_000_000).await.unwrap();
+    }
+    // A's key doesn't let B ask for a sync, and A's request makes only A's sync due.
+    let (status, _) = call(&app, "POST", "/api/v1/garmin/sync", token(&b), None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{kind}");
+    let (status, _) = call(&app, "POST", "/api/v1/garmin/sync", token(&a), None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{kind}");
+    let due = jobs::due(&pool, "garmin_sync", pulse_api::db::now_ms(), 10).await.unwrap();
+    let users: Vec<&str> = due.iter().map(|d| d.user.user_id()).collect();
+    assert_eq!(users, [a.user_id.as_str()], "{kind}");
 }

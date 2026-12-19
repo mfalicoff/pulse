@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM garmin_days WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "8b72b7bb504d00691e49e8e9ec6310e42af54186e7dacf5f5c97f9598bbc3d25"
+}

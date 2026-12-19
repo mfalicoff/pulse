@@ -19,6 +19,7 @@ use sqlx::AnyPool;
 
 use crate::accounts::{ADMIN_SETTING, Device, User};
 use crate::activity_files;
+use crate::garmin::store::{GarminActivity, GarminDay};
 use crate::scope::UserScope;
 
 /// Whether the export carries a table's rows.
@@ -45,6 +46,9 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("routines", Exported::As("routines")),
     ("routine_exercises", Exported::As("routines")),
     ("check_ins", Exported::As("check_ins")),
+    ("garmin_activities", Exported::As("garmin_activities")),
+    ("garmin_days", Exported::As("garmin_days")),
+    ("garmin_sync", Exported::No("where the next Garmin sync starts and when the key expires, not the user's data")),
     (
         "idempotency_keys",
         Exported::No("the keys of the app's retried writes: they name requests already applied, not the user's data"),
@@ -142,7 +146,7 @@ pub struct CheckInRow {
 }
 
 /// Every row of the user's that the export carries.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UserData {
     pub user: User,
     pub devices: Vec<Device>,
@@ -153,6 +157,8 @@ pub struct UserData {
     pub routines: Vec<RoutineRow>,
     pub routine_exercises: Vec<RoutineExerciseRow>,
     pub check_ins: Vec<CheckInRow>,
+    pub garmin_activities: Vec<GarminActivity>,
+    pub garmin_days: Vec<GarminDay>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -245,6 +251,25 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_all(&mut *tx)
     .await?;
+    let garmin_activities = crate::query_as!(
+        GarminActivity,
+        "SELECT garmin_id, type_key, sport, name, start_at, utc_offset_min, local_date, duration_s, distance_m, avg_hr,
+                max_hr, avg_power, max_power, calories, fit_file
+         FROM garmin_activities WHERE user_id = $1 ORDER BY start_at, garmin_id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let garmin_days = crate::query_as!(
+        GarminDay,
+        "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
+                sleep_rem_seconds, sleep_awake_seconds, resting_hr, body_battery_high, body_battery_low, stress_avg,
+                steps, spo2_avg, vo2max_run, vo2max_bike
+         FROM garmin_days WHERE user_id = $1 ORDER BY local_date",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -256,6 +281,8 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         routines,
         routine_exercises,
         check_ins,
+        garmin_activities,
+        garmin_days,
     })
 }
 
@@ -299,6 +326,9 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM custom_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM check_ins WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM idempotency_keys WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM garmin_activities WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM garmin_days WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM garmin_sync WHERE user_id = $1", user_id).execute(&mut *tx).await?;
 
     // The invites the user created, and the mark of the one they signed up with.
     crate::query!("DELETE FROM invites WHERE created_by = $1", user_id).execute(&mut *tx).await?;

@@ -38,6 +38,8 @@ pub struct ExportJson {
     pub custom_exercises: Vec<CustomExercise>,
     pub routines: Vec<Routine>,
     pub check_ins: Vec<CheckIn>,
+    pub garmin_activities: Vec<GarminActivity>,
+    pub garmin_days: Vec<GarminDay>,
 }
 
 #[derive(Debug, Serialize)]
@@ -153,6 +155,72 @@ pub struct CheckIn {
     pub cycle: Option<Value>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// An activity from Garmin's activity list. Its FIT file, when it has one, is in `activity_files` as
+/// `garmin:<garmin_id>`.
+#[derive(Debug, Serialize)]
+pub struct GarminActivity {
+    pub garmin_id: i64,
+    pub type_key: String,
+    pub sport: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub start: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub utc_offset_min: Option<i64>,
+    pub local_date: String,
+    pub duration_s: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub distance_m: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_hr: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_hr: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_power: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_power: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calories: Option<f64>,
+    /// `stored`, `none` or `unreadable`.
+    pub fit_file: String,
+}
+
+/// A day of Garmin's daily metrics. A metric the watch didn't record is absent.
+#[derive(Debug, Serialize)]
+pub struct GarminDay {
+    pub local_date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hrv_ms: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_score: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_deep_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_light_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_rem_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_awake_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resting_hr: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery_high: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery_low: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stress_avg: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steps: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spo2_avg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vo2max_run: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vo2max_bike: Option<f64>,
 }
 
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
@@ -326,6 +394,49 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 cycle: c.cycle.as_deref().map(|cycle| stored_json(cycle, Value::is_object)),
                 created_at: rfc3339(c.created_at),
                 updated_at: rfc3339(c.updated_at),
+            })
+            .collect(),
+        garmin_activities: data
+            .garmin_activities
+            .iter()
+            .map(|a| GarminActivity {
+                garmin_id: a.garmin_id,
+                type_key: a.type_key.clone(),
+                sport: a.sport.clone(),
+                name: a.name.clone(),
+                start: rfc3339(a.start_at),
+                utc_offset_min: a.utc_offset_min,
+                local_date: a.local_date.clone(),
+                duration_s: a.duration_s,
+                distance_m: a.distance_m,
+                avg_hr: a.avg_hr,
+                max_hr: a.max_hr,
+                avg_power: a.avg_power,
+                max_power: a.max_power,
+                calories: a.calories,
+                fit_file: a.fit_file.clone(),
+            })
+            .collect(),
+        garmin_days: data
+            .garmin_days
+            .iter()
+            .map(|d| GarminDay {
+                local_date: d.local_date.clone(),
+                hrv_ms: d.hrv_ms,
+                sleep_seconds: d.sleep_seconds,
+                sleep_score: d.sleep_score,
+                sleep_deep_seconds: d.sleep_deep_seconds,
+                sleep_light_seconds: d.sleep_light_seconds,
+                sleep_rem_seconds: d.sleep_rem_seconds,
+                sleep_awake_seconds: d.sleep_awake_seconds,
+                resting_hr: d.resting_hr,
+                body_battery_high: d.body_battery_high,
+                body_battery_low: d.body_battery_low,
+                stress_avg: d.stress_avg,
+                steps: d.steps,
+                spo2_avg: d.spo2_avg,
+                vo2max_run: d.vo2max_run,
+                vo2max_bike: d.vo2max_bike,
             })
             .collect(),
     }

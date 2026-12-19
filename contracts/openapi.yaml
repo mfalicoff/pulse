@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.4.0
+  version: 0.5.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -51,6 +51,12 @@ tags:
       The morning check-in: soreness by body region, energy, yesterday's alcohol, illness and, for a user who tracks
       their cycle, the period flow and cycle symptoms. One per user per local date. Recovery reads it: see
       `docs/pulse/scoring.md`, "Recovery" and "Menstrual cycle".
+  - name: garmin
+    description: |
+      The user's Garmin connection: one Personal API key per user, checked with Garmin, stored encrypted and shown
+      only by its last 4 characters. The `garmin_sync` job (`GET /api/v1/jobs`) syncs every hour: 8 weeks back the
+      first time, then from 2 days before the last date reached. A key that is a JWT carries its expiry, and the app
+      warns 14 days before. See `docs/pulse/data-sources.md`, "Garmin".
 paths:
   /healthz:
     get:
@@ -244,12 +250,13 @@ paths:
         A zip archive the user keeps, made when asked. It holds:
 
         - `pulse-export.json`, an `AccountExport`: the account, its devices, the invites it created, its activities'
-          FIT files (as listed rows), its health samples, its own exercises, its routines and its check-ins;
+          FIT files (as listed rows), its health samples, its own exercises, its routines, its check-ins, and its
+          Garmin activities and days;
         - `fit/<name>.fit`, each activity's raw FIT file as it was received, named by `AccountExport`'s
           `activity_files[].file`.
 
         Left out: the Garmin and intervals.icu keys (never returned, even to their owner), sign-in tokens, the
-        server's job schedules, the keys of retried writes (`Idempotency-Key`), and data computed from the rest (parsed
+        server's job schedules and the Garmin sync's progress, the keys of retried writes (`Idempotency-Key`), and data computed from the rest (parsed
         activities, scores), which the server can compute again. Each feature that stores more of a user's data adds it
         here.
       tags: [account]
@@ -276,7 +283,8 @@ paths:
       summary: Delete the account, every row and file of it.
       description: |
         Deletes the signed-in account at once: its devices and tokens (every device is signed out), its activities
-        and their files, its health samples, its keys, its jobs and the invites it created. Nothing is kept and it
+        and their files, its Garmin activities and days, its health samples, its keys, its jobs and the invites it
+        created. Nothing is kept and it
         can't be undone; offer the export (`GET /api/v1/me/export`) first. The email is then free for a new account.
 
         The password is asked again, so a phone left signed in can't delete the account. The admin can delete their
@@ -847,6 +855,125 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/IdempotencyKeyReused"
+  /api/v1/garmin:
+    get:
+      operationId: getGarmin
+      summary: The account's Garmin connection.
+      description: |
+        Whether a Garmin key is saved, its last 4 characters and expiry, when the last sync finished and how far back
+        the synced history goes. Whether the sync is running or failing is in `GET /api/v1/jobs` (`garmin_sync`).
+      tags: [garmin]
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GarminStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/garmin/key:
+    put:
+      operationId: putGarminKey
+      summary: Save or replace the account's Garmin key.
+      description: |
+        Checks the Personal API key with Garmin, then stores it encrypted, replacing any earlier one, and asks for a
+        sync now. The key is never returned: only its last 4 characters.
+      tags: [garmin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GarminKeyRequest"
+      responses:
+        "200":
+          description: The key was saved; the connection as it is now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GarminStatus"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: |
+            Garmin didn't accept the key (`garmin_key_rejected`), or it has expired (`garmin_key_expired`). Nothing
+            was saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Garmin couldn't check the key (`garmin_unavailable`). Nothing was saved; try again later.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The server has no key to encrypt secrets with (`server_key_missing`): its admin sets
+            `PULSE_SECRET_KEY_FILE`. Nothing was saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteGarminKey
+      summary: Disconnect Garmin.
+      description: Deletes the key. The activities and days already synced stay until the account deletes them.
+      tags: [garmin]
+      responses:
+        "204":
+          description: The key was deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/garmin/sync:
+    post:
+      operationId: requestGarminSync
+      summary: Sync Garmin now.
+      description: |
+        Asks for a Garmin sync as soon as the scheduler has a free slot, as the app does when it opens. Follow it in
+        `GET /api/v1/jobs` (`garmin_sync`).
+      tags: [garmin]
+      responses:
+        "202":
+          description: The sync is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: No Garmin key is saved (`garmin_not_connected`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -1014,6 +1141,16 @@ components:
           description: The account's morning check-ins, oldest day first.
           items:
             $ref: "#/components/schemas/ExportedCheckIn"
+        garmin_activities:
+          type: array
+          description: The activities synced from Garmin, oldest first. Their FIT files are in `activity_files`.
+          items:
+            $ref: "#/components/schemas/ExportedGarminActivity"
+        garmin_days:
+          type: array
+          description: The daily metrics synced from Garmin, oldest day first.
+          items:
+            $ref: "#/components/schemas/ExportedGarminDay"
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]
@@ -1201,6 +1338,142 @@ components:
         updated_at:
           type: string
           format: date-time
+    ExportedGarminActivity:
+      type: object
+      description: |
+        An activity from Garmin's activity list. Its FIT file, when it has one, is in `activity_files` as
+        `garmin:<garmin_id>`.
+      required: [garmin_id, type_key, sport, start, local_date, duration_s, fit_file]
+      properties:
+        garmin_id:
+          type: integer
+        type_key:
+          type: string
+          description: Garmin's activity type key, such as `running` or `lap_swimming`.
+        sport:
+          type: string
+          enum: [swim, bike, run, strength, other]
+        name:
+          type: string
+        start:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+          description: The watch's UTC offset in minutes, when Garmin or the FIT file gave it.
+        local_date:
+          $ref: "#/components/schemas/LocalDate"
+        duration_s:
+          type: number
+        distance_m:
+          type: number
+        avg_hr:
+          type: number
+        max_hr:
+          type: number
+        avg_power:
+          type: number
+        max_power:
+          type: number
+        calories:
+          type: number
+        fit_file:
+          type: string
+          description: |
+            `stored` (in `activity_files`), `none` (Garmin has no file, such as an activity entered by hand) or
+            `unreadable` (the file didn't parse).
+          enum: [stored, none, unreadable]
+    ExportedGarminDay:
+      type: object
+      description: A day of Garmin's daily metrics, by Garmin's calendar date. A metric the watch didn't record is absent.
+      required: [local_date]
+      properties:
+        local_date:
+          $ref: "#/components/schemas/LocalDate"
+        hrv_ms:
+          type: number
+        sleep_seconds:
+          type: integer
+        sleep_score:
+          type: integer
+        sleep_deep_seconds:
+          type: integer
+        sleep_light_seconds:
+          type: integer
+        sleep_rem_seconds:
+          type: integer
+        sleep_awake_seconds:
+          type: integer
+        resting_hr:
+          type: integer
+        body_battery_high:
+          type: integer
+        body_battery_low:
+          type: integer
+        stress_avg:
+          type: integer
+        steps:
+          type: integer
+        spo2_avg:
+          type: number
+        vo2max_run:
+          type: number
+        vo2max_bike:
+          type: number
+    GarminStatus:
+      type: object
+      description: The account's Garmin connection. The sync fields are left out until a sync finishes.
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+          description: Whether a key is saved.
+        key:
+          $ref: "#/components/schemas/GarminKey"
+        last_synced_at:
+          type: string
+          format: date-time
+          description: When the latest sync finished.
+        history_from:
+          $ref: "#/components/schemas/LocalDate"
+          description: The first date synced, how far back the Garmin history goes.
+        synced_through:
+          $ref: "#/components/schemas/LocalDate"
+          description: The last date the latest sync reached.
+    GarminKey:
+      type: object
+      description: The saved key, as far as it is shown. Absent when no key is saved.
+      required: [last4, saved_at, expiry]
+      properties:
+        last4:
+          type: string
+          description: The key's last 4 characters.
+        saved_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: When the key expires, when the key says.
+        days_left:
+          type: integer
+          description: Whole days left before it expires (0 on its last day, negative once expired), with `expires_at`.
+        expiry:
+          $ref: "#/components/schemas/GarminKeyExpiry"
+    GarminKeyExpiry:
+      type: string
+      description: |
+        `ok`: more than 14 days left. `expiring`: 14 days or fewer left, so the app asks for a new key. `expired`:
+        syncing has stopped until the key is replaced (the job fails with `key_expired`). `unknown`: the key doesn't
+        say when it expires.
+      enum: [ok, expiring, expired, unknown]
+    GarminKeyRequest:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          description: The Personal API key, 8 to 512 characters with no spaces (surrounding whitespace is removed).
     Device:
       type: object
       required: [id, name, created_at, last_used_at, current]

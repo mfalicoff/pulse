@@ -53,6 +53,11 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/account_data.rs` | Everything a user owns, as a whole: `USER_TABLES` (every table with `user_id`, and whether the export carries it), the export's reads and the account delete (every row in one transaction, then the user's files folder) |
 | `src/account_data/export.rs` | The export archive: a zip with `pulse-export.json` (the contract's `AccountExport`) and the raw files under `fit/`, written to an unnamed temporary file in the files folder |
 | `src/account_data/handlers.rs` | `GET /api/v1/me/export` and `POST /api/v1/me/delete` (the password asked again; the admin only as the last account) |
+| `src/exercises.rs` | Exercises and the muscles they train: the 16 muscles, roles and their weights (1.0, 0.5, 0.25), the modifier, name matching (`exercise_key`), each user's own exercises in `custom_exercises` (an exercise the catalogue doesn't know, mapped once), and `Resolver`, which finds the exercise a routine exercise means |
+| `src/exercises/catalogue.rs` | The built-in exercise catalogue, shared by every user and never stored. A catalogue id never changes once released |
+| `src/exercises/handlers.rs` | `/api/v1/exercises`: the catalogue with the user's own exercises, mapping an exercise, and the routine exercises still unmapped |
+| `src/routines.rs` | Each user's routines in `routines` and `routine_exercises`: names unique per user (`routine_key`), exercises in order with template sets and reps |
+| `src/routines/handlers.rs` | `/api/v1/routines`: list, create, read, replace and delete, each exercise answered with what it resolved to |
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
 | `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
@@ -78,6 +83,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/jobs.rs` | The scheduler with invented jobs and users: staggering, the per-user lock and its lease, outcomes and error codes, timeouts and panics, on SQLite and Postgres |
 | `tests/health_samples.rs` | Health sample uploads through the router, on SQLite and Postgres: idempotency, edits, deletions, "time unknown" food, local dates, rejected samples |
 | `tests/account_data.rs` | The export and the account delete through the router, on SQLite and Postgres, two users with a row in every user table: the archive's content and what it leaves out, every row and file gone after a delete, the admin's rule, the password check, and `USER_TABLES` against the live schema |
+| `tests/routines.rs` | Routines and exercises through the router, on SQLite and Postgres: the CRUD, unique names, mapping an unknown exercise once, picks, the account delete's calls |
 | `tests/logs.rs` | The log format. Alone in its binary: tracing caches which lines are wanted per process, so a test logger shared with other tests can miss lines |
 
 ## Configuration

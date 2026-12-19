@@ -33,6 +33,8 @@ const REPOSITORIES: &[&str] = &[
     "health_samples.rs",
     "user_secrets.rs",
     "jobs/repo.rs",
+    "exercises.rs",
+    "routines.rs",
 ];
 
 /// Where `UserScope::authenticated` may be called: where authentication proves who the user is.

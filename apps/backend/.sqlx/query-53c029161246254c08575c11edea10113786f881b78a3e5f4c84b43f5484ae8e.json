@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE routines SET name = $1, name_key = $2, usual_minutes = $3, updated_at = $4\n         WHERE user_id = $5 AND id = $6",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "53c029161246254c08575c11edea10113786f881b78a3e5f4c84b43f5484ae8e"
+}

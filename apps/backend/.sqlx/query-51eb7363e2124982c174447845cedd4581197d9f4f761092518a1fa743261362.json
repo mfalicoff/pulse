@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO routines (id, user_id, name, name_key, usual_minutes, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "51eb7363e2124982c174447845cedd4581197d9f4f761092518a1fa743261362"
+}

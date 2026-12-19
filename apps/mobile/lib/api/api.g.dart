@@ -1480,6 +1480,568 @@ class HealthSampleUploadResult {
   };
 }
 
+/// The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
+/// upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
+/// calves.
+enum Muscle {
+  chest('chest'),
+  frontDelts('front_delts'),
+  sideDelts('side_delts'),
+  rearDelts('rear_delts'),
+  biceps('biceps'),
+  triceps('triceps'),
+  forearms('forearms'),
+  lats('lats'),
+  upperBack('upper_back'),
+  lowerBack('lower_back'),
+  abs('abs'),
+  glutes('glutes'),
+  quads('quads'),
+  hamstrings('hamstrings'),
+  adductors('adductors'),
+  calves('calves');
+
+  const Muscle(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static Muscle fromJson(Object? json, [String where = 'Muscle']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// How much a muscle works in an exercise. Its weight is 1.0 primary, 0.5 secondary, 0.25 stabiliser.
+enum MuscleRole {
+  primary('primary'),
+  secondary('secondary'),
+  stabiliser('stabiliser');
+
+  const MuscleRole(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static MuscleRole fromJson(Object? json, [String where = 'MuscleRole']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The fatigue model's exercise modifier: `eccentric` (1.2) for long-length, eccentric-heavy lifts (Romanian
+/// deadlifts, lunges, split squats, flyes), `machine` (0.8) for machines and cables, `standard` (1.0) otherwise.
+enum ExerciseModifier {
+  eccentric('eccentric'),
+  standard('standard'),
+  machine('machine');
+
+  const ExerciseModifier(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ExerciseModifier fromJson(
+    Object? json, [
+    String where = 'ExerciseModifier',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// One muscle an exercise trains, its role and the weight the fatigue model gives it.
+class MuscleLoad {
+  const MuscleLoad({
+    required this.muscle,
+    required this.role,
+    required this.weight,
+  });
+
+  factory MuscleLoad.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'MuscleLoad',
+  ]) => MuscleLoad(
+    muscle: Muscle.fromJson(json['muscle'], '$where.muscle'),
+    role: MuscleRole.fromJson(json['role'], '$where.role'),
+    weight: _as<num>(json['weight'], '$where.weight').toDouble(),
+  );
+
+  final Muscle muscle;
+
+  final MuscleRole role;
+
+  /// 1.0, 0.5 or 0.25, by role.
+  final double weight;
+
+  Map<String, dynamic> toJson() => {
+    'muscle': muscle.value,
+    'role': role.value,
+    'weight': weight,
+  };
+}
+
+class MuscleRequest {
+  const MuscleRequest({required this.muscle, required this.role});
+
+  factory MuscleRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'MuscleRequest',
+  ]) => MuscleRequest(
+    muscle: Muscle.fromJson(json['muscle'], '$where.muscle'),
+    role: MuscleRole.fromJson(json['role'], '$where.role'),
+  );
+
+  final Muscle muscle;
+
+  final MuscleRole role;
+
+  Map<String, dynamic> toJson() => {'muscle': muscle.value, 'role': role.value};
+}
+
+/// `catalogue`: built in, shared by every user. `custom`: the account's own, mapped by the user.
+enum ExerciseSource {
+  catalogue('catalogue'),
+  custom('custom');
+
+  const ExerciseSource(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ExerciseSource fromJson(
+    Object? json, [
+    String where = 'ExerciseSource',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// An exercise and the muscles it trains, primary first. A custom one that is the same as a catalogue exercise
+/// names it in `same_as` and has its muscles and modifier.
+class Exercise {
+  const Exercise({
+    required this.id,
+    required this.name,
+    required this.source,
+    this.aliases,
+    this.sameAs,
+    required this.modifier,
+    required this.muscles,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory Exercise.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'Exercise',
+  ]) => Exercise(
+    id: _as<String>(json['id'], '$where.id'),
+    name: _as<String>(json['name'], '$where.name'),
+    source: ExerciseSource.fromJson(json['source'], '$where.source'),
+    aliases: json['aliases'] == null
+        ? null
+        : _list(json['aliases'], '$where.aliases', (v, w) => _as<String>(v, w)),
+    sameAs: json['same_as'] == null
+        ? null
+        : _as<String>(json['same_as'], '$where.same_as'),
+    modifier: ExerciseModifier.fromJson(json['modifier'], '$where.modifier'),
+    muscles: _list(
+      json['muscles'],
+      '$where.muscles',
+      (v, w) => MuscleLoad.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    createdAt: json['created_at'] == null
+        ? null
+        : _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: json['updated_at'] == null
+        ? null
+        : _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  /// A catalogue exercise's id is lower snake_case and never changes.
+  final String id;
+
+  final String name;
+
+  final ExerciseSource source;
+
+  /// Other names a catalogue exercise is matched by. Left out when there are none.
+  final List<String>? aliases;
+
+  /// The catalogue exercise a custom one is the same as.
+  final String? sameAs;
+
+  final ExerciseModifier modifier;
+
+  final List<MuscleLoad> muscles;
+
+  /// Custom exercises only.
+  final DateTime? createdAt;
+
+  /// Custom exercises only.
+  final DateTime? updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'source': source.value,
+    'aliases': ?aliases,
+    'same_as': ?sameAs,
+    'modifier': modifier.value,
+    'muscles': [for (final v in muscles) v.toJson()],
+    if (createdAt case final value?)
+      'created_at': value.toUtc().toIso8601String(),
+    if (updatedAt case final value?)
+      'updated_at': value.toUtc().toIso8601String(),
+  };
+}
+
+class ExerciseList {
+  const ExerciseList({required this.exercises});
+
+  factory ExerciseList.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExerciseList',
+  ]) => ExerciseList(
+    exercises: _list(
+      json['exercises'],
+      '$where.exercises',
+      (v, w) => Exercise.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final List<Exercise> exercises;
+
+  Map<String, dynamic> toJson() => {
+    'exercises': [for (final v in exercises) v.toJson()],
+  };
+}
+
+/// An exercise of the account's own. `name` is 1 to 100 characters, unique in the account (ignoring case,
+/// punctuation and word order). Give either `same_as`, a catalogue exercise's id (and no `muscles` or `modifier`),
+/// or `muscles`: 1 to 16, each muscle once, at least one primary, with `modifier` (`standard` when left out).
+class ExerciseRequest {
+  const ExerciseRequest({
+    required this.name,
+    this.sameAs,
+    this.muscles,
+    this.modifier,
+  });
+
+  factory ExerciseRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExerciseRequest',
+  ]) => ExerciseRequest(
+    name: _as<String>(json['name'], '$where.name'),
+    sameAs: json['same_as'] == null
+        ? null
+        : _as<String>(json['same_as'], '$where.same_as'),
+    muscles: json['muscles'] == null
+        ? null
+        : _list(
+            json['muscles'],
+            '$where.muscles',
+            (v, w) =>
+                MuscleRequest.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
+    modifier: json['modifier'] == null
+        ? null
+        : ExerciseModifier.fromJson(json['modifier'], '$where.modifier'),
+  );
+
+  final String name;
+
+  final String? sameAs;
+
+  final List<MuscleRequest>? muscles;
+
+  final ExerciseModifier? modifier;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'same_as': ?sameAs,
+    if (muscles case final value?)
+      'muscles': [for (final v in value) v.toJson()],
+    if (modifier case final value?) 'modifier': value.value,
+  };
+}
+
+class UnmappedExercise {
+  const UnmappedExercise({required this.name, required this.routineIds});
+
+  factory UnmappedExercise.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'UnmappedExercise',
+  ]) => UnmappedExercise(
+    name: _as<String>(json['name'], '$where.name'),
+    routineIds: _list(
+      json['routine_ids'],
+      '$where.routine_ids',
+      (v, w) => _as<String>(v, w),
+    ),
+  );
+
+  /// The name as the first routine that uses it writes it.
+  final String name;
+
+  final List<String> routineIds;
+
+  Map<String, dynamic> toJson() => {'name': name, 'routine_ids': routineIds};
+}
+
+class UnmappedExerciseList {
+  const UnmappedExerciseList({required this.exercises});
+
+  factory UnmappedExerciseList.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'UnmappedExerciseList',
+  ]) => UnmappedExerciseList(
+    exercises: _list(
+      json['exercises'],
+      '$where.exercises',
+      (v, w) => UnmappedExercise.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final List<UnmappedExercise> exercises;
+
+  Map<String, dynamic> toJson() => {
+    'exercises': [for (final v in exercises) v.toJson()],
+  };
+}
+
+/// One exercise of a routine: its name as the program writes it (1 to 100 characters), 1 to 20 template sets of
+/// `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `exercise_id` picks a
+/// catalogue exercise or one of the account's own for it; without one, the name is matched.
+class RoutineExerciseRequest {
+  const RoutineExerciseRequest({
+    required this.name,
+    this.exerciseId,
+    required this.sets,
+    required this.repsMin,
+    this.repsMax,
+  });
+
+  factory RoutineExerciseRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RoutineExerciseRequest',
+  ]) => RoutineExerciseRequest(
+    name: _as<String>(json['name'], '$where.name'),
+    exerciseId: json['exercise_id'] == null
+        ? null
+        : _as<String>(json['exercise_id'], '$where.exercise_id'),
+    sets: _as<int>(json['sets'], '$where.sets'),
+    repsMin: _as<int>(json['reps_min'], '$where.reps_min'),
+    repsMax: json['reps_max'] == null
+        ? null
+        : _as<int>(json['reps_max'], '$where.reps_max'),
+  );
+
+  final String name;
+
+  final String? exerciseId;
+
+  final int sets;
+
+  final int repsMin;
+
+  final int? repsMax;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'exercise_id': ?exerciseId,
+    'sets': sets,
+    'reps_min': repsMin,
+    'reps_max': ?repsMax,
+  };
+}
+
+/// A routine. `name` is 1 to 100 characters (spaces trimmed and collapsed), unique in the account ignoring case.
+/// `usual_minutes`, how long it usually takes (1 to 600), scales its template sets by a session's real length.
+/// 1 to 50 exercises, in order.
+class RoutineRequest {
+  const RoutineRequest({
+    required this.name,
+    this.usualMinutes,
+    required this.exercises,
+  });
+
+  factory RoutineRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RoutineRequest',
+  ]) => RoutineRequest(
+    name: _as<String>(json['name'], '$where.name'),
+    usualMinutes: json['usual_minutes'] == null
+        ? null
+        : _as<int>(json['usual_minutes'], '$where.usual_minutes'),
+    exercises: _list(
+      json['exercises'],
+      '$where.exercises',
+      (v, w) =>
+          RoutineExerciseRequest.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final String name;
+
+  final int? usualMinutes;
+
+  final List<RoutineExerciseRequest> exercises;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'usual_minutes': ?usualMinutes,
+    'exercises': [for (final v in exercises) v.toJson()],
+  };
+}
+
+/// One exercise of a routine, with the exercise it resolved to: the one picked for it, else the account's own of
+/// that name, else the catalogue's. Unmapped (`mapped` false, no `exercise_id`, no muscles) until the user maps it.
+class RoutineExercise {
+  const RoutineExercise({
+    required this.name,
+    required this.mapped,
+    this.exerciseId,
+    required this.sets,
+    required this.repsMin,
+    required this.repsMax,
+    required this.muscles,
+  });
+
+  factory RoutineExercise.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RoutineExercise',
+  ]) => RoutineExercise(
+    name: _as<String>(json['name'], '$where.name'),
+    mapped: _as<bool>(json['mapped'], '$where.mapped'),
+    exerciseId: json['exercise_id'] == null
+        ? null
+        : _as<String>(json['exercise_id'], '$where.exercise_id'),
+    sets: _as<int>(json['sets'], '$where.sets'),
+    repsMin: _as<int>(json['reps_min'], '$where.reps_min'),
+    repsMax: _as<int>(json['reps_max'], '$where.reps_max'),
+    muscles: _list(
+      json['muscles'],
+      '$where.muscles',
+      (v, w) => MuscleLoad.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final String name;
+
+  final bool mapped;
+
+  final String? exerciseId;
+
+  final int sets;
+
+  final int repsMin;
+
+  final int repsMax;
+
+  final List<MuscleLoad> muscles;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'mapped': mapped,
+    'exercise_id': ?exerciseId,
+    'sets': sets,
+    'reps_min': repsMin,
+    'reps_max': repsMax,
+    'muscles': [for (final v in muscles) v.toJson()],
+  };
+}
+
+class Routine {
+  const Routine({
+    required this.id,
+    required this.name,
+    this.usualMinutes,
+    required this.exercises,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory Routine.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'Routine',
+  ]) => Routine(
+    id: _as<String>(json['id'], '$where.id'),
+    name: _as<String>(json['name'], '$where.name'),
+    usualMinutes: json['usual_minutes'] == null
+        ? null
+        : _as<int>(json['usual_minutes'], '$where.usual_minutes'),
+    exercises: _list(
+      json['exercises'],
+      '$where.exercises',
+      (v, w) => RoutineExercise.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String id;
+
+  final String name;
+
+  /// Left out when not given.
+  final int? usualMinutes;
+
+  final List<RoutineExercise> exercises;
+
+  final DateTime createdAt;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'usual_minutes': ?usualMinutes,
+    'exercises': [for (final v in exercises) v.toJson()],
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+class RoutineList {
+  const RoutineList({required this.routines});
+
+  factory RoutineList.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RoutineList',
+  ]) => RoutineList(
+    routines: _list(
+      json['routines'],
+      '$where.routines',
+      (v, w) => Routine.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final List<Routine> routines;
+
+  Map<String, dynamic> toJson() => {
+    'routines': [for (final v in routines) v.toJson()],
+  };
+}
+
 class Health {
   const Health({required this.status});
 
@@ -1960,6 +2522,191 @@ class PulseApi {
       _as<Map<String, dynamic>>(response.json, 'uploadHealthSamples'),
       'uploadHealthSamples',
     );
+  }
+
+  /// The exercise catalogue and the account's own exercises.
+  ///
+  /// The built-in catalogue, shared by every user, then the account's own exercises (those it mapped because the
+  /// catalogue didn't know them). Each lists the muscles it trains: primary (weight 1.0), secondary (0.5) or
+  /// stabiliser (0.25), as the fatigue model weighs them (`docs/pulse/scoring.md`, "Muscle readiness").
+  ///
+  /// `GET /api/v1/exercises`.
+  Future<ExerciseList> listExercises() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/exercises', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return ExerciseList.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'listExercises'),
+      'listExercises',
+    );
+  }
+
+  /// Map an exercise the catalogue doesn't know.
+  ///
+  /// Done once per exercise: a routine exercise of the same name (ignoring case, punctuation and word order) finds it
+  /// from then on, in every routine. Either the same as a catalogue exercise (`same_as`), or with its own muscles and
+  /// modifier. The account's own exercise wins over a catalogue exercise of the same name.
+  ///
+  /// `POST /api/v1/exercises`.
+  Future<Exercise> createExercise(ExerciseRequest body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/exercises',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 201) throw ApiException.fromResponse(response);
+    return Exercise.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'createExercise'),
+      'createExercise',
+    );
+  }
+
+  /// The routine exercises nothing matches yet.
+  ///
+  /// Each exercise of the account's routines that is neither in the catalogue nor one of the account's own, once
+  /// per name, with the routines that use it. Mapping it (`createExercise`) removes it from this list.
+  ///
+  /// `GET /api/v1/exercises/unmapped`.
+  Future<UnmappedExerciseList> listUnmappedExercises() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/exercises/unmapped', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return UnmappedExerciseList.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'listUnmappedExercises'),
+      'listUnmappedExercises',
+    );
+  }
+
+  /// Change one of the account's own exercises.
+  ///
+  /// Catalogue exercises can't be changed; their ids are not found here.
+  ///
+  /// `PUT /api/v1/exercises/{id}`.
+  Future<Exercise> updateExercise(String id, ExerciseRequest body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/exercises/${Uri.encodeComponent(id)}',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return Exercise.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'updateExercise'),
+      'updateExercise',
+    );
+  }
+
+  /// Remove one of the account's own exercises.
+  ///
+  /// Routine exercises that picked it go back to matching by name, and may become unmapped.
+  ///
+  /// `DELETE /api/v1/exercises/{id}`.
+  Future<void> deleteExercise(String id) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'DELETE',
+        '/api/v1/exercises/${Uri.encodeComponent(id)}',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 204) throw ApiException.fromResponse(response);
+  }
+
+  /// The account's routines.
+  ///
+  /// `GET /api/v1/routines`.
+  Future<RoutineList> listRoutines() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/routines', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return RoutineList.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'listRoutines'),
+      'listRoutines',
+    );
+  }
+
+  /// Add a routine.
+  ///
+  /// A routine is a name and its exercises with template sets and reps, copied once from the user's MacroFactor
+  /// program (`docs/pulse/data-sources.md`, "Strength workouts"). Its name is unique in the account, ignoring case
+  /// and repeated spaces, so a strength session titled with it links to it.
+  ///
+  /// `POST /api/v1/routines`.
+  Future<Routine> createRoutine(RoutineRequest body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/routines',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 201) throw ApiException.fromResponse(response);
+    return Routine.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'createRoutine'),
+      'createRoutine',
+    );
+  }
+
+  /// One of the account's routines.
+  ///
+  /// `GET /api/v1/routines/{id}`.
+  Future<Routine> getRoutine(String id) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/routines/${Uri.encodeComponent(id)}',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return Routine.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getRoutine'),
+      'getRoutine',
+    );
+  }
+
+  /// Replace one of the account's routines.
+  ///
+  /// Its name, usual length and exercises are replaced as a whole.
+  ///
+  /// `PUT /api/v1/routines/{id}`.
+  Future<Routine> replaceRoutine(String id, RoutineRequest body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/routines/${Uri.encodeComponent(id)}',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return Routine.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'replaceRoutine'),
+      'replaceRoutine',
+    );
+  }
+
+  /// Remove one of the account's routines.
+  ///
+  /// `DELETE /api/v1/routines/{id}`.
+  Future<void> deleteRoutine(String id) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'DELETE',
+        '/api/v1/routines/${Uri.encodeComponent(id)}',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 204) throw ApiException.fromResponse(response);
   }
 }
 

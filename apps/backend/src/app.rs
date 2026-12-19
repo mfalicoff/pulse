@@ -15,10 +15,12 @@ use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
 use crate::garmin::Garmin;
+use crate::exercises::handlers as exercises;
 use crate::health;
 use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
 use crate::request_id::{self, RequestId};
+use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
 
 #[derive(Clone)]
@@ -80,6 +82,16 @@ pub fn routes() -> Routes {
         .get("/api/v1/jobs", jobs::list_jobs)
         .get("/api/v1/admin/jobs", jobs::admin_jobs)
         .post("/api/v1/health/samples", health_samples::upload)
+        .get("/api/v1/exercises", exercises::list_exercises)
+        .post("/api/v1/exercises", exercises::create_exercise)
+        .get("/api/v1/exercises/unmapped", exercises::list_unmapped)
+        .put("/api/v1/exercises/{id}", exercises::update_exercise)
+        .delete("/api/v1/exercises/{id}", exercises::delete_exercise)
+        .get("/api/v1/routines", routines::list_routines)
+        .post("/api/v1/routines", routines::create_routine)
+        .get("/api/v1/routines/{id}", routines::get_routine)
+        .put("/api/v1/routines/{id}", routines::replace_routine)
+        .delete("/api/v1/routines/{id}", routines::delete_routine)
 }
 
 pub fn router(state: AppState) -> Router {

@@ -35,6 +35,7 @@ tri-planner's readiness compares last night's HRV, sleep, resting HR and this mo
 
 As in the model doc: fatigue per muscle F = Σ w_m × E(RIR) × K(%1RM) × X_ex per hard set, decaying with a half-life of 18–30 h by muscle size, modulated by recovery, sleep, energy balance and protein. Readiness = 100 × e^(−F/C).
 
+- Muscles: chest, front, side and rear delts, biceps, triceps, forearms, lats, upper back, lower back, abs, glutes, quads, hamstrings, adductors, calves. Each exercise maps to them with w_m = 1.0 primary, 0.5 secondary, 0.25 stabiliser, and X = 1.2 for long-length eccentric lifts, 0.8 for machines and cables, 1.0 otherwise. The built-in map is `apps/backend/src/exercises/catalogue.rs`; an exercise it doesn't know is mapped once by the user.
 - Template sets: E at RIR 2, K = 1, marked "estimated", shown as a range.
 - Cardio adds load at a lower weight: running loads calves and quads (more with descent), cycling quads and glutes.
 - Overall = mean of the 6 muscles trained most in the last 14 days.

@@ -45,7 +45,7 @@ MacroFactor Workouts is the user's only lifting log; Pulse never asks for sets t
 3. **Fatigue from a template:** each template set counts as a hard set at an assumed RIR of 2, scaled by the session's real length against the routine's usual length (clamped 0.7–1.3). Readiness from a template is marked "estimated".
 4. **Real sets, when available:** importing the Workout Log replaces the template sets of the sessions it covers, so history becomes exact (e1RM, volume).
 
-An unknown exercise is mapped to muscles once, by the user, from a picker.
+An unknown exercise is mapped to muscles once, by the user, from a picker: either as the same as a catalogue exercise, or with its own muscles. Exercise names match ignoring case, punctuation and word order ("Bench Press (Barbell)" is "Barbell Bench Press"), so the mapping serves every routine that names the exercise. A routine's name is unique per user, ignoring case.
 
 ## Merging sources
 

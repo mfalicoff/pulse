@@ -39,6 +39,10 @@ tags:
     description: |
       Samples the app reads from the phone's health store (Health Connect on Android, HealthKit on iOS) and uploads in
       batches. See `docs/pulse/data-sources.md`, "Health Connect and HealthKit".
+  - name: strength
+    description: |
+      Routines and the exercise catalogue: each exercise maps to the muscles it trains, and an exercise the catalogue
+      doesn't know is mapped once by the user. See `docs/pulse/data-sources.md`, "Strength workouts".
 paths:
   /healthz:
     get:
@@ -451,6 +455,289 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/exercises:
+    get:
+      operationId: listExercises
+      summary: The exercise catalogue and the account's own exercises.
+      description: |
+        The built-in catalogue, shared by every user, then the account's own exercises (those it mapped because the
+        catalogue didn't know them). Each lists the muscles it trains: primary (weight 1.0), secondary (0.5) or
+        stabiliser (0.25), as the fatigue model weighs them (`docs/pulse/scoring.md`, "Muscle readiness").
+      tags: [strength]
+      responses:
+        "200":
+          description: Every exercise the account can pick.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExerciseList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createExercise
+      summary: Map an exercise the catalogue doesn't know.
+      description: |
+        Done once per exercise: a routine exercise of the same name (ignoring case, punctuation and word order) finds it
+        from then on, in every routine. Either the same as a catalogue exercise (`same_as`), or with its own muscles and
+        modifier. The account's own exercise wins over a catalogue exercise of the same name.
+      tags: [strength]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExerciseRequest"
+      responses:
+        "201":
+          description: The exercise.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The account already has an exercise of that name (`exercise_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/exercises/unmapped:
+    get:
+      operationId: listUnmappedExercises
+      summary: The routine exercises nothing matches yet.
+      description: |
+        Each exercise of the account's routines that is neither in the catalogue nor one of the account's own, once
+        per name, with the routines that use it. Mapping it (`createExercise`) removes it from this list.
+      tags: [strength]
+      responses:
+        "200":
+          description: The unmapped exercises, by name. Empty when every exercise is mapped.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnmappedExerciseList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/exercises/{id}:
+    put:
+      operationId: updateExercise
+      summary: Change one of the account's own exercises.
+      description: Catalogue exercises can't be changed; their ids are not found here.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExerciseRequest"
+      responses:
+        "200":
+          description: The exercise.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The account already has another exercise of that name (`exercise_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteExercise
+      summary: Remove one of the account's own exercises.
+      description: Routine exercises that picked it go back to matching by name, and may become unmapped.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The exercise was removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/routines:
+    get:
+      operationId: listRoutines
+      summary: The account's routines.
+      tags: [strength]
+      responses:
+        "200":
+          description: Every routine of the account, by name.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutineList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createRoutine
+      summary: Add a routine.
+      description: |
+        A routine is a name and its exercises with template sets and reps, copied once from the user's MacroFactor
+        program (`docs/pulse/data-sources.md`, "Strength workouts"). Its name is unique in the account, ignoring case
+        and repeated spaces, so a strength session titled with it links to it.
+      tags: [strength]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineRequest"
+      responses:
+        "201":
+          description: The routine.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The account already has a routine of that name (`routine_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/routines/{id}:
+    get:
+      operationId: getRoutine
+      summary: One of the account's routines.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The routine.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: replaceRoutine
+      summary: Replace one of the account's routines.
+      description: Its name, usual length and exercises are replaced as a whole.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineRequest"
+      responses:
+        "200":
+          description: The routine.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The account already has another routine of that name (`routine_name_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteRoutine
+      summary: Remove one of the account's routines.
+      tags: [strength]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The routine was removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     bearerAuth:
@@ -1027,6 +1314,230 @@ components:
         message:
           type: string
           description: Why, in plain words. Never the value.
+    Muscle:
+      type: string
+      description: |
+        The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
+        upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
+        calves.
+      enum:
+        - chest
+        - front_delts
+        - side_delts
+        - rear_delts
+        - biceps
+        - triceps
+        - forearms
+        - lats
+        - upper_back
+        - lower_back
+        - abs
+        - glutes
+        - quads
+        - hamstrings
+        - adductors
+        - calves
+    MuscleRole:
+      type: string
+      description: How much a muscle works in an exercise. Its weight is 1.0 primary, 0.5 secondary, 0.25 stabiliser.
+      enum: [primary, secondary, stabiliser]
+    ExerciseModifier:
+      type: string
+      description: |
+        The fatigue model's exercise modifier: `eccentric` (1.2) for long-length, eccentric-heavy lifts (Romanian
+        deadlifts, lunges, split squats, flyes), `machine` (0.8) for machines and cables, `standard` (1.0) otherwise.
+      enum: [eccentric, standard, machine]
+    MuscleLoad:
+      type: object
+      description: One muscle an exercise trains, its role and the weight the fatigue model gives it.
+      required: [muscle, role, weight]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        role:
+          $ref: "#/components/schemas/MuscleRole"
+        weight:
+          type: number
+          description: 1.0, 0.5 or 0.25, by role.
+    MuscleRequest:
+      type: object
+      required: [muscle, role]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        role:
+          $ref: "#/components/schemas/MuscleRole"
+    ExerciseSource:
+      type: string
+      description: "`catalogue`: built in, shared by every user. `custom`: the account's own, mapped by the user."
+      enum: [catalogue, custom]
+    Exercise:
+      type: object
+      description: |
+        An exercise and the muscles it trains, primary first. A custom one that is the same as a catalogue exercise
+        names it in `same_as` and has its muscles and modifier.
+      required: [id, name, source, modifier, muscles]
+      properties:
+        id:
+          type: string
+          description: A catalogue exercise's id is lower snake_case and never changes.
+        name:
+          type: string
+        source:
+          $ref: "#/components/schemas/ExerciseSource"
+        aliases:
+          type: array
+          description: Other names a catalogue exercise is matched by. Left out when there are none.
+          items:
+            type: string
+        same_as:
+          type: string
+          description: The catalogue exercise a custom one is the same as.
+        modifier:
+          $ref: "#/components/schemas/ExerciseModifier"
+        muscles:
+          type: array
+          items:
+            $ref: "#/components/schemas/MuscleLoad"
+        created_at:
+          type: string
+          format: date-time
+          description: Custom exercises only.
+        updated_at:
+          type: string
+          format: date-time
+          description: Custom exercises only.
+    ExerciseList:
+      type: object
+      required: [exercises]
+      properties:
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/Exercise"
+    ExerciseRequest:
+      type: object
+      description: |
+        An exercise of the account's own. `name` is 1 to 100 characters, unique in the account (ignoring case,
+        punctuation and word order). Give either `same_as`, a catalogue exercise's id (and no `muscles` or `modifier`),
+        or `muscles`: 1 to 16, each muscle once, at least one primary, with `modifier` (`standard` when left out).
+      required: [name]
+      properties:
+        name:
+          type: string
+        same_as:
+          type: string
+        muscles:
+          type: array
+          items:
+            $ref: "#/components/schemas/MuscleRequest"
+        modifier:
+          $ref: "#/components/schemas/ExerciseModifier"
+    UnmappedExercise:
+      type: object
+      required: [name, routine_ids]
+      properties:
+        name:
+          type: string
+          description: The name as the first routine that uses it writes it.
+        routine_ids:
+          type: array
+          items:
+            type: string
+    UnmappedExerciseList:
+      type: object
+      required: [exercises]
+      properties:
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnmappedExercise"
+    RoutineRequest:
+      type: object
+      description: |
+        A routine. `name` is 1 to 100 characters (spaces trimmed and collapsed), unique in the account ignoring case.
+        `usual_minutes`, how long it usually takes (1 to 600), scales its template sets by a session's real length.
+        1 to 50 exercises, in order.
+      required: [name, exercises]
+      properties:
+        name:
+          type: string
+        usual_minutes:
+          type: integer
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExerciseRequest"
+    RoutineExerciseRequest:
+      type: object
+      description: |
+        One exercise of a routine: its name as the program writes it (1 to 100 characters), 1 to 20 template sets of
+        `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `exercise_id` picks a
+        catalogue exercise or one of the account's own for it; without one, the name is matched.
+      required: [name, sets, reps_min]
+      properties:
+        name:
+          type: string
+        exercise_id:
+          type: string
+        sets:
+          type: integer
+        reps_min:
+          type: integer
+        reps_max:
+          type: integer
+    Routine:
+      type: object
+      required: [id, name, exercises, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        usual_minutes:
+          type: integer
+          description: Left out when not given.
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExercise"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RoutineExercise:
+      type: object
+      description: |
+        One exercise of a routine, with the exercise it resolved to: the one picked for it, else the account's own of
+        that name, else the catalogue's. Unmapped (`mapped` false, no `exercise_id`, no muscles) until the user maps it.
+      required: [name, mapped, sets, reps_min, reps_max, muscles]
+      properties:
+        name:
+          type: string
+        mapped:
+          type: boolean
+        exercise_id:
+          type: string
+        sets:
+          type: integer
+        reps_min:
+          type: integer
+        reps_max:
+          type: integer
+        muscles:
+          type: array
+          items:
+            $ref: "#/components/schemas/MuscleLoad"
+    RoutineList:
+      type: object
+      required: [routines]
+      properties:
+        routines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Routine"
     Health:
       type: object
       required: [status]

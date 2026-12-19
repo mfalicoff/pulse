@@ -11,9 +11,11 @@ Pulse's scores are built on tri-planner's model (its `docs/training-science.md` 
 
 ## Strain (0–21, live)
 
-Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9, 100 ≈ 14, 150 ≈ 17, 200 ≈ 19. It moves during the day as activities and steps arrive (steps add a small TSS-equivalent: 10,000 steps ≈ 10).
+Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9, 100 ≈ 14, 150 ≈ 17, 200 ≈ 19. It moves during the day as activities and steps arrive (steps add a small TSS-equivalent: 10,000 steps ≈ 10). Only the steps taken outside the day's activities count, so a run's steps aren't counted twice; a stretch of steps that overlaps an activity keeps the share outside it. With no step data the strain is the activities' alone, and it says steps are missing.
 
-Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0–10, then narrowed by the plan's session for the day when there is one (v2).
+Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0–10, by the band the recovery score falls in (so a score capped by illness or an energy deficit gets the lower target), then narrowed by the plan's session for the day when there is one (v2). While recovery has no score (calibrating) there is no target.
+
+Every constant (the 21, k, steps per TSS, each target) is a setting with a default.
 
 ## Recovery (0–100, each morning)
 

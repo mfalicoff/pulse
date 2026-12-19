@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT data FROM health_samples WHERE user_id = $1 AND source = $2 AND kind = $3 AND start_at = $4",
+  "describe": {
+    "columns": [
+      {
+        "name": "data",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "data"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4fe6736c716bcdcdb6da4c3ff2372b33fffaf10690b28d8617df16062f2e2500"
+}

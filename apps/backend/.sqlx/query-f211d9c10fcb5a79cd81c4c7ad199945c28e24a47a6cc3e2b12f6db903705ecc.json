@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO health_samples\n                (user_id, source, record_id, kind, start_at, end_at, utc_offset_min, local_date, origin, data,\n                 time_unknown, created_at, updated_at)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, $11, $11)\n             ON CONFLICT (user_id, source, record_id) DO UPDATE SET\n                kind = excluded.kind, start_at = excluded.start_at, end_at = excluded.end_at,\n                utc_offset_min = excluded.utc_offset_min, local_date = excluded.local_date, origin = excluded.origin,\n                data = excluded.data, time_unknown = 0, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 11
+    },
+    "nullable": []
+  },
+  "hash": "f211d9c10fcb5a79cd81c4c7ad199945c28e24a47a6cc3e2b12f6db903705ecc"
+}

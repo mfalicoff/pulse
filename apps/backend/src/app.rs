@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::db;
 use crate::error::ApiError;
 use crate::health;
+use crate::health_samples::handlers as health_samples;
 use crate::request_id::{self, RequestId};
 
 #[derive(Clone)]
@@ -64,6 +65,7 @@ pub fn routes() -> Routes {
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)
+        .post("/api/v1/health/samples", health_samples::upload)
 }
 
 pub fn router(state: AppState) -> Router {

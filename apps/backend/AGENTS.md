@@ -44,6 +44,8 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `src/server_settings.rs` | Server-wide settings (key and value), the first repository |
 | `src/fit.rs` | FIT parsing with `fitparser`: an activity's sessions, laps, per-record streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses, as `ParsedFit`. `PARSER_VERSION` goes up whenever its output changes |
 | `src/activity_files.rs` | Each user's FIT files: the raw file under `PULSE_FILES_DIR/<user_id>/fit/`, the parsed JSON in `activity_fit_files`; save, read, re-parse after a parser change, delete one or all of a user's |
+| `src/health_samples.rs` | Each user's samples from Health Connect and HealthKit (food, weight, body fat, workouts, the menstrual cycle, steps, sleep) in `health_samples`, one row per platform record: the idempotent batch apply, the "time unknown" food rule, and reads by kind and time |
+| `src/health_samples/handlers.rs` | `POST /api/v1/health/samples`: the envelope checks, and each sample read and checked on its own, a bad one rejected without blocking the batch |
 | `src/scope.rs` | `UserScope`, the user a repository call acts for. Handlers get one only from `AuthUser`; jobs and tests use `UserScope::system` |
 | `src/accounts.rs` | The accounts repository: users, invites, devices, access and refresh tokens |
 | `src/auth/` | Authentication: `AuthUser` and `AdminUser` (the extractors a signed-in or admin-only handler takes), Argon2id passwords (`password.rs`), tokens and invite codes (`tokens.rs`), and the account endpoints (`handlers.rs`) |
@@ -63,6 +65,7 @@ Run the server locally with `PULSE_PLANNER_URL=http://localhost:8000 cargo run` 
 | `tests/scoped_sql.rs` | The isolation lint: SQL only in the repository modules, every query on a table with `user_id` scoped by it, repositories taking `&UserScope`, no handler minting a scope |
 | `tests/common/rust_sql.rs` | The SQL string literals of a Rust file, for the two lints |
 | `tests/contract.rs` | The handlers against `contracts/openapi.yaml`: the same operations, and one exchange per documented response, each checked against its schema |
+| `tests/health_samples.rs` | Health sample uploads through the router, on SQLite and Postgres: idempotency, edits, deletions, "time unknown" food, local dates, rejected samples |
 | `tests/logs.rs` | The log format. Alone in its binary: tracing caches which lines are wanted per process, so a test logger shared with other tests can miss lines |
 
 ## Configuration

@@ -13,7 +13,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use common::fit_writer::{Activity, Sample, SessionSpec, sport};
-use common::{PASSWORD, TestUser, TwoUsers, call};
+use common::{PASSWORD, TestUser, TwoUsers, call, call_with};
 use http_body_util::BodyExt;
 use pulse_api::account_data::{Exported, USER_TABLES};
 use pulse_api::activity_files;
@@ -41,6 +41,7 @@ fn app(pool: &AnyPool, files: &Path) -> Router {
         ready_timeout: Duration::from_millis(500),
         files_dir: files.to_path_buf(),
         secret_key: Some(key()),
+        garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
     })
 }
 
@@ -56,7 +57,8 @@ struct Seeded {
 }
 
 /// Gives `user` a row in every table that holds user data: a health sample, a FIT file (and its raw file), a secret, a
-/// job and the job lock, besides the device and tokens of sign-up.
+/// job and the job lock, an exercise of their own, a routine using it, and a check-in sent with an `Idempotency-Key`,
+/// besides the device and tokens of sign-up.
 async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8, secret: &str) -> Seeded {
     let record_id = format!("invented-weight-{n}");
     let batch = json!({
@@ -75,6 +77,28 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     user_secrets::put(pool, Some(&key()), &scope, SecretKind::Garmin, secret).await.unwrap();
     jobs::schedule(pool, &scope, "garmin_sync", 4_000_000_000_000).await.unwrap();
     assert!(jobs::try_lock(pool, &scope, "test", "garmin_sync", 1_000, 2_000).await.unwrap());
+
+    let token = Some(user.access_token.as_str());
+    let exercise = json!({ "name": format!("Invented Sled Push {n}"), "same_as": "back_squat" });
+    let (status, created) = call(app, "POST", "/api/v1/exercises", token, Some(exercise)).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let routine = json!({
+        "name": format!("Invented Day {n}"), "usual_minutes": 50,
+        "exercises": [
+            { "name": format!("Invented Sled Push {n}"), "sets": 3, "reps_min": 8, "reps_max": 10 },
+            { "name": "Bench Press", "sets": 2, "reps_min": 5 },
+        ],
+    });
+    let (status, created) = call(app, "POST", "/api/v1/routines", token, Some(routine)).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let check_in = json!({
+        "utc_offset_min": 60, "soreness": { "quads": "sore" }, "energy": n, "ill": false,
+        "cycle": { "period_flow": "light", "symptoms": ["cramps"] },
+    });
+    let key = format!("invented-key-{n}");
+    let headers = [("Idempotency-Key", key.as_str())];
+    let (status, saved) = call_with(app, "PUT", "/api/v1/check-ins/2026-03-02", token, &headers, Some(check_in)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
     Seeded { fit, record_id }
 }
 
@@ -214,6 +238,22 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         assert_eq!(samples[0]["record_id"], json!(seeded_b.record_id), "{kind}");
         assert_eq!(samples[0]["data"], json!({ "kg": 62.0 }), "{kind}");
         assert_eq!(samples[0]["local_date"], json!("2026-03-02"), "{kind}");
+        let exercises = json["custom_exercises"].as_array().unwrap();
+        assert_eq!(exercises.len(), 1, "{kind}");
+        assert_eq!(exercises[0]["name"], json!("Invented Sled Push 2"), "{kind}");
+        assert_eq!(exercises[0]["same_as"], json!("back_squat"), "{kind}");
+        let routines = json["routines"].as_array().unwrap();
+        assert_eq!(routines.len(), 1, "{kind}");
+        assert_eq!(routines[0]["name"], json!("Invented Day 2"), "{kind}");
+        let names: Vec<&str> =
+            routines[0]["exercises"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["Invented Sled Push 2", "Bench Press"], "{kind}: the exercises in order");
+        let check_ins = json["check_ins"].as_array().unwrap();
+        assert_eq!(check_ins.len(), 1, "{kind}");
+        assert_eq!(check_ins[0]["local_date"], json!("2026-03-02"), "{kind}");
+        assert_eq!(check_ins[0]["energy"], json!(2), "{kind}");
+        assert_eq!(check_ins[0]["soreness"], json!({ "quads": "sore" }), "{kind}");
+        assert_eq!(check_ins[0]["cycle"]["period_flow"], json!("light"), "{kind}");
 
         // Nothing of A's, and no secret: not the key nor its last 4, no password hash, no token.
         let text = String::from_utf8_lossy(&entries[1].1);
@@ -227,6 +267,8 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
             b.access_token.as_str(),
             b.refresh_token.as_str(),
             "garmin_sync",
+            "Invented Day 1",
+            "invented-key-2",
         ] {
             assert!(!text.contains(absent), "{kind}: the export holds {absent:?}");
         }

@@ -697,6 +697,8 @@ class _Generator {
     }
     _usesBytes = true;
     return _Type('Uint8List', (expr, _) => expr, (expr) => expr);
+  }
+
   /// An operation's parameter, through its `$ref` to `#/components/parameters` when it is one.
   Map<String, dynamic> _parameter(Object? raw, String where) {
     final parameter = _map(raw, where);

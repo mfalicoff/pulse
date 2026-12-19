@@ -35,6 +35,9 @@ pub struct ExportJson {
     pub invites: Vec<Invite>,
     pub activity_files: Vec<ActivityFile>,
     pub health_samples: Vec<HealthSample>,
+    pub custom_exercises: Vec<CustomExercise>,
+    pub routines: Vec<Routine>,
+    pub check_ins: Vec<CheckIn>,
 }
 
 #[derive(Debug, Serialize)]
@@ -96,6 +99,58 @@ pub struct HealthSample {
     /// The kind's values, as stored.
     pub data: Value,
     pub time_unknown: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CustomExercise {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub same_as: Option<String>,
+    pub modifier: String,
+    /// Its own muscles as stored (`[{"muscle", "role"}]`); empty when it is the same as a catalogue exercise.
+    pub muscles: Value,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Routine {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usual_minutes: Option<i64>,
+    pub exercises: Vec<RoutineExercise>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RoutineExercise {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exercise_id: Option<String>,
+    pub sets: i64,
+    pub reps_min: i64,
+    pub reps_max: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CheckIn {
+    pub local_date: String,
+    pub utc_offset_min: i64,
+    /// A level per body region answered, as stored.
+    pub soreness: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub energy: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alcohol_drinks: Option<i64>,
+    pub ill: bool,
+    /// The period flow and cycle symptoms, as stored; absent when the user doesn't track their cycle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cycle: Option<Value>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -211,17 +266,75 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 utc_offset_min: s.utc_offset_min,
                 local_date: s.local_date.clone(),
                 origin: s.origin.clone(),
-                // Stored as a JSON object by `health_samples`; kept as text if it somehow isn't, rather than dropped.
-                data: serde_json::from_str::<Value>(&s.data)
-                    .ok()
-                    .filter(Value::is_object)
-                    .unwrap_or_else(|| serde_json::json!({ "raw": s.data })),
+                // Stored as a JSON object by `health_samples`.
+                data: stored_json(&s.data, Value::is_object),
                 time_unknown: s.time_unknown != 0,
                 created_at: rfc3339(s.created_at),
                 updated_at: rfc3339(s.updated_at),
             })
             .collect(),
+        custom_exercises: data
+            .custom_exercises
+            .iter()
+            .map(|e| CustomExercise {
+                id: e.id.clone(),
+                name: e.name.clone(),
+                same_as: e.same_as.clone(),
+                modifier: e.modifier.clone(),
+                muscles: serde_json::from_str::<Value>(&e.muscles)
+                    .ok()
+                    .filter(Value::is_array)
+                    .unwrap_or_else(|| serde_json::json!([{ "raw": e.muscles }])),
+                created_at: rfc3339(e.created_at),
+                updated_at: rfc3339(e.updated_at),
+            })
+            .collect(),
+        routines: data
+            .routines
+            .iter()
+            .map(|r| Routine {
+                id: r.id.clone(),
+                name: r.name.clone(),
+                usual_minutes: r.usual_minutes,
+                // In order: the rows are sorted by routine and position.
+                exercises: data
+                    .routine_exercises
+                    .iter()
+                    .filter(|e| e.routine_id == r.id)
+                    .map(|e| RoutineExercise {
+                        name: e.name.clone(),
+                        exercise_id: e.exercise_id.clone(),
+                        sets: e.sets,
+                        reps_min: e.reps_min,
+                        reps_max: e.reps_max,
+                    })
+                    .collect(),
+                created_at: rfc3339(r.created_at),
+                updated_at: rfc3339(r.updated_at),
+            })
+            .collect(),
+        check_ins: data
+            .check_ins
+            .iter()
+            .map(|c| CheckIn {
+                local_date: c.local_date.clone(),
+                utc_offset_min: c.utc_offset_min,
+                soreness: stored_json(&c.soreness, Value::is_object),
+                energy: c.energy,
+                alcohol_drinks: c.alcohol_drinks,
+                ill: c.ill != 0,
+                cycle: c.cycle.as_deref().map(|cycle| stored_json(cycle, Value::is_object)),
+                created_at: rfc3339(c.created_at),
+                updated_at: rfc3339(c.updated_at),
+            })
+            .collect(),
     }
+}
+
+/// A JSON column as stored, when it is the shape it should be (`expected`); kept as text if it somehow isn't, rather
+/// than dropped.
+fn stored_json(text: &str, expected: fn(&Value) -> bool) -> Value {
+    serde_json::from_str::<Value>(text).ok().filter(expected).unwrap_or_else(|| serde_json::json!({ "raw": text }))
 }
 
 #[cfg(test)]

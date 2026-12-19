@@ -458,6 +458,223 @@ class ExportedHealthSample {
   };
 }
 
+class ExportedCustomExercise {
+  const ExportedCustomExercise({
+    required this.id,
+    required this.name,
+    this.sameAs,
+    required this.modifier,
+    required this.muscles,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ExportedCustomExercise.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedCustomExercise',
+  ]) => ExportedCustomExercise(
+    id: _as<String>(json['id'], '$where.id'),
+    name: _as<String>(json['name'], '$where.name'),
+    sameAs: json['same_as'] == null
+        ? null
+        : _as<String>(json['same_as'], '$where.same_as'),
+    modifier: _as<String>(json['modifier'], '$where.modifier'),
+    muscles: _list(
+      json['muscles'],
+      '$where.muscles',
+      (v, w) => _map(v, w, (v, w) => v),
+    ),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String id;
+
+  final String name;
+
+  /// The catalogue exercise it is the same as.
+  final String? sameAs;
+
+  final String modifier;
+
+  /// Its own muscles, as in `ExerciseRequest` (`muscle` and `role`); empty when it is `same_as` one.
+  final List<Map<String, Object?>> muscles;
+
+  final DateTime createdAt;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'same_as': ?sameAs,
+    'modifier': modifier,
+    'muscles': muscles,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+class ExportedRoutineExercise {
+  const ExportedRoutineExercise({
+    required this.name,
+    this.exerciseId,
+    required this.sets,
+    required this.repsMin,
+    required this.repsMax,
+  });
+
+  factory ExportedRoutineExercise.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedRoutineExercise',
+  ]) => ExportedRoutineExercise(
+    name: _as<String>(json['name'], '$where.name'),
+    exerciseId: json['exercise_id'] == null
+        ? null
+        : _as<String>(json['exercise_id'], '$where.exercise_id'),
+    sets: _as<int>(json['sets'], '$where.sets'),
+    repsMin: _as<int>(json['reps_min'], '$where.reps_min'),
+    repsMax: _as<int>(json['reps_max'], '$where.reps_max'),
+  );
+
+  final String name;
+
+  /// The catalogue or custom exercise the user picked for it.
+  final String? exerciseId;
+
+  final int sets;
+
+  final int repsMin;
+
+  final int repsMax;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'exercise_id': ?exerciseId,
+    'sets': sets,
+    'reps_min': repsMin,
+    'reps_max': repsMax,
+  };
+}
+
+class ExportedRoutine {
+  const ExportedRoutine({
+    required this.id,
+    required this.name,
+    this.usualMinutes,
+    required this.exercises,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ExportedRoutine.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedRoutine',
+  ]) => ExportedRoutine(
+    id: _as<String>(json['id'], '$where.id'),
+    name: _as<String>(json['name'], '$where.name'),
+    usualMinutes: json['usual_minutes'] == null
+        ? null
+        : _as<int>(json['usual_minutes'], '$where.usual_minutes'),
+    exercises: _list(
+      json['exercises'],
+      '$where.exercises',
+      (v, w) =>
+          ExportedRoutineExercise.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String id;
+
+  final String name;
+
+  final int? usualMinutes;
+
+  final List<ExportedRoutineExercise> exercises;
+
+  final DateTime createdAt;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'usual_minutes': ?usualMinutes,
+    'exercises': [for (final v in exercises) v.toJson()],
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+class ExportedCheckIn {
+  const ExportedCheckIn({
+    required this.localDate,
+    required this.utcOffsetMin,
+    required this.soreness,
+    this.energy,
+    this.alcoholDrinks,
+    required this.ill,
+    this.cycle,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ExportedCheckIn.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedCheckIn',
+  ]) => ExportedCheckIn(
+    localDate: _as<String>(json['local_date'], '$where.local_date'),
+    utcOffsetMin: _as<int>(json['utc_offset_min'], '$where.utc_offset_min'),
+    soreness: _map(json['soreness'], '$where.soreness', (v, w) => v),
+    energy: json['energy'] == null
+        ? null
+        : _as<int>(json['energy'], '$where.energy'),
+    alcoholDrinks: json['alcohol_drinks'] == null
+        ? null
+        : _as<int>(json['alcohol_drinks'], '$where.alcohol_drinks'),
+    ill: _as<bool>(json['ill'], '$where.ill'),
+    cycle: json['cycle'] == null
+        ? null
+        : _map(json['cycle'], '$where.cycle', (v, w) => v),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String localDate;
+
+  final int utcOffsetMin;
+
+  /// A level per body region answered, as in `CheckIn`.
+  final Map<String, Object?> soreness;
+
+  final int? energy;
+
+  final int? alcoholDrinks;
+
+  final bool ill;
+
+  /// The period flow and cycle symptoms, as in `CheckIn`. Absent unless the user tracks their cycle.
+  final Map<String, Object?>? cycle;
+
+  final DateTime createdAt;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'local_date': localDate,
+    'utc_offset_min': utcOffsetMin,
+    'soreness': soreness,
+    'energy': ?energy,
+    'alcohol_drinks': ?alcoholDrinks,
+    'ill': ill,
+    'cycle': ?cycle,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
 /// `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
 /// New fields may be added; `version` goes up only when a field changes meaning or goes away.
 class AccountExport {
@@ -470,6 +687,9 @@ class AccountExport {
     required this.invites,
     required this.activityFiles,
     required this.healthSamples,
+    required this.customExercises,
+    required this.routines,
+    required this.checkIns,
   });
 
   factory AccountExport.fromJson(
@@ -509,6 +729,22 @@ class AccountExport {
       (v, w) =>
           ExportedHealthSample.fromJson(_as<Map<String, dynamic>>(v, w), w),
     ),
+    customExercises: _list(
+      json['custom_exercises'],
+      '$where.custom_exercises',
+      (v, w) =>
+          ExportedCustomExercise.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    routines: _list(
+      json['routines'],
+      '$where.routines',
+      (v, w) => ExportedRoutine.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    checkIns: _list(
+      json['check_ins'],
+      '$where.check_ins',
+      (v, w) => ExportedCheckIn.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
   );
 
   final String format;
@@ -531,6 +767,15 @@ class AccountExport {
   /// Every sample uploaded from the phone's health store, oldest first.
   final List<ExportedHealthSample> healthSamples;
 
+  /// The exercises the account mapped because the catalogue didn't know them, oldest first.
+  final List<ExportedCustomExercise> customExercises;
+
+  /// The account's routines, oldest first, each with its exercises in order.
+  final List<ExportedRoutine> routines;
+
+  /// The account's morning check-ins, oldest day first.
+  final List<ExportedCheckIn> checkIns;
+
   Map<String, dynamic> toJson() => {
     'format': format,
     'version': version,
@@ -540,6 +785,9 @@ class AccountExport {
     'invites': [for (final v in invites) v.toJson()],
     'activity_files': [for (final v in activityFiles) v.toJson()],
     'health_samples': [for (final v in healthSamples) v.toJson()],
+    'custom_exercises': [for (final v in customExercises) v.toJson()],
+    'routines': [for (final v in routines) v.toJson()],
+    'check_ins': [for (final v in checkIns) v.toJson()],
   };
 }
 
@@ -1480,6 +1728,333 @@ class HealthSampleUploadResult {
   };
 }
 
+enum SorenessLevel {
+  none('none'),
+  light('light'),
+  sore('sore'),
+  very('very');
+
+  const SorenessLevel(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static SorenessLevel fromJson(
+    Object? json, [
+    String where = 'SorenessLevel',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// How sore each body region is. A region left out wasn't answered.
+class Soreness {
+  const Soreness({
+    this.quads,
+    this.hamstrings,
+    this.glutes,
+    this.calves,
+    this.back,
+    this.chestArms,
+  });
+
+  factory Soreness.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'Soreness',
+  ]) => Soreness(
+    quads: json['quads'] == null
+        ? null
+        : SorenessLevel.fromJson(json['quads'], '$where.quads'),
+    hamstrings: json['hamstrings'] == null
+        ? null
+        : SorenessLevel.fromJson(json['hamstrings'], '$where.hamstrings'),
+    glutes: json['glutes'] == null
+        ? null
+        : SorenessLevel.fromJson(json['glutes'], '$where.glutes'),
+    calves: json['calves'] == null
+        ? null
+        : SorenessLevel.fromJson(json['calves'], '$where.calves'),
+    back: json['back'] == null
+        ? null
+        : SorenessLevel.fromJson(json['back'], '$where.back'),
+    chestArms: json['chest_arms'] == null
+        ? null
+        : SorenessLevel.fromJson(json['chest_arms'], '$where.chest_arms'),
+  );
+
+  final SorenessLevel? quads;
+
+  final SorenessLevel? hamstrings;
+
+  final SorenessLevel? glutes;
+
+  final SorenessLevel? calves;
+
+  final SorenessLevel? back;
+
+  final SorenessLevel? chestArms;
+
+  Map<String, dynamic> toJson() => {
+    if (quads case final value?) 'quads': value.value,
+    if (hamstrings case final value?) 'hamstrings': value.value,
+    if (glutes case final value?) 'glutes': value.value,
+    if (calves case final value?) 'calves': value.value,
+    if (back case final value?) 'back': value.value,
+    if (chestArms case final value?) 'chest_arms': value.value,
+  };
+}
+
+/// The period today. Left out when not answered.
+enum CheckInCyclePeriodFlow {
+  none('none'),
+  spotting('spotting'),
+  light('light'),
+  medium('medium'),
+  heavy('heavy');
+
+  const CheckInCyclePeriodFlow(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static CheckInCyclePeriodFlow fromJson(
+    Object? json, [
+    String where = 'CheckInCyclePeriodFlow',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+enum CheckInCycleSymptomsItem {
+  cramps('cramps'),
+  bloating('bloating'),
+  headache('headache'),
+  breastTenderness('breast_tenderness'),
+  lowMood('low_mood'),
+  tired('tired'),
+  poorSleep('poor_sleep'),
+  cravings('cravings');
+
+  const CheckInCycleSymptomsItem(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static CheckInCycleSymptomsItem fromJson(
+    Object? json, [
+    String where = 'CheckInCycleSymptomsItem',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The cycle part, for a user who tracks their cycle. Never in logs or notifications, never in an admin view.
+class CheckInCycle {
+  const CheckInCycle({this.periodFlow, this.symptoms});
+
+  factory CheckInCycle.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'CheckInCycle',
+  ]) => CheckInCycle(
+    periodFlow: json['period_flow'] == null
+        ? null
+        : CheckInCyclePeriodFlow.fromJson(
+            json['period_flow'],
+            '$where.period_flow',
+          ),
+    symptoms: json['symptoms'] == null
+        ? null
+        : _list(
+            json['symptoms'],
+            '$where.symptoms',
+            (v, w) => CheckInCycleSymptomsItem.fromJson(v, w),
+          ),
+  );
+
+  /// The period today. Left out when not answered.
+  final CheckInCyclePeriodFlow? periodFlow;
+
+  /// Each symptom at most once.
+  final List<CheckInCycleSymptomsItem>? symptoms;
+
+  Map<String, dynamic> toJson() => {
+    if (periodFlow case final value?) 'period_flow': value.value,
+    if (symptoms case final value?)
+      'symptoms': [for (final v in value) v.value],
+  };
+}
+
+class CheckInRequest {
+  const CheckInRequest({
+    required this.utcOffsetMin,
+    this.soreness,
+    this.energy,
+    this.alcoholDrinks,
+    this.ill,
+    this.cycle,
+  });
+
+  factory CheckInRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'CheckInRequest',
+  ]) => CheckInRequest(
+    utcOffsetMin: _as<int>(json['utc_offset_min'], '$where.utc_offset_min'),
+    soreness: json['soreness'] == null
+        ? null
+        : Soreness.fromJson(
+            _as<Map<String, dynamic>>(json['soreness'], '$where.soreness'),
+            '$where.soreness',
+          ),
+    energy: json['energy'] == null
+        ? null
+        : _as<int>(json['energy'], '$where.energy'),
+    alcoholDrinks: json['alcohol_drinks'] == null
+        ? null
+        : _as<int>(json['alcohol_drinks'], '$where.alcohol_drinks'),
+    ill: json['ill'] == null ? null : _as<bool>(json['ill'], '$where.ill'),
+    cycle: json['cycle'] == null
+        ? null
+        : CheckInCycle.fromJson(
+            _as<Map<String, dynamic>>(json['cycle'], '$where.cycle'),
+            '$where.cycle',
+          ),
+  );
+
+  /// The user's UTC offset when they checked in, in minutes east of UTC.
+  final int utcOffsetMin;
+
+  final Soreness? soreness;
+
+  /// 1 (drained) to 5 (great). Left out when not answered.
+  final int? energy;
+
+  /// Drinks the day before. Left out when not answered.
+  final int? alcoholDrinks;
+
+  /// Feeling ill. Caps recovery at 33 and pauses strain targets and intensity suggestions.
+  final bool? ill;
+
+  final CheckInCycle? cycle;
+
+  Map<String, dynamic> toJson() => {
+    'utc_offset_min': utcOffsetMin,
+    if (soreness case final value?) 'soreness': value.toJson(),
+    'energy': ?energy,
+    'alcohol_drinks': ?alcoholDrinks,
+    'ill': ?ill,
+    if (cycle case final value?) 'cycle': value.toJson(),
+  };
+}
+
+class CheckIn {
+  const CheckIn({
+    required this.date,
+    required this.utcOffsetMin,
+    required this.soreness,
+    this.energy,
+    this.alcoholDrinks,
+    required this.ill,
+    this.cycle,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory CheckIn.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'CheckIn',
+  ]) => CheckIn(
+    date: _as<String>(json['date'], '$where.date'),
+    utcOffsetMin: _as<int>(json['utc_offset_min'], '$where.utc_offset_min'),
+    soreness: Soreness.fromJson(
+      _as<Map<String, dynamic>>(json['soreness'], '$where.soreness'),
+      '$where.soreness',
+    ),
+    energy: json['energy'] == null
+        ? null
+        : _as<int>(json['energy'], '$where.energy'),
+    alcoholDrinks: json['alcohol_drinks'] == null
+        ? null
+        : _as<int>(json['alcohol_drinks'], '$where.alcohol_drinks'),
+    ill: _as<bool>(json['ill'], '$where.ill'),
+    cycle: json['cycle'] == null
+        ? null
+        : CheckInCycle.fromJson(
+            _as<Map<String, dynamic>>(json['cycle'], '$where.cycle'),
+            '$where.cycle',
+          ),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String date;
+
+  final int utcOffsetMin;
+
+  final Soreness soreness;
+
+  final int? energy;
+
+  final int? alcoholDrinks;
+
+  final bool ill;
+
+  final CheckInCycle? cycle;
+
+  /// When the day was first checked in.
+  final DateTime createdAt;
+
+  /// When the day's check-in was last saved.
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'date': date,
+    'utc_offset_min': utcOffsetMin,
+    'soreness': soreness.toJson(),
+    'energy': ?energy,
+    'alcohol_drinks': ?alcoholDrinks,
+    'ill': ill,
+    if (cycle case final value?) 'cycle': value.toJson(),
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+class CheckInList {
+  const CheckInList({required this.checkIns});
+
+  factory CheckInList.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'CheckInList',
+  ]) => CheckInList(
+    checkIns: _list(
+      json['check_ins'],
+      '$where.check_ins',
+      (v, w) => CheckIn.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final List<CheckIn> checkIns;
+
+  Map<String, dynamic> toJson() => {
+    'check_ins': [for (final v in checkIns) v.toJson()],
+  };
+}
+
 /// The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
 /// upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
 /// calves.
@@ -2366,13 +2941,14 @@ class PulseApi {
   /// A zip archive the user keeps, made when asked. It holds:
   ///
   /// - `pulse-export.json`, an `AccountExport`: the account, its devices, the invites it created, its activities'
-  ///   FIT files (as listed rows) and its health samples;
+  ///   FIT files (as listed rows), its health samples, its own exercises, its routines and its check-ins;
   /// - `fit/<name>.fit`, each activity's raw FIT file as it was received, named by `AccountExport`'s
   ///   `activity_files[].file`.
   ///
   /// Left out: the Garmin and intervals.icu keys (never returned, even to their owner), sign-in tokens, the
-  /// server's job schedules, and data computed from the rest (parsed activities, scores), which the server can
-  /// compute again. Each feature that stores more of a user's data adds it here.
+  /// server's job schedules, the keys of retried writes (`Idempotency-Key`), and data computed from the rest (parsed
+  /// activities, scores), which the server can compute again. Each feature that stores more of a user's data adds it
+  /// here.
   ///
   /// `GET /api/v1/me/export`.
   Future<Uint8List> exportAccount() async {
@@ -2707,6 +3283,85 @@ class PulseApi {
       ),
     );
     if (response.statusCode != 204) throw ApiException.fromResponse(response);
+  }
+
+  /// The account's check-ins in a range of days.
+  /// `from`: The first local date, included.
+  /// `to`: The last local date, included. At most 366 days after `from`, counting both.
+  ///
+  /// `GET /api/v1/check-ins`.
+  Future<CheckInList> listCheckIns({
+    required String from,
+    required String to,
+  }) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/check-ins',
+        query: {'from': from, 'to': to},
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return CheckInList.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'listCheckIns'),
+      'listCheckIns',
+    );
+  }
+
+  /// The account's check-in for one day.
+  /// `date`: The user's local date the check-in is for, from 2000-01-01.
+  ///
+  /// `GET /api/v1/check-ins/{date}`.
+  Future<CheckIn> getCheckIn(String date) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/check-ins/${Uri.encodeComponent(date)}',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return CheckIn.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getCheckIn'),
+      'getCheckIn',
+    );
+  }
+
+  /// Save the account's check-in for one day.
+  ///
+  /// Stores the day's check-in, replacing the one already there: the request holds every answer, and one left out
+  /// wasn't given. The day must have started somewhere (it is at most the date at UTC+14).
+  ///
+  /// Send the write's `Idempotency-Key` so a retry is safe: a repeat of a key already applied changes nothing, even
+  /// if the day was saved again since, and answers with the day's check-in as it is now.
+  /// `date`: The user's local date the check-in is for, from 2000-01-01.
+  /// `idempotencyKey`: A key the app makes for one write and sends with every attempt at it: 1 to 64 letters, digits, `-` or `_`,
+  /// such as a UUID. The first request with a key is applied; a repeat of the same request with that key, for the
+  /// same user, is not applied again and answers with the data as it is now. A key sent again with another request
+  /// (another path) answers `422 idempotency_key_reused`. Keys are remembered for 30 days. A malformed key answers
+  /// `400 invalid_request`.
+  ///
+  /// `PUT /api/v1/check-ins/{date}`.
+  Future<CheckIn> putCheckIn(
+    String date,
+    CheckInRequest body, {
+    String? idempotencyKey,
+  }) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/check-ins/${Uri.encodeComponent(date)}',
+        headers: {'Idempotency-Key': ?idempotencyKey},
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return CheckIn.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'putCheckIn'),
+      'putCheckIn',
+    );
   }
 }
 

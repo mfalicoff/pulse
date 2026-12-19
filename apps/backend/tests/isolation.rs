@@ -414,6 +414,8 @@ async fn deleting_an_account_leaves_the_other_users_data(app: Router, users: Two
     assert_eq!((status, me), (StatusCode::OK, a.account.clone()), "{kind}");
     assert_eq!(device_ids(&app, &a).await, std::slice::from_ref(&a.device_id), "{kind}");
     assert_eq!(resend_weight(&app, &a, 61.0).await, "unchanged", "{kind}: A's data is untouched");
+}
+
 /// Creates `user`'s own exercise `name`, the same as the catalogue's back squat, and returns its id.
 async fn create_exercise(app: &Router, user: &TestUser, name: &str) -> String {
     let body = json!({ "name": name, "same_as": "back_squat" });

@@ -41,6 +41,14 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("user_secrets", Exported::No("the Garmin and intervals.icu keys are never returned, even to their owner")),
     ("user_jobs", Exported::No("the server's schedule for the user's jobs, not the user's data")),
     ("user_job_locks", Exported::No("the scheduler's lock, not the user's data")),
+    ("custom_exercises", Exported::As("custom_exercises")),
+    ("routines", Exported::As("routines")),
+    ("routine_exercises", Exported::As("routines")),
+    ("check_ins", Exported::As("check_ins")),
+    (
+        "idempotency_keys",
+        Exported::No("the keys of the app's retried writes: they name requests already applied, not the user's data"),
+    ),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -85,6 +93,54 @@ pub struct SampleRow {
     pub updated_at: i64,
 }
 
+/// One of the user's own exercises as stored, its muscles as the JSON text in `muscles`.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct CustomExerciseRow {
+    pub id: String,
+    pub name: String,
+    pub same_as: Option<String>,
+    pub modifier: String,
+    pub muscles: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// A routine as stored, without its exercises.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct RoutineRow {
+    pub id: String,
+    pub name: String,
+    pub usual_minutes: Option<i64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// One exercise of a routine as stored.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct RoutineExerciseRow {
+    pub routine_id: String,
+    pub position: i64,
+    pub name: String,
+    pub exercise_id: Option<String>,
+    pub sets: i64,
+    pub reps_min: i64,
+    pub reps_max: i64,
+}
+
+/// A check-in as stored, its soreness and cycle answers as JSON text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct CheckInRow {
+    pub local_date: String,
+    pub utc_offset_min: i64,
+    pub soreness: String,
+    pub energy: Option<i64>,
+    pub alcohol_drinks: Option<i64>,
+    pub ill: i64,
+    pub cycle: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
 /// Every row of the user's that the export carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserData {
@@ -93,6 +149,10 @@ pub struct UserData {
     pub invites: Vec<CreatedInvite>,
     pub fit_files: Vec<FitFileRow>,
     pub samples: Vec<SampleRow>,
+    pub custom_exercises: Vec<CustomExerciseRow>,
+    pub routines: Vec<RoutineRow>,
+    pub routine_exercises: Vec<RoutineExerciseRow>,
+    pub check_ins: Vec<CheckInRow>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -154,8 +214,49 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_all(&mut *tx)
     .await?;
+    let custom_exercises = crate::query_as!(
+        CustomExerciseRow,
+        "SELECT id, name, same_as, modifier, muscles, created_at, updated_at
+         FROM custom_exercises WHERE user_id = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let routines = crate::query_as!(
+        RoutineRow,
+        "SELECT id, name, usual_minutes, created_at, updated_at FROM routines WHERE user_id = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let routine_exercises = crate::query_as!(
+        RoutineExerciseRow,
+        "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max
+         FROM routine_exercises WHERE user_id = $1 ORDER BY routine_id, position",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let check_ins = crate::query_as!(
+        CheckInRow,
+        "SELECT local_date, utc_offset_min, soreness, energy, alcohol_drinks, ill, cycle, created_at, updated_at
+         FROM check_ins WHERE user_id = $1 ORDER BY local_date",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     tx.commit().await?;
-    Ok(UserData { user: account, devices, invites, fit_files, samples })
+    Ok(UserData {
+        user: account,
+        devices,
+        invites,
+        fit_files,
+        samples,
+        custom_exercises,
+        routines,
+        routine_exercises,
+        check_ins,
+    })
 }
 
 /// Deletes the user's account: every row of theirs in [`USER_TABLES`], the invites they created, the account itself,
@@ -193,6 +294,11 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM user_secrets WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_jobs WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_job_locks WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM routine_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM routines WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM custom_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM check_ins WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM idempotency_keys WHERE user_id = $1", user_id).execute(&mut *tx).await?;
 
     // The invites the user created, and the mark of the one they signed up with.
     crate::query!("DELETE FROM invites WHERE created_by = $1", user_id).execute(&mut *tx).await?;

@@ -244,13 +244,14 @@ paths:
         A zip archive the user keeps, made when asked. It holds:
 
         - `pulse-export.json`, an `AccountExport`: the account, its devices, the invites it created, its activities'
-          FIT files (as listed rows) and its health samples;
+          FIT files (as listed rows), its health samples, its own exercises, its routines and its check-ins;
         - `fit/<name>.fit`, each activity's raw FIT file as it was received, named by `AccountExport`'s
           `activity_files[].file`.
 
         Left out: the Garmin and intervals.icu keys (never returned, even to their owner), sign-in tokens, the
-        server's job schedules, and data computed from the rest (parsed activities, scores), which the server can
-        compute again. Each feature that stores more of a user's data adds it here.
+        server's job schedules, the keys of retried writes (`Idempotency-Key`), and data computed from the rest (parsed
+        activities, scores), which the server can compute again. Each feature that stores more of a user's data adds it
+        here.
       tags: [account]
       responses:
         "200":
@@ -955,7 +956,18 @@ components:
       description: |
         `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
         New fields may be added; `version` goes up only when a field changes meaning or goes away.
-      required: [format, version, exported_at, account, devices, invites, activity_files, health_samples]
+      required:
+        - format
+        - version
+        - exported_at
+        - account
+        - devices
+        - invites
+        - activity_files
+        - health_samples
+        - custom_exercises
+        - routines
+        - check_ins
       properties:
         format:
           type: string
@@ -987,6 +999,21 @@ components:
           description: Every sample uploaded from the phone's health store, oldest first.
           items:
             $ref: "#/components/schemas/ExportedHealthSample"
+        custom_exercises:
+          type: array
+          description: The exercises the account mapped because the catalogue didn't know them, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedCustomExercise"
+        routines:
+          type: array
+          description: The account's routines, oldest first, each with its exercises in order.
+          items:
+            $ref: "#/components/schemas/ExportedRoutine"
+        check_ins:
+          type: array
+          description: The account's morning check-ins, oldest day first.
+          items:
+            $ref: "#/components/schemas/ExportedCheckIn"
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]
@@ -1080,6 +1107,94 @@ components:
         time_unknown:
           type: boolean
           description: A food entry stamped with a bulk sync time rather than when it was logged.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedCustomExercise:
+      type: object
+      required: [id, name, modifier, muscles, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        same_as:
+          type: string
+          description: The catalogue exercise it is the same as.
+        modifier:
+          type: string
+        muscles:
+          type: array
+          description: Its own muscles, as in `ExerciseRequest` (`muscle` and `role`); empty when it is `same_as` one.
+          items:
+            type: object
+            additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedRoutine:
+      type: object
+      required: [id, name, exercises, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        usual_minutes:
+          type: integer
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedRoutineExercise"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedRoutineExercise:
+      type: object
+      required: [name, sets, reps_min, reps_max]
+      properties:
+        name:
+          type: string
+        exercise_id:
+          type: string
+          description: The catalogue or custom exercise the user picked for it.
+        sets:
+          type: integer
+        reps_min:
+          type: integer
+        reps_max:
+          type: integer
+    ExportedCheckIn:
+      type: object
+      required: [local_date, utc_offset_min, soreness, ill, created_at, updated_at]
+      properties:
+        local_date:
+          type: string
+        utc_offset_min:
+          type: integer
+        soreness:
+          type: object
+          additionalProperties: true
+          description: A level per body region answered, as in `CheckIn`.
+        energy:
+          type: integer
+        alcohol_drinks:
+          type: integer
+        ill:
+          type: boolean
+        cycle:
+          type: object
+          additionalProperties: true
+          description: The period flow and cycle symptoms, as in `CheckIn`. Absent unless the user tracks their cycle.
         created_at:
           type: string
           format: date-time

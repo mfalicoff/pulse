@@ -14,4 +14,5 @@ pub mod instant;
 pub mod json;
 pub mod logging;
 pub mod request_id;
+pub mod scope;
 pub mod server_settings;

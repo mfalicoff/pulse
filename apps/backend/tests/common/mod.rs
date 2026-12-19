@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 pub mod fit_writer;
+pub mod rust_sql;
 
 use std::time::Duration;
 
@@ -175,4 +176,52 @@ pub const PASSWORD: &str = "invented-password-1";
 /// A string field of a JSON body.
 pub fn text(body: &serde_json::Value, key: &str) -> String {
     body[key].as_str().unwrap_or_else(|| panic!("no {key} in {body}")).to_owned()
+}
+
+/// One invented user of the isolation harness, signed in on one device.
+#[derive(Debug, Clone)]
+pub struct TestUser {
+    pub email: String,
+    pub user_id: String,
+    pub device_id: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    /// The `account` of the session body.
+    pub account: serde_json::Value,
+}
+
+impl TestUser {
+    fn from_session(email: &str, session: &serde_json::Value) -> Self {
+        TestUser {
+            email: email.to_owned(),
+            user_id: text(&session["account"], "id"),
+            device_id: text(session, "device_id"),
+            access_token: text(session, "access_token"),
+            refresh_token: text(session, "refresh_token"),
+            account: session["account"].clone(),
+        }
+    }
+
+    /// The user's repository scope, to seed their data straight through the repositories.
+    pub fn scope(&self) -> pulse_api::scope::UserScope {
+        pulse_api::scope::UserScope::system(self.user_id.clone())
+    }
+}
+
+/// The two users of every isolation case on one server: `a` is the admin (the first account), `b` a member `a`
+/// invited. Seed each one's data, then check that neither sees nor changes the other's, and that being the admin
+/// shows `a` nothing of `b`'s.
+#[derive(Debug, Clone)]
+pub struct TwoUsers {
+    pub a: TestUser,
+    pub b: TestUser,
+}
+
+/// Signs up the two users of [`TwoUsers`] on an empty server.
+pub async fn two_users(app: &axum::Router) -> TwoUsers {
+    let (email_a, email_b) = ("user-a@example.com", "user-b@example.com");
+    let a = sign_up(app, email_a, None).await;
+    let code = invite(app, &text(&a, "access_token")).await;
+    let b = sign_up(app, email_b, Some(&code)).await;
+    TwoUsers { a: TestUser::from_session(email_a, &a), b: TestUser::from_session(email_b, &b) }
 }

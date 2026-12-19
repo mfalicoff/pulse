@@ -12,8 +12,9 @@ Flutter 3.50 or newer (Dart 3.14). Run from `apps/mobile`:
 flutter pub get
 dart format --set-exit-if-changed .
 flutter analyze
-flutter test                             # unit, widget and golden tests, and the generated-theme check
+flutter test                             # unit, widget and golden tests, and the generated-theme and API client checks
 dart run tool/generate_theme.dart        # after design/tokens.json changes; --check only compares
+dart run tool/generate_api.dart          # after contracts/openapi.yaml changes; --check only compares
 ```
 
 On the Mac (Xcode and its iOS simulators):
@@ -36,7 +37,12 @@ All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs t
 | `lib/theme/pulse_theme.dart` | `pulseTheme(brightness)`: the `ThemeData` built from the tokens, `context.pulseColors`, `context.pulseShadows`, and the screen push transition |
 | `lib/theme/motion.dart` | `context.pulseMotion`: reduced motion |
 | `lib/widgets/` | Shared widgets, such as `PulseIconView` |
-| `tool/` | The theme generator |
+| `lib/api/api.g.dart` | Generated from `contracts/openapi.yaml`: a class or enum per schema (`Error` is `ApiError`) and `PulseApi`, a method per operation. Never edit it |
+| `lib/api/api_client.dart` | The runtime under the generated client: `ApiRequest`, `ApiResponse`, `ApiTransport`, `HttpApiTransport`, and the errors, `ApiException` (the contract's `code`; `isTransient` for 5xx, 408 and 429) and `NetworkException` (no answer) |
+| `lib/auth/` | Signing in: `authProvider` (`AuthController`: `chooseServer`, `signIn`, `register`, `signOut`), `apiProvider` (the `PulseApi` to use), the tokens in the Keychain or Keystore (`SecureSessionStore`), and `parseServerAddress` |
+| `lib/offline/` | `DayCache` (the last fetched day, shown with its timestamp offline) and `WriteQueue` (writes that wait for the server) |
+| `lib/storage/` | `JsonStore`: small JSON files in the app's support directory. Never tokens |
+| `tool/` | The theme and API client generators |
 | `integration_test/` | Tests of the built app on a device or simulator: it starts, loads its bundled assets and draws in the theme. CI runs them on an iPhone simulator |
 | `test/design_cards/` | The golden-test harness: `testDesignCard` renders a screen at its card's size and compares it with the card's render ([design cards, golden tests](../../design/cards/README.md#golden-tests)) |
 | `assets/fonts/` | Inter and Space Grotesk, variable fonts under the SIL Open Font License, registered with the app's licences |
@@ -61,7 +67,8 @@ All of them must pass before you push. CI (`.github/workflows/tests.yml`) runs t
 
 - **Design cards.** Every screen is built from its card in `design/cards`. The goal is parity in dark and light, on a 390 pt wide phone unless the card names other sizes. Golden tests check it against the card's render: each screen calls `testDesignCard` for its card, with the card's invented data in every state, and `scripts/design_cards.py record` turns the captures into the verdict ([how](../../design/cards/README.md#golden-tests)). A screen, sheet, dialog or state with no card is not built: hand the issue over ([dev worker, design cards](../../docs/development/agents/dev-worker.md#design-cards)). Small additions inside a carded screen, in its style, are fine. Never approve a deviation; record one you can't close as a `follow-up`.
 - **Tokens only.** Colors, type, spacing, radii and motion come from the generated theme and the motion constants, never literals. Respect reduced motion. Dark first, light supported.
-- **Generated code.** The API client and the theme are generated; regenerate them, never edit them by hand.
+- **Generated code.** The API client and the theme are generated; regenerate them, never edit them by hand. The API generator reads only the OpenAPI constructs the contract uses and refuses anything else, so a new construct in `contracts/openapi.yaml` changes `tool/api_generator.dart` and `test/api/generated_test.dart` first.
+- **Talking to the server.** Use `ref.watch(apiProvider)`, never a client of your own: it adds the access token, renews it a minute before it expires, and on a `401` renews it once and retries. Concurrent renewals share one request, because a refresh token works once and a reused one revokes the device. When the server refuses the refresh token the app signs out (`AuthState.sessionExpired`) and the request throws `SessionExpiredException`. Read a day through `dayCacheProvider.fetch`, and send check-ins and routine taps through `writeQueueProvider.enqueue`, which keeps them on the phone until the server accepts them, in order, retrying with backoff and whenever the app opens or comes back. A write the server refuses for good (a `4xx`) is dropped and listed under `rejected()`, so a screen can say so. Signing out forgets the day and the writes; signing in as another account forgets the previous one's.
 - **Offline.** The last fetched day is cached and shown with its timestamp. Writes (check-ins, routine taps) queue and retry. No scores are computed on the phone in v1.
-- **Tokens and keys.** The refresh token lives in the Keychain or Keystore, never in plain preferences or logs. No health values, emails or keys in logs, crash reports or notification payloads.
+- **Tokens and keys.** The refresh token lives in the Keychain or Keystore, never in plain preferences or logs. `toString` of the API errors leaves out the server's message, so an error can be logged. No health values, emails or keys in logs, crash reports or notification payloads.
 - **Test data.** Tests and goldens use invented users and data, never real health data.

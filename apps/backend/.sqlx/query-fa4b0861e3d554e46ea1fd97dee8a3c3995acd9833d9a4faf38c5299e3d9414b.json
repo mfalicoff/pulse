@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE refresh_tokens SET used_at = $1 WHERE token_hash = $2 AND user_id = $3 AND used_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "fa4b0861e3d554e46ea1fd97dee8a3c3995acd9833d9a4faf38c5299e3d9414b"
+}

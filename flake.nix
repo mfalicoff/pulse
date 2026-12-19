@@ -36,10 +36,14 @@
           isLinux = pkgs.stdenv.hostPlatform.isLinux;
           python = pkgs.python312;
           jdk = pkgs.jdk17;
-          # The versions Flutter's Gradle plugin asks for (FlutterExtension: compileSdk and targetSdk 36, its NDK), and
-          # the build tools the Android Gradle plugin in apps/mobile/android uses. An image for the emulators on Linux.
+          # The versions Flutter's Gradle plugin asks for (FlutterExtension: compileSdk and targetSdk 36, its NDK),
+          # platform 35 for plugins that compile against it (`jni`, under path_provider_android), and the build tools
+          # the Android Gradle plugin in apps/mobile/android uses. An image for the emulators on Linux.
           android = pkgs.androidenv.composeAndroidPackages {
-            platformVersions = [ "36" ];
+            platformVersions = [
+              "35"
+              "36"
+            ];
             buildToolsVersions = [
               "35.0.0"
               "36.0.0"

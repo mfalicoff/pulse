@@ -83,6 +83,7 @@ fn cases() -> Vec<Case> {
         isolated!("post", "/api/v1/admin/invites", only_the_admin_creates_invites),
         isolated_with_db!("get", "/api/v1/jobs", jobs_list_only_the_users_own),
         isolated_with_db!("get", "/api/v1/admin/jobs", only_the_admin_sees_job_health_and_no_health_data),
+        isolated!("post", "/api/v1/health/samples", health_samples_reach_only_the_users_own),
     ]
 }
 
@@ -292,5 +293,48 @@ async fn only_the_admin_sees_job_health_and_no_health_data(
         let mut keys: Vec<&str> = user.as_object().unwrap().keys().map(String::as_str).collect();
         keys.sort_unstable();
         assert_eq!(keys, ["jobs", "user_id"], "{kind}");
+    }
+}
+
+/// One invented weight sample, `kg` heavy, with the record id every user shares here.
+fn weight_batch(kg: f64) -> Value {
+    json!({
+        "source": "health_connect",
+        "samples": [{
+            "record_id": "shared-record-id", "kind": "weight", "start": "2026-03-02T06:15:00Z", "utc_offset_min": 0,
+            "weight": { "kg": kg },
+        }],
+    })
+}
+
+/// Uploads `user`'s weight sample again and returns what the server did with it: `stored` if the user didn't have it,
+/// `unchanged` if the user had it as it is, `updated` if the user had it with another value.
+async fn resend_weight(app: &Router, user: &TestUser, kg: f64) -> &'static str {
+    let (status, result) = call(app, "POST", "/api/v1/health/samples", token(user), Some(weight_batch(kg))).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let counts = ["stored", "updated", "unchanged"].map(|k| result[k].as_i64().unwrap());
+    match counts {
+        [1, 0, 0] => "stored",
+        [0, 1, 0] => "updated",
+        [0, 0, 1] => "unchanged",
+        _ => panic!("unexpected result {result}"),
+    }
+}
+
+async fn health_samples_reach_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same platform record id from two users is two records: B's upload is new to B and leaves A's as it was.
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "stored", "{kind}");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "stored", "{kind}");
+    assert_eq!(resend_weight(&app, &a, 61.0).await, "unchanged", "{kind}: B's upload didn't touch A's record");
+    assert_eq!(resend_weight(&app, &b, 72.0).await, "unchanged", "{kind}");
+
+    // Neither the member nor the admin can delete the other's record by its id: only their own goes.
+    for (actor, owner, actor_kg, owner_kg) in [(&b, &a, 72.0, 61.0), (&a, &b, 61.0, 72.0)] {
+        let body = json!({ "source": "health_connect", "samples": [], "deleted_record_ids": ["shared-record-id"] });
+        let (status, result) = call(&app, "POST", "/api/v1/health/samples", token(actor), Some(body)).await;
+        assert_eq!((status, &result["deleted"]), (StatusCode::OK, &json!(1)), "{kind}: {result}");
+        assert_eq!(resend_weight(&app, owner, owner_kg).await, "unchanged", "{kind}: the other's record is untouched");
+        assert_eq!(resend_weight(&app, actor, actor_kg).await, "stored", "{kind}: the actor's own was deleted");
     }
 }

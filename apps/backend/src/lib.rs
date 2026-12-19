@@ -10,6 +10,7 @@ pub mod db;
 pub mod error;
 pub mod fit;
 pub mod health;
+pub mod health_samples;
 pub mod instant;
 pub mod jobs;
 pub mod json;

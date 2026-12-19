@@ -15,6 +15,7 @@ use crate::db;
 use crate::error::ApiError;
 use crate::health;
 use crate::jobs::handlers as jobs;
+use crate::health_samples::handlers as health_samples;
 use crate::request_id::{self, RequestId};
 use crate::secret_box::ServerKey;
 
@@ -71,6 +72,7 @@ pub fn routes() -> Routes {
         .post("/api/v1/admin/invites", auth::create_invite)
         .get("/api/v1/jobs", jobs::list_jobs)
         .get("/api/v1/admin/jobs", jobs::admin_jobs)
+        .post("/api/v1/health/samples", health_samples::upload)
 }
 
 pub fn router(state: AppState) -> Router {

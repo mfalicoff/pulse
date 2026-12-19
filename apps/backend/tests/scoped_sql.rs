@@ -29,6 +29,7 @@ const REPOSITORIES: &[&str] = &[
     "activity_files.rs",
     "server_settings.rs",
     "health.rs",
+    "health_samples.rs",
     "user_secrets.rs",
     "jobs/repo.rs",
 ];

@@ -381,6 +381,22 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "get", "/api/v1/admin/jobs", None).await);
     all.push(send(&up, "get", "/api/v1/admin/jobs", None).await);
     all.push(send_as(&up, Some(&member_token), "get", "/api/v1/admin/jobs", None).await);
+    // Health samples: a batch with one stored and one rejected sample, a refused envelope (an empty deletion id), and no token.
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [
+            {
+                "record_id": "invented-weight-1", "kind": "weight", "start": "2026-03-02T06:15:00Z",
+                "utc_offset_min": 60, "origin": "com.example.scale", "weight": { "kg": 70.5 },
+            },
+            { "record_id": "invented-steps-1", "kind": "steps", "start": "2026-03-02T06:15:00Z", "utc_offset_min": 60 },
+        ],
+        "deleted_record_ids": ["invented-gone-1"],
+    });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(batch.clone())).await);
+    let empty_deletion = json!({ "source": "healthkit", "samples": [], "deleted_record_ids": [""] });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(empty_deletion)).await);
+    all.push(send(&up, "post", "/api/v1/health/samples", Some(batch)).await);
     all
 }
 

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM health_samples WHERE user_id = $1 AND source = $2 AND record_id = $3\n             RETURNING kind, start_at",
+  "describe": {
+    "columns": [
+      {
+        "name": "kind",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "start_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "health_samples",
+            "name": "start_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1097dc964209cc5297247fe7e57b3e5d5f1f230f62a7cc7aeaf0889d94f83c82"
+}

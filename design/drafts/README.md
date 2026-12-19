@@ -1,0 +1,20 @@
+# Drafted artboards
+
+Artboards for screens that aren't on the screens canvas, drafted by an agent from the Pulse design system. Nobody draws these screens on the canvas, so a human decided the agent designs them (the v1 "Needs design" screens in [product-scope.md](../../docs/pulse/product-scope.md)). Each one is a design card like the canvas's, and is built only once a human has reviewed it.
+
+They are drafted from:
+
+- the design system in [`../source/design-system/`](../source/design-system): the tokens, the components, the brand book's principles and voice ([README.md](../source/design-system/README.md)) and [Motion.md](../source/design-system/Motion.md);
+- the layouts and patterns of the designed screens in [`../source/screens/`](../source/screens) and their [cards](../cards/README.md): the header with its back link, cards on `surface-1`, lists with hairline rows, segmented controls, the bottom sheet, the zone bars and line charts of the workout details;
+- what [docs/pulse](../../docs/pulse/README.md) lists for each screen, with invented sample data only.
+
+| Path | What |
+| --- | --- |
+| `*.dc.html` | One artboard per screen, in the canvas's format (`{{…}}`, `<sc-for>`, `<sc-if>` and a `Component` with `renderVals()`), so [`scripts/design_cards.py`](../../scripts/design_cards.py) renders it like a canvas artboard. Shared styles sit in each file's `<helmet>` as classes |
+| `canvas.json` | Each artboard's size and title, as the canvas's `canvas.json` gives them |
+
+A card made from one of these has `"drafted": true` in [`cards.json`](../cards/cards.json), and its page says it was drafted by an agent. `check` fails when an artboard here isn't a card or isn't in `canvas.json`.
+
+Unlike `../source/`, these files are edited here. If a drafted screen is later drawn on the canvas, export the canvas, point the card at the canvas's artboard, drop `"drafted"` and remove the file here.
+
+`CheckInCycle.dc.html` is the canvas's `CheckIn.dc.html` with a Cycle section added; the rest of it is unchanged. The route maps on the walk and swim details use the run detail's map placeholder colours, which aren't tokens (map tiles may differ anyway), with the route drawn in a fixed light colour so it shows on the dark map in both themes.

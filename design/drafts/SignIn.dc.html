@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+</style>
+</helmet>
+<div class="screen" style="height: 844px; padding-top: 48px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div class="top"><a href="{{backHref}}" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>{{back}}</a></div>
+<h1 class="h1">{{title}}</h1>
+</header>
+<div class="lede">{{lede}}</div>
+
+<sc-if value="{{isServer}}">
+<div class="field"><span class="label">Server address</span>
+<div class="input {{serverCls}}"><span class="grow">https://pulse.example.net</span></div>
+<sc-if value="{{serverBad}}"><span class="err">Can't reach this address. Check how it's typed, and that this phone is on the same network or VPN as the server.</span></sc-if>
+</div>
+<sc-if value="{{serverOk}}">
+<section class="banner rise" style="background: #151817">
+<span class="ico" style="background: #1f2321; color: #f2f4f1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+<div class="grow"><div class="t">Pulse server found</div><div class="sub">pulse.example.net · version 1.0 · sign in or join with an invite</div></div>
+</section>
+</sc-if>
+<div style="flex: 1"></div>
+<div class="note" style="text-align: center">Your data stays on this server. Pulse has no cloud of its own.</div>
+<a href="#" class="btn primary" style="margin-top: -12px">Continue</a>
+</sc-if>
+
+<sc-if value="{{isSignIn}}">
+<sc-if value="{{signInBad}}">
+<section class="banner" style="background: #3a1820">
+<span style="color: #f0525a; flex: none; margin-top: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+<div><div class="t">Email or password is wrong</div><div class="sub" style="margin-top: 2px">Check both and try again.</div></div>
+</section>
+</sc-if>
+<div class="field"><span class="label">Email</span><div class="input {{emailCls}}"><span class="grow">alex@example.com</span></div></div>
+<div class="field"><span class="label">Password</span><div class="input {{pwCls}}"><span class="grow" style="letter-spacing: 0.2em">••••••••••••</span><span style="font-size: 14px; font-weight: 600; color: #a3aba6">Show</span></div></div>
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<a href="#" class="btn primary">Sign in</a>
+<a href="#" class="btn ghost">I have an invite code</a>
+</div>
+</sc-if>
+
+<sc-if value="{{isCreate}}">
+<sc-if value="{{firstAdmin}}">
+<section class="banner" style="background: #151817">
+<span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></span>
+<div class="grow"><div class="t">You're the first one here</div><div class="sub" style="margin-top: 2px">The first account on a new server is its admin. The admin creates invites and sees who syncs, never anyone's health data.</div></div>
+</section>
+</sc-if>
+<sc-if value="{{needsInvite}}">
+<div class="field"><span class="label">Invite code</span><div class="input {{inviteCls}}"><span class="grow num" style="letter-spacing: 0.08em; font-weight: 600">K7QD-82MX</span></div>
+<sc-if value="{{inviteBad}}"><span class="err">This invite has expired or was already used. Ask the server's admin for a new one.</span></sc-if>
+</div>
+</sc-if>
+<div class="field"><span class="label">Name</span><div class="input"><span class="grow">Alex</span></div></div>
+<div class="field"><span class="label">Email</span><div class="input"><span class="grow">alex@example.com</span></div></div>
+<div class="field"><span class="label">Password</span><div class="input focus"><span class="grow" style="letter-spacing: 0.2em">••••••••••••••</span><span style="font-size: 14px; font-weight: 600; color: #a3aba6">Show</span></div><span class="note">At least 8 characters.</span></div>
+<div style="flex: 1"></div>
+<a href="#" class="btn primary">Create account</a>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ step: 'server', error: false, first: false }, this.state || {});
+    const T = {
+      server: { back: 'Welcome', backHref: 'Onboarding.dc.html', title: 'Your Pulse server', lede: 'Pulse runs on a server that you or someone you trust hosts. Ask them for its address.' },
+      signin: { back: 'Server', backHref: '#', title: 'Sign in', lede: 'to pulse.example.net' },
+      create: { back: s.first ? 'Server' : 'Sign in', backHref: '#', title: 'Create your account', lede: s.first ? 'to pulse.example.net' : 'Your invite code came from the server\'s admin.' }
+    }[s.step];
+    return Object.assign({}, T, {
+      isServer: s.step === 'server', isSignIn: s.step === 'signin', isCreate: s.step === 'create',
+      serverBad: s.step === 'server' && s.error, serverOk: s.step === 'server' && !s.error,
+      serverCls: s.error ? 'bad' : 'focus',
+      signInBad: s.step === 'signin' && s.error, emailCls: s.error ? 'bad' : '', pwCls: s.error ? 'bad' : 'focus',
+      firstAdmin: s.first, needsInvite: !s.first, inviteBad: s.error, inviteCls: s.error ? 'bad' : ''
+    });
+  }
+}
+</script>
+</body>
+</html>

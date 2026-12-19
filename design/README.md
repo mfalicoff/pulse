@@ -5,9 +5,10 @@ Pulse's design system, exported for the app, and the design cards every screen i
 | Path | What |
 | --- | --- |
 | `source/` | The raw export of the design artifacts on claude.ai: the design system and the screens canvas. Read-only input; see [source/README.md](source/README.md). The brand book is [source/design-system/README.md](source/design-system/README.md) and the motion patterns are in [source/design-system/Motion.md](source/design-system/Motion.md) |
+| `drafts/` | Artboards for screens that aren't on the canvas, drafted by an agent from the design system; each is a card like the canvas's. See [drafts/README.md](drafts/README.md) |
 | `tokens.json` | Every token: colours per theme, fonts, text styles, spacing, radii, shadows, durations, easing curves and the icon list. Generated |
 | `icons/` | The 16 icons as SVG. Generated |
-| `cards/` | The design cards: each designed screen of the canvas in every state, in dark and light, rendered by [scripts/design_cards.py](../scripts/design_cards.py). See [cards/README.md](cards/README.md) |
+| `cards/` | The design cards: each designed screen of the canvas or of `drafts/` in every state, in dark and light, rendered by [scripts/design_cards.py](../scripts/design_cards.py). See [cards/README.md](cards/README.md) |
 | `visual-acceptance.md` | What a built screen must match in its card and what may differ |
 | `visual-comparisons.json` | Each card's verdict on Android and iOS, with the captures and deviations behind it ([cards/README.md](cards/README.md#verdicts)) |
 

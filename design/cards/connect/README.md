@@ -9,7 +9,7 @@
 
 ## Notes
 
-- The Garmin key entry sheet isn't on the canvas yet. It needs its own card before it's built.
+- The Garmin Connect row opens the Garmin key sheet: the connect-garmin-key card.
 
 ## States
 

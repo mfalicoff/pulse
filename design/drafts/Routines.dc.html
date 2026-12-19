@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Routines</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+</style>
+</helmet>
+<div class="screen" style="height: 980px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div class="top"><a href="Train.dc.html" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Train</a></div>
+<h1 class="h1">Routines</h1>
+</header>
+<div class="lede">The routines from your MacroFactor program. A strength session whose title matches a routine's name links to it by itself.</div>
+<sc-if value="{{has}}">
+<section class="banner" style="background: #302d10">
+<span style="color: #ffd866; flex: none; margin-top: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+<div class="grow"><div class="t">1 exercise has no muscles yet</div><div class="sub" style="margin-top: 2px">Meadows row in Pull B. Until it's mapped, its sets don't count toward readiness.</div></div>
+</section>
+<section class="sec"><div class="ov">Program · in rotation</div>
+<div class="list">
+<sc-for list="{{program}}" as="r"><a href="RoutineEdit.dc.html" class="row"><span class="ico" style="background: #3a1820; color: #ff6b7d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span>
+<div class="grow"><div style="display: flex; align-items: center; gap: 8px"><span class="t">{{r.name}}</span><sc-if value="{{r.next}}"><span class="badge" style="color: #ff6b7d; background: #3a1820">Next</span></sc-if><sc-if value="{{r.map}}"><span class="badge" style="color: #ffd866; background: #302d10">1 to map</span></sc-if></div><div class="sub">{{r.sub}}</div><div class="sub" style="color: {{r.mc}}">{{r.muscles}}</div></div>
+<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></a></sc-for>
+</div></section>
+<section class="sec"><div class="ov">Other routines</div>
+<div class="list"><a href="RoutineEdit.dc.html" class="row"><span class="ico" style="background: #3a1820; color: #ff6b7d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span><div class="grow"><div class="t">Full body</div><div class="sub">4 exercises · 40 min · 9 Nov</div><div class="sub">Quads · Chest · Lats</div></div><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></a></div>
+</section>
+<a href="RoutineEdit.dc.html" class="btn secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a routine</a>
+</sc-if>
+<sc-if value="{{empty}}">
+<section class="card" style="align-items: flex-start; padding: 20px">
+<span class="ico" style="background: #3a1820; color: #ff6b7d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span>
+<div><div style="font-size: 17px; font-weight: 600">No routines yet</div><div class="sub" style="margin-top: 4px; font-size: 15px; line-height: 22px">Add the routines you lift in MacroFactor Workouts: their exercises and template sets. Then each strength session counts toward muscle readiness with one tap.</div></div>
+<a href="RoutineEdit.dc.html" class="btn primary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add your first routine</a>
+</section>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ empty: false }, this.state || {});
+    const program = [
+      ['Push A', '5 exercises · 50 min · 3 days ago', 'Chest · Front delts · Triceps', false, false],
+      ['Pull B', '5 exercises · 55 min · 5 days ago', 'Lats · Upper back · Biceps', false, true],
+      ['Legs A', '4 exercises · 60 min · Wednesday', 'Quads · Glutes · Hamstrings · Calves', true, false],
+      ['Upper C', '6 exercises · 50 min · 10 days ago', 'Chest · Upper back · Side delts', false, false]
+    ].map(([name, sub, muscles, next, map]) => ({ name, sub, muscles, next, map, mc: '#a3aba6' }));
+    return { has: !s.empty, empty: s.empty, program };
+  }
+}
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@
 ## Notes
 
 - The card shows the Day range. Week, Month and 6M use the same sections over the longer range.
-- Activity rows open the workout detail for their kind: run-detail and ride-detail have cards; strength, walk or hike, swim and other workouts still need theirs.
+- Activity rows open the workout detail for their kind: run-detail and ride-detail have cards; strength-detail, walk-detail, swim-detail and other-detail are the rest.
 
 ## States
 

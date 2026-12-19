@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Users and invites</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+</style>
+</helmet>
+<div class="screen" style="height: 1260px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div class="top"><a href="Settings.dc.html" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Settings</a></div>
+<h1 class="h1">Users and invites</h1>
+</header>
+<div class="lede">Who has an account on this server and whether their syncs run. Nobody's health data shows here, yours included.</div>
+<section class="sec"><div class="ov">Jobs · last 24 hours</div>
+<div class="list"><sc-for list="{{jobs}}" as="j"><div class="row"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{j.c}}; flex: none"></span><div class="grow"><div class="t">{{j.t}}</div><div class="sub">{{j.s}}</div></div><span class="val" style="color: {{j.c}}">{{j.v}}</span></div></sc-for></div>
+</section>
+<section class="sec"><div class="ov">Users · 3</div>
+<div class="list"><sc-for list="{{users}}" as="u"><div class="row">
+<span style="width: 40px; height: 40px; border-radius: 50%; background: #1f2321; display: grid; place-items: center; font: 600 16px 'Space Grotesk', sans-serif; flex: none">{{u.i}}</span>
+<div class="grow"><div style="display: flex; align-items: center; gap: 8px"><span class="t">{{u.n}}</span><sc-if value="{{u.admin}}"><span class="badge" style="color: #a3aba6; background: #1f2321">Admin</span></sc-if></div><div class="sub">{{u.e}}</div><div class="sub" style="color: {{u.c}}">{{u.s}}</div></div></div></sc-for></div>
+</section>
+<section class="sec"><div class="ov">Invites</div>
+<sc-if value="{{created}}">
+<div class="card rise" style="gap: 14px">
+<div><div class="t" style="font-size: 17px">New invite</div><div class="sub" style="margin-top: 2px">Send this code to one person. It makes one account and works for 7 days.</div></div>
+<div class="num" style="background: #1f2321; border-radius: 14px; padding: 18px; text-align: center; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: 0.1em">P3WN-6HTA</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><a href="#" class="btn secondary">Copy</a><a href="#" class="btn primary">Share</a></div>
+</div>
+</sc-if>
+<div class="list"><sc-for list="{{invites}}" as="v"><div class="row"><div class="grow"><div class="t num" style="letter-spacing: 0.08em; color: {{v.tc}}">{{v.code}}</div><div class="sub">{{v.s}}</div></div><sc-if value="{{v.open}}"><a href="#" style="font-size: 14px; font-weight: 600; color: #f0525a">Revoke</a></sc-if></div></sc-for></div>
+</section>
+<sc-if value="{{notCreated}}"><a href="#" class="btn primary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create invite</a></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ created: false }, this.state || {});
+    const ok = '#34d399', bad = '#f0525a';
+    const jobs = [['Garmin sync', 'Hourly, per user', '2 of 3 ok', bad], ['Score refresh', 'After each sync', 'All ok', ok], ['Planner', 'The planning service', 'Reachable', ok]]
+      .map(([t, sub, v, c]) => ({ t, s: sub, v, c }));
+    const users = [
+      { i: 'A', n: 'Alex', e: 'alex@example.com', s: 'Last sync 6 min ago', c: '#a3aba6', admin: true },
+      { i: 'S', n: 'Sam', e: 'sam@example.com', s: 'Last sync 41 min ago', c: '#a3aba6', admin: false },
+      { i: 'R', n: 'Robin', e: 'robin@example.com', s: 'Garmin sync failing for 2 days · key expired', c: bad, admin: false }
+    ];
+    const invites = [
+      { code: 'K7QD-82MX', s: 'Created 16 Dec · expires 23 Dec', open: true, tc: '#f2f4f1' },
+      { code: 'B4RT-19ZL', s: 'Used by Robin on 2 Nov', open: false, tc: '#a3aba6' }
+    ];
+        return { jobs, users, invites, created: s.created, notCreated: !s.created };
+  }
+}
+</script>
+</body>
+</html>

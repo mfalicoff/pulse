@@ -1,30 +1,30 @@
 # Product scope
 
-Android and iOS from day one, the same features on both. Designs live in the screens canvas (<https://claude.ai/artifact/VaMmQhmqjkeCe2mEw1hbDg>); before a screen is built it becomes a design card in [`design/cards/`](../../design/cards/README.md) (development/agents/README.md, "Design cards"). "Card" below links a screen's card; "Needs design" means it has none yet and isn't built until it does.
+Android and iOS from day one, the same features on both. Designs live in the screens canvas (<https://claude.ai/artifact/VaMmQhmqjkeCe2mEw1hbDg>); before a screen is built it becomes a design card in [`design/cards/`](../../design/cards/README.md) (development/agents/README.md, "Design cards"). Screens nobody drew on the canvas are drafted by an agent from the design system in [`design/drafts/`](../../design/drafts/README.md) and become cards the same way. "Card" below links a screen's card; "Drafted" marks a card drafted by an agent; "Needs design" means it has none yet and isn't built until it does.
 
 ## v1: daily scores and workouts
 
 | Screen | Canvas artboard | Card status |
 | --- | --- | --- |
 | Welcome | Onboarding | [Card](../../design/cards/welcome/README.md) |
-| Sign in, server address, create account from invite | — | **Needs design** |
-| Connect data (Garmin key, Health Connect / HealthKit permissions, MacroFactor, calibration progress) | Connect | [Card](../../design/cards/connect/README.md); the Garmin key entry sheet **needs design** |
+| Sign in, server address, create account from invite | Drafted | [Card](../../design/cards/sign-in/README.md) |
+| Connect data (Garmin key, Health Connect / HealthKit permissions, MacroFactor, calibration progress) | Connect; Garmin key sheet drafted | [Card](../../design/cards/connect/README.md), [Garmin key sheet](../../design/cards/connect-garmin-key/README.md) |
 | Today (recovery hero, strain, sleep, fuel, muscles, insights, timeline) | Today | [Card](../../design/cards/today/README.md) |
 | Recovery detail | Recovery | [Card](../../design/cards/recovery/README.md) |
 | Strain detail (activities list, zones, load) | Strain | [Card](../../design/cards/strain/README.md); activity rows open the workout views |
 | Sleep detail | Sleep | [Card](../../design/cards/sleep/README.md) |
 | Workout detail: outdoor with GPS (run) | Run detail · GPS | [Card](../../design/cards/run-detail/README.md) |
 | Workout detail: indoor with power (ride) | Ride detail | [Card](../../design/cards/ride-detail/README.md) |
-| Workout detail: strength (routine, template sets, muscle load) | — | **Needs design** (from "Log a routine") |
-| Workout detail: walk / hike, swim, other | — | **Needs design** (sections from the run screen) |
+| Workout detail: strength (routine, template sets, muscle load) | Drafted | [Card](../../design/cards/strength-detail/README.md) |
+| Workout detail: walk / hike, swim, other | Drafted | [Walk or hike](../../design/cards/walk-detail/README.md), [swim](../../design/cards/swim-detail/README.md), [other](../../design/cards/other-detail/README.md) |
 | Train: muscle map, readiness list, weekly sets | Train | [Card](../../design/cards/train/README.md) (v1 shows routines, not the plan) |
 | Log a routine | Log a routine | [Card](../../design/cards/log-routine/README.md) |
-| Routines: list, edit a routine, map an exercise to muscles | — | **Needs design** |
-| Morning check-in (with cycle symptoms when enabled) | Morning check-in | [Card](../../design/cards/check-in/README.md); the cycle fields **need design** |
+| Routines: list, edit a routine, map an exercise to muscles | Drafted | [List](../../design/cards/routines/README.md), [edit](../../design/cards/routine-edit/README.md), [map an exercise](../../design/cards/exercise-muscles/README.md) |
+| Morning check-in (with cycle symptoms when enabled) | Morning check-in; cycle fields drafted | [Card](../../design/cards/check-in/README.md), [with cycle tracking](../../design/cards/check-in-cycle/README.md) |
 | Insight evidence sheet | Insight evidence sheet | [Card](../../design/cards/insight/README.md) |
 | Training zones | Training zones | [Card](../../design/cards/zones/README.md) |
-| Settings index, account, devices, notifications, units, cycle tracking, data export, delete account | — | **Needs design** |
-| Admin: users and invites | — | **Needs design** |
+| Settings index, account, devices, notifications, units, cycle tracking, data export, delete account | Drafted | [Index](../../design/cards/settings/README.md), [account](../../design/cards/settings-account/README.md), [devices](../../design/cards/settings-devices/README.md), [notifications](../../design/cards/settings-notifications/README.md), [units](../../design/cards/settings-units/README.md), [cycle tracking](../../design/cards/settings-cycle/README.md), [data export](../../design/cards/settings-export/README.md), [delete account](../../design/cards/settings-delete/README.md) |
+| Admin: users and invites | Drafted | [Card](../../design/cards/admin/README.md) |
 | Tab bar | TabBar | [Card](../../design/cards/tab-bar/README.md) |
 
 ## v2: plans, food and trends

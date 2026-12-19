@@ -2,7 +2,7 @@
 
 A design card is one screen, sheet or component of the app as it must look: every state it lists, in the dark and the light theme, at its full scrolling height on a phone 390 logical pixels wide. Screens are built from cards only, and the goal is parity: the card's verdict is `matches` ([root AGENTS.md](../../AGENTS.md), "Design before screens"). What has to match and what may differ is in [visual-acceptance.md](../visual-acceptance.md).
 
-Cards are made from the screens canvas exported to [`design/source/screens`](../source/screens). `cards.json` says which artboard each card comes from, which states it has and how to reach them. [`scripts/design_cards.py`](../../scripts/design_cards.py) renders them.
+Cards are made from the screens canvas exported to [`design/source/screens`](../source/screens), or, for a screen nobody drew there, from an artboard an agent drafted from the design system in [`design/drafts`](../drafts/README.md) (`"drafted": true`; its page says so). `cards.json` says which artboard each card comes from, which states it has and how to reach them. [`scripts/design_cards.py`](../../scripts/design_cards.py) renders them.
 
 | Path | What |
 | --- | --- |
@@ -26,7 +26,7 @@ uv run --script scripts/design_cards.py record PLATFORM [CARD ...]  # after the 
 
 `render` needs Chromium and the network (the artboards load Inter and Space Grotesk from Google Fonts). It uses `--chromium PATH`, `$PULSE_CHROMIUM`, `chromium` or `google-chrome` on the PATH, or Playwright's own browser. It rewrites the named cards' renders and pages, `renders.json` and the index below.
 
-`check` needs no browser. It fails when an artboard on the canvas is neither a card nor in `notCards`, when a card's size isn't its artboard's, when a card's renders are stale (its artboard, an import, its entry, the renderer or the tokens changed since they were made), when a render was changed by hand, when a page or this index is out of date, and when [`visual-comparisons.json`](../visual-comparisons.json) breaks its rules (below). It compares every capture kept in `design/captures` with its card again, so a verdict fails the check once its card's render changes, and it fails on a capture no comparison names.
+`check` needs no browser. It fails when an artboard on the canvas is neither a card nor in `notCards`, when a drafted artboard isn't a card or isn't in `design/drafts/canvas.json`, when a card's size isn't its artboard's, when a card's renders are stale (its artboard, an import, its entry, the renderer or the tokens changed since they were made), when a render was changed by hand, when a page or this index is out of date, and when [`visual-comparisons.json`](../visual-comparisons.json) breaks its rules (below). It compares every capture kept in `design/captures` with its card again, so a verdict fails the check once its card's render changes, and it fails on a capture no comparison names.
 
 `compare` is the parity check for one appearance: it compares a capture of the built screen with the card's render, pixel by pixel. A pixel differs when a colour channel is more than 24 away; the screen matches when at most 0.5% of its pixels differ (`--tolerance` and `--threshold` change them). It prints the share and the box the differences fall in, and `--diff` writes the capture with the differing pixels in red. The capture is the whole scrolling content at the card's width with no status bar, at 1× or a whole multiple of it (a 2× or 3× capture is scaled down). Platform chrome and the other "may differ" items in [visual-acceptance.md](../visual-acceptance.md) are left out of the capture or masked to the card. The Flutter golden tests make the same comparison (below).
 
@@ -88,7 +88,7 @@ A light render therefore follows the tokens and the brand book, not a separate d
 
 ## Missing cards
 
-A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-scope.md) lists which still need a design). New cards come from new artboards on the canvas: export the canvas over `design/source/screens`, add the card to `cards.json` and render it.
+A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-scope.md) lists which still need a design). New cards come from new artboards on the canvas: export the canvas over `design/source/screens`, add the card to `cards.json` and render it. A screen nobody will draw on the canvas is drafted as an artboard in [`design/drafts`](../drafts/README.md), listed in its `canvas.json`, and added to `cards.json` with `"drafted": true`; a human reviews it before it's built.
 
 ## Cards
 
@@ -112,5 +112,24 @@ A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-s
 | [run-detail](run-detail/README.md) | Run detail | `Activity.dc.html` | default, pace, elevation |
 | [ride-detail](ride-detail/README.md) | Ride detail | `Ride.dc.html` | default |
 | [zones](zones/README.md) | Training zones | `Zones.dc.html` | default, hr-cycling, hr-reserve, pace, power, power-accepted, swim, auto-off |
+| [sign-in](sign-in/README.md) | Sign in | `SignIn.dc.html` | server, server-error, sign-in, sign-in-error, create, create-invalid, first-admin |
+| [connect-garmin-key](connect-garmin-key/README.md) | Garmin key | `GarminKey.dc.html` | entry, invalid, saved, expiring |
+| [strength-detail](strength-detail/README.md) | Strength workout | `Strength.dc.html` | default, imported, unlinked |
+| [walk-detail](walk-detail/README.md) | Walk or hike | `Walk.dc.html` | default, no-map |
+| [swim-detail](swim-detail/README.md) | Swim | `Swim.dc.html` | default, open-water |
+| [other-detail](other-detail/README.md) | Other workout | `OtherWorkout.dc.html` | default, no-heart-rate |
+| [routines](routines/README.md) | Routines | `Routines.dc.html` | default, empty |
+| [routine-edit](routine-edit/README.md) | Edit a routine | `RoutineEdit.dc.html` | default, unmapped |
+| [exercise-muscles](exercise-muscles/README.md) | Map an exercise | `ExerciseMuscles.dc.html` | default |
+| [settings](settings/README.md) | Settings | `Settings.dc.html` | default, member |
+| [settings-account](settings-account/README.md) | Account | `SettingsAccount.dc.html` | default, change-password |
+| [settings-devices](settings-devices/README.md) | Devices | `SettingsDevices.dc.html` | default, signed-out |
+| [settings-notifications](settings-notifications/README.md) | Notifications | `SettingsNotifications.dc.html` | default, blocked |
+| [settings-units](settings-units/README.md) | Units | `SettingsUnits.dc.html` | default |
+| [settings-cycle](settings-cycle/README.md) | Cycle tracking | `SettingsCycle.dc.html` | default, on |
+| [settings-export](settings-export/README.md) | Export your data | `SettingsExport.dc.html` | default, preparing, ready |
+| [settings-delete](settings-delete/README.md) | Delete account | `SettingsDelete.dc.html` | default, admin |
+| [admin](admin/README.md) | Users and invites | `Admin.dc.html` | default, invite-created |
+| [check-in-cycle](check-in-cycle/README.md) | Morning check-in with cycle tracking | `CheckInCycle.dc.html` | default, period |
 
 <!-- cards:end -->

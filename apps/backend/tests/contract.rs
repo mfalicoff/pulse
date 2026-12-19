@@ -806,6 +806,10 @@ async fn the_exports_json_is_the_contracts_account_export() {
         day.sleep_light_seconds = Some(15_000);
         day.sleep_rem_seconds = Some(6_000);
         day.sleep_awake_seconds = Some(1_000);
+        day.sleep_start_at = Some(1_772_400_000_000);
+        day.sleep_end_at = Some(1_772_429_000_000);
+        day.sleep_utc_offset_min = Some(60);
+        day.nap_seconds = Some(1_200);
         day.resting_hr = Some(50);
         day.body_battery_high = Some(90);
         day.body_battery_low = Some(20);

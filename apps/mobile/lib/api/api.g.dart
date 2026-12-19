@@ -850,6 +850,10 @@ class ExportedGarminDay {
     this.sleepLightSeconds,
     this.sleepRemSeconds,
     this.sleepAwakeSeconds,
+    this.sleepStart,
+    this.sleepEnd,
+    this.sleepUtcOffsetMin,
+    this.napSeconds,
     this.restingHr,
     this.bodyBatteryHigh,
     this.bodyBatteryLow,
@@ -886,6 +890,18 @@ class ExportedGarminDay {
     sleepAwakeSeconds: json['sleep_awake_seconds'] == null
         ? null
         : _as<int>(json['sleep_awake_seconds'], '$where.sleep_awake_seconds'),
+    sleepStart: json['sleep_start'] == null
+        ? null
+        : _dateTime(json['sleep_start'], '$where.sleep_start'),
+    sleepEnd: json['sleep_end'] == null
+        ? null
+        : _dateTime(json['sleep_end'], '$where.sleep_end'),
+    sleepUtcOffsetMin: json['sleep_utc_offset_min'] == null
+        ? null
+        : _as<int>(json['sleep_utc_offset_min'], '$where.sleep_utc_offset_min'),
+    napSeconds: json['nap_seconds'] == null
+        ? null
+        : _as<int>(json['nap_seconds'], '$where.nap_seconds'),
     restingHr: json['resting_hr'] == null
         ? null
         : _as<int>(json['resting_hr'], '$where.resting_hr'),
@@ -928,6 +944,18 @@ class ExportedGarminDay {
 
   final int? sleepAwakeSeconds;
 
+  /// When the night's sleep began (the sleep window, awake time included).
+  final DateTime? sleepStart;
+
+  /// When the night's sleep ended.
+  final DateTime? sleepEnd;
+
+  /// The watch's UTC offset in minutes that night.
+  final int? sleepUtcOffsetMin;
+
+  /// Naps on the calendar date.
+  final int? napSeconds;
+
   final int? restingHr;
 
   final int? bodyBatteryHigh;
@@ -953,6 +981,12 @@ class ExportedGarminDay {
     'sleep_light_seconds': ?sleepLightSeconds,
     'sleep_rem_seconds': ?sleepRemSeconds,
     'sleep_awake_seconds': ?sleepAwakeSeconds,
+    if (sleepStart case final value?)
+      'sleep_start': value.toUtc().toIso8601String(),
+    if (sleepEnd case final value?)
+      'sleep_end': value.toUtc().toIso8601String(),
+    'sleep_utc_offset_min': ?sleepUtcOffsetMin,
+    'nap_seconds': ?napSeconds,
     'resting_hr': ?restingHr,
     'body_battery_high': ?bodyBatteryHigh,
     'body_battery_low': ?bodyBatteryLow,

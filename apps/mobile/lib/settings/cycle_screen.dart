@@ -267,12 +267,15 @@ class _ThisCycle extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
+            // 35 rather than the card's 34: the browser rounds the font's ascent and descent to whole pixels, which
+            // makes this baseline-aligned row a point taller than Flutter's fractional metrics do. At 34 the badge and
+            // everything below sat a point higher than the card.
             Text(
               'Day ${e.day}',
               style: SettingsText.numerals(
                 c,
                 size: 28,
-                height: 34,
+                height: 35,
                 weight: FontWeight.w600,
               ),
             ),

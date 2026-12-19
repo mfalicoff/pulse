@@ -35,7 +35,9 @@ upgrading, and the backups and restores.
 
 `nix develop` gives a shell with everything the apps need: Rust (cargo, clippy, rustfmt) for `apps/backend`,
 Flutter, JDK 17 and the Android SDK (with the emulator on Linux) for `apps/mobile`, and Python 3.12 and uv for
-`apps/planner` and `scripts/`. With `direnv`, `.envrc` loads it on entry. Without Nix, install those tools yourself;
+`apps/planner` and `scripts/`. With `direnv`, `.envrc` loads it on entry. Gradle won't build Flutter's own plugins
+from the read-only Nix store, so the shell points `FLUTTER_ROOT` at a writable copy of the SDK that it makes once
+under `~/.cache/pulse/flutter-sdk` (or `$XDG_CACHE_HOME`); `flutter build apk` works from it. Without Nix, install those tools yourself;
 each app's guide lists the versions it needs.
 
 [AGENTS.md](AGENTS.md) maps the repository, and each app's guide has its commands. In short:

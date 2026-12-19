@@ -95,7 +95,32 @@
               GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${androidSdk}/build-tools/36.0.0/aapt2";
             };
 
+            # Flutter points Gradle at the Android projects of the SDK's own plugins (integration_test), and Gradle 9
+            # refuses to configure a project in a directory it can't write to, such as the read-only nix store. So the
+            # shell runs Flutter from a writable copy of the SDK under the user's cache: `packages/` is a tree of real,
+            # writable directories whose files link back to the store, and every other entry links to the store. The
+            # copy is keyed by the SDK's store path, made once, and swapped in atomically, so concurrent shells and a
+            # Flutter update each get a complete copy. The `flutter` script reads FLUTTER_ROOT.
             shellHook = ''
+              _pulse_flutter_sdk=${pkgs.flutter}
+              _pulse_flutter_root="''${XDG_CACHE_HOME:-$HOME/.cache}/pulse/flutter-sdk/$(basename "$_pulse_flutter_sdk")"
+              if [ ! -d "$_pulse_flutter_root" ]; then
+                mkdir -p "$(dirname "$_pulse_flutter_root")"
+                _pulse_tmp=$(mktemp -d "$_pulse_flutter_root.tmp.XXXXXX")
+                for _pulse_entry in "$_pulse_flutter_sdk"/* "$_pulse_flutter_sdk"/.[!.]*; do
+                  [ -e "$_pulse_entry" ] || [ -L "$_pulse_entry" ] || continue
+                  [ "$(basename "$_pulse_entry")" = packages ] && continue
+                  ln -s "$_pulse_entry" "$_pulse_tmp/"
+                done
+                cp -rLs "$_pulse_flutter_sdk/packages" "$_pulse_tmp/packages"
+                find "$_pulse_tmp/packages" -type d -exec chmod u+w {} +
+                if ! mv -T "$_pulse_tmp" "$_pulse_flutter_root" 2>/dev/null; then
+                  # Another shell made it first.
+                  rm -rf "$_pulse_tmp"
+                fi
+              fi
+              export FLUTTER_ROOT="$_pulse_flutter_root"
+              unset _pulse_flutter_sdk _pulse_flutter_root _pulse_tmp _pulse_entry
               echo "Pulse dev shell: cargo (apps/backend), flutter (apps/mobile), uv (apps/planner, scripts/). See AGENTS.md."
             '';
           };

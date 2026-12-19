@@ -12,6 +12,9 @@ enum PulseButtonKind {
   /// Filled in `ink`, with `on-accent` text: the one main action of a screen.
   primary,
 
+  /// Filled in `surface-2`, with `ink` text: an action that isn't the screen's main one, such as "Add a routine".
+  secondary,
+
   /// No fill, `ink` text: a secondary action under the primary one.
   ghost,
 }
@@ -24,9 +27,17 @@ class PulseButton extends StatelessWidget {
     required this.onPressed,
     this.kind = PulseButtonKind.primary,
     this.busy = false,
+    this.icon,
+    this.color,
   });
 
   final String label;
+
+  /// A 20-point icon before the label, 8 points from it.
+  final PulseIcon? icon;
+
+  /// The label's colour instead of the kind's, such as `state-low` for a destructive ghost button.
+  final Color Function(PulseColors colors)? color;
 
   /// Null disables the button.
   final VoidCallback? onPressed;
@@ -41,8 +52,12 @@ class PulseButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.pulseColors;
     final primary = kind == PulseButtonKind.primary;
-    final fill = primary ? colors.ink : Colors.transparent;
-    final ink = primary ? colors.onAccent : colors.ink;
+    final fill = switch (kind) {
+      PulseButtonKind.primary => colors.ink,
+      PulseButtonKind.secondary => colors.surface2,
+      PulseButtonKind.ghost => Colors.transparent,
+    };
+    final ink = color?.call(colors) ?? (primary ? colors.onAccent : colors.ink);
     final enabled = onPressed != null && !busy;
     final style = PulseTextStyle.body.style.copyWith(
       fontWeight: FontWeight.w600,
@@ -74,7 +89,16 @@ class PulseButton extends StatelessWidget {
                         color: ink,
                       ),
                     )
-                  : Text(label, style: style, textAlign: TextAlign.center),
+                  : icon == null
+                  ? Text(label, style: style, textAlign: TextAlign.center)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PulseIconView(icon!, size: 20, color: ink),
+                        const SizedBox(width: PulseSpacing.space2),
+                        Flexible(child: Text(label, style: style)),
+                      ],
+                    ),
             ),
           ),
         ),

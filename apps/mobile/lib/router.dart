@@ -8,6 +8,7 @@ import 'onboarding/routes.dart';
 import 'onboarding/server_screen.dart';
 import 'onboarding/sign_in_screen.dart';
 import 'onboarding/welcome_screen.dart';
+import 'routines/routes.dart';
 
 /// The app's routes. Screens are added by their own issues, each built from its design card in `design/cards`.
 ///
@@ -43,6 +44,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           first: state.uri.queryParameters['first'] == 'true',
         ),
       ),
+      routinesRoute(),
     ],
   );
   ref.onDispose(router.dispose);

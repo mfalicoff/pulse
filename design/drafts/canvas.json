@@ -146,6 +146,26 @@
    "w": 390,
    "h": 2543,
    "title": "Train with a plan"
+  },
+  "Correlations.dc.html": {
+   "w": 390,
+   "h": 1280,
+   "title": "What your data shows"
+  },
+  "Correlation.dc.html": {
+   "w": 390,
+   "h": 1760,
+   "title": "Pattern evidence"
+  },
+  "Insights.dc.html": {
+   "w": 390,
+   "h": 1310,
+   "title": "Insights"
+  },
+  "Inbox.dc.html": {
+   "w": 390,
+   "h": 1000,
+   "title": "Inbox"
   }
  }
 }

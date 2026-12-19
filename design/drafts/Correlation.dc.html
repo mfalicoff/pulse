@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pattern</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:48px 16px 32px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.back{display:inline-flex;align-items:center;gap:2px;height:44px;font-size:15px;font-weight:500;color:#a3aba6}
+.h1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.lede{font-size:15px;color:#a3aba6;margin-top:-8px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.card{background:#151817;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:#151817;border-radius:22px;padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;min-height:24px}
+.row+.row{border-top:1px solid #2a2f2c}
+.grow{flex:1;min-width:0}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.note{font-size:13px;line-height:18px;color:#a3aba6}
+.val{font-size:15px;color:#a3aba6;white-space:nowrap}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#1f2321;color:#f2f4f1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%;cursor:pointer}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.ghost{background:transparent;color:#f2f4f1}
+.danger{background:#f0525a;color:#0b0d0c}
+.cta{height:52px;border:0;border-radius:999px;font:600 16px Inter,sans-serif;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:13px;line-height:18px;font-weight:600;color:#a3aba6}
+.input{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 14px;border-radius:14px;background:#1f2321;border:2px solid transparent;font-size:16px;color:#f2f4f1}
+.input.focus{border-color:#f2f4f1}
+.input.bad{border-color:#f0525a}
+.ph{color:#757d78}
+.err{font-size:13px;line-height:18px;color:#f0525a}
+.seg{display:flex;gap:4px;background:#1f2321;border-radius:12px;padding:3px}
+.seg span{flex:1;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px Inter,sans-serif;color:#a3aba6}
+.seg span.on{background:#f2f4f1;color:#0b0d0c}
+.sw{width:52px;height:32px;border-radius:999px;background:#2a2f2c;padding:3px;box-sizing:border-box;flex:none;display:flex}
+.sw span{display:block;width:26px;height:26px;border-radius:50%;background:#f2f4f1}
+.sw.on{background:#f2f4f1;justify-content:flex-end}
+.sw.on span{background:#0b0d0c}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,0.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151817;border-radius:32px 32px 0 0;padding:12px 20px 28px;box-shadow:0 -8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:16px}
+.grab{width:36px;height:4px;border-radius:2px;background:#2a2f2c;margin:0 auto 4px}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.growx{transform-origin:left;animation:growx 320ms cubic-bezier(0,0,0,1) both}
+@keyframes growx{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rise,.growx{animation:none!important}}
+
+</style>
+</helmet>
+<div class="screen" style="height: 1760px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div class="top"><a href="Correlations.dc.html" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>What your data shows</a></div>
+<div class="ov">Pattern · learned 12 Dec</div>
+<h1 class="h1">Alcohol and next-morning HRV</h1>
+</header>
+<section class="card" style="gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px"><span class="ico" style="background: #3a2212; color: #ff8a3d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8l-.5 6a3.5 3.5 0 0 1-7 0zM12 12.5V20M8.5 20h7"/></svg></span>
+<div class="grow"><div class="ov">After 2+ drinks</div><div><span class="num" style="font-size: 32px; line-height: 40px; font-weight: 600">−14%</span> <span class="sub" style="font-size: 15px">HRV next morning</span></div></div></div>
+<div class="sub" style="font-size: 15px; line-height: 22px">On every one of the 8 nights you logged 2 or more drinks, your HRV the next morning was below your baseline. On nights without, it was close to it.</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{bars}}" as="b"><div><div style="display: flex; justify-content: space-between; font-size: 13px; line-height: 18px"><span style="color: #a3aba6">{{b.l}}</span><span class="num" style="font-weight: 600">{{b.v}}</span></div>
+<div style="height: 10px; border-radius: 5px; background: #1f2321; margin-top: 6px; overflow: hidden"><div class="growx" style="height: 100%; width: {{b.w}}%; border-radius: 5px; background: #34d399; opacity: {{b.o}}"></div></div></div></sc-for>
+</div>
+</section>
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Each night · HRV vs baseline</div><span style="font-size: 12px; color: #a3aba6">last 12 weeks</span></div>
+<svg width="326" height="150" viewBox="0 0 326 150" style="display: block; max-width: 100%" aria-hidden="true">
+<line x1="34" x2="326" y1="20" y2="20" stroke="#2a2f2c"/><text x="0" y="24" font-size="11" fill="#757d78" font-family="Inter, sans-serif">+20%</text>
+<line x1="34" x2="326" y1="65" y2="65" stroke="#a3aba6" stroke-dasharray="3 4"/><text x="0" y="69" font-size="11" fill="#757d78" font-family="Inter, sans-serif">0</text>
+<line x1="34" x2="326" y1="110" y2="110" stroke="#2a2f2c"/><text x="0" y="114" font-size="11" fill="#757d78" font-family="Inter, sans-serif">−20%</text>
+<sc-for list="{{quiet}}" as="p"><circle cx="{{p[0]}}" cy="{{p[1]}}" r="3" fill="#757d78"/></sc-for>
+<sc-for list="{{drinks}}" as="p"><circle cx="{{p[0]}}" cy="{{p[1]}}" r="5" fill="#ff8a3d" stroke="#151817" stroke-width="2"/></sc-for>
+<text x="40" y="144" text-anchor="start" font-size="11" fill="#757d78" font-family="Inter, sans-serif">25 Sep</text><text x="180" y="144" text-anchor="middle" font-size="11" fill="#757d78" font-family="Inter, sans-serif">6 Nov</text><text x="320" y="144" text-anchor="end" font-size="11" fill="#757d78" font-family="Inter, sans-serif">Today</text>
+</svg>
+<div style="display: flex; gap: 16px; font-size: 12px; color: #a3aba6"><span style="display: inline-flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: #ff8a3d"></span>2+ drinks</span><span style="display: inline-flex; gap: 6px; align-items: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: #757d78"></span>Other nights</span></div>
+</section>
+<section class="sec"><div class="ov">The 8 nights</div>
+<div class="list"><sc-for list="{{nights}}" as="n"><div class="row" style="padding: 12px 0"><div class="grow"><div class="t" style="font-size: 15px; font-weight: 500">{{n.d}}</div><div class="sub">{{n.k}}</div></div><div style="text-align: right"><div class="num" style="font-weight: 600">{{n.v}}</div><div class="sub num">{{n.ms}}</div></div></div></sc-for></div>
+</section>
+<section class="sec"><div class="ov">How sure</div>
+<div class="list"><sc-for list="{{sure}}" as="r"><div class="row"><div class="grow"><div class="t" style="font-size: 15px; font-weight: 500">{{r.t}}</div><div class="sub">{{r.s}}</div></div><span class="val num">{{r.v}}</span></div></sc-for></div>
+</section>
+<div class="note">This shows what went together in your data, not proof that one caused the other. Late nights and hard days fell on some of these nights too.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1760}}'>
+// HRV vs baseline per night, in %, over 12 weeks (84 nights). Nights with 2+ drinks are listed apart.
+const DRINKS = [[1, -12], [14, -18], [28, -9], [36, -16], [49, -22], [57, -11], [70, -6], [77, -17]];
+const y = (pct) => +(65 - pct * 2.25).toFixed(1);
+const x = (day) => +(40 + day * (280 / 83)).toFixed(1);
+
+class Component extends DCLogic {
+  renderVals() {
+    const set = new Set(DRINKS.map(([d]) => d));
+    const quiet = [];
+    for (let d = 0; d < 84; d++) {
+      if (set.has(d)) continue;
+      const pct = Math.round(Math.sin(d * 1.7) * 7 + Math.cos(d * 0.6) * 4);
+      quiet.push([x(d), y(pct)]);
+    }
+    const drinks = DRINKS.map(([d, p]) => [x(d), y(p)]);
+    const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const COUNT = [2, 4, 2, 3, 4, 2, 2, 3];
+    const nights = DRINKS.slice().reverse().map(([day, p], i) => {
+      const date = new Date(Date.UTC(2026, 8, 25 + day));
+      return { d: DAYS[date.getUTCDay()] + ' ' + date.getUTCDate() + ' ' + MONTHS[date.getUTCMonth()], k: COUNT[i] + ' drinks',
+        v: '−' + Math.abs(p) + '%', ms: Math.round(61 * (1 + p / 100)) + ' ms' };
+    });
+    return {
+      bars: [{ l: 'Nights without drinks · 76', v: '60 ms', w: 86, o: 1 }, { l: 'After 2+ drinks · 8', v: '52 ms', w: 74, o: 0.55 }],
+      quiet, drinks, nights,
+      sure: [
+        { t: 'Paired nights', s: 'At least 8 are needed', v: '8' },
+        { t: 'Same direction', s: 'Lower than your baseline', v: '8 of 8' },
+        { t: 'Size', s: 'Smallest and largest drop', v: '−6 to −22%' },
+        { t: 'Your baseline', s: '60-day average HRV', v: '61 ms' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

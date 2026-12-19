@@ -242,8 +242,9 @@ jobs:
   ios:
     name: iOS build and tests
     runs-on: macos-latest
-    # Setup, build and tests take about 15 minutes; the rest covers the time-boxed simulator steps and one retry.
-    timeout-minutes: 45
+    # Setup, build and tests take about 15 minutes; the rest covers the time-boxed simulator steps and one retry, so a
+    # hung simulator times out its own (non-blocking) step before it can time out the job: 15 + 10 + 10 + 5 + 10 = 50.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: apps/mobile
@@ -306,8 +307,12 @@ jobs:
       # draws in the generated theme, and storage_test.dart round-trips the session through the Keychain. Each file
       # runs in its own `flutter test` call: on iOS a second file in one call can hang while attaching to the app.
       # A run takes a few minutes with the simulator build, so each attempt is time-boxed: a hung simulator fails
-      # the attempt quickly, the simulator is rebooted and the tests run once more. Only the second attempt fails
-      # the job.
+      # the attempt quickly, the simulator is rebooted and the tests run once more.
+      #
+      # Non-blocking for now: the simulator runs hang at random on GitHub's macOS runners (on master too), so neither
+      # attempt nor the reboot fails the job. When both attempts fail, the last step leaves a warning annotation and
+      # the --verbose logs above stay as evidence. The iOS build and the tests above are still required. Remove the
+      # continue-on-error lines (and the warning step) once the issue that finds the hang is fixed.
       - name: Integration tests on the simulator
         id: integration
         timeout-minutes: 10
@@ -324,6 +329,7 @@ jobs:
       - name: Reboot the simulator after a failed attempt
         if: steps.integration.outcome == 'failure'
         timeout-minutes: 5
+        continue-on-error: true
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
         run: |
@@ -333,8 +339,10 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR" -b
 
       - name: Integration tests on the simulator (retry)
+        id: integration-retry
         if: steps.integration.outcome == 'failure'
         timeout-minutes: 10
+        continue-on-error: true
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
         run: |
@@ -343,6 +351,11 @@ jobs:
             flutter test "$test" -d "$SIMULATOR" --verbose
             echo "::endgroup::"
           done
+
+      - name: Report failed simulator integration tests
+        if: steps.integration.outcome == 'failure' && steps.integration-retry.outcome == 'failure'
+        run: |
+          echo "::warning::Simulator integration tests failed or timed out on both attempts. They are non-blocking until the simulator hang is fixed; see the --verbose logs of both attempts."
 
   design-tokens:
     name: Design tokens

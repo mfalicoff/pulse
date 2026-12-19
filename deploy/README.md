@@ -51,6 +51,8 @@ The key is not in the backups (it lives outside `pulse-data`). Keep a copy somew
 
 Then put Caddy in front: copy `Caddyfile.example` into your Caddyfile, replace the Tailscale name and address, and reload Caddy. Caddy gets the `*.ts.net` certificate from the local `tailscaled`. Keep `pulse-api` on loopback (`PULSE_PUBLISH`): Caddy is the only way in.
 
+`pulse-api` limits sign-up, sign-in and refresh per client address, and locks an account's sign-in for a while after too many wrong passwords (`apps/backend/AGENTS.md`, "Sign-in limits"). It reads the client's address from the `X-Forwarded-For` header Caddy adds, but only on connections from `PULSE_TRUSTED_PROXIES`, which compose sets to loopback and the private ranges: Caddy's connection reaches the container from one of them. If you publish `pulse-api` on an interface other people's devices can reach directly, narrow `PULSE_TRUSTED_PROXIES` to Caddy's address, or anyone there could choose the address they are counted as. Keep Caddy's defaults for `X-Forwarded-For`: it replaces whatever a client sent with the address it saw.
+
 ## Upgrade
 
 ```bash

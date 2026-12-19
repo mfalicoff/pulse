@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO imported_nutrition_days (user_id, source, local_date, calories_kcal, carbohydrate_g,\n                     protein_g, fat_g, weight_kg, expenditure_kcal, trend_weight_kg, steps, updated_at)\n                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 12
+    },
+    "nullable": []
+  },
+  "hash": "bde57c69d8fd33725c024974d43b81b3c90baff4a031c6b14dfd917bbb6b0a98"
+}

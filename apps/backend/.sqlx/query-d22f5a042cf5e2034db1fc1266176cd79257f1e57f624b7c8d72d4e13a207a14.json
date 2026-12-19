@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE zone_suggestions SET status = $3, decided_at = $4 WHERE user_id = $1 AND id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "d22f5a042cf5e2034db1fc1266176cd79257f1e57f624b7c8d72d4e13a207a14"
+}

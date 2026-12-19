@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM zone_versions WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "63e65fd81cdb4d3a916457ec5b2d01ec68b3d7dcd67dd9bd4871c6dafc789d9e"
+}

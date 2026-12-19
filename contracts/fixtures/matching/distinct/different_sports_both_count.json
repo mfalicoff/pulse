@@ -1,0 +1,37 @@
+{
+  "description": "A ride and a run at the same time are two pieces of training.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 130,
+        "avg_power": null,
+        "duration_s": 3600.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "bike",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "cycling"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 3600.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "run",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "running"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    },
+    {
+      "source": "health_connect",
+      "source_id": "hc1"
+    }
+  ]
+}

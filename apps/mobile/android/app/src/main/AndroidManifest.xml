@@ -25,7 +25,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- Health Connect opens this to explain why Pulse reads health data (Android 13 and earlier). The app
-                 opens as usual; the Connect screen is where each type is explained. -->
+                 opens on the Connect screen with each type explained (MainActivity). -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
             </intent-filter>

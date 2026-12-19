@@ -17,7 +17,10 @@ use axum::Router;
 use axum::http::StatusCode;
 use common::{PASSWORD, TestUser, TwoUsers, call, call_with};
 use pulse_api::app::{Operation, routes};
+use pulse_api::garmin::store as garmin;
 use pulse_api::jobs::repo::{self as jobs, RunStatus};
+use pulse_api::secret_box::SecretKind;
+use pulse_api::user_secrets;
 use serde_json::{Value, json};
 use sqlx::AnyPool;
 
@@ -96,9 +99,30 @@ fn cases() -> Vec<Case> {
         isolated!("get", "/api/v1/routines/{id}", a_user_cannot_read_another_users_routine),
         isolated!("put", "/api/v1/routines/{id}", a_user_cannot_replace_another_users_routine),
         isolated!("delete", "/api/v1/routines/{id}", a_user_cannot_delete_another_users_routine),
+        isolated!("get", "/api/v1/strength-sessions", strength_sessions_list_only_the_users_own),
+        isolated!("put", "/api/v1/strength-sessions/{id}/routine", a_user_cannot_pick_for_another_users_session),
         isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
         isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
         isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
+        isolated_with_db!("get", "/api/v1/garmin", the_garmin_connection_shown_is_the_users_own),
+        isolated_with_db!("put", "/api/v1/garmin/key", a_garmin_key_replaces_only_the_users_own),
+        isolated_with_db!("delete", "/api/v1/garmin/key", disconnecting_garmin_leaves_the_other_users_key),
+        isolated_with_db!("post", "/api/v1/garmin/sync", a_garmin_sync_request_runs_only_the_users_own),
+        isolated!("get", "/api/v1/imports/macrofactor", the_last_import_is_each_users_own),
+        isolated_with_db!("post", "/api/v1/imports/macrofactor", an_import_replaces_only_the_users_own_days),
+        isolated_with_db!("get", "/api/v1/zones", zones_show_only_the_users_own),
+        isolated!("put", "/api/v1/zones/{kind}", zones_saved_are_each_users_own),
+        isolated_with_db!(
+            "post",
+            "/api/v1/zone-suggestions/{id}/accept",
+            a_user_cannot_accept_another_users_suggestion
+        ),
+        isolated_with_db!(
+            "post",
+            "/api/v1/zone-suggestions/{id}/dismiss",
+            a_user_cannot_dismiss_another_users_suggestion
+        ),
+        isolated!("put", "/api/v1/zone-preferences", zone_preferences_are_each_users_own),
     ]
 }
 
@@ -643,4 +667,323 @@ async fn check_in_lists_show_only_the_users_own(app: Router, users: TwoUsers, ki
             list["check_ins"].as_array().unwrap().iter().map(|c| c["date"].as_str().unwrap()).collect();
         assert_eq!(dates, [date], "{kind}");
     }
+}
+
+/// Saves `key` as `user`'s Garmin key, straight through the repository.
+async fn seed_garmin_key(pool: &AnyPool, user: &TestUser, key: &str) {
+    let server_key = common::fake_garmin::server_key();
+    user_secrets::put(pool, Some(&server_key), &user.scope(), SecretKind::Garmin, key).await.unwrap();
+}
+
+/// The last 4 characters of the Garmin key `user` sees, `None` when not connected.
+async fn garmin_last4(app: &Router, user: &TestUser) -> Option<String> {
+    let (status, body) = call(app, "GET", "/api/v1/garmin", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    body["key"]["last4"].as_str().map(str::to_owned)
+}
+
+async fn the_garmin_connection_shown_is_the_users_own(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_garmin_key(&pool, &b, "invented-garmin-key-b-2222").await;
+    garmin::finish_sync(&pool, &b.scope(), "2027-01-01", "2027-03-01", 1_800_000_000_000).await.unwrap();
+    // The admin is no exception: A sees no key and no sync of B's.
+    let (_, body) = call(&app, "GET", "/api/v1/garmin", token(&a), None).await;
+    assert_eq!(body, json!({ "connected": false }), "{kind}");
+    let (_, body) = call(&app, "GET", "/api/v1/garmin", token(&b), None).await;
+    assert_eq!((&body["key"]["last4"], &body["history_from"]), (&json!("2222"), &json!("2027-01-01")), "{kind}");
+}
+
+async fn a_garmin_key_replaces_only_the_users_own(_app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let (_garmin, url) = common::fake_garmin::start().await;
+    let app = common::fake_garmin::app(&pool, files.path(), &url);
+    for (user, key) in [(&a, "invented-garmin-key-a-1111"), (&b, "invented-garmin-key-b-2222")] {
+        let (status, body) = call(&app, "PUT", "/api/v1/garmin/key", token(user), Some(json!({ "key": key }))).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {body}");
+    }
+    assert_eq!(garmin_last4(&app, &a).await.as_deref(), Some("1111"), "{kind}: B's key didn't replace A's");
+    assert_eq!(garmin_last4(&app, &b).await.as_deref(), Some("2222"), "{kind}");
+}
+
+async fn disconnecting_garmin_leaves_the_other_users_key(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_garmin_key(&pool, &a, "invented-garmin-key-a-1111").await;
+    // B has no key: B's delete is not found, and A's key stays.
+    let (status, _) = call(&app, "DELETE", "/api/v1/garmin/key", token(&b), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
+    assert_eq!(garmin_last4(&app, &a).await.as_deref(), Some("1111"), "{kind}");
+    seed_garmin_key(&pool, &b, "invented-garmin-key-b-2222").await;
+    let (status, _) = call(&app, "DELETE", "/api/v1/garmin/key", token(&a), None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+    assert_eq!(garmin_last4(&app, &b).await.as_deref(), Some("2222"), "{kind}");
+}
+
+async fn a_garmin_sync_request_runs_only_the_users_own(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_garmin_key(&pool, &a, "invented-garmin-key-a-1111").await;
+    for user in [&a, &b] {
+        jobs::schedule(&pool, &user.scope(), "garmin_sync", 4_000_000_000_000).await.unwrap();
+    }
+    // A's key doesn't let B ask for a sync, and A's request makes only A's sync due.
+    let (status, _) = call(&app, "POST", "/api/v1/garmin/sync", token(&b), None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{kind}");
+    let (status, _) = call(&app, "POST", "/api/v1/garmin/sync", token(&a), None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{kind}");
+    let due = jobs::due(&pool, "garmin_sync", pulse_api::db::now_ms(), 10).await.unwrap();
+    let users: Vec<&str> = due.iter().map(|d| d.user.user_id()).collect();
+    assert_eq!(users, [a.user_id.as_str()], "{kind}");
+}
+
+/// Imports a CSV of invented workouts for `user`: one row per day of `days`, `exercise` as its exercise.
+async fn import_csv(app: &Router, user: &TestUser, days: &[&str], exercise: &str) -> (StatusCode, Value) {
+    use base64::Engine;
+    let mut csv = String::from("date,exercise,sets,reps,weight (kg)\n");
+    for day in days {
+        csv.push_str(&format!("{day},{exercise},3,5,100\n"));
+    }
+    let file = base64::engine::general_purpose::STANDARD.encode(csv);
+    let body = json!({ "time_zone": "Europe/Paris", "file_base64": file });
+    call(app, "POST", "/api/v1/imports/macrofactor", token(user), Some(body)).await
+}
+
+async fn the_last_import_is_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (status, imported) = import_csv(&app, &b, &["2026-03-02"], "Back Squat").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {imported}");
+    // The admin is no exception: A has no import.
+    let (status, last) = call(&app, "GET", "/api/v1/imports/macrofactor", token(&a), None).await;
+    assert_eq!((status, last.get("last_import")), (StatusCode::OK, None), "{kind}: {last}");
+    let (_, last) = call(&app, "GET", "/api/v1/imports/macrofactor", token(&b), None).await;
+    assert_eq!(last["last_import"]["first"], json!("2026-03-02"), "{kind}: {last}");
+}
+
+async fn an_import_replaces_only_the_users_own_days(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    assert_eq!(import_csv(&app, &a, &["2026-03-02", "2026-03-03"], "Back Squat").await.0, StatusCode::OK, "{kind}");
+    // B's import of the same days replaces nothing of A's.
+    assert_eq!(import_csv(&app, &b, &["2026-03-02"], "Bench Press").await.0, StatusCode::OK, "{kind}");
+    let mut conn = pool.acquire().await.unwrap();
+    let stored_a = pulse_api::macrofactor::stored(&mut conn, &a.scope()).await.unwrap();
+    let stored_b = pulse_api::macrofactor::stored(&mut conn, &b.scope()).await.unwrap();
+    let ids = |s: &pulse_api::macrofactor::Stored| s.workouts.iter().map(|w| w.workout_id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&stored_a), ["2026-03-02#1", "2026-03-03#1"], "{kind}");
+    assert_eq!(ids(&stored_b), ["2026-03-02#1"], "{kind}");
+    assert!(stored_a.sets.iter().all(|s| s.exercise == "Back Squat"), "{kind}");
+    assert!(stored_b.sets.iter().all(|s| s.exercise == "Bench Press"), "{kind}");
+    assert_eq!(stored_a.leg_days.len(), 2, "{kind}: the bench day has no leg sets, A's squat days keep theirs");
+    assert!(stored_b.leg_days.is_empty(), "{kind}");
+}
+
+/// Sets `user`'s FTP to `ftp` from 2026-03-01.
+async fn put_ftp(app: &Router, user: &TestUser, ftp: i64) {
+    let body = json!({
+        "effective_from": "2026-03-01", "method": "coggan",
+        "thresholds": { "ftp_w": { "value": ftp, "source": "manual" } },
+    });
+    let (status, saved) = call(app, "PUT", "/api/v1/zones/power", token(user), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+/// `user`'s zones now.
+async fn zones_of(app: &Router, user: &TestUser) -> Value {
+    let (status, zones) = call(app, "GET", "/api/v1/zones", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{zones}");
+    zones
+}
+
+/// The FTP in `user`'s latest power zones.
+async fn ftp_of(app: &Router, user: &TestUser) -> Option<i64> {
+    let zones = zones_of(app, user).await;
+    let power = zones["kinds"].as_array().unwrap().iter().find(|k| k["kind"] == "power").unwrap().clone();
+    power["thresholds"]["ftp_w"]["value"].as_i64()
+}
+
+/// Suggests an FTP of `value` from a workout to `user`, through the repository; returns its id.
+async fn suggest_ftp(pool: &AnyPool, user: &TestUser, value: i64) -> String {
+    use pulse_api::zones::repo::{self as zones, NewSuggestion, Suggested};
+    use pulse_api::zones::{ThresholdName, ThresholdSource, ZoneKind};
+    let new = NewSuggestion {
+        kind: ZoneKind::Power,
+        threshold: ThresholdName::FtpW,
+        value,
+        source: ThresholdSource::Workout,
+        detected_on: "2026-03-03".to_owned(),
+        basis: Default::default(),
+    };
+    match zones::suggest(pool, &user.scope(), &new, 1_772_600_000_000).await.unwrap() {
+        Suggested::Stored(id) => id,
+        other => panic!("not stored: {other:?}"),
+    }
+}
+
+fn suggestion_ids(zones: &Value) -> Vec<String> {
+    zones["suggestions"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap().to_owned()).collect()
+}
+
+async fn zones_show_only_the_users_own(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_ftp(&app, &b, 250).await;
+    let suggested = suggest_ftp(&pool, &b, 262).await;
+    // The admin is no exception: none of B's zones or suggestions show for A.
+    let zones = zones_of(&app, &a).await;
+    assert_eq!(ftp_of(&app, &a).await, None, "{kind}");
+    assert_eq!(suggestion_ids(&zones), Vec::<String>::new(), "{kind}");
+    assert_eq!(ftp_of(&app, &b).await, Some(250), "{kind}");
+    assert_eq!(suggestion_ids(&zones_of(&app, &b).await), [suggested], "{kind}");
+}
+
+async fn zones_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same kind and date from two users are two versions.
+    put_ftp(&app, &a, 300).await;
+    put_ftp(&app, &b, 200).await;
+    assert_eq!(ftp_of(&app, &a).await, Some(300), "{kind}: B's save left A's zones alone");
+    assert_eq!(ftp_of(&app, &b).await, Some(200), "{kind}");
+}
+
+async fn a_user_cannot_accept_another_users_suggestion(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let of_b = suggest_ftp(&pool, &b, 262).await;
+    let of_a = suggest_ftp(&pool, &a, 280).await;
+    let body = json!({ "effective_from": "2026-03-04" });
+    for (actor, other) in [(&a, &of_b), (&b, &of_a)] {
+        let uri = format!("/api/v1/zone-suggestions/{other}/accept");
+        let (status, err) = call(&app, "POST", &uri, token(actor), Some(body.clone())).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(ftp_of(&app, &a).await, None, "{kind}");
+    assert_eq!(ftp_of(&app, &b).await, None, "{kind}");
+    // Each still pending for its own user, who can accept it.
+    let (status, _) =
+        call(&app, "POST", &format!("/api/v1/zone-suggestions/{of_b}/accept"), token(&b), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    assert_eq!(ftp_of(&app, &b).await, Some(262), "{kind}");
+    assert_eq!(suggestion_ids(&zones_of(&app, &a).await), [of_a], "{kind}");
+}
+
+async fn a_user_cannot_dismiss_another_users_suggestion(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let of_b = suggest_ftp(&pool, &b, 262).await;
+    let of_a = suggest_ftp(&pool, &a, 280).await;
+    for (actor, other) in [(&a, &of_b), (&b, &of_a)] {
+        let uri = format!("/api/v1/zone-suggestions/{other}/dismiss");
+        let (status, err) = call(&app, "POST", &uri, token(actor), None).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    }
+    assert_eq!(suggestion_ids(&zones_of(&app, &a).await), [of_a], "{kind}");
+    assert_eq!(suggestion_ids(&zones_of(&app, &b).await), [of_b], "{kind}");
+}
+
+async fn zone_preferences_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let off = json!({ "update_from_garmin": false });
+    let (status, _) = call(&app, "PUT", "/api/v1/zone-preferences", token(&b), Some(off)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    assert_eq!(zones_of(&app, &a).await["update_from_garmin"], json!(true), "{kind}: B's choice left A's alone");
+    assert_eq!(zones_of(&app, &b).await["update_from_garmin"], json!(false), "{kind}");
+}
+
+/// Uploads a strength session for `user` from the phone, titled `title`, on 2026-03-02.
+async fn upload_strength_session(app: &Router, user: &TestUser, record_id: &str, title: &str) {
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [{
+            "record_id": record_id, "kind": "workout", "start": "2026-03-02T17:00:00Z", "end": "2026-03-02T17:50:00Z",
+            "utc_offset_min": 60, "workout": { "activity_type": "strength_training", "title": title },
+        }],
+    });
+    let (status, result) = call(app, "POST", "/api/v1/health/samples", token(user), Some(batch)).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+}
+
+async fn strength_sessions(app: &Router, user: &TestUser) -> Value {
+    let uri = "/api/v1/strength-sessions?from=2026-03-01&to=2026-03-31&time_zone=Europe/Paris";
+    let (status, list) = call(app, "GET", uri, token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list
+}
+
+async fn strength_sessions_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // Both users have a routine of the same name and a session titled with it: each session links to its own user's.
+    let a_routine = create_routine(&app, &a, "Invented Push", "Bench Press").await;
+    let b_routine = create_routine(&app, &b, "Invented Push", "Bench Press").await;
+    upload_strength_session(&app, &a, "invented-a", "Invented Push").await;
+    upload_strength_session(&app, &b, "invented-b", "Invented Push").await;
+    for (user, record, routine) in [(&a, "invented-a", &a_routine), (&b, "invented-b", &b_routine)] {
+        let list = strength_sessions(&app, user).await;
+        let sessions = list["sessions"].as_array().unwrap();
+        assert_eq!(sessions.len(), 1, "{kind}: {list}");
+        assert_eq!(sessions[0]["id"], json!(format!("health_connect:{record}")), "{kind}");
+        assert_eq!(&sessions[0]["routine"]["id"], &json!(routine), "{kind}");
+    }
+}
+
+async fn a_user_cannot_pick_for_another_users_session(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_routine = create_routine(&app, &a, "Invented Upper", "Bench Press").await;
+    let b_routine = create_routine(&app, &b, "Invented Lower", "Bench Press").await;
+    upload_strength_session(&app, &b, "invented-b", "Untitled").await;
+    let path = "/api/v1/strength-sessions/health_connect:invented-b/routine";
+
+    // A can't pick for B's session, with A's routine or B's: B's session is not found for A, the admin included.
+    for routine in [&a_routine, &b_routine] {
+        let (status, err) = call(&app, "PUT", path, token(&a), Some(json!({ "routine_id": routine }))).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {err}");
+    }
+    // B can't pick A's routine for their own session.
+    let (status, err) = call(&app, "PUT", path, token(&b), Some(json!({ "routine_id": a_routine }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: {err}");
+    let list = strength_sessions(&app, &b).await;
+    assert!(list["sessions"][0].get("routine").is_none(), "{kind}: {list}");
+
+    // The same Idempotency-Key from A on another request doesn't block B's pick.
+    let headers = [("Idempotency-Key", "shared-key")];
+    let (status, _) = call_with(
+        &app,
+        "PUT",
+        "/api/v1/check-ins/2026-03-02",
+        token(&a),
+        &headers,
+        Some(json!({ "utc_offset_min": 60 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    let (status, picked) =
+        call_with(&app, "PUT", path, token(&b), &headers, Some(json!({ "routine_id": b_routine }))).await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {picked}");
+    assert_eq!(picked["routine"]["id"], json!(b_routine), "{kind}");
+    assert!(strength_sessions(&app, &a).await["sessions"].as_array().unwrap().is_empty(), "{kind}");
 }

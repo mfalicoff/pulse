@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source, workout_id, position, exercise, set_type, warmup, weight_kg, reps, rir\n         FROM imported_strength_sets\n         WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3\n         ORDER BY source, workout_id, position",
+  "describe": {
+    "columns": [
+      {
+        "name": "source",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "workout_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "workout_id"
+          }
+        }
+      },
+      {
+        "name": "position",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "name": "exercise",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "exercise"
+          }
+        }
+      },
+      {
+        "name": "set_type",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "set_type"
+          }
+        }
+      },
+      {
+        "name": "warmup",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "warmup"
+          }
+        }
+      },
+      {
+        "name": "weight_kg",
+        "ordinal": 6,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "weight_kg"
+          }
+        }
+      },
+      {
+        "name": "reps",
+        "ordinal": 7,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "reps"
+          }
+        }
+      },
+      {
+        "name": "rir",
+        "ordinal": 8,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_strength_sets",
+            "name": "rir"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "6d79236eda42037c69cc447ffcdc0ca33e6ba56d33bdf9b0215bcd08b49db072"
+}

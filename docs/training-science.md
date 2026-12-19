@@ -113,6 +113,7 @@ Zones (`src/tri_planner/zones.py`) and the tests that set them. Five zones per s
 | Run pace zones at 129, 114, 106 and 99% of threshold pace (time per km) | Friel's pace zones, with his 5a–5c folded into zone 5 [36]. | Convention |
 | Swim test: 400 m and 200 m time trials, CSS pace per 100 m = (400 m time − 200 m time) / 2 | Critical swim speed is the slope of distance against time over maximal swims [10, 11]; the two-distance version is the common coaching shortcut. CSS tracks the lactate threshold [10, 11]. | Good for CSS; the two-distance shortcut is convention |
 | Swim zones at CSS + 18, + 7, + 3 and − 2 s per 100 m | CSS-based pace bands are coaching convention; the offsets are the app's. | Weak: judgment |
+| Pulse's zones per sport (heart rate by % LTHR, % heart rate reserve or % max HR; Coggan's seven power levels; the run pace and swim bands above), versioned by date | Friel's heart rate zones [36], Karvonen's heart rate reserve, Coggan's levels [28, 35]. Defined in `docs/pulse/scoring.md`, "Zones". | Convention |
 | Results read from the synced test activities (`threshold_tests.py`), for the athlete to confirm: FTP from the best 20 minutes of power, threshold pace from the most distance in 30 minutes, CSS from the fastest laps of about 400 m and 200 m (±10 m) | The same protocols as above, read from the FIT file instead of typed in. The swim needs a lap pressed after each time trial. | As above |
 
 ## Workouts

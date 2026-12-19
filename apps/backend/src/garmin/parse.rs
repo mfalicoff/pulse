@@ -89,6 +89,13 @@ pub struct DailyMetrics {
     pub sleep_light_seconds: Option<i64>,
     pub sleep_rem_seconds: Option<i64>,
     pub sleep_awake_seconds: Option<i64>,
+    /// When the night's sleep began and ended (Unix milliseconds, UTC): the sleep window, awake time included.
+    pub sleep_start_at: Option<i64>,
+    pub sleep_end_at: Option<i64>,
+    /// Minutes the watch's clock was ahead of UTC that night.
+    pub sleep_utc_offset_min: Option<i64>,
+    /// Naps on the calendar date, in seconds.
+    pub nap_seconds: Option<i64>,
     pub resting_hr: Option<i64>,
     pub body_battery_high: Option<i64>,
     pub body_battery_low: Option<i64>,
@@ -115,6 +122,10 @@ impl DailyMetrics {
             sleep_light_seconds: None,
             sleep_rem_seconds: None,
             sleep_awake_seconds: None,
+            sleep_start_at: None,
+            sleep_end_at: None,
+            sleep_utc_offset_min: None,
+            nap_seconds: None,
             resting_hr: None,
             body_battery_high: None,
             body_battery_low: None,
@@ -140,6 +151,10 @@ impl DailyMetrics {
         take(&mut self.sleep_light_seconds, other.sleep_light_seconds);
         take(&mut self.sleep_rem_seconds, other.sleep_rem_seconds);
         take(&mut self.sleep_awake_seconds, other.sleep_awake_seconds);
+        take(&mut self.sleep_start_at, other.sleep_start_at);
+        take(&mut self.sleep_end_at, other.sleep_end_at);
+        take(&mut self.sleep_utc_offset_min, other.sleep_utc_offset_min);
+        take(&mut self.nap_seconds, other.nap_seconds);
         take(&mut self.resting_hr, other.resting_hr);
         take(&mut self.body_battery_high, other.body_battery_high);
         take(&mut self.body_battery_low, other.body_battery_low);
@@ -324,7 +339,8 @@ pub fn hrv(payload: Option<&Value>) -> Vec<DailyMetrics> {
         .collect()
 }
 
-/// `get_daily_sleep_summaries`: sleep time, score and stages.
+/// `get_daily_sleep_summaries`: sleep time, score and stages, the sleep window and the day's naps. The window and naps
+/// are Pulse's own reading (tri-planner doesn't keep them), for the sleep score's consistency, efficiency and need.
 pub fn sleep(payload: Option<&Value>) -> Vec<DailyMetrics> {
     rows(payload, &["dailySleepDTOList", "sleepSummaries", "data"])
         .into_iter()
@@ -337,9 +353,39 @@ pub fn sleep(payload: Option<&Value>) -> Vec<DailyMetrics> {
             m.sleep_light_seconds = int(row, &["lightSleepSeconds", "lightSleepDurationInSeconds"]);
             m.sleep_rem_seconds = int(row, &["remSleepSeconds", "remSleepInSeconds"]);
             m.sleep_awake_seconds = int(row, &["awakeSleepSeconds", "awakeDurationInSeconds"]);
+            if let Some((start, end, offset)) = sleep_window(row) {
+                m.sleep_start_at = Some(start);
+                m.sleep_end_at = Some(end);
+                m.sleep_utc_offset_min = offset;
+            }
+            m.nap_seconds = int(row, &["napTimeSeconds", "napDurationInSeconds"]).filter(|v| *v >= 0);
             Some(m)
         })
         .collect()
+}
+
+/// The sleep window, `(start, end, offset)`: Garmin Connect's `sleepStartTimestampGMT` and `sleepEndTimestampGMT`
+/// (Unix milliseconds), with the offset from the `…Local` twin of the start; or the Personal API's
+/// `startTimeInSeconds` and `durationInSeconds` with `startTimeOffsetInSeconds`. Only a window that ends after it
+/// starts and lasts under a day; an offset only when it is a real one (a multiple of 15 minutes, −12 h to +14 h).
+fn sleep_window(row: &Map<String, Value>) -> Option<(i64, i64, Option<i64>)> {
+    let real = |seconds: f64| {
+        let minutes = (seconds / 60.0).round_ties_even() as i64;
+        ((-12 * 60..=14 * 60).contains(&minutes) && minutes % 15 == 0).then_some(minutes)
+    };
+    let (start, end, offset) = match (num(row, &["sleepStartTimestampGMT"]), num(row, &["sleepEndTimestampGMT"])) {
+        (Some(start), Some(end)) => {
+            let local = num(row, &["sleepStartTimestampLocal"]);
+            (start as i64, end as i64, local.and_then(|l| real((l - start) / 1000.0)))
+        }
+        _ => {
+            let start = num(row, &["startTimeInSeconds"])?;
+            let duration = num(row, &["durationInSeconds"])?;
+            let offset = num(row, &["startTimeOffsetInSeconds"]).and_then(real);
+            ((start * 1000.0) as i64, ((start + duration) * 1000.0) as i64, offset)
+        }
+    };
+    (end > start && end - start < 24 * 3_600_000).then_some((start, end, offset))
 }
 
 fn sleep_score(row: &Map<String, Value>) -> Option<i64> {

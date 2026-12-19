@@ -1,0 +1,51 @@
+{
+  "description": "The kept activities come back in start order, whatever order they were given in.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 150,
+        "avg_power": null,
+        "duration_s": 1800.0,
+        "source": "garmin",
+        "source_id": "g3",
+        "sport": "run",
+        "start": "2031-05-07T13:00:00+00:00",
+        "type_key": "running"
+      },
+      {
+        "avg_hr": 130,
+        "avg_power": null,
+        "duration_s": 2700.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "swim",
+        "start": "2031-05-05T06:00:00+00:00",
+        "type_key": "lap_swimming"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 3000.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "strength",
+        "start": "2031-05-06T17:00:00+00:00",
+        "type_key": "strength_training"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    },
+    {
+      "source": "health_connect",
+      "source_id": "hc1"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g3"
+    }
+  ]
+}

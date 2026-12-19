@@ -15,7 +15,10 @@
 //! Garmin publishes no rate limits, so the client stays modest, like tri-planner: activities are listed 50 at a time
 //! (at most 40 pages), daily data is asked for 14 days at a time, and SpO2 only for days no summary gave it.
 
+pub mod handlers;
 pub mod parse;
+pub mod store;
+pub mod sync;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read};

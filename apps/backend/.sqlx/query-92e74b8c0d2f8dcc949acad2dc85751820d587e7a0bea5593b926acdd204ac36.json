@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source, local_date, leg_sets, leg_volume_kg\n         FROM imported_leg_days WHERE user_id = $1 ORDER BY source, local_date",
+  "describe": {
+    "columns": [
+      {
+        "name": "source",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_leg_days",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "local_date",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_leg_days",
+            "name": "local_date"
+          }
+        }
+      },
+      {
+        "name": "leg_sets",
+        "ordinal": 2,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_leg_days",
+            "name": "leg_sets"
+          }
+        }
+      },
+      {
+        "name": "leg_volume_kg",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "imported_leg_days",
+            "name": "leg_volume_kg"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "92e74b8c0d2f8dcc949acad2dc85751820d587e7a0bea5593b926acdd204ac36"
+}

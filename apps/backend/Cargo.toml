@@ -18,6 +18,7 @@ chrono = { version = "0.4.46", default-features = false, features = ["clock", "s
 fitparser = "0.12.0"
 base64 = "0.23.1"
 getrandom = "0.4.4"
+ipnet = "2.12.3"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -35,6 +36,8 @@ tokio-util = { version = "0.7", features = ["io"] }
 # Account exports are written as a ZIP (`src/account_data/export.rs`), and
 # Garmin sends an activity's original file in a ZIP (`src/garmin.rs`).
 zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+quick-xml = "0.42.0"
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 
 [dev-dependencies]
 regex = "1"
@@ -46,7 +49,4 @@ uuid = { version = "1.29.3", features = ["v4"] }
 
 # Argon2id is slow unoptimised; the tests hash passwords on every sign-up and sign-in.
 [profile.dev.package.argon2]
-opt-level = 3
-
-[profile.dev.package.blake2]
 opt-level = 3

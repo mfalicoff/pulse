@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO imported_strength_sets (user_id, source, workout_id, position, local_date, exercise,\n                     set_type, warmup, weight_kg, reps, rir)\n                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 11
+    },
+    "nullable": []
+  },
+  "hash": "d84c2da33886de1a5b70dc97e6b97d85d211b17722c10806ab5cae802baf8079"
+}

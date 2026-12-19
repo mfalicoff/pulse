@@ -1,0 +1,37 @@
+{
+  "description": "An imported workout at noon doesn't overlap the watch's evening session, so both stay here.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 3600.0,
+        "source": "macrofactor",
+        "source_id": "2031-05-05#1",
+        "sport": "strength",
+        "start": "2031-05-05T19:00:00+00:00",
+        "type_key": ""
+      },
+      {
+        "avg_hr": 112,
+        "avg_power": null,
+        "duration_s": 3600.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "strength",
+        "start": "2031-05-06T01:30:00+00:00",
+        "type_key": "strength_training"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "macrofactor",
+      "source_id": "2031-05-05#1"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

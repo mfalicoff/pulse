@@ -19,6 +19,7 @@ use sqlx::AnyPool;
 
 use crate::accounts::{ADMIN_SETTING, Device, User};
 use crate::activity_files;
+use crate::garmin::store::{GarminActivity, GarminDay};
 use crate::scope::UserScope;
 
 /// Whether the export carries a table's rows.
@@ -45,10 +46,22 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("routines", Exported::As("routines")),
     ("routine_exercises", Exported::As("routines")),
     ("check_ins", Exported::As("check_ins")),
+    ("garmin_activities", Exported::As("garmin_activities")),
+    ("garmin_days", Exported::As("garmin_days")),
+    ("garmin_sync", Exported::No("where the next Garmin sync starts and when the key expires, not the user's data")),
+    ("imported_nutrition_days", Exported::As("macrofactor_imports")),
+    ("imported_workouts", Exported::As("macrofactor_imports")),
+    ("imported_strength_sets", Exported::As("macrofactor_imports")),
+    ("imported_leg_days", Exported::As("macrofactor_imports")),
+    ("import_summaries", Exported::As("macrofactor_imports")),
     (
         "idempotency_keys",
         Exported::No("the keys of the app's retried writes: they name requests already applied, not the user's data"),
     ),
+    ("zone_versions", Exported::As("zone_versions")),
+    ("zone_suggestions", Exported::As("zone_suggestions")),
+    ("zone_preferences", Exported::As("zone_preferences")),
+    ("strength_links", Exported::As("strength_links")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -141,8 +154,42 @@ pub struct CheckInRow {
     pub updated_at: i64,
 }
 
+/// A version of one kind's zones as stored, its thresholds and bounds as JSON text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct ZoneVersionRow {
+    pub kind: String,
+    pub effective_from: String,
+    pub method: String,
+    pub thresholds: String,
+    pub bounds: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// A threshold suggestion as stored, whatever its status, its basis as JSON text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct ZoneSuggestionRow {
+    pub id: String,
+    pub kind: String,
+    pub threshold: String,
+    pub value: i64,
+    pub source: String,
+    pub detected_on: String,
+    pub basis: String,
+    pub status: String,
+    pub created_at: i64,
+    pub decided_at: Option<i64>,
+}
+
+/// The zone preferences as stored.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct ZonePreferencesRow {
+    pub update_from_garmin: i64,
+    pub updated_at: i64,
+}
+
 /// Every row of the user's that the export carries.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UserData {
     pub user: User,
     pub devices: Vec<Device>,
@@ -153,6 +200,15 @@ pub struct UserData {
     pub routines: Vec<RoutineRow>,
     pub routine_exercises: Vec<RoutineExerciseRow>,
     pub check_ins: Vec<CheckInRow>,
+    pub garmin_activities: Vec<GarminActivity>,
+    pub garmin_days: Vec<GarminDay>,
+    /// What the user's MacroFactor and workout CSV imports stored.
+    pub imports: crate::macrofactor::Stored,
+    pub zone_versions: Vec<ZoneVersionRow>,
+    pub zone_suggestions: Vec<ZoneSuggestionRow>,
+    pub zone_preferences: Option<ZonePreferencesRow>,
+    /// The routines the user picked for strength sessions.
+    pub strength_links: Vec<crate::strength::Link>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -245,6 +301,57 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_all(&mut *tx)
     .await?;
+    let garmin_activities = crate::query_as!(
+        GarminActivity,
+        "SELECT garmin_id, type_key, sport, name, start_at, utc_offset_min, local_date, duration_s, distance_m, avg_hr,
+                max_hr, avg_power, max_power, calories, fit_file
+         FROM garmin_activities WHERE user_id = $1 ORDER BY start_at, garmin_id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let garmin_days = crate::query_as!(
+        GarminDay,
+        "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
+                sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+                resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike
+         FROM garmin_days WHERE user_id = $1 ORDER BY local_date",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let imports = crate::macrofactor::stored(&mut tx, user).await?;
+    let zone_versions = crate::query_as!(
+        ZoneVersionRow,
+        "SELECT kind, effective_from, method, thresholds, bounds, created_at, updated_at
+         FROM zone_versions WHERE user_id = $1 ORDER BY kind, effective_from",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let zone_suggestions = crate::query_as!(
+        ZoneSuggestionRow,
+        "SELECT id, kind, threshold, value, source, detected_on, basis, status, created_at, decided_at
+         FROM zone_suggestions WHERE user_id = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let zone_preferences = crate::query_as!(
+        ZonePreferencesRow,
+        "SELECT update_from_garmin, updated_at FROM zone_preferences WHERE user_id = $1",
+        user_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    let strength_links = crate::query_as!(
+        crate::strength::Link,
+        "SELECT source, source_id, routine_id, linked_at FROM strength_links
+         WHERE user_id = $1 ORDER BY linked_at, source, source_id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -256,6 +363,13 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         routines,
         routine_exercises,
         check_ins,
+        garmin_activities,
+        garmin_days,
+        imports,
+        zone_versions,
+        zone_suggestions,
+        zone_preferences,
+        strength_links,
     })
 }
 
@@ -294,11 +408,19 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM user_secrets WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_jobs WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_job_locks WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM strength_links WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM routine_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM routines WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM custom_exercises WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM check_ins WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM idempotency_keys WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM garmin_activities WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM garmin_days WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM garmin_sync WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::macrofactor::delete_all(&mut tx, user).await?;
+    crate::query!("DELETE FROM zone_versions WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM zone_suggestions WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM zone_preferences WHERE user_id = $1", user_id).execute(&mut *tx).await?;
 
     // The invites the user created, and the mark of the one they signed up with.
     crate::query!("DELETE FROM invites WHERE created_by = $1", user_id).execute(&mut *tx).await?;

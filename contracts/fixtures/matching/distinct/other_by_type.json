@@ -1,0 +1,47 @@
+{
+  "description": "Other activities are one recording only when their types match, ignoring case.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 140,
+        "avg_power": null,
+        "duration_s": 3600.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "other",
+        "start": "2031-05-05T23:00:00+00:00",
+        "type_key": "ice_hockey"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 3300.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "other",
+        "start": "2031-05-05T23:05:00+00:00",
+        "type_key": "ICE_HOCKEY"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 3600.0,
+        "source": "health_connect",
+        "source_id": "hc2",
+        "sport": "other",
+        "start": "2031-05-05T23:00:00+00:00",
+        "type_key": "yoga"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    },
+    {
+      "source": "health_connect",
+      "source_id": "hc2"
+    }
+  ]
+}

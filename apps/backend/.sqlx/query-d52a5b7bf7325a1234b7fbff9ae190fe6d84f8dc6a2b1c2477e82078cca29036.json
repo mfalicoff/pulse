@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM imported_nutrition_days WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "d52a5b7bf7325a1234b7fbff9ae190fe6d84f8dc6a2b1c2477e82078cca29036"
+}

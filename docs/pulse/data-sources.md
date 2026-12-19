@@ -4,17 +4,19 @@ Every source is optional. With none, Pulse still works from check-ins and routin
 
 | Source | How it reaches Pulse | What it gives |
 | --- | --- | --- |
-| Garmin | `pulse-api` polls Garmin's **Personal API** with the user's own key (hourly; tri-planner's `garmin.py` is the reference) | Activities with FIT files (GPS, HR, power, pace, laps, running dynamics), daily HRV, sleep and stages, resting HR, body battery, stress, steps, SpO2, VO2max per sport |
+| Garmin | `pulse-api` polls Garmin's **Personal API** with the user's own key (hourly; tri-planner's `garmin.py` is the reference) | Activities with FIT files (GPS, HR, power, pace, laps, running dynamics), daily HRV, sleep with its stages, window and naps, resting HR, body battery, stress, steps, SpO2, VO2max per sport |
 | Health Connect (Android) / HealthKit (iOS) | The Flutter app reads the phone's store and uploads to `POST /api/v1/health/samples` | Food from MacroFactor (with times), weight and body fat, exercise sessions written by MacroFactor Workouts (no sets), menstrual cycle, steps and sleep as fallbacks when there is no Garmin |
 | MacroFactor Workouts | Session through Health Connect / HealthKit; muscles and sets from a **routine tap** | See "Strength workouts" below |
-| MacroFactor exports | Upload of the `.xlsx` export or the Workout Log CSV in the app (tri-planner's `macrofactor.py` is the reference) | History backfill: nutrition days, real sets with weight, reps and RIR. Never required |
+| MacroFactor exports | Upload of the `.xlsx` export or the Workout Log CSV in the app (`POST /api/v1/imports/macrofactor`, ported from tri-planner's `macrofactor.py`) | History backfill: nutrition days, real sets with weight, reps and RIR, leg sets per day. Re-importing replaces the days the file covers. Never required |
 | Check-in | The app | Soreness by region, energy, alcohol, illness, cycle symptoms |
 | intervals.icu | `pulse-api` with the user's key (tri-planner's `send_workouts.py`) | Sends planned workouts to the Garmin watch (v2) |
 
 ## Garmin
 
 - One Personal API key per user, pasted in Connect → Garmin, stored encrypted. The key expires: the app warns 14 days before, as tri-planner does.
-- First sync: 8 weeks back. Later syncs: since the last sync with 2 days of overlap. Every activity stored once per Garmin id.
+- The key is checked with Garmin before it is saved. Disconnecting deletes the key; the activities and days already synced stay until the account deletes them.
+- The sync runs hourly per user on the job scheduler (`garmin_sync`), and when the app asks (`POST /api/v1/garmin/sync`, on opening). First sync: 8 weeks back. Later syncs: since the last sync with 2 days of overlap, never more than 8 weeks back, so one run stays bounded after a long pause. Dates are UTC and every sync reaches tomorrow, since the watch's calendar date can be ahead of UTC. Every activity stored once per Garmin id, its FIT file downloaded once. A daily metric a later sync brings fills or replaces the stored one; a metric it lacks keeps the stored value.
+- A key that is a JWT carries its expiry: Pulse records it on each sync and the Connect screen warns 14 days before (`GET /api/v1/garmin`). An expired key stops the sync (`key_expired`) without calling Garmin.
 - FIT files are parsed in Rust (`fitparser`) for streams, laps and the workout views (scoring.md): sessions (one per sport in a multisport file), laps, per-second streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses. Cadence is steps per minute on foot and revolutions per minute on a bike. The raw file is kept in the user's files folder and parsed again when the parser changes; the device's own NP, IF and TSS are kept for comparison only, since Pulse computes its own.
 - Recovery heart rate needs the HR stream after the last effort: the best data is a recording kept running for 2 minutes after the effort. Otherwise Pulse uses the all-day heart rate after the activity, sampled less often, and marks the value approximate.
 
@@ -43,9 +45,10 @@ MacroFactor Workouts is the user's only lifting log; Pulse never asks for sets t
 
 1. **The session:** MacroFactor Workouts writes the session (start, end, type, usually the workout's name) to Health Connect / HealthKit. Garmin adds one too if the watch recorded it. Pulse merges the two into one strength activity (same day, overlapping times).
 2. **The routine:** the user's routines (name, exercises, template sets and reps, copied once from their MacroFactor program) are kept in Pulse. Each exercise maps to muscles with weights (scoring.md).
-   - If the session's title equals a routine's name, Pulse links it without asking.
-   - Otherwise Pulse asks "Which routine?" with the two likeliest (program rotation, weekday, the plan's strength session for the day) — notifications.md.
-3. **Fatigue from a template:** each template set counts as a hard set at an assumed RIR of 2, scaled by the session's real length against the routine's usual length (clamped 0.7–1.3). Readiness from a template is marked "estimated".
+   - If the session's title equals a routine's name (ignoring case and repeated spaces; any of its recordings' titles), Pulse links it without asking.
+   - Otherwise Pulse asks "Which routine?" with the two likeliest — notifications.md. They are ranked by the program rotation (how often each routine followed the routine of the last linked session), then the weekday (how often each was done on that weekday), then how long since each was done (one never done first, the last one done last), over the linked sessions of the 8 weeks before; the plan's strength session for the day joins the ranking once Pulse plans training (v2).
+   - The user's pick overrides the title and replaces an earlier pick. It is kept with the recording it was picked for, so it stays with the session when another source's recording joins it later. Deleting a routine deletes its picks (`GET /api/v1/strength-sessions`, `PUT /api/v1/strength-sessions/{id}/routine`).
+3. **Fatigue from a template:** each template set counts as a hard set at an assumed RIR of 2, scaled by the session's real length against the routine's usual length (clamped 0.7–1.3; unscaled when the routine has no usual length). Readiness from a template is marked "estimated".
 4. **Real sets, when available:** importing the Workout Log replaces the template sets of the sessions it covers, so history becomes exact (e1RM, volume).
 
 An unknown exercise is mapped to muscles once, by the user, from a picker: either as the same as a catalogue exercise, or with its own muscles. Exercise names match ignoring case, punctuation and word order ("Bench Press (Barbell)" is "Barbell Bench Press"), so the mapping serves every routine that names the exercise. A routine's name is unique per user, ignoring case.
@@ -53,5 +56,10 @@ An unknown exercise is mapped to muscles once, by the user, from a picker: eithe
 ## Merging sources
 
 - One activity per real session: overlapping recordings of the same sport merge (tri-planner's `matching.distinct` is the reference); the richer source (FIT with streams) wins for each field.
+  - Two recordings are one session when they share a sport (for other activities, the source's type) and overlap by at least half of the shorter one. A run saved in two parts, one after the other, stays two.
+  - Each field (start and length, name, distance, heart rate, power, calories, offset) comes from the richest recording that has it: a FIT file with streams first, then a real start time over an imported one, then power, heart rate and the longer recording. Each value names its source, and the activity lists every recording of it.
+  - A multisport activity whose swim, ride and run legs were recorded too counts as its legs.
+  - A workout imported from MacroFactor has no time of day (local noon), so it joins a strength session another source recorded the same local day, filling only what that session lacks (its sets stay its own). Two imported workouts are never one session.
+  - The merge runs when activities are read (`src/activities.rs`), never stored, so each source's own recordings stay as they came and a later sync or import shows at once.
 - Nutrition: when Health Connect / HealthKit and an export both cover a day, the most recent source for that day wins as a whole day, never field by field.
 - Every stored value keeps its source, shown in the UI where it matters ("from Garmin", "estimated").

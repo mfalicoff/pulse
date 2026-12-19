@@ -1,0 +1,33 @@
+{
+  "description": "MacroFactor's strength session on the phone and the watch's are one: the watch's has heart rate.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": null,
+        "avg_power": null,
+        "duration_s": 3900.0,
+        "source": "health_connect",
+        "source_id": "hc1",
+        "sport": "strength",
+        "start": "2031-05-05T17:00:00+00:00",
+        "type_key": "strength_training"
+      },
+      {
+        "avg_hr": 110,
+        "avg_power": null,
+        "duration_s": 3480.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "strength",
+        "start": "2031-05-05T17:03:00+00:00",
+        "type_key": "strength_training"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

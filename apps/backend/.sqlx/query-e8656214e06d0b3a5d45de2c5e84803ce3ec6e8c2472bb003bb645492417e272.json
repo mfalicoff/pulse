@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT update_from_garmin, updated_at FROM zone_preferences WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "update_from_garmin",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "zone_preferences",
+            "name": "update_from_garmin"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "zone_preferences",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e8656214e06d0b3a5d45de2c5e84803ce3ec6e8c2472bb003bb645492417e272"
+}

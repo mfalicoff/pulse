@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO zone_versions (user_id, kind, effective_from, method, thresholds, bounds, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $7)\n         ON CONFLICT (user_id, kind, effective_from) DO UPDATE SET\n            method = excluded.method, thresholds = excluded.thresholds, bounds = excluded.bounds,\n            updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "74ce432b1e549ab48b8f996f614e1f44312dae68b9182f36a3fd815c328d6c8c"
+}

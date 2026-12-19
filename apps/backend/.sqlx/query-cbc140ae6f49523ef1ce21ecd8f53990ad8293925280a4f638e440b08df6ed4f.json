@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO import_summaries (user_id, imported_at, time_zone, source, first_date, last_date, workouts, days,\n             skipped)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n         ON CONFLICT (user_id) DO UPDATE SET imported_at = excluded.imported_at, time_zone = excluded.time_zone,\n             source = excluded.source, first_date = excluded.first_date, last_date = excluded.last_date,\n             workouts = excluded.workouts, days = excluded.days, skipped = excluded.skipped",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "cbc140ae6f49523ef1ce21ecd8f53990ad8293925280a4f638e440b08df6ed4f"
+}

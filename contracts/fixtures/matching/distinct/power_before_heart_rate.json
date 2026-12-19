@@ -1,0 +1,33 @@
+{
+  "description": "Of two recordings of one ride, the one with power stays, even without heart rate and shorter.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 135,
+        "avg_power": null,
+        "duration_s": 5400.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "bike",
+        "start": "2031-05-05T13:00:00+00:00",
+        "type_key": "road_biking"
+      },
+      {
+        "avg_hr": null,
+        "avg_power": 190,
+        "duration_s": 4800.0,
+        "source": "zwift",
+        "source_id": "z1",
+        "sport": "bike",
+        "start": "2031-05-05T13:05:00+00:00",
+        "type_key": "virtual_ride"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "zwift",
+      "source_id": "z1"
+    }
+  ]
+}

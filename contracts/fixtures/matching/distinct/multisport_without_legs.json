@@ -1,0 +1,37 @@
+{
+  "description": "A multisport activity with no legs synced counts as itself; a leg after it ends doesn't count as one.",
+  "input": {
+    "activities": [
+      {
+        "avg_hr": 150,
+        "avg_power": null,
+        "duration_s": 3600.0,
+        "source": "garmin",
+        "source_id": "g0",
+        "sport": "other",
+        "start": "2031-05-05T07:00:00+00:00",
+        "type_key": "multi_sport"
+      },
+      {
+        "avg_hr": 155,
+        "avg_power": null,
+        "duration_s": 1200.0,
+        "source": "garmin",
+        "source_id": "g1",
+        "sport": "run",
+        "start": "2031-05-05T08:02:00+00:00",
+        "type_key": "running"
+      }
+    ]
+  },
+  "output": [
+    {
+      "source": "garmin",
+      "source_id": "g0"
+    },
+    {
+      "source": "garmin",
+      "source_id": "g1"
+    }
+  ]
+}

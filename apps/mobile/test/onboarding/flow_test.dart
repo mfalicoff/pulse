@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse/app.dart';
 import 'package:pulse/auth/auth.dart';
+import 'package:pulse/connect/connect_screen.dart';
 import 'package:pulse/onboarding/create_account_screen.dart';
 import 'package:pulse/onboarding/server_screen.dart';
 import 'package:pulse/onboarding/sign_in_screen.dart';
@@ -258,7 +259,8 @@ void main() {
       await fill(tester);
       await tap(tester, 'Create account');
 
-      expect(find.byType(StartPage), findsOneWidget);
+      // A new account goes on to connect its data.
+      expect(find.byType(ConnectRoute), findsOneWidget);
       expect(sessions.session?.session.account.email, 'cyclist@example.com');
     });
 
@@ -318,8 +320,11 @@ void main() {
       await tester.enterText(field('Password'), 'staple battery');
       await tap(tester, 'Create account');
 
-      expect(find.byType(StartPage), findsOneWidget);
-      expect(server.requests.last.body, isNot(contains('invite_code')));
+      expect(find.byType(ConnectRoute), findsOneWidget);
+      final register = server.requests.lastWhere(
+        (r) => r.url.path.endsWith('/auth/register'),
+      );
+      expect(register.body, isNot(contains('invite_code')));
     });
   });
 }

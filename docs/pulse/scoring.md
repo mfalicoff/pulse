@@ -11,25 +11,49 @@ Pulse's scores are built on tri-planner's model (its `docs/training-science.md` 
 
 ## Strain (0–21, live)
 
-Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9, 100 ≈ 14, 150 ≈ 17, 200 ≈ 19. It moves during the day as activities and steps arrive (steps add a small TSS-equivalent: 10,000 steps ≈ 10).
+Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9, 100 ≈ 14, 150 ≈ 17, 200 ≈ 19. It moves during the day as activities and steps arrive (steps add a small TSS-equivalent: 10,000 steps ≈ 10). Only the steps taken outside the day's activities count, so a run's steps aren't counted twice; a stretch of steps that overlaps an activity keeps the share outside it. With no step data the strain is the activities' alone, and it says steps are missing.
 
-Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0–10, then narrowed by the plan's session for the day when there is one (v2).
+Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0–10, by the band the recovery score falls in (so a score capped by illness or an energy deficit gets the lower target), then narrowed by the plan's session for the day when there is one (v2). While recovery has no score (calibrating) there is no target.
+
+Every constant (the 21, k, steps per TSS, each target) is a setting with a default.
 
 ## Recovery (0–100, each morning)
 
-tri-planner's readiness compares last night's HRV, sleep, resting HR and this morning's body battery with the user's own baselines (`readiness.normal_range`, `seven_day_baseline`, `usual_sleep`) and gives green, yellow or red. Pulse keeps that verdict and adds a number:
+tri-planner's readiness compares last night's HRV, sleep, resting HR and this morning's body battery with the user's own baselines (`readiness.normal_range`, `seven_day_baseline`, `usual_sleep`) and gives green, yellow or red. In Rust, `apps/backend/src/readiness.rs`, which matches `contracts/fixtures/readiness`. Pulse keeps that verdict and adds a number (`apps/backend/src/recovery.rs`):
 
-- z-scores against the same baselines: ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise.
-- Score = 100 × Φ(weighted z / 1.2), where Φ is the normal CDF, then bounded by the readiness verdict so the two never disagree: green → 67–100, yellow → 34–66, red → 0–33.
-- Caps: illness check-in → at most 33; energy deficit over 25% → at most 66. First 14 days: "calibrating".
+- z-scores against the same baselines (the 28 nights before the day, at least 14 of them, as readiness): ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise. Each z is the value's distance from the window's mean in the window's sample standard deviations, held within ±3 so one extreme night can't outweigh the rest. Sleep is measured from tonight's need (the sleep score's) or, until there is one, from the usual night (the median); stress is Garmin's daily average. An input with no value for the night, or too few nights for a baseline, is listed as missing.
+- Score = 100 × Φ(weighted z / 1.2), where Φ is the normal CDF, rounded to a whole number, then bounded by the readiness verdict so the two never disagree: green → 67–100, yellow → 34–66, red → 0–33. No verdict, or no weighted input (only body battery), means no score.
+- Caps: illness check-in → at most 33; energy deficit over 25% (of the day's energy target) → at most 66. A cap is shown only when it lowered the score. First 14 days, counted from the user's first night of data: "calibrating", no score.
 
 ## Sleep (0–100)
 
-50% duration against tonight's need (baseline need + strain debt + sleep debt − naps), 20% consistency (bed and wake drift), 15% efficiency, 15% deep + REM against the user's own 30-day share.
+50% duration against tonight's need (baseline need + strain debt + sleep debt − naps), 20% consistency (bed and wake drift), 15% efficiency, 15% deep + REM against the user's own 30-day share. In Rust, `apps/backend/src/sleep.rs`.
+
+- **Nights and naps.** A night belongs to the local date it ends on, a nap to the date it starts on. Garmin's daily sleep summary gives the night (time asleep, the stages, awake time, the sleep window and its UTC offset) and the day's naps. On a date Garmin has no sleep for, the phone's sleep sessions count: sessions under 60 min apart are one night, and a session under 3 h asleep that starts between 10:00 and 20:00 local is a nap. Of the nights ending on one date, the longest counts.
+- **Need** for a night = baseline + strain adjustment + debt repayment − naps, never below 0:
+  - **Baseline:** 8 h until it is learned: the median sleep (the night plus the naps of the day before it) of the nights after a rest day (strain under 7) among the 60 before, once there are 7 of them, held within 7–10 h (adults need 7 h or more; Watson et al. 2015).
+  - **Strain:** 5 min per point of the day before's strain over 10 (strain 16 adds 30 min).
+  - **Debt:** each of the 7 nights before that slept (with the day before's naps) under the baseline adds the shortfall; a quarter of the total is added, at most 90 min. The debt is counted against the baseline, not each night's full need, so one short night isn't counted twice.
+  - **Naps:** the naps of the day before the night come off.
+- **Duration:** time asleep against the need, in proportion, 100 at or above it.
+- **Consistency:** bed and wake times as local clock times against their usual, the circular mean of the 7 nights before (at least 3 with times), so 23:50 and 00:10 are 20 min apart. The drift is the mean of the two differences: 100 at 30 min or less, 0 at 90 min, linear between (the model doc: within about 30 min is good, over 60 min is flagged).
+- **Efficiency:** asleep ÷ in bed (the sleep window; with Garmin and no window, asleep + awake): 0 at 70% or under, 100 at 90% or over, linear between.
+- **Restorative:** the night's deep + REM share of time asleep against the mean share of the 30 nights before (at least 7 with stages), in proportion, 100 at or above it.
+- **Missing inputs:** a part without its inputs drops out and the others re-weight: no bed and wake times, time in bed or stages for the night (`no_data`), or too few nights before to compare with (`building_baseline`). Duration always counts when there is a night. No night, no score; the need is still given.
+- **Calibrating:** the first 14 days from the user's first night have a need but no score.
+- The score is rounded to a whole number, a tie to the even one. Recovery measures last night's sleep from this need.
 
 ## Fuel (0–100, provisional during the day)
 
-35% energy against target, 35% protein against target, 20% carbs against the day's training need, 10% timing (protein spread over the day, no large meal within 2 h of bed). Targets come from tri-planner's `nutrition.py` (carbs and protein by planned training, energy availability, the weight trend).
+35% energy against target, 35% protein against target, 20% carbs against the day's training need, 10% timing (protein spread over the day, no large meal within 2 h of bed). Targets come from tri-planner's `nutrition.py` (carbs and protein by planned training, energy availability, the weight trend), ported to `apps/backend/src/nutrition.rs`, which matches `contracts/fixtures/nutrition`. The score is `apps/backend/src/fuel.rs`.
+
+- **Energy:** intake against the day's expenditure: MacroFactor's when it sent one, otherwise the resting estimate for the trend weight plus the training's calories (`nutrition.energy_days`). 100 within 10% either side, 0 at 50% either side, linear between.
+- **Protein:** intake against the bottom of the day's range (1.6–2.0 g/kg): in proportion up to it, 100 at or above it.
+- **Carbs:** intake against the day's range (`nutrition.day_targets`: the band by the day's planned training, loading before a race, the under-fuelling raise): in proportion up to its bottom, 100 within it, then down to 0 at twice its top.
+- **Timing:** food entries within 30 minutes of each other are one meal. The protein spread is the meals with at least 0.3 g/kg of protein (at least 20 g, and 20 g without a weight), full marks at 3. With a bedtime, a meal holding 30% or more of the day's energy that starts in the 2 h before bed scores the bed half 0, otherwise 100; timing is the average of the two halves, or the spread alone without a bedtime. Entries whose time is unknown (data-sources.md, "Health Connect and HealthKit") count toward the totals but are left out of timing.
+- **Missing inputs:** a part without its inputs drops out and the other weights re-normalise, and the score names what is missing: no expenditure and no weight (energy), no weight (protein and carbs), no entry with a known time (timing), no bedtime (the bed half). Daily totals alone (a MacroFactor import) score everything but timing. With no food logged there is no score.
+- **Provisional:** until the day is over the score compares what has been eaten so far with the whole day's targets, so it rises through the day; it is marked provisional and becomes final once the day ends.
+- The score is rounded to a whole number, a tie to the even one.
 
 ## Muscle readiness (per muscle and overall)
 
@@ -47,20 +71,40 @@ Fitness, fatigue and form with VO2max and aerobic efficiency; the state is Build
 
 ## Zones
 
-Per sport and per user, versioned by date so past workouts keep the zones they were recorded with.
+Per sport and per user, versioned by date so past workouts keep the zones they were recorded with. The kinds are heart rate for running, cycling and every other sport (each keeps its own thresholds), run pace, power and swim pace. Computed in `apps/backend/src/zones.rs`.
 
 | Type | Methods | Default |
 | --- | --- | --- |
 | Heart rate (running, cycling, other) | % LTHR (Friel), % HR reserve (Karvonen), % max HR, Garmin's, custom | % LTHR: Z1 < 85, Z2 85–89, Z3 90–94, Z4 95–99, Z5 ≥ 100 |
 | Run pace | % of threshold pace | Z1 > 129%, Z2 114–129, Z3 106–113, Z4 99–105, Z5 < 99 |
-| Power | Coggan, % FTP | 55, 75, 90, 105, 120, 150 |
-| Swim pace | Offsets from CSS | |
+| Power | Coggan, % FTP | Seven levels: Z1 ≤ 55, Z2 56–75, Z3 76–90, Z4 91–105, Z5 106–120, Z6 121–150, Z7 > 150 |
+| Swim pace | Offsets from CSS | Z1 slower than CSS + 18 s per 100 m, then + 7, + 3 and − 2 |
 
-Thresholds come from Garmin detections, tests (`threshold_tests.py`), races or manual entry; a new value implied by a workout (a 5-minute power best, a faster LTHR) is suggested, never applied without the user.
+- **Boundaries.** Each zone starts at its share of the threshold, rounded half to even (as tri-planner rounds), and the zone before ends one beat or watt below it. Power zone 2 starts at 56% of FTP, zone 3 at 76%, and so on. % HR reserve: zone 1 from 50% of the reserve above resting heart rate, then 60, 70, 80 and 90%. % max HR: the same shares of max HR. Garmin's and custom zones are four boundaries, where zones 2 to 5 start.
+- **Paces** are continuous, so neighbouring pace zones share their boundary: zone 1 is slower than the first, zone 5 faster than the last. Run paces are stored per km and shown in the user's unit.
+- **Thresholds** per kind: LTHR, max HR and resting HR for heart rate; threshold pace; FTP; CSS. Each carries its source (manual, Garmin, test, race, workout) and the date it was measured. A kind without the thresholds its method needs has no zones and says which it is missing.
+- **Versions.** Saving a kind's zones starts a version on a date; a day reads the latest version that starts on or before it, so a change never rewrites history. Saving again on the same date replaces that day's version.
+
+Thresholds come from Garmin detections, tests (`threshold_tests.py`), races or manual entry; a new value implied by a workout (a 5-minute power best, a faster LTHR) is suggested, never applied without the user. An accepted suggestion starts a new version with the new threshold, keeping the kind's method and its other thresholds. A newer suggestion for the same threshold replaces a pending one, and a value already in use isn't suggested. With "Update from Garmin" off, values from Garmin aren't suggested and pending ones from Garmin are dismissed.
+
+tri-planner's five-zone table (`zones.py`: bike power at 55, 75, 90 and 105% of FTP, or bike heart rate at 68, 83, 94 and 105% of threshold heart rate) is ported as it is, for parity with its fixtures; Pulse's zones above replace it in the app.
 
 ## Workout metrics
 
 Shown when the recording has the data (the model doc's "Workout views and metrics by type" lists each section): NP, IF, TSS, variability index, efficiency factor, power and pace curves, aerobic and power:HR decoupling, time in zone, splits, running dynamics, recovery HR at 60 and 120 s (compared within the same sport), training effect, muscle load, energy and carbs used.
+
+Computed from the activity's parsed FIT file (`apps/backend/src/workout_metrics.rs`) and the zones in force on its local date, so a past workout keeps the zones it was recorded with. Training is the recording's seconds with each record held until the next; a gap of more than 10 s between records, a timer pause and anything after the workout ends (where the timer stopped for good, or the session's end) are left out.
+
+- **NP, IF, TSS:** scored as the day's load scores the activity (Training load, above), against the thresholds in the zones: FTP from the power zones, threshold pace and CSS from the pace zones, LTHR and resting heart rate from the sport's heart rate zones. IF follows TSS's method: NP / FTP, speed (grade-adjusted on foot) / threshold speed, speed / CSS speed, or the heart rate reserve share. No IF or TSS when only duration × effort would score it.
+- **Variability index:** NP / average power.
+- **Efficiency factor:** NP / average heart rate with power; else metres per minute (grade-adjusted on foot) / average heart rate.
+- **Decoupling:** the training split in two halves of equal time; output per beat in each (moving speed for pace:HR, power for power:HR), and how much less the second half bought: (first − second) / first, in percent. At least 20 minutes of training.
+- **Power curve:** the best average power over 1, 5, 10, 15 and 30 s, 1, 2, 5, 10, 20 and 30 min, 1, 1.5 and 2 h, as long as the recording allows.
+- **Pace curve:** the fastest 400 m, 1 km, 1 mile, 5 km, 10 km, half and full marathon on foot, and 100, 200, 400, 800 and 1500 m in the water, in seconds of training.
+- **Time in zone:** each second with a value counted in its zone: heart rate in the sport's heart rate zones, power in the power zones (rides), moving pace in the run or swim pace zones. A value between two whole-number zones (151.5 bpm) counts in the lower; a pace on a shared boundary counts in the slower zone. A kind never set up, or lacking its threshold, is listed as missing.
+- **Splits:** by kilometre or mile (the user's unit) of the distance stream, timer time, with average heart rate, power and cadence and the ascent and descent; a last split under 50 m is left out. The laps the watch recorded are kept as they are, with average power as a share of FTP.
+- **Recovery HR:** the last heart rate of the workout against the reading nearest 60 and 120 s after it ends (within 5 s), from the records the watch keeps after the timer stops. The usual drop for a sport is the median of its earlier drops, from 3 of them.
+- Each metric the recording or the set-up can't give is listed as missing: no heart rate, power or distance, no threshold, too short to decouple, no heart rate after the end.
 
 ## Menstrual cycle (opt-in)
 

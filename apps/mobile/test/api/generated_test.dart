@@ -252,6 +252,38 @@ void main() {
     },
   );
 
+  test('optional query parameters are left out when null', () {
+    final out = generateApiDart(
+      minimal(
+        paths: {
+          '/a': {
+            'get': {
+              'operationId': 'getA',
+              'parameters': [
+                {
+                  'name': 'date',
+                  'in': 'query',
+                  'schema': {'type': 'string'},
+                },
+                {
+                  'name': 'limit',
+                  'in': 'query',
+                  'schema': {'type': 'integer'},
+                },
+              ],
+              'responses': {
+                '204': {'description': 'ok'},
+              },
+            },
+          },
+        },
+      ),
+    );
+    expect(out, contains('Future<void> getA({String? date, int? limit})'));
+    expect(out, contains("'date': ?date,"));
+    expect(out, contains("if (limit case final v?) 'limit': v.toString(),"));
+  });
+
   test(
     'names that would hide dart:core or clash with keywords are renamed',
     () {

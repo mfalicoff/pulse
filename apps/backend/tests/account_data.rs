@@ -99,6 +99,26 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     let headers = [("Idempotency-Key", key.as_str())];
     let (status, saved) = call_with(app, "PUT", "/api/v1/check-ins/2026-03-02", token, &headers, Some(check_in)).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
+
+    // Zones: a version, a suggestion and the preferences.
+    let zones = json!({
+        "effective_from": "2026-03-01", "method": "coggan",
+        "thresholds": { "ftp_w": { "value": 200 + i64::from(n), "source": "manual" } },
+    });
+    let (status, saved) = call(app, "PUT", "/api/v1/zones/power", token, Some(zones)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let suggestion = pulse_api::zones::repo::NewSuggestion {
+        kind: pulse_api::zones::ZoneKind::Power,
+        threshold: pulse_api::zones::ThresholdName::FtpW,
+        value: 250,
+        source: pulse_api::zones::ThresholdSource::Workout,
+        detected_on: "2026-03-02".to_owned(),
+        basis: [("best_20min_w".to_owned(), 263.0)].into(),
+    };
+    pulse_api::zones::repo::suggest(pool, &scope, &suggestion, 2_000).await.unwrap();
+    let (status, saved) =
+        call(app, "PUT", "/api/v1/zone-preferences", token, Some(json!({ "update_from_garmin": false }))).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
     Seeded { fit, record_id }
 }
 
@@ -254,6 +274,17 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         assert_eq!(check_ins[0]["energy"], json!(2), "{kind}");
         assert_eq!(check_ins[0]["soreness"], json!({ "quads": "sore" }), "{kind}");
         assert_eq!(check_ins[0]["cycle"]["period_flow"], json!("light"), "{kind}");
+        let versions = json["zone_versions"].as_array().unwrap();
+        assert_eq!(versions.len(), 1, "{kind}");
+        assert_eq!(versions[0]["thresholds"]["ftp_w"]["value"], json!(202), "{kind}");
+        let suggestions = json["zone_suggestions"].as_array().unwrap();
+        assert_eq!(suggestions.len(), 1, "{kind}");
+        assert_eq!(
+            (&suggestions[0]["value"], &suggestions[0]["status"], &suggestions[0]["basis"]),
+            (&json!(250), &json!("pending"), &json!({ "best_20min_w": 263.0 })),
+            "{kind}"
+        );
+        assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{kind}");
 
         // Nothing of A's, and no secret: not the key nor its last 4, no password hash, no token.
         let text = String::from_utf8_lossy(&entries[1].1);

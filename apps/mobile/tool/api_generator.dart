@@ -638,6 +638,8 @@ class _Generator {
                   : '${p.dart}.toString()');
         if (p.required) {
           out.writeln("          '${_escape(p.json)}': $text,");
+        } else if (text == p.dart) {
+          out.writeln("          '${_escape(p.json)}': ?${p.dart},");
         } else {
           final inner = text.replaceFirst(p.dart, 'v');
           out.writeln(

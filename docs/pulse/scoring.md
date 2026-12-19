@@ -47,16 +47,23 @@ Fitness, fatigue and form with VO2max and aerobic efficiency; the state is Build
 
 ## Zones
 
-Per sport and per user, versioned by date so past workouts keep the zones they were recorded with.
+Per sport and per user, versioned by date so past workouts keep the zones they were recorded with. The kinds are heart rate for running, cycling and every other sport (each keeps its own thresholds), run pace, power and swim pace. Computed in `apps/backend/src/zones.rs`.
 
 | Type | Methods | Default |
 | --- | --- | --- |
 | Heart rate (running, cycling, other) | % LTHR (Friel), % HR reserve (Karvonen), % max HR, Garmin's, custom | % LTHR: Z1 < 85, Z2 85–89, Z3 90–94, Z4 95–99, Z5 ≥ 100 |
 | Run pace | % of threshold pace | Z1 > 129%, Z2 114–129, Z3 106–113, Z4 99–105, Z5 < 99 |
-| Power | Coggan, % FTP | 55, 75, 90, 105, 120, 150 |
-| Swim pace | Offsets from CSS | |
+| Power | Coggan, % FTP | Seven levels: Z1 ≤ 55, Z2 56–75, Z3 76–90, Z4 91–105, Z5 106–120, Z6 121–150, Z7 > 150 |
+| Swim pace | Offsets from CSS | Z1 slower than CSS + 18 s per 100 m, then + 7, + 3 and − 2 |
 
-Thresholds come from Garmin detections, tests (`threshold_tests.py`), races or manual entry; a new value implied by a workout (a 5-minute power best, a faster LTHR) is suggested, never applied without the user.
+- **Boundaries.** Each zone starts at its share of the threshold, rounded half to even (as tri-planner rounds), and the zone before ends one beat or watt below it. Power zone 2 starts at 56% of FTP, zone 3 at 76%, and so on. % HR reserve: zone 1 from 50% of the reserve above resting heart rate, then 60, 70, 80 and 90%. % max HR: the same shares of max HR. Garmin's and custom zones are four boundaries, where zones 2 to 5 start.
+- **Paces** are continuous, so neighbouring pace zones share their boundary: zone 1 is slower than the first, zone 5 faster than the last. Run paces are stored per km and shown in the user's unit.
+- **Thresholds** per kind: LTHR, max HR and resting HR for heart rate; threshold pace; FTP; CSS. Each carries its source (manual, Garmin, test, race, workout) and the date it was measured. A kind without the thresholds its method needs has no zones and says which it is missing.
+- **Versions.** Saving a kind's zones starts a version on a date; a day reads the latest version that starts on or before it, so a change never rewrites history. Saving again on the same date replaces that day's version.
+
+Thresholds come from Garmin detections, tests (`threshold_tests.py`), races or manual entry; a new value implied by a workout (a 5-minute power best, a faster LTHR) is suggested, never applied without the user. An accepted suggestion starts a new version with the new threshold, keeping the kind's method and its other thresholds. A newer suggestion for the same threshold replaces a pending one, and a value already in use isn't suggested. With "Update from Garmin" off, values from Garmin aren't suggested and pending ones from Garmin are dismissed.
+
+tri-planner's five-zone table (`zones.py`: bike power at 55, 75, 90 and 105% of FTP, or bike heart rate at 68, 83, 94 and 105% of threshold heart rate) is ported as it is, for parity with its fixtures; Pulse's zones above replace it in the app.
 
 ## Workout metrics
 

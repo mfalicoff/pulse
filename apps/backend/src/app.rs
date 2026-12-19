@@ -23,6 +23,7 @@ use crate::jobs::handlers as jobs;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
+use crate::zones::handlers as zones;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -96,6 +97,11 @@ pub fn routes() -> Routes {
         .get("/api/v1/check-ins", check_ins::list_check_ins)
         .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
         .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
+        .get("/api/v1/zones", zones::get_zones)
+        .put("/api/v1/zones/{kind}", zones::put_zones)
+        .post("/api/v1/zone-suggestions/{id}/accept", zones::accept_suggestion)
+        .post("/api/v1/zone-suggestions/{id}/dismiss", zones::dismiss_suggestion)
+        .put("/api/v1/zone-preferences", zones::put_preferences)
 }
 
 pub fn router(state: AppState) -> Router {

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO access_tokens (token_hash, device_id, user_id, expires_at) VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5cd33ba9bb8469a2b5b8f1a2cbb02f6388e78625ca1685ff6aa9392e0d982cc9"
+}

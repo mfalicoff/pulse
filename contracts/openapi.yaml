@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.1.0
+  version: 0.2.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -9,8 +9,8 @@ info:
     changes this file first, in the same pull request. Changes stay backward compatible with released app versions
     unless the issue says otherwise. See `contracts/README.md` for the conventions every endpoint follows.
 
-    This is the skeleton: the shared parts (errors, authentication) and the process health checks. Each feature adds
-    its paths under `/api/v1` and its schemas under `components`.
+    The shared parts (errors, authentication), the process health checks and accounts. Each feature adds its paths
+    under `/api/v1` and its schemas under `components`.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -22,6 +22,15 @@ security:
 tags:
   - name: health
     description: Process and readiness checks for the deployment. No authentication, no user data.
+  - name: auth
+    description: |
+      Accounts, sign-in and tokens. The first account on an empty server becomes its admin; every later one needs an
+      invite code from the admin. Sign-in returns a 15-minute access token and a refresh token for this device. Each
+      refresh uses the refresh token up and returns new ones; presenting a used one again revokes the device.
+  - name: account
+    description: The signed-in account and its devices.
+  - name: admin
+    description: The admin's tools. Never anyone's health data.
 paths:
   /healthz:
     get:
@@ -56,6 +65,224 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Readiness"
+  /api/v1/server:
+    get:
+      operationId: getServerStatus
+      summary: Whether the server waits for its first account.
+      description: The app asks before sign-up, to know whether an invite code is needed.
+      tags: [auth]
+      security: []
+      responses:
+        "200":
+          description: The server's setup state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerStatus"
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      summary: Create an account and sign in on this device.
+      description: |
+        On an empty server the account becomes the admin and needs no invite code. Otherwise `invite_code` must be a
+        live invite from the admin; it is used up. The email is stored trimmed and lower-cased.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: The account was created and this device signed in.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          description: |
+            A field was refused (`invalid_request`, with `fields`), or the invite code is missing, unknown, used or
+            expired (`invalid_invite`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: An account already uses this email (`email_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/auth/sign-in:
+    post:
+      operationId: signIn
+      summary: Sign in on this device.
+      description: Each sign-in is a new device, with its own tokens, listed under `/api/v1/devices`.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          description: The email or the password is wrong (`invalid_credentials`). Which one is never said.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Trade this device's refresh token for new tokens.
+      description: |
+        The refresh token is used up and replaced, and the device gets a new access token (its previous one stops
+        working). Presenting a refresh token that was already used revokes its device: sign in again.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: New tokens for the same device.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          description: |
+            The refresh token is unknown, expired, already used (which revokes the device) or its device was revoked
+            (`unauthorized`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: The signed-in account.
+      tags: [account]
+      responses:
+        "200":
+          description: The account.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/devices:
+    get:
+      operationId: listDevices
+      summary: The account's signed-in devices.
+      tags: [account]
+      responses:
+        "200":
+          description: Every device signed in to the account, oldest first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/devices/{id}:
+    delete:
+      operationId: revokeDevice
+      summary: Sign a device out.
+      description: Its tokens stop working at once. Revoking the current device signs this app out.
+      tags: [account]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The device was signed out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/invites:
+    post:
+      operationId: createInvite
+      summary: Create an invite code (admin only).
+      description: The code is returned once; the server keeps only its hash. It creates one account before it expires.
+      tags: [admin]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteRequest"
+      responses:
+        "201":
+          description: The invite.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invite"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -65,6 +292,143 @@ components:
         The access token from sign-in (15 minutes), renewed with the device's refresh token. See
         `docs/pulse/architecture.md`, "Multi-user".
   schemas:
+    ServerStatus:
+      type: object
+      required: [setup_required]
+      properties:
+        setup_required:
+          type: boolean
+          description: True until the first account (the admin) exists. Until then, sign-up needs no invite code.
+    RegisterRequest:
+      type: object
+      required: [email, password, device_name]
+      properties:
+        email:
+          type: string
+          description: At most 254 characters.
+          examples: [someone@example.com]
+        password:
+          type: string
+          description: 8 to 256 characters.
+        device_name:
+          type: string
+          description: |
+            1 to 100 characters: how this device is listed under the account's devices, such as the phone's model.
+        invite_code:
+          type: string
+          description: |
+            The admin's invite code. Needed unless the server waits for its first account. Case, dashes and spaces
+            don't matter.
+          examples: [ABCD-EFGH-JKMN-PQRS]
+    SignInRequest:
+      type: object
+      required: [email, password, device_name]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+          description: At most 256 characters.
+        device_name:
+          type: string
+          description: 1 to 100 characters, as in `RegisterRequest`.
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+    Session:
+      type: object
+      description: |
+        A device's tokens. Keep the refresh token in the Keychain or Keystore; send the access token as
+        `Authorization: Bearer <access_token>`.
+      required:
+        [token_type, access_token, access_expires_at, refresh_token, refresh_expires_at, device_id, account]
+      properties:
+        token_type:
+          type: string
+          const: Bearer
+        access_token:
+          type: string
+        access_expires_at:
+          type: string
+          format: date-time
+          description: 15 minutes after it was issued.
+        refresh_token:
+          type: string
+          description: Works once, until `refresh_expires_at`.
+        refresh_expires_at:
+          type: string
+          format: date-time
+          description: 60 days after it was issued. Each refresh starts a new 60 days.
+        device_id:
+          type: string
+          description: This device, as listed under `/api/v1/devices`.
+        account:
+          $ref: "#/components/schemas/Account"
+    Account:
+      type: object
+      required: [id, email, is_admin, created_at]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        is_admin:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    Device:
+      type: object
+      required: [id, name, created_at, last_used_at, current]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          description: When it signed in.
+        last_used_at:
+          type: string
+          format: date-time
+          description: When it last signed in or refreshed its tokens.
+        current:
+          type: boolean
+          description: Whether this is the device making the request.
+    DeviceList:
+      type: object
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+    InviteRequest:
+      type: object
+      properties:
+        expires_in_days:
+          type: integer
+          description: 1 to 30. 7 when left out.
+    Invite:
+      type: object
+      required: [id, code, created_at, expires_at]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+          description: Shown once. Four groups of four letters and digits.
+          examples: [ABCD-EFGH-JKMN-PQRS]
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
     Health:
       type: object
       required: [status]

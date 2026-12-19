@@ -96,6 +96,56 @@
    "w": 390,
    "h": 1640,
    "title": "Morning check-in with cycle tracking"
+  },
+  "Plans.dc.html": {
+   "w": 390,
+   "h": 980,
+   "title": "Plans"
+  },
+  "PlanCatalogue.dc.html": {
+   "w": 390,
+   "h": 1600,
+   "title": "Choose a plan"
+  },
+  "PlanSetup.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Set up a plan"
+  },
+  "PlanWeek.dc.html": {
+   "w": 390,
+   "h": 1760,
+   "title": "This week"
+  },
+  "PlanSession.dc.html": {
+   "w": 390,
+   "h": 1172,
+   "title": "Planned session"
+  },
+  "PlanSessionMove.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Move or skip a session"
+  },
+  "PlanDetail.dc.html": {
+   "w": 390,
+   "h": 1344,
+   "title": "Plan detail"
+  },
+  "PlanConflict.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "This week's trade-offs"
+  },
+  "TodayPlan.dc.html": {
+   "w": 390,
+   "h": 1964,
+   "title": "Today with a plan"
+  },
+  "TrainPlan.dc.html": {
+   "w": 390,
+   "h": 2543,
+   "title": "Train with a plan"
   }
  }
 }

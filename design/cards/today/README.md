@@ -11,7 +11,7 @@
 
 - The recovery hero opens recovery, the strain tile opens strain, the sleep tile opens sleep.
 - The gear button at the top right of the header, next to sync, opens the Settings index. Added on 2026-12-18 by a human's decision (the Settings card opens from Today); the rest of the card is unchanged.
-- v2 adds the plan's session of the day; that needs a change to this card first.
+- v2 adds the plan's session of the day while a plan is active: see today-plan.
 
 ## States
 

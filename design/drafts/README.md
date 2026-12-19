@@ -1,6 +1,6 @@
 # Drafted artboards
 
-Artboards for screens that aren't on the screens canvas, drafted by an agent from the Pulse design system. Nobody draws these screens on the canvas, so a human decided the agent designs them (the v1 "Needs design" screens in [product-scope.md](../../docs/pulse/product-scope.md)). Each one is a design card like the canvas's, and is built only once a human has reviewed it.
+Artboards for screens that aren't on the screens canvas, drafted by an agent from the Pulse design system. Nobody draws these screens on the canvas, so a human decided the agent designs them (the v1 "Needs design" screens in [product-scope.md](../../docs/pulse/product-scope.md), and the v2 plans screens in [plans.md](../../docs/pulse/plans.md#screens-to-design-design-cards-needed-before-building)). Each one is a design card like the canvas's, and is built only once a human has reviewed it.
 
 They are drafted from:
 
@@ -18,3 +18,5 @@ A card made from one of these has `"drafted": true` in [`cards.json`](../cards/c
 Unlike `../source/`, these files are edited here. If a drafted screen is later drawn on the canvas, export the canvas, point the card at the canvas's artboard, drop `"drafted"` and remove the file here.
 
 `CheckInCycle.dc.html` is the canvas's `CheckIn.dc.html` with a Cycle section added; the rest of it is unchanged. The route maps on the walk and swim details use the run detail's map placeholder colours, which aren't tokens (map tiles may differ anyway), with the route drawn in a fixed light colour so it shows on the dark map in both themes.
+
+`TodayPlan.dc.html` and `TrainPlan.dc.html` are the canvas's `Main.dc.html` and `Train.dc.html` with the plan's session of the day added (and, on Train, a Plans row); the rest of them is unchanged, apart from Today's first insight and its timeline's planned row, which now name the plan's session. The plans screens tag each session with its plan: every endurance plan takes the `strain` hue (cardio load), the primary plan at full value and a secondary plan at 45% opacity, with strength routines in `muscle`, and the plan's name always goes with its colour. They use icons drawn in the system's style (24 grid, 1.75 stroke, round caps) that aren't in [`../icons`](../icons) yet: bike, flag, calendar, watch, pause, skip and minus.

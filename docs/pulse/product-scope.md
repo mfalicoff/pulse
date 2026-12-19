@@ -33,8 +33,8 @@ Android and iOS from day one, the same features on both. Designs live in the scr
 | --- | --- | --- |
 | Fuel | Fuel | [Card](../../design/cards/fuel/README.md) |
 | Trends | Trends | [Card](../../design/cards/trends/README.md) |
-| Plans home, catalogue, setup flow, week view, planned session, plan detail, conflict sheet | — | **Needs design** (plans.md) |
-| Today and Train with the plan's session of the day | Today, Train | Update the designs |
+| Plans home, catalogue, setup flow, week view, planned session, plan detail, conflict sheet | Drafted | [Plans home](../../design/cards/plans/README.md), [catalogue](../../design/cards/plan-catalogue/README.md), [setup flow](../../design/cards/plan-setup/README.md), [week view](../../design/cards/plan-week/README.md), [planned session](../../design/cards/planned-session/README.md) and its [move or skip sheet](../../design/cards/planned-session-move/README.md), [plan detail](../../design/cards/plan-detail/README.md), [conflict sheet](../../design/cards/plan-conflict/README.md) |
+| Today and Train with the plan's session of the day | Today, Train; plan's session drafted | [Today with a plan](../../design/cards/today-plan/README.md), [Train with a plan](../../design/cards/train-plan/README.md) |
 
 ## v3: insights
 

@@ -57,12 +57,16 @@ tri-planner's readiness compares last night's HRV, sleep, resting HR and this mo
 
 ## Muscle readiness (per muscle and overall)
 
-As in the model doc: fatigue per muscle F = Σ w_m × E(RIR) × K(%1RM) × X_ex per hard set, decaying with a half-life of 18–30 h by muscle size, modulated by recovery, sleep, energy balance and protein. Readiness = 100 × e^(−F/C).
+As in the model doc: fatigue per muscle F = Σ w_m × E(RIR) × K(%1RM) × X_ex per hard set, decaying with a half-life of 18–30 h by muscle size, modulated by recovery, sleep, energy balance and protein. Readiness = 100 × e^(−F/C). In Rust, `apps/backend/src/muscle_readiness.rs`.
 
-- Muscles: chest, front, side and rear delts, biceps, triceps, forearms, lats, upper back, lower back, abs, glutes, quads, hamstrings, adductors, calves. Each exercise maps to them with w_m = 1.0 primary, 0.5 secondary, 0.25 stabiliser, and X = 1.2 for long-length eccentric lifts, 0.8 for machines and cables, 1.0 otherwise. The built-in map is `apps/backend/src/exercises/catalogue.rs`; an exercise it doesn't know is mapped once by the user.
-- Template sets: E at RIR 2, K = 1, marked "estimated", shown as a range.
-- Cardio adds load at a lower weight: running loads calves and quads (more with descent), cycling quads and glutes.
-- Overall = mean of the 6 muscles trained most in the last 14 days.
+- Muscles: chest, front, side and rear delts, biceps, triceps, forearms, lats, upper back, lower back, abs, glutes, quads, hamstrings, adductors, calves. Each exercise maps to them with w_m = 1.0 primary, 0.5 secondary, 0.25 stabiliser, and X = 1.2 for long-length eccentric lifts, 0.8 for machines and cables, 1.0 otherwise. The built-in map is `apps/backend/src/exercises/catalogue.rs`; an exercise it doesn't know is mapped once by the user, and until then its sets add nothing and the score names it.
+- Hard sets: every logged set but the warm-ups, landing at the session's end. E: RIR 0 = 1.0, 1 = 0.9, 2 = 0.8, 3 = 0.65, 4 = 0.5, 5 and over = 0.3, a fractional RIR in between; no RIR counts as RIR 2. K: the set's weight against the best estimated 1RM of that lift so far (Epley with the reps in reserve, load × (1 + (reps + RIR)/30), the set's own included): 1.15 above 85%, 0.85 below 60% unless at RIR 1 or less, 1.0 otherwise or without a weight.
+- Template sets: E at RIR 2, K = 1, marked "estimated", shown as a range: the same sets at RIR 1 (the low end) and at RIR 3 (the high end).
+- Cardio adds load at a lower weight, as hard-set equivalents: running 0.15 per km, each 100 m of descent counting as another km, on calves and quads (primary) and hamstrings and glutes (secondary); cycling 0.15 per 10 minutes at zone 3 or above, on quads and glutes (primary) and calves (secondary). A run without a distance or a ride without time in zone adds nothing and is listed as missing.
+- Size: small (biceps, triceps, side and rear delts, calves, forearms, abs) half-life 18 h, C = 6 hard sets; medium (chest, front delts, lats, upper back) 24 h, C = 8; large or eccentric-loaded (quads, glutes, hamstrings, adductors, lower back) 30 h, C = 8. Training age scales C: beginner 0.75×, advanced 1.25×.
+- Recovery rate r, per day, from that day's start: 1.0 normally; × 0.85 for each of recovery under 50, sleep under 6 h, an energy deficit over 25% and protein under 1.2 g/kg (never under 0.6); 1.15 with recovery at 67 or more, no energy deficit and protein at 1.6 g/kg or more. The half-life is divided by r, so the decay over a stretch of time is 2^(−hours × r / h). An input the day lacks counts as neither slow nor fast, and today's missing ones are listed.
+- Bands: 80–100 ready, 60–79 trainable (lighter), 40–59 recovering, under 40 rest.
+- Overall = mean of the 6 muscles trained most in the last 14 days (by their undecayed load; ties in the list's order above), so untrained muscles don't inflate it; estimated, with a range, when one of them is. None when no muscle was trained.
 - Feeds the planner: tri-planner's "tired legs" rule reads leg readiness instead of leg sets alone.
 
 ## Fitness trend

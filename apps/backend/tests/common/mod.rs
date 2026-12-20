@@ -8,6 +8,7 @@ pub mod fake_garmin;
 pub mod fit_writer;
 pub mod fixtures;
 pub mod rust_sql;
+pub mod workouts;
 pub mod xlsx;
 
 use std::time::Duration;

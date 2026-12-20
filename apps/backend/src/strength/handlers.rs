@@ -255,7 +255,7 @@ async fn read(
 }
 
 /// The time zone a request names, UTC when it names none, or the refused field.
-fn zone_of(name: Option<&str>) -> Result<Zone, FieldError> {
+pub fn zone_of(name: Option<&str>) -> Result<Zone, FieldError> {
     match name {
         None => Ok(Zone::utc()),
         Some(name) => Zone::get(name)
@@ -367,7 +367,7 @@ fn check_date_format(date: &str) -> Result<NaiveDate, &'static str> {
 }
 
 /// The list's range, or every refused parameter.
-fn check_range(from: Option<&str>, to: Option<&str>) -> Result<(NaiveDate, NaiveDate), Vec<FieldError>> {
+pub fn check_range(from: Option<&str>, to: Option<&str>) -> Result<(NaiveDate, NaiveDate), Vec<FieldError>> {
     let mut fields = Vec::new();
     let mut day = |name: &str, value: Option<&str>| match value.map(check_date_format) {
         Some(Ok(d)) => Some(d),

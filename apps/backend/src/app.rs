@@ -30,6 +30,7 @@ use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
 use crate::strength::handlers as strength;
+use crate::workouts::handlers as workouts;
 use crate::zones::handlers as zones;
 
 #[derive(Clone)]
@@ -106,6 +107,8 @@ pub fn routes() -> Routes {
         .delete("/api/v1/routines/{id}", routines::delete_routine)
         .get("/api/v1/strength-sessions", strength::list_strength_sessions)
         .put("/api/v1/strength-sessions/{id}/routine", strength::pick_routine)
+        .get("/api/v1/workouts", workouts::list_workouts)
+        .get("/api/v1/workouts/{id}", workouts::get_workout)
         .get("/api/v1/check-ins", check_ins::list_check_ins)
         .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
         .get("/api/v1/days/{date}", days::get_day)

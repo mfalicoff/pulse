@@ -15,6 +15,7 @@ use std::pin::Pin;
 
 use axum::Router;
 use axum::http::StatusCode;
+use common::workouts::Run;
 use common::{PASSWORD, TestUser, TwoUsers, call, call_with};
 use pulse_api::app::{Operation, routes};
 use pulse_api::garmin::store as garmin;
@@ -106,6 +107,8 @@ fn cases() -> Vec<Case> {
         isolated!("get", "/api/v1/days/{date}/strain", strain_counts_only_the_users_own_activities),
         isolated!("get", "/api/v1/days/{date}/sleep", sleep_reads_only_the_users_own_nights),
         isolated!("get", "/api/v1/days/{date}/train", train_loads_only_the_users_own_sessions),
+        isolated_with_db!("get", "/api/v1/workouts", workout_lists_show_only_the_users_own),
+        isolated_with_db!("get", "/api/v1/workouts/{id}", a_workout_is_read_only_by_its_user),
         isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
         isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
         isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
@@ -1001,6 +1004,38 @@ async fn a_user_cannot_pick_for_another_users_session(app: Router, users: TwoUse
     assert_eq!(status, StatusCode::OK, "{kind}: {picked}");
     assert_eq!(picked["routine"]["id"], json!(b_routine), "{kind}");
     assert!(strength_sessions(&app, &a).await["sessions"].as_array().unwrap().is_empty(), "{kind}");
+}
+
+/// 2031-05-05T13:00:00Z, the invented workouts' start.
+const WORKOUT_START_S: i64 = 1_935_752_400;
+
+async fn workout_lists_show_only_the_users_own(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    Run::new(101, WORKOUT_START_S).save(&pool, &a.scope()).await;
+    Run::new(202, WORKOUT_START_S).save(&pool, &b.scope()).await;
+    for (user, id) in [(&a, "garmin:101"), (&b, "garmin:202")] {
+        let (status, list) =
+            call(&app, "GET", "/api/v1/workouts?from=2031-05-01&to=2031-05-31", token(user), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {list}");
+        let ids: Vec<&Value> = list["workouts"].as_array().unwrap().iter().map(|w| &w["id"]).collect();
+        assert_eq!(ids, [&json!(id)], "{kind}: {list}");
+    }
+}
+
+async fn a_workout_is_read_only_by_its_user(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same Garmin id for both, at different heart rates: each reads their own. B also has a run A doesn't.
+    Run { heart_rate: 150, ..Run::new(101, WORKOUT_START_S) }.save(&pool, &a.scope()).await;
+    Run { heart_rate: 170, ..Run::new(101, WORKOUT_START_S) }.save(&pool, &b.scope()).await;
+    Run::new(202, WORKOUT_START_S + 7200).save(&pool, &b.scope()).await;
+    for (user, hr) in [(&a, 150.0), (&b, 170.0)] {
+        let (status, detail) = call(&app, "GET", "/api/v1/workouts/garmin:101", token(user), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {detail}");
+        assert_eq!(detail["metrics"]["avg_hr_bpm"], json!(hr), "{kind}: {detail}");
+    }
+    // B's other run is not found for A, the admin included.
+    let (status, err) = call(&app, "GET", "/api/v1/workouts/garmin:202", token(&a), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {err}");
 }
 
 /// Raises an invented `garmin` notification for `user`, named `event`, and returns its id.

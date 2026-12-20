@@ -13,7 +13,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/today/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -21,7 +21,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/today/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [
@@ -73,7 +73,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strain/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -81,7 +81,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strain/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": []
@@ -366,19 +366,105 @@
     },
     "run-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/default.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/default.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "pace",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/pace.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "pace",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/pace.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "elevation",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/elevation.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "elevation",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/elevation.light.png",
+          "date": "2026-12-20"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (states default, pace, elevation): the workout API serves no wind, recovery history, sensor names or Garmin's primary benefit, so the meta line ends at the temperature, the recovery card has no trend sparkline, running dynamics has no \"from <sensor>\" note, and the training effect shows its level instead of the benefit's words. The screen draws them when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-529/workout-details-run-with-gps-map-ride-with-power#comment-550ff06b"
+        }
+      ]
     },
     "ride-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/ride-detail/default.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/ride-detail/default.light.png",
+          "date": "2026-12-20"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (state default): the workout API serves no 90-day power best, device names, weight, recovery history or decoupling per block, so the power curve has no 90-day line, mark or note, the power chart has no device line, there is no W/kg, the recovery card has no trend sparkline and the decoupling note leaves out \"of the tempo block\". The screen draws them when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-529/workout-details-run-with-gps-map-ride-with-power#comment-550ff06b"
+        }
+      ]
     },
     "zones": {
       "verdict": {
@@ -752,7 +838,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -760,7 +846,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -768,7 +854,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/imported.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -776,7 +862,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/imported.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -784,7 +870,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/unlinked.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -792,7 +878,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/unlinked.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": []
@@ -809,7 +895,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -817,7 +903,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -825,7 +911,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/no-map.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -833,7 +919,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/no-map.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [
@@ -860,7 +946,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -868,7 +954,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -876,7 +962,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/open-water.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -884,7 +970,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/open-water.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [
@@ -911,7 +997,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -919,7 +1005,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -927,7 +1013,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/no-heart-rate.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -935,7 +1021,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/no-heart-rate.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [

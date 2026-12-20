@@ -11,12 +11,16 @@ import '../settings/routes.dart';
 import '../theme/pulse_theme.dart';
 import '../train/train_routes.dart';
 import '../train/train_screen.dart' show numStyle, sansStyle;
+import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
 import '../widgets/pulse_page.dart';
+import 'endurance_view.dart';
 import 'workout_data.dart';
 import 'workout_view.dart';
+
+part 'endurance_screen.dart';
 
 /// A workout's detail, loaded from the server: [id] is the workout's id, [date] the day of Strain it was opened from.
 class WorkoutRoute extends ConsumerWidget {
@@ -29,17 +33,29 @@ class WorkoutRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final key = (id: id, date: date);
     final value = ref.watch(workoutProvider(key));
+    Future<void> refresh() async {
+      ref.invalidate(workoutProvider(key));
+      await ref.read(workoutProvider(key).future).then((_) {}, onError: (_) {});
+    }
+
+    void back() => goBack(context, ScoreRoutes.on(ScoreRoutes.strain, date));
+    if (value.value case final EnduranceView view) {
+      return EnduranceScreen(
+        view: view,
+        onBack: back,
+        onRefresh: refresh,
+        onZones: () => context.push(SettingsRoutes.zones),
+      );
+    }
     return WorkoutScreen(
-      view: value.value,
+      view: switch (value.value) {
+        final WorkoutView view => view,
+        _ => null,
+      },
       error: value.hasError && !value.isLoading ? value.error : null,
       onRetry: () => ref.invalidate(workoutProvider(key)),
-      onBack: () => goBack(context, ScoreRoutes.on(ScoreRoutes.strain, date)),
-      onRefresh: () async {
-        ref.invalidate(workoutProvider(key));
-        await ref
-            .read(workoutProvider(key).future)
-            .then((_) {}, onError: (_) {});
-      },
+      onBack: back,
+      onRefresh: refresh,
       onPickRoutine: (session) => context.push(TrainRoutes.log(session)),
       onZones: () => context.push(SettingsRoutes.zones),
     );
@@ -236,14 +252,14 @@ class _Header extends StatelessWidget {
           child: Row(
             children: [
               BackLink(label: 'Strain', onTap: onBack),
-              const Spacer(),
+              const SizedBox(width: PulseSpacing.space3),
               if (sources != null && sources.isNotEmpty)
-                Flexible(
+                Expanded(
                   child: Semantics(
                     label: 'From $sources',
                     excludeSemantics: true,
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         PulseIconView(
                           PulseIcon.sync,
@@ -1198,13 +1214,16 @@ class _ZoneRow extends StatelessWidget {
   }
 }
 
-/// Zone [number]'s colour, easiest to hardest: `ink-faint`, `recovery`, `fuel`, `strain`, `state-low`.
+/// Zone [number]'s colour, easiest to hardest: `ink-faint`, `recovery`, `fuel`, `strain`, `state-low`, and for
+/// power's two above VO2max `muscle` and `fat`.
 Color zoneColor(PulseColors colors, int number) => switch (number) {
-  1 => colors.inkFaint,
+  <= 1 => colors.inkFaint,
   2 => colors.recovery,
   3 => colors.fuel,
   4 => colors.strain,
-  _ => colors.stateLow,
+  5 => colors.stateLow,
+  6 => colors.muscle,
+  _ => colors.fat,
 };
 
 /// A [height]-point `surface-2` track with pill ends, [share] of it filled in [color] from the left.

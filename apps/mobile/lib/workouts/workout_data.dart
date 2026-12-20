@@ -14,19 +14,22 @@ import '../routines/routines_data.dart';
 import '../scores/score_data.dart'
     show clockTime, localTime, oneDecimal, thousands;
 import '../train/train_data.dart' show isoDate, sourceName, timeZoneOf;
+import 'endurance_data.dart';
 import 'workout_view.dart';
 
 /// Which screen a workout gets.
-enum WorkoutKind { strength, walk, swim, other }
+enum WorkoutKind { strength, walk, swim, run, ride, other }
 
-/// The screen for [workout]: walks and hikes by their type, else by sport. Runs and rides have screens of their own;
-/// until they're built they show as other workouts.
+/// The screen for [workout]: walks and hikes by their type, else by sport. Runs and rides get the endurance screen
+/// (`EnduranceView`).
 WorkoutKind workoutKind(Workout workout) {
   final type = workout.typeKey.toLowerCase();
   if (type.contains('walk') || type.contains('hik')) return WorkoutKind.walk;
   return switch (workout.sport) {
     'strength' => WorkoutKind.strength,
     'swim' => WorkoutKind.swim,
+    'run' => WorkoutKind.run,
+    'bike' => WorkoutKind.ride,
     _ => WorkoutKind.other,
   };
 }
@@ -118,6 +121,8 @@ String workoutTitle(Workout w, WorkoutKind kind, {bool openWater = false}) {
     WorkoutKind.strength => 'Strength training',
     WorkoutKind.walk => type.contains('hik') ? 'Hike' : 'Walk',
     WorkoutKind.swim => openWater ? 'Open water swim' : 'Pool swim',
+    WorkoutKind.run => 'Run',
+    WorkoutKind.ride => 'Ride',
     WorkoutKind.other => typeWords(w.typeKey),
   };
 }
@@ -843,7 +848,7 @@ WorkoutView workoutView(WorkoutInputs inputs) {
           note: 'Wrist heart rate is unreliable in water, so load comes from pace against your CSS.',
         );
       }
-    case WorkoutKind.other:
+    case WorkoutKind.run || WorkoutKind.ride || WorkoutKind.other:
       stats.addAll([durationTile(w.durationS), hrTile, ?strainTile]);
   }
 
@@ -886,10 +891,11 @@ WorkoutView workoutView(WorkoutInputs inputs) {
 typedef WorkoutKey = ({String id, String? date});
 
 /// A workout's detail: the workout and its streams, its strain that day, and for a strength session the session,
-/// the exercises and today's readiness; a walk also reads today's readiness for the muscles it loaded. Only the
-/// workout itself is needed: the rest is left out when it fails.
+/// the exercises and today's readiness; a walk also reads today's readiness for the muscles it loaded. A run or a
+/// ride is an `EnduranceView`, anything else a [WorkoutView]. Only the workout itself is needed: the rest is left out
+/// when it fails.
 final workoutProvider = FutureProvider.autoDispose
-    .family<WorkoutView, WorkoutKey>((ref, key) async {
+    .family<DetailView, WorkoutKey>((ref, key) async {
       final api = ref.watch(apiProvider);
       final now = ref.watch(clockProvider)();
       final zone = timeZoneOf(now);
@@ -934,6 +940,16 @@ final workoutProvider = FutureProvider.autoDispose
       final session =
           list.where((s) => same(s.id)).firstOrNull ??
           list.where((s) => s.startAt == w.startAt).firstOrNull;
+      if (kind == WorkoutKind.run || kind == WorkoutKind.ride) {
+        return enduranceView(
+          WorkoutInputs(
+            detail: detail,
+            streams: await streams,
+            activity: activity,
+            zones: await zones,
+          ),
+        );
+      }
       return workoutView(
         WorkoutInputs(
           detail: detail,

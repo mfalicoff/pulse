@@ -34,14 +34,6 @@ class StrainRoute extends ConsumerWidget {
             .then((_) {}, onError: (_) {});
       },
       onActivity: (id) => context.push(WorkoutRoutes.detail(id, date)),
-      opens: (a) => switch (a.kind) {
-        ActivityKind.strength ||
-        ActivityKind.walk ||
-        ActivityKind.swim ||
-        ActivityKind.other => true,
-        // Runs and rides have screens of their own, not built yet.
-        _ => false,
-      },
     );
   }
 }
@@ -56,7 +48,6 @@ class StrainScreen extends StatelessWidget {
     this.onRetry,
     this.onRefresh,
     this.onActivity,
-    this.opens,
   });
 
   final StrainView? view;
@@ -66,9 +57,6 @@ class StrainScreen extends StatelessWidget {
 
   /// Opens an activity's workout view, by its id.
   final ValueChanged<String>? onActivity;
-
-  /// Whether an activity's row opens its workout view; every row with an id when null.
-  final bool Function(ActivityView)? opens;
 
   @override
   Widget build(BuildContext context) {
@@ -133,8 +121,7 @@ class StrainScreen extends StatelessWidget {
                   value: a.strain,
                   unit: a.strain == null ? null : 'strain',
                   onTap: switch ((a.id, onActivity)) {
-                    (final id?, final open?) when opens?.call(a) ?? true =>
-                      () => open(id),
+                    (final id?, final open?) => () => open(id),
                     _ => null,
                   },
                 ),

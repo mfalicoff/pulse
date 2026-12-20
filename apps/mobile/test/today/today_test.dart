@@ -14,6 +14,7 @@ import 'package:pulse/storage/json_store.dart';
 import 'package:pulse/theme/pulse_theme.dart';
 import 'package:pulse/today/today_data.dart';
 import 'package:pulse/today/today_screen.dart';
+import 'package:pulse/workouts/workout_routes.dart';
 
 import '../support/fake_server.dart';
 import 'samples.dart';
@@ -342,6 +343,29 @@ void main() {
         }
       },
     );
+
+    testWidgets('an activity on the timeline opens its workout for the day', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (context, state) => const TodayRoute()),
+          GoRoute(
+            path: '/workouts/:id',
+            builder: (context, state) => Text('opened ${state.uri}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await pump(tester, router: router);
+      await tester.ensureVisible(find.text('Easy walk'));
+      await tester.tap(find.text('Easy walk'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('opened ${WorkoutRoutes.detail('garmin:1001', day.date)}'),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('offline, shows the cached day with when it was fetched', (
       tester,

@@ -1,9 +1,11 @@
-// The strength, walk or hike, swim and other workout screens against their design cards, with the cards' invented
+// The strength, walk or hike, swim, other, run and ride workout screens against their design cards, with the cards' invented
 // data.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pulse/workouts/endurance_view.dart';
 import 'package:pulse/workouts/workout_screen.dart';
 
 import '../design_cards/design_cards.dart';
+import 'endurance_samples.dart';
 import 'samples.dart';
 
 void main() {
@@ -46,6 +48,27 @@ void main() {
         onEffort: (_) {},
         onActivityType: () {},
       ),
+    ),
+  );
+  testDesignCard(
+    'run-detail',
+    (state) => ProviderScope(
+      child: EnduranceScreen(
+        view: sampleRun(),
+        mapBackdrop: const RunMapBackdrop(),
+        initialMode: switch (state.state) {
+          'pace' => RouteMode.pace,
+          'elevation' => RouteMode.elevation,
+          _ => RouteMode.heartRate,
+        },
+        onZones: () {},
+      ),
+    ),
+  );
+  testDesignCard(
+    'ride-detail',
+    (state) => ProviderScope(
+      child: EnduranceScreen(view: sampleRide(), onZones: () {}),
     ),
   );
 }

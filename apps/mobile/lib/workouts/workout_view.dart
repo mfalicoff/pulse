@@ -270,8 +270,13 @@ class WorkoutLoadView {
   final String? note;
 }
 
-/// A workout detail screen's content.
-class WorkoutView {
+/// What a workout detail screen shows: a [WorkoutView], or a run's or ride's `EnduranceView`.
+abstract class DetailView {
+  const DetailView();
+}
+
+/// A strength, walk or hike, swim or other workout detail screen's content.
+class WorkoutView extends DetailView {
   const WorkoutView({
     required this.title,
     required this.sources,

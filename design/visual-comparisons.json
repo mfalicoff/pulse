@@ -492,7 +492,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -500,7 +500,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -508,7 +508,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/hr-cycling.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -516,7 +516,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/hr-cycling.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -524,7 +524,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/hr-reserve.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -532,7 +532,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/hr-reserve.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -540,7 +540,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/pace.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -548,7 +548,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/pace.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -556,7 +556,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/power.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -564,7 +564,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/power.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -572,7 +572,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/power-accepted.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -580,7 +580,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/power-accepted.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -588,7 +588,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/swim.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -596,7 +596,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/swim.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -604,7 +604,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/zones/auto-off.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -612,7 +612,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/zones/auto-off.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [

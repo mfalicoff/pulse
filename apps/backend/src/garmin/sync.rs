@@ -2,7 +2,8 @@
 //! `garmin.sync` does it:
 //!
 //! - **What it pulls:** the activities (each stored once per Garmin id, [`store::save_activity`]) with their FIT files
-//!   ([`crate::activity_files`], downloaded once per activity), and the daily metrics ([`store::save_day`]).
+//!   ([`crate::activity_files`], downloaded once per activity), the daily metrics ([`store::save_day`]) and the
+//!   watch's heart rate zones, stored in the user's zones without overriding the user's own ([`super::zones`]).
 //! - **How far back:** the first sync asks for the last [`HISTORY_DAYS`] days. Later ones start [`OVERLAP_DAYS`] before
 //!   the last date the previous sync reached, so an activity uploaded late, or a night's sleep scored late, isn't
 //!   missed. A sync never reaches back further than [`HISTORY_DAYS`], so one run stays bounded after a long pause.
@@ -12,7 +13,8 @@
 //!   the app warns [`WARN_DAYS`] days before ([`KeyExpiry`]). An expired key fails the run with `key_expired`
 //!   without calling Garmin.
 //! - **Failures** are stable codes ([`JobError`]): Garmin's ([`super::GarminError::code`]), `server_key_missing` and
-//!   `key_unreadable` for the stored key, `files_unwritable` for the files folder, `database`. What was stored before
+//!   `key_unreadable` for the stored key, `files_unwritable` for the files folder, `zones_unreadable` for stored zones
+//!   that can't be read, `database`. What was stored before
 //!   a failure stays; the next run starts from the same place.
 
 use std::time::Duration;
@@ -20,6 +22,7 @@ use std::time::Duration;
 use chrono::{DateTime, Days, NaiveDate};
 
 use super::store::{self, FitFile, GarminActivity};
+use super::zones::ZonesReport;
 use super::{Activity, ActivityStart, Session};
 use crate::activity_files::{self, StoreError};
 use crate::app::AppState;
@@ -30,6 +33,7 @@ use crate::notifications;
 use crate::scope::UserScope;
 use crate::secret_box::{Secret, SecretKind};
 use crate::user_secrets::{self, SecretError};
+use crate::zones::repo::ZonesError;
 
 /// The job's kind, on the scheduler and the status endpoints.
 pub const KIND: &str = "garmin_sync";
@@ -74,6 +78,8 @@ pub struct SyncReport {
     pub activities: usize,
     /// Days with at least one metric.
     pub days: usize,
+    /// What the watch's heart rate zones changed in the user's zones ([`super::zones`]).
+    pub zones: ZonesReport,
 }
 
 /// How close the key is to expiring.
@@ -158,6 +164,8 @@ async fn run_sync(state: &AppState, user: &UserScope, now: i64) -> Result<Outcom
         activities = report.activities,
         new_activities = report.new_activities,
         days = report.days,
+        zone_versions = report.zones.versions,
+        zone_suggestions = report.zones.suggestions,
         "Garmin sync finished"
     );
     super::notify::after_sync(pool, user, now).await;
@@ -226,7 +234,7 @@ async fn raise(state: &AppState, user: &UserScope, event_key: &str, title: &str,
     }
 }
 
-/// Pulls the user's activities, their FIT files and the daily metrics with `key`, from the first date to ask for
+/// Pulls the user's activities, their FIT files, the daily metrics and the heart rate zones with `key`, from the first date to ask for
 /// ([`range`]) through tomorrow (UTC), and records how far it got.
 pub async fn sync(state: &AppState, user: &UserScope, key: &Secret, now: i64) -> Result<SyncReport, JobError> {
     let pool = &state.db;
@@ -234,7 +242,8 @@ pub async fn sync(state: &AppState, user: &UserScope, key: &Secret, now: i64) ->
     let (from, through) = range(previous.synced_through.as_deref(), utc_date(now));
 
     let session = state.garmin.connect(key).await?;
-    let mut report = SyncReport { from, through, new_activities: 0, activities: 0, days: 0 };
+    let mut report =
+        SyncReport { from, through, new_activities: 0, activities: 0, days: 0, zones: ZonesReport::default() };
     for activity in session.activities(from, through).await? {
         let known = store::activity(pool, user, activity.garmin_id).await?;
         report.new_activities += usize::from(known.is_none());
@@ -252,6 +261,11 @@ pub async fn sync(state: &AppState, user: &UserScope, key: &Secret, now: i64) ->
         store::save_day(pool, user, day, crate::db::now_ms()).await?;
         report.days += 1;
     }
+    let zones = session.heart_rate_zones().await?;
+    let today = date_text(utc_date(now));
+    report.zones = super::zones::store(pool, user, &zones, &date_text(from), &today, crate::db::now_ms())
+        .await
+        .map_err(zones_error)?;
     store::finish_sync(pool, user, &date_text(from), &date_text(through), crate::db::now_ms()).await?;
     Ok(report)
 }
@@ -339,6 +353,13 @@ fn row(
         max_power: activity.max_power,
         calories: activity.calories,
         fit_file: fit_file.as_str().to_owned(),
+    }
+}
+
+fn zones_error(err: ZonesError) -> JobError {
+    match err {
+        ZonesError::Database(_) => JobError::DATABASE,
+        ZonesError::Corrupt | ZonesError::WrongThreshold => JobError::new("zones_unreadable"),
     }
 }
 

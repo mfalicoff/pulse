@@ -50,6 +50,8 @@ pub struct FakeGarmin {
     pub hrv: BTreeMap<String, f64>,
     /// Sleep seconds by date.
     pub sleep: BTreeMap<String, i64>,
+    /// The heart rate zones answer, `None` to answer 404.
+    pub heart_rate_zones: Option<Value>,
 }
 
 pub type Shared = Arc<Mutex<FakeGarmin>>;
@@ -147,6 +149,9 @@ async fn handle(State(fake): State<Shared>, uri: Uri) -> (StatusCode, Bytes) {
             .map(|(d, s)| json!({ "calendarDate": d, "sleepTimeSeconds": s }))
             .collect();
         return ok(Value::Array(rows));
+    }
+    if path == "/biometric-service/heartRateZones/v2" {
+        return fake.heart_rate_zones.clone().map_or(missing, ok);
     }
     if path == "/usersummary-service/v2/dailysummaries"
         || path == "/wellness-service/wellness/bodyBattery/reports/daily"

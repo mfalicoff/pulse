@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/pulse_theme.dart';
-import '../widgets/draft_icons.dart';
+import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
 import '../widgets/pulse_page.dart';
 import '../widgets/pulse_tab_bar.dart';
@@ -407,7 +407,7 @@ class _Need extends StatelessWidget {
             child: Row(
               children: [
                 // The card's flex row shrinks its 20-point icon to 14 beside the long line.
-                DraftIconView(DraftIcon.clock, size: 14, color: colors.sleep),
+                PulseIconView(PulseIcon.clock, size: 14, color: colors.sleep),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text.rich(

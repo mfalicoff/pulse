@@ -269,8 +269,8 @@ class _EnduranceMapState extends State<_EnduranceMap> {
                           color: chrome,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: DraftIconView(
-                          DraftIcon.link,
+                        child: PulseIconView(
+                          PulseIcon.link,
                           size: 18,
                           color: colors.ink,
                         ),
@@ -1246,8 +1246,8 @@ class _PowerCurveCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DraftIconView(
-                      DraftIcon.zones,
+                    PulseIconView(
+                      PulseIcon.zones,
                       size: 20,
                       color: colors.recovery,
                     ),

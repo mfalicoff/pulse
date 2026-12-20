@@ -2,49 +2,49 @@
   "format": 1,
   "cards": {
     "today": {
-      "source": "f8352338d87ac654d268f1f32ad15efa581fc4e7126c5dd36101ab6e54186d5d",
+      "source": "a4ffa4fc304829b865f018fd68f2782f56cbf673f28a16f4dfd9e871a543facd",
       "renders": {
         "default.dark.png": "4211404572210c7521ba056edf9d515649fc2c4eabd86db1d0db85553efe27e3",
         "default.light.png": "af1dce76fb2d27b0a322d2366021a7e6c97645fca89ddced9dd0051f93f7ea98"
       }
     },
     "recovery": {
-      "source": "5472d22d779595a8a677444c4437e7d94d0757d2c0ae18499d804e0f08bc4e13",
+      "source": "798f70381c9c24893096f0a12ccd8a75a2f7be733302e8c68074d8c8a3a2e412",
       "renders": {
         "default.dark.png": "1f97a3b0cfb161b0678b1a2fb9c9f211afa7bb4767243ccb8a65c5e4023df2cd",
         "default.light.png": "021d282a0e2b8c0303f23d2543582e2309d1e6ff1882b67919c676d39a7eb826"
       }
     },
     "strain": {
-      "source": "6c8578ae5bd38418e4e7e6d5a5ea45dd51460332593173215c2de0239199056c",
+      "source": "a621745c9b96ad4986e43e310ddfd1ddfe0ac72b83d76bc964894c1e1072c4cb",
       "renders": {
         "default.dark.png": "5fef9f1245f653ff52ad5359729deeffc8090d2fb9a1c2212531f0f90bde84cd",
         "default.light.png": "98fee5168be9e75a87af8f39fb625008db0653a4ef533cb68a8d30535e69f3f2"
       }
     },
     "sleep": {
-      "source": "cdb408d42eb4960aacee9e142f343496ab276a02a6c724fba40456151e1a3704",
+      "source": "c2321e410330fdbdbed7eaf4c7cc1069a59c0b856ac553e6fa312a030510027f",
       "renders": {
         "default.dark.png": "23e1638b78cb7f910bce3643fe0c9e35c36c01e8585f95306f264ffee788091a",
         "default.light.png": "fbbcd33a8d0f64eff5ae54c74a1d19aaf592150c28c565ec6968eb06de32e577"
       }
     },
     "fuel": {
-      "source": "ec9ada69e000208c51448221889e7471267c72390ed1dc2ef6b777ec69a69135",
+      "source": "3da935b9322264bd556714355407dcc0296c3768597eaef109008b7222b3a2f7",
       "renders": {
         "default.dark.png": "031a67db920d08f41a7e341129011dab9ba638e2e4ce35864edd92f4b9419193",
         "default.light.png": "5d1dc540da5163b060ebd1e4b0f6d2734878021fa14c803e60f0496a44fe1b53"
       }
     },
     "train": {
-      "source": "2cf1be9cef2ebd6a0aa4949b0cfd598a14bd0000b76fd77a1cdd289d32613c01",
+      "source": "bacc38254cc10b0f8c9820480deb1f7d06dda5666598ff18786ca9aaaeefe7d1",
       "renders": {
-        "default.dark.png": "f41744de68d2c9bd31c6bcdec87aec6c24c2fb5b06292d0bec10a573270e03c7",
+        "default.dark.png": "12552acd776eea446f937c1c3424a9df7372eb8d446e4734b3590869bb884e12",
         "default.light.png": "e81c2999d9e907976712129b5b4bc0fdcbcb071625dd60acfa37c5bbe2719ad9"
       }
     },
     "log-routine": {
-      "source": "f6b6fc832c28734d86ea19866820cdb6b1d24e93dac20e18e915c76acc430f74",
+      "source": "f3ec693ed592431bf9d74047d78e1d5da6d1f45aeb7b41af9eec88df99cfeee2",
       "renders": {
         "default.dark.png": "506c7d6e54ac9cbd53fc5e0def9a2afa794acb7e21d5470959045747018bdf5a",
         "default.light.png": "e66d6d85cbf7caaed260eca89d0bbbaa3f89729a29eca516144be88ed6148821",
@@ -55,21 +55,21 @@
       }
     },
     "trends": {
-      "source": "e2136b6c4c1f8da9a1c2d32d2b24982008b9f1a533a9237582b6594edf66d396",
+      "source": "01964d7f84fe7caf150a6bd6a619ed2748c649e26a5e4d150ea3e83a50420c70",
       "renders": {
         "default.dark.png": "94a1964f86867236cffbea0ca1c9d97f9fddca0441f40c8f258adbf5ee7eb094",
         "default.light.png": "9d11865a1609b24c8b0c5819565dc1538e1b217c67bd783d05545e6cc91a4e3b"
       }
     },
     "insight": {
-      "source": "1484bfdbfe45ce9478d16c6338e327ca87d9d08c244d1b471a9a18edf3c8a57f",
+      "source": "f7e6cf69f4d7bc19d6dad6aeb4819d33e36b8c6a798b1b28a01f93b168bc228c",
       "renders": {
         "default.dark.png": "cd45b801211c037516629a01b052ba736567b1be24ac2e6876ac6b8f6bc3fc1c",
         "default.light.png": "cd4eda1225185a5581cb6fa7b0b4500b8a8e56fdf852ff6f58e7d1d786c40b85"
       }
     },
     "check-in": {
-      "source": "f1499190f6e4974dab25a5edc51a9bb2fd4f8410c4d5c02ea97e8c163bf60bd0",
+      "source": "3a7b92328e9f836dad25fc46929377a889fb5830455654a134a6c7acbb5ccc14",
       "renders": {
         "default.dark.png": "1c3ba60dbc78e60db60d19318cfa74de310225b80daa38e410767e2254ec4581",
         "default.light.png": "59eda2b5e7cad5d11854a3021135153c2c37c630dad1041b10df5d04ab8456d2",
@@ -84,21 +84,21 @@
       }
     },
     "welcome": {
-      "source": "537bca4907c6345f8d2b6e4eeb547a6627f7ad36afca3506fd899c093abcf274",
+      "source": "a27c7d2492b2b4a272e0f734e2aec96b67d1f18aaa3ab4e32c38fb8a84ee4763",
       "renders": {
         "default.dark.png": "12ae8ab8bf0bfc64681437d4fdb3c38b9230d721cfc786d67e48d3ec9c98392c",
         "default.light.png": "67c6093d394093333830704832c53cbdfc82b0b042827e396eb2059ae4ba958d"
       }
     },
     "connect": {
-      "source": "dd3e88be6cb111be0c473eb96047fd50926c57dbce699da3881a52ce9933c6b9",
+      "source": "93787e758ce54611b0e523f76db9f75eba91e21ddad5b954bd26d5d98847bcb9",
       "renders": {
         "default.dark.png": "1da5f41f914bb0a73c9dcd93b0f458b1120157c1c096c1d4294c46077f08d2ce",
         "default.light.png": "346fdd7db53a132d0f588d36ce39fab24b8e358127eca664a6abf29168bef7f1"
       }
     },
     "tab-bar": {
-      "source": "80979f317b78bc91262ab4649c54a3c9510b421e791832c571ce88a878bdcd00",
+      "source": "ff57d14886abac5fb423f57685545c0035692b6fc99a24a8ffaf5b377b177251",
       "renders": {
         "today.dark.png": "57339ed4f56a1ecf1070f06147a2e940ae85e814131fa51cd72c4871e6770d51",
         "today.light.png": "dc71e0888e0ab6546a66d739f7303782494ce5eddd81da4971d45436e3c7c4fc",
@@ -113,7 +113,7 @@
       }
     },
     "run-detail": {
-      "source": "49dd06a18a4e790b679d7200cf1714c8f01176578a0a27a5c24c7268a72d41bb",
+      "source": "a9086737005ff15a9293c7d6447ff277f7f066e725dace88905b8b13feab3385",
       "renders": {
         "default.dark.png": "fbf3615147b5bbf9b6b2e535da286035ef1f4d3d3bacf69ccdf0e7b0ac6aa6a4",
         "default.light.png": "5f4ed27eb21f667062e1de2c9c58abd81fd98889f51c49c763a0529d5d95d702",
@@ -124,14 +124,14 @@
       }
     },
     "ride-detail": {
-      "source": "e11b6fd2e446af4191964ff9d5c5cfbe61b36a26c0e45b0f8476dceb369631a0",
+      "source": "59acf5d6db5c5b900073e627032df33007e9b8dd3ddc3f0b38b23954b29cbb35",
       "renders": {
         "default.dark.png": "09f025faed511a02a6ca52435c2660283590b9f88574e191da99171ef1f5fe40",
         "default.light.png": "577475d54a9bf8e275ba48b85837b36436d044e32bc9c2be16d7ea59f4f96844"
       }
     },
     "zones": {
-      "source": "7101f58a79acd8f79818f6585f8ccd39ea1e2b7d11759f446dadc1d9ed360c48",
+      "source": "1c0dd755e0f071e4443920b60f4a097b1de0b6abe313ebf09075cf85a5aefc0d",
       "renders": {
         "default.dark.png": "2559a3503cc19e2fe0ba39984242292fc37e7975df3bf49fa7ab6010f3653fb0",
         "default.light.png": "932c6bb0b8520fd243fe696cf90b058f42b6b8084e7bea5730296a7653ef9061",
@@ -152,7 +152,7 @@
       }
     },
     "sign-in": {
-      "source": "09edf6a67ebb6636c8e581b11a8edcb1728d83d44ca8e4f5278765a3fa480c13",
+      "source": "7c30d8207cfc51d8af992fe1740c4b40460ac6d567b2e0e9bd74c536f8679b17",
       "renders": {
         "server.dark.png": "abbd6b9c8c8866e9cfac3194c423621c0b20cd61e56cc6dc90be4e90aed1a95b",
         "server.light.png": "91a4f657a0ebcd3717d30b3b9f7d44ff21df3397fedbd7d024d5c70c08a820f3",
@@ -167,11 +167,11 @@
         "create-invalid.dark.png": "7e909610e231d6eaeaf91ba84942a3070cf98f225a9cd94bbfc56ba206f4cd23",
         "create-invalid.light.png": "21e1af4bb227235294c3ccdb61989be6bd6b38ae0033bae177750c45a44622ea",
         "first-admin.dark.png": "5170950984e51a5f8340daa9694de181198d69f1cfb5f7e460a1b04f9620c737",
-        "first-admin.light.png": "fae3b4622e94abe7321600081fb80b17494cd1c71c1cb499957e777689260ac5"
+        "first-admin.light.png": "25925318ddf703bdc3d6a1aeaf599da6ad85c1f4a3a0cef4229c6dc0c5aff528"
       }
     },
     "connect-garmin-key": {
-      "source": "0f5cd2c54c0b9c86edf9bfc004666753a336a3af5287e5143b2f202799f038d9",
+      "source": "4f8992ecff73f3bc8567b3a06dfe02bda08df5519633a56b6260485e21282872",
       "renders": {
         "entry.dark.png": "e17979ec358aa0d1d07b320a179810b90e7a08cd7bf3b156bf249b8b4efcace3",
         "entry.light.png": "229f1066f65940ee227fae29deb7ed4deea81d5b8d3320c1413fbf451a0f06b8",
@@ -184,7 +184,7 @@
       }
     },
     "strength-detail": {
-      "source": "480ea74dd22808f7b10867a7ead3174413768b2a8cb004dce1e848e19b38ef59",
+      "source": "85e45516a5b4b0bd0c94e9ecfd1fbdbfb170e0d63f46a1188ca3fa0d8dba081f",
       "renders": {
         "default.dark.png": "6e8a0573b7190d6612f10cd2115753cfe1b83814b910fe47dc79988a238cdb75",
         "default.light.png": "6a70da83d3463fb647ebc84d9c51720e622d4a1c278b2ea783f8056fa26fbeb3",
@@ -195,7 +195,7 @@
       }
     },
     "walk-detail": {
-      "source": "ac04c33453a7f23a987e396858c531e3aabdd6bd939d17cc1fb7b7b8528de218",
+      "source": "6ad48364aa49eb64f921858e19a243c0379323ed1548ea417f5592e37144ef23",
       "renders": {
         "default.dark.png": "f0872d8f99cdb459a266a7e362fa305d3ca2be7de0ad0f52cea7fbda25fe2b8d",
         "default.light.png": "f08003b80ce558c0103cfb5b4566dc9618d9830d424e18dcfc6da282eadb2f01",
@@ -204,7 +204,7 @@
       }
     },
     "swim-detail": {
-      "source": "8986bc1fffe76b5e75b0e77af1d063506d962153047b11ac25a2646c9da51bdc",
+      "source": "609e33dbb84f0664b0b83fe14a715f1f2ec14dac87d4edbf311192f2beacd7fc",
       "renders": {
         "default.dark.png": "20d64e02a283097e719e046ce0fbebdc6156d1423b75a96bff7cfab3f2c485a2",
         "default.light.png": "f2240779e1626638a8d7b42d7ecb6bc9b59a44ac0c6525775fac2e9ae71d262f",
@@ -213,7 +213,7 @@
       }
     },
     "other-detail": {
-      "source": "bbabf06617da781c44f750a01d6eace76936df25c15798bdb0d17b50b62cdd6b",
+      "source": "dd2083dcdd71e106477a25e3b3056d86a26b372f32d0e79d99803e5c2e5d72e0",
       "renders": {
         "default.dark.png": "a4e50f329c1b5eb520cd0ce2ab72b3763a25b5d720a32445cb1af6b695e2c30d",
         "default.light.png": "fe8d592d8632c19531eb7868e1915b9b610c41dcb194231f6726b45a1aaad9c2",
@@ -222,7 +222,7 @@
       }
     },
     "routines": {
-      "source": "a4cf78d7bba0df4d7a2a2af5d5e63dab2d59908215f6037190a9a1c681b6c742",
+      "source": "047caf4ac38cb57837c50073ce7e3479829a4e9db07a6630d4934e11cc157711",
       "renders": {
         "default.dark.png": "d058e85fa0b7b5925e88accc972f59d28867be571a7de90a2305c5a3f0ade932",
         "default.light.png": "184a79291b49ee1a648db18b196b830b6343aeaf3254aaff17a16e70ee504c4e",
@@ -231,7 +231,7 @@
       }
     },
     "routine-edit": {
-      "source": "b046b2c0ca0d64c6ab4d1db16acba0d5860ae5feffa0565a3e02631f029b94ba",
+      "source": "b7fbef7919b17bc1dc62dac92d66b732c1772c47bfde3a3b594d0ee3fc288ea2",
       "renders": {
         "default.dark.png": "5c404c8d66eb6e4903385295c2b69394bea1cefeeebe03f50c98f68e7c210ca8",
         "default.light.png": "df4194391adb622b8708d4b60e9d061f0416f897128d142e609b8d71775b12e1",
@@ -240,14 +240,14 @@
       }
     },
     "exercise-muscles": {
-      "source": "129cad4727cc7637e621f47472e1475ce23d9437db54ef363647a67e02c331ae",
+      "source": "8943eda0c5355f8d8e4346b9993df90280da3211c2a049ff4f6c9756d9a3263f",
       "renders": {
         "default.dark.png": "8e595f4d4160bf13c4081dbb3751ec547fef5192b854b1cb927c7dbb01c41050",
         "default.light.png": "b146a263e86efee7c01ba64d81134e66c9ff3e2aaadfa919ab8bee84f99a3ac3"
       }
     },
     "settings": {
-      "source": "f737438718be45756abc5720e79e63e1ceeb0ce0e05822d4fa43c428f62a48e3",
+      "source": "351984a3af036f366a7504430be404ededaf65078d5f660ec0977385d29b5c4e",
       "renders": {
         "default.dark.png": "a0cc73c7b3874d85907cccc596c3e152e9b67f29a636f4ccc7bde18c7ac9a458",
         "default.light.png": "1b52163c700464db757bcdad4be256a593b4247ec4111782519caf90b6c496b3",
@@ -256,16 +256,16 @@
       }
     },
     "settings-account": {
-      "source": "6e6dc07d24b334588d255a5be6e4d6f56afcc357257dda8cdb8ddb0dd1a09b4c",
+      "source": "afabf0b15ebc2ed0376b3551e05b96b083c840ede728dc0d8acce459c5ffffcc",
       "renders": {
-        "default.dark.png": "d2957efb4deb18bf037acd7493dae95e00ee616bb06e5532316602c6f35d54c5",
+        "default.dark.png": "ccbb981916e742e0f8427306e8651888c417c212d612f214346581be0ab71bb6",
         "default.light.png": "07777e8ad7ee0ba971237291072f571f448bd73cafff1e7a37c959dc7a92d7ba",
         "change-password.dark.png": "93abe361f54a18b84fade727bec10cc9cb9f16dff7a4f07147b52a44c28c019d",
         "change-password.light.png": "40c26eaf660698ee572cd05307f104689ffc0e8225e8f5a3c99045ffb4872e10"
       }
     },
     "settings-devices": {
-      "source": "ec2eb559e5825e89851ffcc91fa3f1ee5912293d0f4c7d28264cceecf0059bab",
+      "source": "ddc52057ca41e2f0609222a9fed8e352821eeaee98044a0245425ff10ec799ca",
       "renders": {
         "default.dark.png": "c5d2edf8cea72f57032b3ceb91fb63fa8698f5c5e3d1dccb9d9c879413eb4e60",
         "default.light.png": "d85b2f653711259a4368150355dc7307f75e1b7d14c726a595c22376c151a8f0",
@@ -274,7 +274,7 @@
       }
     },
     "settings-notifications": {
-      "source": "89e85fddf0584b68695e5bd1b99fbcf3b2acab74f5d64e5c6d1a5d87cb546fb9",
+      "source": "fcd0b1a3872da6c89673fd214ce723769e2cf8ee7ce783d7d72798768c241f98",
       "renders": {
         "default.dark.png": "4b502cfbd3dff6c8f8d950e948e8a8fbc5263ef55423c986e8c86aa69a09d76e",
         "default.light.png": "64f34793ae9616ef4318b1680e7c036a38d36aee83671de145ae33ac288fcd69",
@@ -283,14 +283,14 @@
       }
     },
     "settings-units": {
-      "source": "144b1c1bf282f3a81394d9676f18ce55efc6c0dbf625a531d90677ad34a5d6b2",
+      "source": "73cd1e89d7ec4e38d2d44b5a90ae23fcb10ef6ef43c98a98d83ebcb175847209",
       "renders": {
         "default.dark.png": "740238fbf042eaa0ffc22903116f01b7fbcacd2393a79a98865491a325ac9510",
         "default.light.png": "b97143ca1e89e10a535236879d76f8cc1c47ba9453edafd7701b361be68a7522"
       }
     },
     "settings-cycle": {
-      "source": "a5544b529f8b91f0c17df9cd71710d6b1dcbf467af02e45ad47601d89644c232",
+      "source": "54ff895839613adfa97caa31053ec1cbcd49d3c3d65a80fd731da37de112dab0",
       "renders": {
         "default.dark.png": "7913ce33538f4d45cf8c8b00364d0381e8d84902f12cb921b04cf85b09adf87e",
         "default.light.png": "726e875dd4b60908fd74c766bcb8c8000f0a2f1de901f8feab6634c875e3d895",
@@ -299,7 +299,7 @@
       }
     },
     "settings-export": {
-      "source": "b4fa9c5d518a083d1c2e0e4b2ca3c5590d16c9666e24fad9d2ac2bab1f2f8259",
+      "source": "53df482670c07f8d9079e28fe9b64c6f83c93809b863426c19dc384ad768cd25",
       "renders": {
         "default.dark.png": "92cdf1a8bc838bac6e6e7f4855afc9c831a42d0f0a7b8ed04adb72df59331148",
         "default.light.png": "b4c35352fd261539b23b4a194565be9dc28bfd3623cbaa2d5e13ef936dbcff3b",
@@ -310,7 +310,7 @@
       }
     },
     "settings-delete": {
-      "source": "9b16298573e83d34a336350a1c040f7d4a676f681836889569b0e2dbb385f1e9",
+      "source": "a34537226bbaa88ac57af900e197a5a0d41dce9a56e5dcd3541d74fc77e4d009",
       "renders": {
         "default.dark.png": "319bc05e711dd9c0c68b988f93803f5c5e19deef498c5752300b1cf0a74a6550",
         "default.light.png": "965ebf8b891780063ef4cf5ada7eeb26b4d803315ac86a7651709cd6139c72f5",
@@ -319,7 +319,7 @@
       }
     },
     "admin": {
-      "source": "ebd54a424493af916e6c2b539f03f2e4bce1077c208927a1356ae6ddbbb8453a",
+      "source": "79ef40fae9b26e15c5b24e97bae3948a09072d8f5d2bf51fe062011bff4d36ad",
       "renders": {
         "default.dark.png": "f039ff665219fe61893fd5097433b0ec2b1890089a83ec4718acfbe1b66fa18a",
         "default.light.png": "e2104ba90126b3180b73abf1e93d81a00554d46a9786340c41dfb0e7d63e7186",
@@ -328,7 +328,7 @@
       }
     },
     "check-in-cycle": {
-      "source": "26f068dd8164ea4c277c0bd21a5c27674a2b8b65f1d1faabce20715b55062fe9",
+      "source": "2c59266b15bacdd52e2d753c0d162a3e6eff00fdf8a2e91f096de0486aee384b",
       "renders": {
         "default.dark.png": "18e7369b7c163fa398d00bfd37a268a6d138d49fdc8aaeff62f29ed19e0440d2",
         "default.light.png": "9daed642e5f362563b195f6bd8a7d062507cb999e69ad98a561cc42e2dae0b8a",
@@ -337,21 +337,21 @@
       }
     },
     "today-plan": {
-      "source": "496c8cdcf7cc7d816aece86cd41c59c834c60b9c62f1ba06454b49ce9dc5d9b5",
+      "source": "fc909afe4d6b45e49eeb25018d4012932a376cd996a8c3439665125f4a5acfe1",
       "renders": {
         "default.dark.png": "e73e6245b378da24179f48121b9bcb42d42f21510469f556a2730b288676c03a",
         "default.light.png": "5b48bf4e267fa83544a149486b124190278d3166607c9f097324be373a585d79"
       }
     },
     "train-plan": {
-      "source": "9ee40a465691d917e14f492ec355e996fccbfe5842c0a2333e85c02f30569f34",
+      "source": "840cb661e595d79fcb7cdda0d53249fad08245142497cca796efe0a04322069f",
       "renders": {
         "default.dark.png": "fa2e89579a41747cd0b07814ffec47594c87ac8630ea0cc8dfac9ee4519e3a58",
         "default.light.png": "bec8e5d347b4d695238b7bd0dc1c2b400bfc759a2859ad9ba1b623a15e389f90"
       }
     },
     "plans": {
-      "source": "da52f40f4ceccea6363c97c7816a159545cd6cf9dc45df01f9d52ff7def1928e",
+      "source": "5468cb5faed43cc9fcdaf6c4c7062088b675e00f340e659a0d32bc30b6007adb",
       "renders": {
         "default.dark.png": "23e41eb071ddf5b727d1a66636f445f8627d0fc8e670edcadf20679ddf54264e",
         "default.light.png": "1a1cc38f6db54225a264cd15d3495509502d748c84ff1f7c44c53917c7a4b50a",
@@ -360,7 +360,7 @@
       }
     },
     "plan-catalogue": {
-      "source": "8cb72b9caef48a320fa59ea292ed39105dbea4b8adfff2d1621aee058c500c2d",
+      "source": "9e7f8b4492d0c465947af3780a3b64eb8252b9c22f90a1eac2fbd83e7139b1f9",
       "renders": {
         "running.dark.png": "f4ec56ec825bdc96cb8552736e6e7db8883ae02546ecb18ee86a27abaf958bbc",
         "running.light.png": "9394ac5b789ba7d588432bd9bc448db13ca9f88f03fb645bbda60380d6f647b9",
@@ -371,7 +371,7 @@
       }
     },
     "plan-setup": {
-      "source": "df93610d5cf8d985c20d6547fc6987725c75f8d6dd969988e5aa697fe232d35c",
+      "source": "33058e1b608fd431b9d333532722fe0785a10dd06c5e8bb0028c56c92e339f11",
       "renders": {
         "goal.dark.png": "30b939924e96284b19bd9968c81f81947e4998c329910100f6168b5d79455f4a",
         "goal.light.png": "7662872298238742c07281cc0d4d893e7389514810b3b3b65984d8b7fd0b64bf",
@@ -384,14 +384,14 @@
       }
     },
     "plan-week": {
-      "source": "285455c75aa5bbdee7ee31fe379bef3d50953c4a0116bebc5b816afd1117fa43",
+      "source": "5f737b5f9f5d7c1bdce2659ff1277594f2c5300f7763ab2f5953aa494cf3ddee",
       "renders": {
         "default.dark.png": "4ceab331a6267dca179c0475c11b6effdd96ac7b618a363ae37e18b2a0b26f74",
         "default.light.png": "88b952b9a5dfa5bddacb18e17a0d90530a358741f55ada46aeeda6868c034109"
       }
     },
     "planned-session": {
-      "source": "eff0dfd20a126b450e844e59cfd3c68b192617ea31ba3ce107d15d61f9b4b29e",
+      "source": "4428e8ba31c690e69a93a23edc943e2580c769f784c1313308d6ad81a801f593",
       "renders": {
         "default.dark.png": "bb0ba56999daed03a7659a4db6642a0c25425273ec6154cc13e1bf2fe5247841",
         "default.light.png": "da72661d182036d74bf92be4b1958bb0789920208c73d0c123810ad9cd2aba60",
@@ -402,7 +402,7 @@
       }
     },
     "planned-session-move": {
-      "source": "1c3f6fe226462ae1394e57ed18277d165e225e79f9073e310c45a61f54ab8f3f",
+      "source": "564cb9f2fbaa8356e812b60bcc913ddcfc564540f3518d39409fae380265fbe4",
       "renders": {
         "default.dark.png": "eff51aae92ec8ce772e8429b10d42ca18dcbc4a0be02d243cc5b72d21e651dfe",
         "default.light.png": "13ec0437fdb66c73c91964e13f56b90932c5af610013201f49b38b43edc1b005",
@@ -411,7 +411,7 @@
       }
     },
     "plan-detail": {
-      "source": "cb4e5267786db9eb21b5f3143395355423ef788a6f288c4c2973f23333a68398",
+      "source": "e0ca5908aa37fcf6b4537afffd90969e7ab45192a8bfa0064b050d05907a7ef1",
       "renders": {
         "default.dark.png": "aaea881e5cc126be8b018afceebcb101473fcdc569a52ff81f902610eeeda737",
         "default.light.png": "43f35457c96726a25c4b53c4fa751911c64188806758e1f83e5755b6c164a6b2",
@@ -422,14 +422,14 @@
       }
     },
     "plan-conflict": {
-      "source": "fc5e1c6d82709b569a665a4f1c3d2f341bbc63d3210caaa9a8ecd1d3ba40cda5",
+      "source": "0abd1b6e2225672ed8a80405041c6e1b54b327e78e297b2ef1ee9d84a7ae935f",
       "renders": {
         "default.dark.png": "58bca0455f0e224382bb25901086ac1e5286eed2a10b1ed497a631fce7f018f5",
         "default.light.png": "153a38a3d013552215dd3a185936b43264bef6dfdf8d180506fc149f8c0eb280"
       }
     },
     "correlations": {
-      "source": "193cd94d4765cb43ff6963f53636c3268da6b171e0a1c73e466ae5dec788bbc7",
+      "source": "b3863ba9f6a2e85704eb39e9d80482ccd89d6aa0cefced26192340abbfc306d9",
       "renders": {
         "default.dark.png": "c97ed3f5fb34ffc830942d385702cc40603da9bc389b7b368e30b0812c299156",
         "default.light.png": "7df004032725c02e77832ccb4993608d6d6a8d8ad3ac3f627c49ff8f4ad147f0",
@@ -438,14 +438,14 @@
       }
     },
     "correlation": {
-      "source": "e798cfbc568ce11fc220fbfae982c63b4b5013e31b0d394ad183bc0f6c770d38",
+      "source": "43e2a11c70421c38a4516093371deb12d4e55dbc56fc85d862f474bb0b1a6061",
       "renders": {
         "default.dark.png": "9cf07ec111abdf0d3d71f982bbab9001cd8a8f5de8de2c7026b7a454f9242867",
         "default.light.png": "3e9f7e19b41cdc0a2fef1a2a598368529a69bda44598081e7ce3ace28550a682"
       }
     },
     "insights": {
-      "source": "3d0c58730cdf224631c00fd3c6a79bdeaa6c2ad423421095b0a2ae4f5857e6b1",
+      "source": "932be0962f66942fcb02b4ee81e126ca938624941d38fec1c0fe67f3b03b2111",
       "renders": {
         "default.dark.png": "ff939f44ca74eac62955c688d88b87332ee3eba09f077a44a01f16cd10202c1c",
         "default.light.png": "565d13da7d33fb4645b73f95fbd025256a230523ac7e056ffe30649e9d838f92",
@@ -454,7 +454,7 @@
       }
     },
     "inbox": {
-      "source": "f42a7b1d5fc2aa5a60b742fbbc3159445aa8c0805a1bce53d2f95da196d254c7",
+      "source": "49425c4e24f7bba81a1e7ea3d8994696037fa5426d386cb6740bbc689079a92e",
       "renders": {
         "default.dark.png": "33dd273e469f2a1673d0d2cdca95cf3de3c29e5259083a13e5dd87845a6b918b",
         "default.light.png": "fd5a3fe0f5de823b59b1ff67e658b4170bd64e76f844227222fc05fa440e50a5",

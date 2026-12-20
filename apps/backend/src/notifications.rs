@@ -331,6 +331,19 @@ pub async fn raise(
     Ok((inserted > 0).then_some(id))
 }
 
+/// Whether `user` already has the notification of `event_key`, so a job can skip the work of raising it again.
+pub async fn raised(pool: &AnyPool, user: &UserScope, event_key: &str) -> Result<bool, NotificationError> {
+    let found = crate::query_scalar!(
+        i64,
+        r#"SELECT count(*) AS "count!" FROM notifications WHERE user_id = $1 AND event_key = $2"#,
+        user.user_id(),
+        event_key
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(found > 0)
+}
+
 /// What `device` of `user` hasn't shown yet: nobody opened it, it is from the last [`PENDING_DAYS`] and its type is
 /// still on. Oldest first, at most [`MAX_PAGE`].
 pub async fn pending(

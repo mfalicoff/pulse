@@ -13,6 +13,7 @@
 //!   Coggan's levels of FTP; swim pace by offsets from CSS. Each zone starts at its share of the threshold, rounded half
 //!   to even, as tri-planner rounds.
 
+pub mod estimates;
 pub mod handlers;
 pub mod repo;
 

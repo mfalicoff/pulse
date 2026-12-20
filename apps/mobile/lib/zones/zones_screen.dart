@@ -59,7 +59,13 @@ class _ZonesRouteState extends ConsumerState<ZonesRoute> {
     return ZonesScreen(
       tab: _tab,
       sport: _sport,
-      view: kindView(k, data.suggestions, units, today),
+      view: kindView(
+        k,
+        data.suggestions,
+        units,
+        today,
+        estimates: data.estimates,
+      ),
       updateFromGarmin: data.updateFromGarmin,
       editing: _editing,
       failed: _failed,

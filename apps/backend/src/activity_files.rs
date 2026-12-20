@@ -189,6 +189,30 @@ pub async fn activity_ids(pool: &AnyPool, user: &UserScope) -> Result<Vec<String
     .await?)
 }
 
+/// The user's parsed FIT files whose first session is a run (`running`), on local dates `from` to `to` (inclusive,
+/// `YYYY-MM-DD`), in start order.
+pub async fn runs_between(
+    pool: &AnyPool,
+    user: &UserScope,
+    from: &str,
+    to: &str,
+) -> Result<Vec<StoredFit>, StoreError> {
+    let rows = crate::query_as!(
+        Row,
+        "SELECT activity_id, file_size, parser_version, parsed, created_at, updated_at
+         FROM activity_fit_files
+         WHERE user_id = $1 AND sport = $2 AND local_date >= $3 AND local_date <= $4
+         ORDER BY start_at, activity_id",
+        user.user_id(),
+        "running",
+        from,
+        to
+    )
+    .fetch_all(pool)
+    .await?;
+    rows.into_iter().map(Row::into_stored).collect()
+}
+
 /// The raw FIT file the user stored for `activity_id`, for the export.
 pub async fn raw(
     pool: &AnyPool,

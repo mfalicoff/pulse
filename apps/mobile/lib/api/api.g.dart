@@ -6044,12 +6044,195 @@ class ZoneSuggestion {
   };
 }
 
+/// The trend weight in use on the date, as the fuel targets use it.
+class ZoneBodyWeight {
+  const ZoneBodyWeight({
+    required this.kg,
+    required this.measuredOn,
+    required this.source,
+    this.origin,
+  });
+
+  factory ZoneBodyWeight.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ZoneBodyWeight',
+  ]) => ZoneBodyWeight(
+    kg: _as<num>(json['kg'], '$where.kg').toDouble(),
+    measuredOn: _as<String>(json['measured_on'], '$where.measured_on'),
+    source: _as<String>(json['source'], '$where.source'),
+    origin: json['origin'] == null
+        ? null
+        : _as<String>(json['origin'], '$where.origin'),
+  );
+
+  /// One decimal.
+  final double kg;
+
+  /// The latest weigh-in the trend reads.
+  final String measuredOn;
+
+  /// Where that weigh-in comes from: `macrofactor` (its trend weight or weight), `health_connect` or
+  /// `healthkit`. Values may be added.
+  final String source;
+
+  /// The app that wrote a phone weigh-in, as the platform names it (an Android package, an iOS bundle id).
+  final String? origin;
+
+  Map<String, dynamic> toJson() => {
+    'kg': kg,
+    'measured_on': measuredOn,
+    'source': source,
+    'origin': ?origin,
+  };
+}
+
+class CriticalSpeedEffort {
+  const CriticalSpeedEffort({
+    required this.distanceM,
+    required this.timeS,
+    required this.localDate,
+  });
+
+  factory CriticalSpeedEffort.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'CriticalSpeedEffort',
+  ]) => CriticalSpeedEffort(
+    distanceM: _as<num>(json['distance_m'], '$where.distance_m').toDouble(),
+    timeS: _as<num>(json['time_s'], '$where.time_s').toDouble(),
+    localDate: _as<String>(json['local_date'], '$where.local_date'),
+  );
+
+  final double distanceM;
+
+  /// Seconds of training.
+  final double timeS;
+
+  final String localDate;
+
+  Map<String, dynamic> toJson() => {
+    'distance_m': distanceM,
+    'time_s': timeS,
+    'local_date': localDate,
+  };
+}
+
+/// Critical speed and D′ fitted to the user's best efforts from 400 m to 5 km in the runs of the last `days` days
+/// (`distance = CS × time + D′`).
+class CriticalSpeed {
+  const CriticalSpeed({
+    required this.mPerS,
+    required this.paceSPerKm,
+    required this.dPrimeM,
+    required this.days,
+    required this.efforts,
+  });
+
+  factory CriticalSpeed.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'CriticalSpeed',
+  ]) => CriticalSpeed(
+    mPerS: _as<num>(json['m_per_s'], '$where.m_per_s').toDouble(),
+    paceSPerKm: _as<int>(json['pace_s_per_km'], '$where.pace_s_per_km'),
+    dPrimeM: _as<int>(json['d_prime_m'], '$where.d_prime_m'),
+    days: _as<int>(json['days'], '$where.days'),
+    efforts: _list(
+      json['efforts'],
+      '$where.efforts',
+      (v, w) =>
+          CriticalSpeedEffort.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  /// Two decimals.
+  final double mPerS;
+
+  /// The same speed as a pace per km, whole seconds.
+  final int paceSPerKm;
+
+  /// The distance that can be run above critical speed, in metres.
+  final int dPrimeM;
+
+  /// How many days of runs were read, up to the date.
+  final int days;
+
+  /// The bests it was fitted to, shortest first.
+  final List<CriticalSpeedEffort> efforts;
+
+  Map<String, dynamic> toJson() => {
+    'm_per_s': mPerS,
+    'pace_s_per_km': paceSPerKm,
+    'd_prime_m': dPrimeM,
+    'days': days,
+    'efforts': [for (final v in efforts) v.toJson()],
+  };
+}
+
+/// What the Training zones screen shows beside the thresholds. See `docs/pulse/scoring.md`, "Zones", Estimates.
+/// Each value is left out when its data is missing, and `missing` says what it lacks.
+class ZoneEstimates {
+  const ZoneEstimates({
+    this.weight,
+    this.wPerKg,
+    this.criticalSpeed,
+    required this.missing,
+  });
+
+  factory ZoneEstimates.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ZoneEstimates',
+  ]) => ZoneEstimates(
+    weight: json['weight'] == null
+        ? null
+        : ZoneBodyWeight.fromJson(
+            _as<Map<String, dynamic>>(json['weight'], '$where.weight'),
+            '$where.weight',
+          ),
+    wPerKg: json['w_per_kg'] == null
+        ? null
+        : _as<num>(json['w_per_kg'], '$where.w_per_kg').toDouble(),
+    criticalSpeed: json['critical_speed'] == null
+        ? null
+        : CriticalSpeed.fromJson(
+            _as<Map<String, dynamic>>(
+              json['critical_speed'],
+              '$where.critical_speed',
+            ),
+            '$where.critical_speed',
+          ),
+    missing: _list(
+      json['missing'],
+      '$where.missing',
+      (v, w) => _as<String>(v, w),
+    ),
+  );
+
+  final ZoneBodyWeight? weight;
+
+  /// The FTP in effect on the date over `weight`, two decimals.
+  final double? wPerKg;
+
+  final CriticalSpeed? criticalSpeed;
+
+  /// What the estimates lack: `weight` (no weigh-in in the 14 days up to the date: no weight or W/kg), `ftp_w`
+  /// (no FTP on the date: no W/kg), `run_bests` (fewer than three of the 400 m, 1 km, mile and 5 km bests in the
+  /// last 90 days' runs, or bests that don't fit the model: no critical speed). Values may be added.
+  final List<String> missing;
+
+  Map<String, dynamic> toJson() => {
+    if (weight case final value?) 'weight': value.toJson(),
+    'w_per_kg': ?wPerKg,
+    if (criticalSpeed case final value?) 'critical_speed': value.toJson(),
+    'missing': missing,
+  };
+}
+
 class Zones {
   const Zones({
     this.date,
     required this.kinds,
     required this.suggestions,
     required this.updateFromGarmin,
+    this.estimates,
   });
 
   factory Zones.fromJson(Map<String, dynamic> json, [String where = 'Zones']) =>
@@ -6071,6 +6254,15 @@ class Zones {
           json['update_from_garmin'],
           '$where.update_from_garmin',
         ),
+        estimates: json['estimates'] == null
+            ? null
+            : ZoneEstimates.fromJson(
+                _as<Map<String, dynamic>>(
+                  json['estimates'],
+                  '$where.estimates',
+                ),
+                '$where.estimates',
+              ),
       );
 
   /// The date asked for. Absent when the latest zones were asked for.
@@ -6085,11 +6277,16 @@ class Zones {
   /// Whether a new max HR, LTHR or FTP the watch detects is suggested.
   final bool updateFromGarmin;
 
+  /// The body weight, W/kg and critical speed on the date asked for (without one, up to today). Always sent;
+  /// optional for responses of earlier servers.
+  final ZoneEstimates? estimates;
+
   Map<String, dynamic> toJson() => {
     'date': ?date,
     'kinds': [for (final v in kinds) v.toJson()],
     'suggestions': [for (final v in suggestions) v.toJson()],
     'update_from_garmin': updateFromGarmin,
+    if (estimates case final value?) 'estimates': value.toJson(),
   };
 }
 

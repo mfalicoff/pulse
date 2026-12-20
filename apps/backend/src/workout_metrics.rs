@@ -373,7 +373,7 @@ pub(crate) fn positive(value: Option<f64>) -> Option<f64> {
 }
 
 /// Distances held forward over the seconds where a record lacks one: the course as metres from the start.
-fn distances(seconds: &[Second]) -> Option<Vec<f64>> {
+fn distances_of(seconds: &[Second]) -> Option<Vec<f64>> {
     let mut last = None;
     let course: Vec<f64> = seconds
         .iter()
@@ -631,7 +631,7 @@ pub fn compute(fit: &ParsedFit, setups: &BTreeMap<ZoneKind, Setup>, unit: Distan
 
     let has_hr = seconds.iter().any(|s| positive(s.hr).is_some());
     let has_power = seconds.iter().any(|s| s.power.is_some());
-    let course = distances(&seconds);
+    let course = distances_of(&seconds);
     if !has_hr {
         missing.push(Missing::HeartRate);
     }
@@ -876,6 +876,22 @@ pub fn zones_date(fit: &ParsedFit) -> String {
         chrono::DateTime::from_timestamp_millis(fit.start_at)
             .map_or_else(|| "1970-01-01".to_owned(), |d| d.date_naive().format("%Y-%m-%d").to_string())
     })
+}
+
+/// The fewest seconds of training that covered each of `distances` metres in the recording (as its pace curve counts
+/// them), for the distances it is long enough for.
+pub fn fastest_times(fit: &ParsedFit, distances: &[f64]) -> Vec<PacePoint> {
+    let Some(course) = distances_of(&timeline(fit).seconds) else { return Vec::new() };
+    distances
+        .iter()
+        .filter_map(|&d| {
+            fastest(&course, d).map(|t| PacePoint {
+                distance_m: d,
+                time_s: t as f64,
+                pace_s_per_km: t as f64 / d * 1000.0,
+            })
+        })
+        .collect()
 }
 
 /// The metrics of `user`'s activity `activity_id`, from its stored FIT file and the zones in force on its date.

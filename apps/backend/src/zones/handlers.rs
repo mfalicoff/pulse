@@ -13,6 +13,7 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::estimates::{self, Estimates, EstimatesError};
 use super::repo::{self, Suggestion, Version, ZonesError};
 use super::{Method, Missing, NumberedZone, Setup, ThresholdName, ThresholdSource, Thresholds, Unit, ZoneKind};
 use crate::app::AppState;
@@ -92,6 +93,8 @@ pub struct ZonesBody {
     pub kinds: Vec<KindZones>,
     pub suggestions: Vec<SuggestionBody>,
     pub update_from_garmin: bool,
+    /// The body weight, W/kg and critical speed on the date, or what they lack.
+    pub estimates: Estimates,
 }
 
 #[derive(Debug, Deserialize)]
@@ -141,9 +144,22 @@ pub async fn get_zones(
     let latest = repo::in_effect(&state.db, &auth.scope, None).await.map_err(failed)?;
     let pending = repo::pending(&state.db, &auth.scope).await.map_err(failed)?;
     let update_from_garmin = repo::update_from_garmin(&state.db, &auth.scope).await.map_err(failed)?;
+    // The latest zones read up to the latest date that has started anywhere.
+    let on = date.clone().unwrap_or_else(|| instant::local_date(db::now_ms(), MAX_UTC_OFFSET_MIN));
+    let on = chrono::NaiveDate::parse_from_str(&on, "%Y-%m-%d").map_err(|_| ApiError::internal(&id))?;
+    let ftp_w = versions.get(&ZoneKind::Power).and_then(|v| v.setup.thresholds.ftp_w.as_ref()).map(|t| t.value);
+    let estimates = estimates::load(&state.db, &auth.scope, on, ftp_w).await.map_err(|e| {
+        let kind = match e {
+            EstimatesError::Database(_) => "database",
+            EstimatesError::Samples(_) => "samples",
+            EstimatesError::Files(_) => "files",
+        };
+        tracing::error!(kind, "reading zone estimates failed");
+        ApiError::internal(&id)
+    })?;
     let kinds = ZoneKind::ALL.into_iter().map(|kind| KindZones::new(kind, versions.remove(&kind))).collect();
     let suggestions = pending.into_iter().map(|s| suggestion_body(s, &latest)).collect();
-    Ok(Json(ZonesBody { date, kinds, suggestions, update_from_garmin }))
+    Ok(Json(ZonesBody { date, kinds, suggestions, update_from_garmin, estimates }))
 }
 
 fn suggestion_body(s: Suggestion, latest: &std::collections::BTreeMap<ZoneKind, Version>) -> SuggestionBody {

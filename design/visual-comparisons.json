@@ -11,26 +11,77 @@
     },
     "recovery": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/recovery/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/recovery/default.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "strain": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/strain/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/strain/default.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "sleep": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/sleep/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/sleep/default.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "fuel": {

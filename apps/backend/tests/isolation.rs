@@ -109,6 +109,7 @@ fn cases() -> Vec<Case> {
         isolated!("get", "/api/v1/days/{date}/train", train_loads_only_the_users_own_sessions),
         isolated_with_db!("get", "/api/v1/workouts", workout_lists_show_only_the_users_own),
         isolated_with_db!("get", "/api/v1/workouts/{id}", a_workout_is_read_only_by_its_user),
+        isolated_with_db!("get", "/api/v1/workouts/{id}/streams", a_workouts_streams_are_read_only_by_its_user),
         isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
         isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
         isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
@@ -1036,6 +1037,25 @@ async fn a_workout_is_read_only_by_its_user(app: Router, users: TwoUsers, pool: 
     // B's other run is not found for A, the admin included.
     let (status, err) = call(&app, "GET", "/api/v1/workouts/garmin:202", token(&a), None).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {err}");
+}
+
+async fn a_workouts_streams_are_read_only_by_its_user(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // The same Garmin id for both, at different heart rates, A's with a route: each reads their own. B also has a run
+    // A doesn't.
+    Run { heart_rate: 150, gps: true, ..Run::new(101, WORKOUT_START_S) }.save(&pool, &a.scope()).await;
+    Run { heart_rate: 170, ..Run::new(101, WORKOUT_START_S) }.save(&pool, &b.scope()).await;
+    Run { gps: true, ..Run::new(202, WORKOUT_START_S + 7200) }.save(&pool, &b.scope()).await;
+    for (user, hr, route) in [(&a, 150.0, true), (&b, 170.0, false)] {
+        let (status, body) = call(&app, "GET", "/api/v1/workouts/garmin:101/streams", token(user), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {body}");
+        assert_eq!(body["streams"]["heart_rate_bpm"]["values"][0], json!(hr), "{kind}: {body}");
+        assert_eq!(body.get("route").is_some(), route, "{kind}: only A's run has a route");
+    }
+    // B's other run, and its route, are not found for A, the admin included.
+    let (status, err) = call(&app, "GET", "/api/v1/workouts/garmin:202/streams", token(&a), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {err}");
+    assert!(err.get("route").is_none() && err.get("streams").is_none(), "{kind}");
 }
 
 /// Raises an invented `garmin` notification for `user`, named `event`, and returns its id.

@@ -8,6 +8,7 @@ abstract final class SettingsRoutes {
   static const cycle = '/settings/cycle';
   static const export = '/settings/export';
   static const delete = '/settings/delete';
+  static const zones = '/settings/zones';
 
   /// Users and invites, the admin's only.
   static const admin = '/settings/admin';

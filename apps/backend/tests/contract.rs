@@ -779,6 +779,30 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:9100?distance_unit=yards", None).await);
         all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:424242", None).await);
         all.push(send(&up, "get", detail, None).await);
+
+        // Streams: a run with a route (and zones on the route), a phone workout without streams, a refused time
+        // zone, an unknown workout and no token.
+        Run { gps: true, ..Run::new(9200, start + 3 * 3600) }.save(&up_db, &scope).await;
+        let streams = "/api/v1/workouts/garmin:9200/streams?time_zone=Europe/Paris";
+        let shown = send_as(&up, admin_auth, "get", streams, None).await;
+        let body = shown.body.clone().unwrap();
+        for pointer in [
+            "/streams/heart_rate_bpm/values/0",
+            "/streams/pace_s_per_km",
+            "/route/points/1/altitude_m",
+            "/route/points/1/heart_rate_zone",
+            "/route/heart_rate_zone_kind",
+        ] {
+            assert!(body.pointer(pointer).is_some(), "the streams exercise {pointer}: {body}");
+        }
+        all.push(shown);
+        let lift = "/api/v1/workouts/health_connect:invented-lift-1/streams?time_zone=Europe/Paris";
+        all.push(send_as(&up, admin_auth, "get", lift, None).await);
+        all.push(
+            send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:9200/streams?time_zone=Mars/Olympus", None).await,
+        );
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:424242/streams", None).await);
+        all.push(send(&up, "get", streams, None).await);
     }
 
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused

@@ -147,3 +147,39 @@ async fn the_usual_recovery_reads_only_the_latest_earlier_runs() {
         test_db.close().await;
     }
 }
+
+#[tokio::test]
+async fn a_workouts_streams_and_route_are_read_only_by_its_user() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let (a, b) = (UserScope::system("user-a"), UserScope::system("user-b"));
+        let zone = Zone::utc();
+        Run { gps: true, ..Run::new(101, DAY_S) }.save(pool, &a).await;
+        // B's run has the same Garmin id, without a route.
+        Run { heart_rate: 140, ..Run::new(101, DAY_S) }.save(pool, &b).await;
+
+        let found = workouts::find(pool, &a, "garmin:101", &zone).await.unwrap().unwrap();
+        let out = workouts::streams(pool, &a, &found).await.unwrap();
+        let s = out.streams.expect("streams");
+        assert_eq!((s.sport, s.duration_s, s.interval_s), (Sport::Run, 600, 2), "{kind}");
+        let hr = s.heart_rate_bpm.unwrap();
+        assert_eq!(hr.values.len(), 300, "{kind}");
+        assert!(hr.values.iter().all(|v| *v == 160.0), "{kind}: A's heart rate");
+        let route = out.route.expect("a route");
+        assert!(route.points.len() >= 2 && route.points.len() <= 500, "{kind}");
+        assert!(route.points.iter().all(|p| p.altitude_m.is_some()), "{kind}");
+
+        let found = workouts::find(pool, &b, "garmin:101", &zone).await.unwrap().unwrap();
+        let out = workouts::streams(pool, &b, &found).await.unwrap();
+        assert!(out.streams.unwrap().heart_rate_bpm.unwrap().values.iter().all(|v| *v == 140.0), "{kind}");
+        assert!(out.route.is_none(), "{kind}: B's run has no positions");
+
+        // A phone workout has no FIT file: neither.
+        let phone = phone_workout("hc-walk", "walking", DAY_S + 86_400, 1800);
+        health_samples::apply(pool, &a, Source::HealthConnect, &[phone], &[], 1).await.unwrap();
+        let found = workouts::find(pool, &a, "health_connect:hc-walk", &zone).await.unwrap().unwrap();
+        let out = workouts::streams(pool, &a, &found).await.unwrap();
+        assert!(out.streams.is_none() && out.route.is_none(), "{kind}");
+        test_db.close().await;
+    }
+}

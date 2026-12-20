@@ -252,6 +252,38 @@ void main() {
     },
   );
 
+  test('an enum in the path goes by its wire value', () {
+    final out = generateApiDart(
+      minimal(
+        schemas: {
+          'Kind': {
+            'type': 'string',
+            'enum': ['heart_rate', 'power'],
+          },
+        },
+        paths: {
+          '/zones/{kind}': {
+            'put': {
+              'operationId': 'putZones',
+              'parameters': [
+                {
+                  'name': 'kind',
+                  'in': 'path',
+                  'required': true,
+                  'schema': {r'$ref': '#/components/schemas/Kind'},
+                },
+              ],
+              'responses': {
+                '204': {'description': 'ok'},
+              },
+            },
+          },
+        },
+      ),
+    );
+    expect(out, contains(r"'/zones/${Uri.encodeComponent(kind.value)}'"));
+  });
+
   test('optional query parameters are left out when null', () {
     final out = generateApiDart(
       minimal(

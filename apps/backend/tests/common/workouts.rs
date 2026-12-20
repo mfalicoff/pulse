@@ -21,14 +21,16 @@ pub struct Run {
     /// Heart rate 60 and 120 s after the timer stops: the records the watch keeps after the workout. `None` records
     /// nothing after it.
     pub after: Option<(u8, u8)>,
+    /// Record a position each second, on an invented loop of about 1.2 km, and the altitude.
+    pub gps: bool,
 }
 
 impl Run {
     pub fn new(garmin_id: i64, start_s: i64) -> Self {
-        Run { garmin_id, start_s, seconds: 600, heart_rate: 160, after: None }
+        Run { garmin_id, start_s, seconds: 600, heart_rate: 160, after: None, gps: false }
     }
 
-    /// The FIT file: a steady run at 3 m/s with running dynamics, then 121 s of heart rate after the timer
+    /// The FIT file: a steady run at 3 m/s with running dynamics (and a route when `gps` is set), then 121 s of heart rate after the timer
     /// stops when `after` is set.
     pub fn encode(&self) -> Vec<u8> {
         let samples: Vec<Sample> = (0..self.seconds)
@@ -39,6 +41,11 @@ impl Run {
                 cadence: Some(88),
                 vertical_oscillation: Some(85.0),
                 stance_time: Some(240.0),
+                altitude: self.gps.then_some(40.0 + (i % 60) as f64 / 10.0),
+                position: self.gps.then(|| {
+                    let angle = i as f64 / 400.0 * std::f64::consts::TAU;
+                    (10.0 + 0.0015 * angle.sin(), 20.0 + 0.003 * angle.cos())
+                }),
                 ..Sample::default()
             })
             .collect();

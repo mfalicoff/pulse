@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api.g.dart';
@@ -9,6 +10,7 @@ import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
 import '../widgets/pulse_page.dart';
 import '../widgets/pulse_tab_bar.dart';
+import '../workouts/workout_routes.dart';
 import 'score_data.dart';
 import 'score_widgets.dart';
 
@@ -31,6 +33,15 @@ class StrainRoute extends ConsumerWidget {
             .read(strainProvider(date).future)
             .then((_) {}, onError: (_) {});
       },
+      onActivity: (id) => context.push(WorkoutRoutes.detail(id, date)),
+      opens: (a) => switch (a.kind) {
+        ActivityKind.strength ||
+        ActivityKind.walk ||
+        ActivityKind.swim ||
+        ActivityKind.other => true,
+        // Runs and rides have screens of their own, not built yet.
+        _ => false,
+      },
     );
   }
 }
@@ -45,6 +56,7 @@ class StrainScreen extends StatelessWidget {
     this.onRetry,
     this.onRefresh,
     this.onActivity,
+    this.opens,
   });
 
   final StrainView? view;
@@ -54,6 +66,9 @@ class StrainScreen extends StatelessWidget {
 
   /// Opens an activity's workout view, by its id.
   final ValueChanged<String>? onActivity;
+
+  /// Whether an activity's row opens its workout view; every row with an id when null.
+  final bool Function(ActivityView)? opens;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +133,8 @@ class StrainScreen extends StatelessWidget {
                   value: a.strain,
                   unit: a.strain == null ? null : 'strain',
                   onTap: switch ((a.id, onActivity)) {
-                    (final id?, final open?) => () => open(id),
+                    (final id?, final open?) when opens?.call(a) ?? true =>
+                      () => open(id),
                     _ => null,
                   },
                 ),

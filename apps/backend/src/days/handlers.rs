@@ -797,6 +797,8 @@ pub struct StrainDay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<f64>,
     pub steps_tss: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steps_strain: Option<f64>,
     pub missing: Vec<&'static str>,
     pub activities: Vec<DayActivity>,
     pub through_day: Vec<StrainPoint>,
@@ -881,6 +883,7 @@ fn strain_day(m: &Model) -> StrainDay {
         tss: s.tss,
         steps: s.steps,
         steps_tss: s.steps_tss,
+        steps_strain: s.steps.map(|_| s.steps_strain),
         missing: strain_missing(&s),
         activities: today.iter().map(|a| DayActivity::of(a, &m.strain_settings)).collect(),
         through_day,

@@ -9217,6 +9217,7 @@ class StrainDay {
     required this.tss,
     this.steps,
     required this.stepsTss,
+    this.stepsStrain,
     required this.missing,
     required this.activities,
     required this.throughDay,
@@ -9251,6 +9252,9 @@ class StrainDay {
         ? null
         : _as<num>(json['steps'], '$where.steps').toDouble(),
     stepsTss: _as<num>(json['steps_tss'], '$where.steps_tss').toDouble(),
+    stepsStrain: json['steps_strain'] == null
+        ? null
+        : _as<num>(json['steps_strain'], '$where.steps_strain').toDouble(),
     missing: _list(
       json['missing'],
       '$where.missing',
@@ -9298,6 +9302,10 @@ class StrainDay {
 
   final double stepsTss;
 
+  /// The steps' share of the day's strain: the day's strain less its strain without `steps_tss`
+  /// (`docs/pulse/scoring.md`, "Strain"). Left out when no source sent steps.
+  final double? stepsStrain;
+
   final List<StrainDayMissingItem> missing;
 
   final List<DayActivity> activities;
@@ -9322,6 +9330,7 @@ class StrainDay {
     'tss': tss,
     'steps': ?steps,
     'steps_tss': stepsTss,
+    'steps_strain': ?stepsStrain,
     'missing': [for (final v in missing) v.value],
     'activities': [for (final v in activities) v.toJson()],
     'through_day': [for (final v in throughDay) v.toJson()],

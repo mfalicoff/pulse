@@ -14,6 +14,7 @@ use pulse_api::garmin::parse::{SleepLevel, SleepSpan};
 use pulse_api::garmin::store;
 use pulse_api::load_state;
 use pulse_api::scope::UserScope;
+use pulse_api::strain;
 use serde_json::{Value, json};
 
 const DATE: &str = "2026-03-04";
@@ -235,6 +236,10 @@ async fn recovery_strain_and_sleep_details() {
         assert_eq!(activities[0]["sources"], json!(["health_connect"]), "{kind}");
         // The steps' 4 hours overlap the run's hour: three quarters count.
         assert_eq!(st["steps"], json!(4500.0), "{kind}");
+        // The steps' share: the day's strain less the strain of the activities' TSS alone.
+        let without = strain::from_tss(num(&st["tss"]) - num(&st["steps_tss"]), &strain::Settings::default());
+        assert!((num(&st["steps_strain"]) - (num(&st["strain"]) - without)).abs() < 1e-9, "{kind}: {st}");
+        assert!(num(&st["steps_strain"]) > 0.0, "{kind}: {st}");
         let points = st["through_day"].as_array().unwrap();
         assert_eq!(points[0]["strain"], json!(0.0), "{kind}");
         let last = num(&points[points.len() - 1]["strain"]);

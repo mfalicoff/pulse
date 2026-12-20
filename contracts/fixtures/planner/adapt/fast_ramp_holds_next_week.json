@@ -124,6 +124,7 @@
         "key_after_strength": 4,
         "long_after_strength": 3,
         "long_late": 2,
+        "long_off_day": 10,
         "long_on_weekday": 10,
         "long_run_indoor": 2,
         "moved": 1,
@@ -188,6 +189,7 @@
         ]
       },
       "run_limit": null,
+      "run_plan": null,
       "run_threshold_s_per_km": null,
       "same_building": [],
       "show_planner_details": false,

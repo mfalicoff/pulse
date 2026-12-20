@@ -85,6 +85,9 @@ class Session:
     # A test-day version of a strength session (`planner.strength_versions`): the muscles it trained instead ("full
     # body"). A row under "Changes the app made", with Undo.
     switched_from: str = ""
+    # The day it goes on when that day has room (0 Monday to 6 Sunday): a running plan's long run on the athlete's
+    # long-run day (`running.py`, `Penalties.long_off_day`). None: no day of its own.
+    day: int | None = None
 
     @property
     def part(self) -> str:
@@ -281,8 +284,13 @@ def season(settings: Settings) -> list[Week]:
     """Weeks from the plan start to race week, with phase, hours and recovery flags.
 
     Weeks in `settings.finished_weeks` keep their phase, hours and recovery flag; the weeks after
-    the last of them are planned from there to race day. Settings without a race (the default) have no season.
+    the last of them are planned from there to race day. Settings without a race (the default) have no season. A
+    running plan's weeks are its own (`running.season`).
     """
+    if settings.run_plan is not None:
+        from .running import season as running_season
+
+        return running_season(settings)
     if settings.race_date is None or settings.plan_start is None:
         return []
     total = check_length(settings)

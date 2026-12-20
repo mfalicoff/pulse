@@ -47,7 +47,7 @@ How `pulse-api` stores and changes plans (`apps/backend/src/plans.rs`, `/api/v1/
 - **One plan per sport.** A plan whose sport overlaps a plan that is active or paused is refused, naming the reason, unless the user chooses to merge it: two plans of one sport become one, with the earlier goal as the plan's goal and the other as a secondary target (the plan's weeks are built again when its goal changes); a running or cycling plan alongside a triathlon becomes a secondary target inside the triathlon; a new triathlon plan takes in the running and cycling plans already there, which end as merged into it. Secondary targets are stored with the plan for the shared solve (V2-3) to read.
 - **Ending is final.** An ended plan keeps its history and can only be renamed. A paused plan can be resumed.
 - **Planning settings.** Each user's planning settings are tri-planner's settings (training windows, commute, facilities and their hours, other activities, strength routines, the soft-rule choices), stored per user. The fields Pulse holds itself (time zone, units, thresholds and the race) are not part of them: each solve writes them from the user's settings, zones and plans. The app's time zone, sent with each plan request, is kept as the clock the week solves run on.
-- **Weeks.** A triathlon plan's weeks are built by the planner (`/build-plan`) and stored with the plan; running and cycling plans have none until their catalogues (V2-4, V2-5). New planning settings build the weeks again from the current week on, keeping the weeks before as they were planned.
+- **Weeks.** A triathlon plan's weeks are built by the planner (`/build-plan`) and stored with the plan. The planner builds running plans' weeks from a `run` goal ("How the catalogue plans" below), but `pulse-api` doesn't store a plan's template and inputs or send that goal yet, so its running plans still have no weeks; cycling plans have none until their catalogue (V2-5). New planning settings build the weeks again from the current week on, keeping the weeks before as they were planned.
 
 ### When the weeks are solved
 
@@ -76,6 +76,17 @@ Like the plan choice in running apps such as Runna: the user picks a goal, the p
 - **Paces** from threshold pace or critical speed (Garmin and recent runs), checked against a recent race; re-estimated every 4 weeks and after any time trial or race. Target-time realism check as in tri-planner's goal time.
 - **Progression:** long run +10% a week at most, a lighter week every 3rd or 4th week, intensity share around 80/20.
 - **Treadmill and terrain** versions of each session (tri-planner's workout variants).
+
+### How the catalogue plans
+
+The planner builds a running plan from a `run` goal (`/build-plan`, `RunGoal` in `contracts/planner.yaml`; `apps/planner/src/tri_planner/running.py`, the science and figures in [training-science.md, "Running plans"](../training-science.md#running-plans)):
+
+- **A template and its inputs.** The goal names its template (`start-running`, `5k-10k`, `personal-best`, `half-marathon`, `marathon`, `base-building`, `return-to-running`), its start, and how it ends: a race date (an event), an end date (a performance's date or a habit's end), or neither (the template's usual length from the inputs, or 52 weeks ahead for open-ended base building). The inputs are runs a week, the long-run day, the distance (5 or 10 km), the weekly distance (the marathon's peak, base building's target), the minutes the runner can run now (start running), weeks off (return to running) and a recent race or time trial. A date outside the template's length, a race for a template without one, or a half marathon or marathon without its race is refused, naming the rule.
+- **Weeks in minutes.** A running plan's weeks hold its runs (and strength from the planning settings); their length comes from the runner's recent running and the inputs, not the triathlon hours range. The week and the long run grow 10% a week at most, every 4th week of Base and Build is lighter, and at most two hard sessions a week keep the running about 80/20.
+- **The end.** An event's race week holds the race (as a triathlon's does) after a short race-pace session and a shakeout the day before; a first 5K or 10K or a personal best without a race ends with a time trial over its distance; start running ends with 5 km without stopping.
+- **The long-run day** is a soft rule: the long run goes there when it has room, and Trade-offs says when it doesn't.
+- **Goal time.** `/build-plan` answers with the goal time's realism check for any plan with a goal time: today's estimate, the best the weeks left can reach and a goal they can.
+- **In the shared solve** a running plan is one more plan's week: its runs count in the load budget, hard days, long sessions and shared legs like any other.
 
 ## Cycling plans (catalogue)
 

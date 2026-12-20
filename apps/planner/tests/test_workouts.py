@@ -5,10 +5,12 @@ from race import race_settings
 
 from tri_planner.plan import Intensity, Sport, season, sessions_for
 from tri_planner.races import CUSTOM, REGISTRY, RaceEffort
+from tri_planner.running import TEMPLATES
 from tri_planner.settings import DistanceUnit, StrengthSplit
 from tri_planner.workouts import (
     LIBRARY,
     RECOVERY_NOTE,
+    RUN_WALK,
     Part,
     Target,
     describe,
@@ -37,14 +39,32 @@ def _all_sessions():
             for week in season(settings):
                 for s in sessions_for(settings, week):
                     seen[(s.name, s.sport, s.intensity, s.minutes)] = s
+    # Every running plan's runs, at every runs-a-week (`running.py`).
+    for settings in running_settings():
+        for week in season(settings):
+            for s in sessions_for(settings, week):
+                seen[(s.name, s.sport, s.intensity, s.minutes)] = s
     return list(seen.values())
+
+
+def running_settings():
+    for key, template in TEMPLATES.items():
+        # A race on the Sunday of the template's longest plan.
+        race = date(2027, 2, 1) + timedelta(weeks=template.weeks[1] - 1, days=6) if template.needs_race else None
+        for days in range(2, 8):
+            for km in template.distances or (None,):
+                plan = {"template": key, "days": days, "distance_km": km, "weeks_off": 10, "weekly_km": 50}
+                yield race_settings(
+                    race_type=key, race_date=race, plan_start=date(2027, 2, 1), run_plan=plan, strength_sessions=0
+                )
 
 
 SESSIONS = _all_sessions()
 
 
 def test_every_session_in_the_plan_has_a_structure():
-    names = {s.name for s in SESSIONS if s.sport is not Sport.STRENGTH}
+    # Run-walk is built from its name's minutes (`RUN_WALK`).
+    names = {s.name for s in SESSIONS if s.sport is not Sport.STRENGTH and not RUN_WALK.match(s.name)}
     assert names <= set(LIBRARY), names - set(LIBRARY)
 
 

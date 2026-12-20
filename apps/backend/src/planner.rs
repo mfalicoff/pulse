@@ -238,7 +238,7 @@ pub struct SolveWeekResponse {
 pub struct BuildPlanRequest {
     pub today: String,
     pub settings: Map<String, Value>,
-    /// The plan's `Goal`.
+    /// The plan's `Goal`: a triathlon's race or a running plan (`RaceGoal`, `RunGoal`).
     pub goal: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_weeks: Option<Vec<Value>>,
@@ -252,6 +252,9 @@ pub struct BuildPlanResponse {
     /// The plan's weeks (`PlanWeek`) with their sessions.
     pub weeks: Vec<Value>,
     pub phase_notes: Vec<String>,
+    /// The goal time's realism check (`GoalTime`), when the plan has a goal time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_time: Option<Value>,
 }
 
 /// `POST /adapt`'s body (`AdaptRequest`).

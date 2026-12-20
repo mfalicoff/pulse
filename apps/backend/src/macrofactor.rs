@@ -1109,6 +1109,29 @@ pub async fn workouts(pool: &AnyPool, user: &UserScope, from: &str, to: &str) ->
     .await
 }
 
+/// The user's imported nutrition days on local dates `from` to `to` (inclusive, `YYYY-MM-DD`), from every source,
+/// oldest first.
+pub async fn nutrition_days(
+    pool: &AnyPool,
+    user: &UserScope,
+    from: &str,
+    to: &str,
+) -> Result<Vec<NutritionDayRow>, sqlx::Error> {
+    crate::query_as!(
+        NutritionDayRow,
+        "SELECT source, local_date, calories_kcal, carbohydrate_g, protein_g, fat_g, weight_kg, expenditure_kcal,
+                trend_weight_kg, steps, updated_at
+         FROM imported_nutrition_days
+         WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3
+         ORDER BY local_date, source",
+        user.user_id(),
+        from,
+        to
+    )
+    .fetch_all(pool)
+    .await
+}
+
 /// The user's imported workout `workout_id` from `source` (`macrofactor`, `workouts-csv`), if they have it.
 pub async fn imported_workout(
     pool: &AnyPool,

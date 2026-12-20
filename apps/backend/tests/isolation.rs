@@ -101,6 +101,11 @@ fn cases() -> Vec<Case> {
         isolated!("delete", "/api/v1/routines/{id}", a_user_cannot_delete_another_users_routine),
         isolated!("get", "/api/v1/strength-sessions", strength_sessions_list_only_the_users_own),
         isolated!("put", "/api/v1/strength-sessions/{id}/routine", a_user_cannot_pick_for_another_users_session),
+        isolated!("get", "/api/v1/days/{date}", today_shows_only_the_users_own_day),
+        isolated!("get", "/api/v1/days/{date}/recovery", recovery_reads_only_the_users_own_nights),
+        isolated!("get", "/api/v1/days/{date}/strain", strain_counts_only_the_users_own_activities),
+        isolated!("get", "/api/v1/days/{date}/sleep", sleep_reads_only_the_users_own_nights),
+        isolated!("get", "/api/v1/days/{date}/train", train_loads_only_the_users_own_sessions),
         isolated!("get", "/api/v1/check-ins", check_in_lists_show_only_the_users_own),
         isolated!("get", "/api/v1/check-ins/{date}", a_check_in_is_read_only_by_its_user),
         isolated!("put", "/api/v1/check-ins/{date}", check_ins_and_their_keys_are_each_users_own),
@@ -1096,4 +1101,108 @@ async fn notification_settings_saved_are_each_users_own(app: Router, users: TwoU
     put_notification_settings(&app, &b, true).await;
     let (_, settings) = call(&app, "GET", "/api/v1/notification-settings", token(&a), None).await;
     assert_eq!(settings["garmin"], json!(false), "{kind}: B's save left A's alone");
+}
+
+/// Uploads `user`'s invented day on 2026-03-02: a night, a run and a strength session titled with their routine.
+async fn upload_day(app: &Router, user: &TestUser, title: &str) {
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [
+            { "record_id": "invented-night", "kind": "sleep", "start": "2026-03-01T22:00:00Z",
+              "end": "2026-03-02T06:00:00Z", "utc_offset_min": 60 },
+            { "record_id": "invented-run", "kind": "workout", "start": "2026-03-02T08:00:00Z",
+              "end": "2026-03-02T09:00:00Z", "utc_offset_min": 60,
+              "workout": { "activity_type": "running", "title": title } },
+            { "record_id": "invented-lift", "kind": "workout", "start": "2026-03-02T17:00:00Z",
+              "end": "2026-03-02T17:50:00Z", "utc_offset_min": 60,
+              "workout": { "activity_type": "strength_training", "title": "Invented Push" } },
+        ],
+    });
+    let (status, result) = call(app, "POST", "/api/v1/health/samples", token(user), Some(batch)).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+}
+
+async fn day_part(app: &Router, user: &TestUser, part: &str) -> Value {
+    let uri = format!("/api/v1/days/2026-03-02{part}?time_zone=Europe/Paris");
+    let (status, body) = call(app, "GET", &uri, token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    body
+}
+
+async fn today_shows_only_the_users_own_day(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    upload_day(&app, &a, "A's run").await;
+    let mine = day_part(&app, &a, "").await;
+    let names: Vec<&str> =
+        mine["timeline"].as_array().unwrap().iter().filter_map(|i| i["activity"]["name"].as_str()).collect();
+    assert_eq!(names, ["A's run", "Invented Push"], "{kind}: {mine}");
+    // B, with nothing uploaded, sees an empty day; A, the admin, is no exception the other way round.
+    let theirs = day_part(&app, &b, "").await;
+    assert_eq!(theirs["timeline"], json!([]), "{kind}: {theirs}");
+    assert_eq!(theirs["sleep"]["status"], json!("no_sleep"), "{kind}");
+    upload_day(&app, &b, "B's run").await;
+    let names = |day: &Value| -> Vec<String> {
+        day["timeline"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|i| i["activity"]["name"].as_str().map(str::to_owned))
+            .collect()
+    };
+    assert_eq!(names(&day_part(&app, &a, "").await), ["A's run", "Invented Push"], "{kind}");
+    assert_eq!(names(&day_part(&app, &b, "").await), ["B's run", "Invented Push"], "{kind}");
+}
+
+async fn recovery_reads_only_the_users_own_nights(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    upload_day(&app, &a, "A's run").await;
+    let mine = day_part(&app, &a, "/recovery").await;
+    assert!(
+        !mine["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["input"] == json!("sleep") && m["reason"] == json!("no_data")),
+        "{kind}: {mine}"
+    );
+    let theirs = day_part(&app, &b, "/recovery").await;
+    assert!(
+        theirs["missing"].as_array().unwrap().contains(&json!({ "input": "sleep", "reason": "no_data" })),
+        "{kind}: {theirs}"
+    );
+}
+
+async fn strain_counts_only_the_users_own_activities(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    upload_day(&app, &b, "B's run").await;
+    let theirs = day_part(&app, &b, "/strain").await;
+    assert_eq!(theirs["activities"].as_array().unwrap().len(), 2, "{kind}: {theirs}");
+    let mine = day_part(&app, &a, "/strain").await;
+    assert_eq!(mine["activities"], json!([]), "{kind}: the admin sees none of B's: {mine}");
+    assert_eq!(mine["strain"], json!(0.0), "{kind}");
+}
+
+async fn sleep_reads_only_the_users_own_nights(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    upload_day(&app, &b, "B's run").await;
+    assert_eq!(day_part(&app, &b, "/sleep").await["night"]["asleep_s"], json!(28_800.0), "{kind}");
+    let mine = day_part(&app, &a, "/sleep").await;
+    assert_eq!(mine["status"], json!("no_sleep"), "{kind}: {mine}");
+    assert!(mine.get("night").is_none(), "{kind}");
+}
+
+async fn train_loads_only_the_users_own_sessions(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let a_routine = create_routine(&app, &a, "Invented Push", "Bench Press").await;
+    create_routine(&app, &b, "Invented Push", "Bench Press").await;
+    upload_day(&app, &a, "A's run").await;
+    let mine = day_part(&app, &a, "/train").await;
+    let chest =
+        |t: &Value| t["muscles"].as_array().unwrap().iter().find(|m| m["muscle"] == json!("chest")).cloned().unwrap();
+    assert_eq!(chest(&mine)["last_trained"], json!("2026-03-02"), "{kind}: {mine}");
+    assert_eq!(mine["routines"][0]["routine_id"], json!(a_routine), "{kind}");
+    let theirs = day_part(&app, &b, "/train").await;
+    assert_eq!(chest(&theirs)["readiness"], json!(100.0), "{kind}: A's session leaves B's muscles: {theirs}");
+    assert_ne!(theirs["routines"][0]["routine_id"], json!(a_routine), "{kind}");
+    assert_eq!(theirs["routines"].as_array().unwrap().len(), 1, "{kind}");
 }

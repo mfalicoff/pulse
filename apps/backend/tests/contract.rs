@@ -563,6 +563,45 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "put", lift, Some(json!({ "routine_id": "invented-missing" }))).await);
     all.push(send(&up, "put", lift, Some(pick)).await);
 
+    // Days: an invented night, steps, a run and two meals from the phone on 2026-03-04 (the strength sessions above
+    // load the muscles and the routine is previewed); each score endpoint, a refused date and time zone, no token.
+    let day = json!({
+        "source": "health_connect",
+        "samples": [
+            { "record_id": "invented-night-1", "kind": "sleep", "start": "2026-03-03T22:30:00Z",
+              "end": "2026-03-04T06:10:00Z", "utc_offset_min": 60,
+              "sleep": { "stages": [
+                  { "stage": "light", "start": "2026-03-03T22:40:00Z", "end": "2026-03-04T01:00:00Z" },
+                  { "stage": "deep", "start": "2026-03-04T01:00:00Z", "end": "2026-03-04T02:30:00Z" },
+                  { "stage": "rem", "start": "2026-03-04T02:30:00Z", "end": "2026-03-04T04:00:00Z" },
+                  { "stage": "awake", "start": "2026-03-04T04:00:00Z", "end": "2026-03-04T04:10:00Z" },
+                  { "stage": "light", "start": "2026-03-04T04:10:00Z", "end": "2026-03-04T06:10:00Z" } ] } },
+            { "record_id": "invented-steps-2", "kind": "steps", "start": "2026-03-04T07:00:00Z",
+              "end": "2026-03-04T11:00:00Z", "utc_offset_min": 60, "steps": { "count": 5200 } },
+            { "record_id": "invented-run-1", "kind": "workout", "start": "2026-03-04T08:00:00Z",
+              "end": "2026-03-04T08:40:00Z", "utc_offset_min": 60,
+              "workout": { "activity_type": "running", "title": "invented easy run" } },
+            { "record_id": "invented-meal-1", "kind": "nutrition", "start": "2026-03-04T07:30:00Z",
+              "utc_offset_min": 60, "nutrition": { "meal_type": "breakfast", "energy_kcal": 520, "protein_g": 30,
+              "carbohydrate_g": 70 } },
+            { "record_id": "invented-meal-2", "kind": "nutrition", "start": "2026-03-04T12:30:00Z",
+              "utc_offset_min": 60, "nutrition": { "meal_type": "lunch", "energy_kcal": 780, "protein_g": 45,
+              "carbohydrate_g": 90 } },
+            { "record_id": "invented-weight-2", "kind": "weight", "start": "2026-03-04T06:20:00Z",
+              "utc_offset_min": 60, "weight": { "kg": 70.0 } },
+        ],
+    });
+    assert_eq!(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(day)).await.status, StatusCode::OK);
+    for part in ["", "/recovery", "/strain", "/sleep", "/train"] {
+        let uri = format!("/api/v1/days/2026-03-04{part}?time_zone=Europe/Paris");
+        all.push(send_as(&up, admin_auth, "get", &uri, None).await);
+        all.push(send_as(&up, admin_auth, "get", &format!("/api/v1/days/2026-02-30{part}"), None).await);
+        all.push(
+            send_as(&up, admin_auth, "get", &format!("/api/v1/days/2026-03-04{part}?time_zone=Mars/Base"), None).await,
+        );
+        all.push(send(&up, "get", &uri, None).await);
+    }
+
     // Deletes last: the routine, the exercise, each again (not found), and no token.
     all.push(send_as(&up, admin_auth, "delete", &path, None).await);
     all.push(send_as(&up, admin_auth, "delete", &path, None).await);

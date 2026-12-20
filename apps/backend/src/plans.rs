@@ -24,6 +24,7 @@
 pub mod adapt;
 pub mod handlers;
 pub mod job;
+pub mod moves;
 pub mod preview;
 pub mod progress;
 pub mod week;

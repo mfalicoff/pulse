@@ -4101,6 +4101,246 @@ class PlanWeekView {
   };
 }
 
+enum SessionChangeChange {
+  moved('moved'),
+  shortened('shortened'),
+  lengthened('lengthened'),
+  dropped('dropped'),
+  placed('placed');
+
+  const SessionChangeChange(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static SessionChangeChange fromJson(
+    Object? json, [
+    String where = 'SessionChangeChange',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// Another session of the week a move or a skip changes: on another day (`moved`), shorter or longer on its day
+/// (`shortened`, `lengthened`), left out of the week (`dropped`), or placed when the week had left it out
+/// (`placed`). A new start on the same day is no change. Minutes count commute legs.
+class SessionChange {
+  const SessionChange({
+    required this.sessionId,
+    this.planId,
+    required this.name,
+    required this.change,
+    this.fromWeekday,
+    this.fromMinutes,
+    this.toWeekday,
+    this.toMinutes,
+  });
+
+  factory SessionChange.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'SessionChange',
+  ]) => SessionChange(
+    sessionId: _as<String>(json['session_id'], '$where.session_id'),
+    planId: json['plan_id'] == null
+        ? null
+        : _as<String>(json['plan_id'], '$where.plan_id'),
+    name: _as<String>(json['name'], '$where.name'),
+    change: SessionChangeChange.fromJson(json['change'], '$where.change'),
+    fromWeekday: json['from_weekday'] == null
+        ? null
+        : _as<int>(json['from_weekday'], '$where.from_weekday'),
+    fromMinutes: json['from_minutes'] == null
+        ? null
+        : _as<int>(json['from_minutes'], '$where.from_minutes'),
+    toWeekday: json['to_weekday'] == null
+        ? null
+        : _as<int>(json['to_weekday'], '$where.to_weekday'),
+    toMinutes: json['to_minutes'] == null
+        ? null
+        : _as<int>(json['to_minutes'], '$where.to_minutes'),
+  );
+
+  final String sessionId;
+
+  final String? planId;
+
+  final String name;
+
+  final SessionChangeChange change;
+
+  final int? fromWeekday;
+
+  final int? fromMinutes;
+
+  final int? toWeekday;
+
+  final int? toMinutes;
+
+  Map<String, dynamic> toJson() => {
+    'session_id': sessionId,
+    'plan_id': ?planId,
+    'name': name,
+    'change': change.value,
+    'from_weekday': ?fromWeekday,
+    'from_minutes': ?fromMinutes,
+    'to_weekday': ?toWeekday,
+    'to_minutes': ?toMinutes,
+  };
+}
+
+/// Moving the session to one day.
+class SessionMoveDay {
+  const SessionMoveDay({
+    required this.date,
+    required this.weekday,
+    required this.fits,
+    this.reason,
+    required this.changes,
+  });
+
+  factory SessionMoveDay.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'SessionMoveDay',
+  ]) => SessionMoveDay(
+    date: _as<String>(json['date'], '$where.date'),
+    weekday: _as<int>(json['weekday'], '$where.weekday'),
+    fits: _as<bool>(json['fits'], '$where.fits'),
+    reason: json['reason'] == null
+        ? null
+        : _as<String>(json['reason'], '$where.reason'),
+    changes: _list(
+      json['changes'],
+      '$where.changes',
+      (v, w) => SessionChange.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final String date;
+
+  final int weekday;
+
+  /// Whether the week's solve keeps the session on that day.
+  final bool fits;
+
+  /// Why it doesn't fit there, in plain words, starting lower case. Only when it doesn't fit.
+  final String? reason;
+
+  /// What the rest of the week does about the move, by session id. Empty when it doesn't fit.
+  final List<SessionChange> changes;
+
+  Map<String, dynamic> toJson() => {
+    'date': date,
+    'weekday': weekday,
+    'fits': fits,
+    'reason': ?reason,
+    'changes': [for (final v in changes) v.toJson()],
+  };
+}
+
+/// Skipping the session this week.
+class SessionSkip {
+  const SessionSkip({required this.changes});
+
+  factory SessionSkip.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'SessionSkip',
+  ]) => SessionSkip(
+    changes: _list(
+      json['changes'],
+      '$where.changes',
+      (v, w) => SessionChange.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  /// What the rest of the week does about the skip, by session id.
+  final List<SessionChange> changes;
+
+  Map<String, dynamic> toJson() => {
+    'changes': [for (final v in changes) v.toJson()],
+  };
+}
+
+/// Where a planned session could move this week and what skipping it does (`GET …/sessions/{session_id}/moves`).
+/// Fields may be added; the app ignores what it doesn't know.
+class SessionMoves {
+  const SessionMoves({
+    required this.sessionId,
+    this.planId,
+    required this.name,
+    required this.date,
+    required this.weekday,
+    required this.days,
+    required this.skip,
+  });
+
+  factory SessionMoves.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'SessionMoves',
+  ]) => SessionMoves(
+    sessionId: _as<String>(json['session_id'], '$where.session_id'),
+    planId: json['plan_id'] == null
+        ? null
+        : _as<String>(json['plan_id'], '$where.plan_id'),
+    name: _as<String>(json['name'], '$where.name'),
+    date: _as<String>(json['date'], '$where.date'),
+    weekday: _as<int>(json['weekday'], '$where.weekday'),
+    days: _list(
+      json['days'],
+      '$where.days',
+      (v, w) => SessionMoveDay.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    skip: SessionSkip.fromJson(
+      _as<Map<String, dynamic>>(json['skip'], '$where.skip'),
+      '$where.skip',
+    ),
+  );
+
+  final String sessionId;
+
+  final String? planId;
+
+  final String name;
+
+  /// The session's day now.
+  final String date;
+
+  final int weekday;
+
+  /// Every day of the week that isn't over, other than the session's own, in order. Empty when none.
+  final List<SessionMoveDay> days;
+
+  final SessionSkip skip;
+
+  Map<String, dynamic> toJson() => {
+    'session_id': sessionId,
+    'plan_id': ?planId,
+    'name': name,
+    'date': date,
+    'weekday': weekday,
+    'days': [for (final v in days) v.toJson()],
+    'skip': skip.toJson(),
+  };
+}
+
+class MoveSessionRequest {
+  const MoveSessionRequest({required this.weekday});
+
+  factory MoveSessionRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'MoveSessionRequest',
+  ]) =>
+      MoveSessionRequest(weekday: _as<int>(json['weekday'], '$where.weekday'));
+
+  final int weekday;
+
+  Map<String, dynamic> toJson() => {'weekday': weekday};
+}
+
 class PlanningSettings {
   const PlanningSettings({required this.settings, this.updatedAt});
 
@@ -15423,6 +15663,88 @@ class PulseApi {
       _as<Map<String, dynamic>>(response.json, 'getPlanWeek'),
       'getPlanWeek',
     );
+  }
+
+  /// Where a planned session could move, and what skipping it does.
+  ///
+  /// The move or skip sheet (plans.md, "Moving or skipping a session"). For each day of the session's week that
+  /// isn't over, other than its own: whether the week's solve keeps the session there, why not in plain words, and
+  /// what the rest of the week does about it (each other session moved, shortened, lengthened, dropped or placed).
+  /// Then what skipping it this week does. Each is a dry run of the week's solve against the week as last solved;
+  /// nothing is stored. It waits for the planner: about a second. Days run on the clock of the week solves (the
+  /// planning settings' time zone). A week never solved, another user's, or a session not placed in it is not
+  /// found.
+  /// `weekStart`: The week's Monday, a local date.
+  /// `sessionId`: A placed session's id in that week (`PlannedSession.id`).
+  ///
+  /// `GET /api/v1/plan-weeks/{week_start}/sessions/{session_id}/moves`.
+  Future<SessionMoves> getSessionMoves(
+    String weekStart,
+    String sessionId,
+  ) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/plan-weeks/${Uri.encodeComponent(weekStart)}/sessions/${Uri.encodeComponent(sessionId)}/moves',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException.fromResponse(response);
+    }
+    return SessionMoves.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getSessionMoves'),
+      'getSessionMoves',
+    );
+  }
+
+  /// Move a planned session to another day of its week.
+  ///
+  /// Pins the session to the day (replacing an earlier move of it) and asks for the week solve, which re-plans the
+  /// rest of the week around it (`week_solve` in `GET /api/v1/jobs`; the week's `solved_at` changes when it lands).
+  /// The solve puts it in the day's first window that keeps it; if none can, the week's `not_kept` says why and the
+  /// session goes where the solve can put it.
+  /// `weekStart`: The week's Monday, a local date.
+  /// `sessionId`: A placed session's id in that week (`PlannedSession.id`).
+  ///
+  /// `POST /api/v1/plan-weeks/{week_start}/sessions/{session_id}/move`.
+  Future<void> moveSession(
+    String weekStart,
+    String sessionId,
+    MoveSessionRequest body,
+  ) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/plan-weeks/${Uri.encodeComponent(weekStart)}/sessions/${Uri.encodeComponent(sessionId)}/move',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 202) {
+      throw ApiException.fromResponse(response);
+    }
+  }
+
+  /// Skip a planned session this week.
+  ///
+  /// Skips the session this week (its move, if any, comes off) and asks for the week solve, which re-plans the rest
+  /// of the week without it. The session leaves the week's sessions; it isn't listed as dropped.
+  /// `weekStart`: The week's Monday, a local date.
+  /// `sessionId`: A placed session's id in that week (`PlannedSession.id`).
+  ///
+  /// `POST /api/v1/plan-weeks/{week_start}/sessions/{session_id}/skip`.
+  Future<void> skipSession(String weekStart, String sessionId) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/plan-weeks/${Uri.encodeComponent(weekStart)}/sessions/${Uri.encodeComponent(sessionId)}/skip',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 202) {
+      throw ApiException.fromResponse(response);
+    }
   }
 
   /// The account's planning settings.

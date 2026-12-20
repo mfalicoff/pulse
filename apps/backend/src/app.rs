@@ -166,6 +166,9 @@ pub fn routes() -> Routes {
         .get("/api/v1/plans/{id}", plans::get_plan)
         .patch("/api/v1/plans/{id}", plans::change_plan)
         .get("/api/v1/plan-weeks/{week_start}", crate::plans::week::get_plan_week)
+        .get("/api/v1/plan-weeks/{week_start}/sessions/{session_id}/moves", crate::plans::moves::get_moves)
+        .post("/api/v1/plan-weeks/{week_start}/sessions/{session_id}/move", crate::plans::moves::move_session)
+        .post("/api/v1/plan-weeks/{week_start}/sessions/{session_id}/skip", crate::plans::moves::skip_session)
         .get("/api/v1/planning-settings", plans::get_planning_settings)
         .put("/api/v1/planning-settings", plans::put_planning_settings)
 }

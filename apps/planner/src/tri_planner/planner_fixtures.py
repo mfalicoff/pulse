@@ -183,6 +183,8 @@ def solve_week_cases() -> dict[str, tuple[str, dict]]:
         "week": _week(_plan(SECOND_GOAL), 2),
     }
     moved = next(p for p in first["placements"] if p["session"]["sport"] == "swim")
+    ride = next(p for p in first["placements"] if p["session"]["sport"] == "bike" and p["day"] >= 2)
+    swim = next(p for p in first["placements"] if p["session"]["sport"] == "swim" and p["day"] not in (0, 1, 3))
     run_plan = _plan(RUN_GOAL)
     run_week = {"plan_id": "plan-run", "name": "Riverside Half", "goal": RUN_GOAL, "week": _week(run_plan, 5)}
     return {
@@ -239,6 +241,34 @@ def solve_week_cases() -> dict[str, tuple[str, dict]]:
                         "exact": True,
                     }
                 ],
+            ),
+        ),
+        "day_pin_kept": (
+            "A swim the user moved to Thursday with no window or time: the solve puts it in Thursday's first window "
+            "that keeps it, and a ride moved to a Sunday with no window this week isn't kept, saying why.",
+            _solve(
+                base,
+                today=_day(start, 1),
+                now="12:00",
+                previous=first["placements"],
+                edits={"windows": {"6": []}},
+                pins=[
+                    {"session_id": swim["session"]["id"], "day": 3},
+                    {"session_id": ride["session"]["id"], "day": 6},
+                ],
+            ),
+        ),
+        "skipped_session": (
+            "A session the user skipped this week (a skip in the edits' choices) isn't placed or dropped; the rest "
+            "stay near where they were.",
+            _solve(
+                base,
+                today=_day(start, 1),
+                now="12:00",
+                previous=first["placements"],
+                edits={
+                    "choices": [{"session": ride["session"]["id"], "action": "skip", "name": ride["session"]["name"]}]
+                },
             ),
         ),
         "day_before_hard": (

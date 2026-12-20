@@ -116,6 +116,17 @@ The planner builds a running plan from a `run` goal (`/build-plan`, `RunGoal` in
 
 A week never solved is not found; the app shows it as a week with no plan.
 
+### Moving or skipping a session
+
+The planned session's move or skip sheet (`apps/backend/src/plans/moves.rs`) moves a session to another day of its week, or skips it this week, and the week solve re-plans the rest around it:
+
+- **The days.** `GET /api/v1/plan-weeks/{week_start}/sessions/{session_id}/moves` lists each day of the week that isn't over (on the clock of the week solves), other than the session's own. For each, a dry run of the week's solve with the session pinned to that day says whether it fits there and, when it doesn't, why (the planner's reason: a hard rule, a closed place, no room, no window that day). When it fits, it lists what the rest of the week does about it: each other session moved to another day, shortened, lengthened, dropped, or placed when it had been dropped. It also says what skipping it does. Nothing is stored; the dry runs (one per day and one for the skip) run together, each a fraction of a second.
+- **A move** (`POST …/move`, the day) stores the session's pin to that day in the week's pins, replacing an earlier move of it. A pin to a day has no window or time (`contracts/planner.yaml`, `Pin`): the planner puts it in the day's first window that keeps it, those not over yet first. Like a draft pin in tri-planner, only a hard rule keeps it off that day; the week then says which in `not_kept`.
+- **A skip** (`POST …/skip`) stores tri-planner's "Your call" skip in the week's edits (`WeekEdits.choices`) and takes the session's pin off: the session leaves the week (not dropped, not placed).
+- Each asks for the week solve at once. The week's edits and pins belong to the user and the adaptation rules: a solve that was already running stores its answer without overwriting them, and the solve asked for brings the week up to them.
+
+A session on a day that is over stays where it was. Moving a session into another week, and undoing a skip, aren't offered yet.
+
 tri-planner's existing plans, unchanged: sprint to full distance, counted back from race day, with its phases, session library, race week and goal time.
 
 ## Screens to design (design cards needed before building)

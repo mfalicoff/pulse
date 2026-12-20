@@ -115,7 +115,8 @@ fn ymd(d: NaiveDate) -> String {
 }
 
 /// Solves `user`'s week: builds the request ([`request`]), calls the planner and stores its answer, replacing an earlier
-/// solve of the week. Nothing is stored when the planner fails.
+/// solve of the week (whose edits and pins stay as stored). Returns the week as stored. Nothing is stored when the
+/// planner fails.
 pub async fn solve(
     pool: &AnyPool,
     planner: &Planner,
@@ -136,7 +137,8 @@ pub async fn solve(
     };
     solved_weeks::save(pool, user, &week).await?;
     tracing::info!(placements = week.solution.placements.len(), dropped = week.solution.dropped.len(), "week solved");
-    Ok(week)
+    // A week already stored keeps the edits and pins the user or the rules changed meanwhile (`solved_weeks::save`).
+    Ok(solved_weeks::get(pool, user, &week.week_start).await?.unwrap_or(week))
 }
 
 /// The `/solve-week` request for `user`'s week, from their data and `input`.

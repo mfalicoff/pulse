@@ -441,7 +441,8 @@ async fn the_next_solves_send_the_stored_placements_and_sunday() {
         let first = solve::solve(pool, &planner, &a, &input(WEEK, NOW, json!({}))).await.unwrap();
         assert!(first.solution.day_after.is_some());
 
-        // The same week again: its placements go back as `previous`, and the new answer replaces the old.
+        // The same week again: its placements go back as `previous`, and the new answer replaces the old. The edits
+        // stay as stored: only the user and the rules change them.
         let mut again = input(WEEK, "2031-03-06T09:30:00Z", json!({}));
         again.edits = None;
         let second = solve::solve(pool, &planner, &a, &again).await.unwrap();
@@ -451,7 +452,7 @@ async fn the_next_solves_send_the_stored_placements_and_sunday() {
         assert_eq!(sent.edits, None);
         let stored = solved_weeks::get(pool, &a, WEEK).await.unwrap().unwrap();
         assert_eq!(stored, second);
-        assert_eq!((stored.solved_today.as_str(), stored.edits.clone()), ("2031-03-06", None));
+        assert_eq!((stored.solved_today.as_str(), stored.edits.clone()), ("2031-03-06", Some(json!({ "keeps": [] }))));
 
         // The week after: the stored week's Sunday goes as `day_before`; nothing to keep yet.
         let next = "2031-03-10";

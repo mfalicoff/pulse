@@ -82,6 +82,8 @@ fn cases() -> Vec<Case> {
         isolated!("post", "/api/v1/auth/sign-in", sign_in_opens_only_the_users_own_account),
         isolated!("post", "/api/v1/auth/refresh", refresh_renews_only_the_tokens_own_device),
         isolated!("get", "/api/v1/me", me_is_each_users_own_account),
+        isolated!("put", "/api/v1/me", a_profile_change_reaches_only_the_users_own_account),
+        isolated!("post", "/api/v1/me/password", a_password_change_reaches_only_the_users_own_account),
         isolated!("get", "/api/v1/me/export", the_export_holds_only_the_users_own_data),
         isolated!("post", "/api/v1/me/delete", deleting_an_account_leaves_the_other_users_data),
         isolated!("get", "/api/v1/devices", devices_list_only_the_users_own),
@@ -270,6 +272,58 @@ async fn me_is_each_users_own_account(app: Router, users: TwoUsers, kind: &'stat
         assert_eq!(status, StatusCode::OK, "{kind}");
         assert_eq!(me, user.account, "{kind}");
     }
+}
+
+async fn a_profile_change_reaches_only_the_users_own_account(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // B can't take A's email, and the admin is no exception the other way.
+    for (actor, other) in [(&b, &a), (&a, &b)] {
+        let body = json!({ "email": other.email, "name": "Invented" });
+        let (status, err) = call(&app, "PUT", "/api/v1/me", token(actor), Some(body)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("email_taken")), "{kind}");
+    }
+    // B's change is B's alone: the request names no account.
+    let body = json!({ "email": "renamed-b@example.com", "name": "Invented B" });
+    let (status, me) = call(&app, "PUT", "/api/v1/me", token(&b), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    assert_eq!((me["id"].as_str(), me["name"].as_str()), (Some(b.user_id.as_str()), Some("Invented B")), "{kind}");
+    let (status, me) = call(&app, "GET", "/api/v1/me", token(&a), None).await;
+    assert_eq!((status, me), (StatusCode::OK, a.account.clone()), "{kind}: A's account is untouched");
+    // B now signs in with the new email only; A's still works.
+    for (email, expected) in [
+        ("renamed-b@example.com", StatusCode::OK),
+        (b.email.as_str(), StatusCode::UNAUTHORIZED),
+        (a.email.as_str(), StatusCode::OK),
+    ] {
+        let body = json!({ "email": email, "password": PASSWORD, "device_name": "Tablet" });
+        let (status, _) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+        assert_eq!(status, expected, "{kind}: {email}");
+    }
+}
+
+async fn a_password_change_reaches_only_the_users_own_account(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let new_password = "invented-password-2";
+    // B changes B's password; the request names no account, so A's is untouched.
+    let body = json!({ "current_password": PASSWORD, "new_password": new_password });
+    let (status, _) = call(&app, "POST", "/api/v1/me/password", token(&b), Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+    for (email, password, expected) in [
+        (&b.email, new_password, StatusCode::OK),
+        (&b.email, PASSWORD, StatusCode::UNAUTHORIZED),
+        (&a.email, PASSWORD, StatusCode::OK),
+        (&a.email, new_password, StatusCode::UNAUTHORIZED),
+    ] {
+        let body = json!({ "email": email, "password": password, "device_name": "Tablet" });
+        let (status, _) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+        assert_eq!(status, expected, "{kind}: {email}");
+    }
+    // B's new password doesn't confirm the admin's change, and A's devices stay signed in.
+    let body = json!({ "current_password": new_password, "new_password": "invented-password-3" });
+    let (status, _) = call(&app, "POST", "/api/v1/me/password", token(&a), Some(body)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{kind}");
+    let (status, me) = call(&app, "GET", "/api/v1/me", token(&a), None).await;
+    assert_eq!((status, me), (StatusCode::OK, a.account.clone()), "{kind}");
 }
 
 async fn devices_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {

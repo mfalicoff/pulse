@@ -293,14 +293,15 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         // A key that is no JWT: its expiry is unknown, and it syncs.
         save_key(pool, &alice(), "invented-garmin-key-a-1111").await;
 
-        let scheduler = Scheduler::new(state, pulse_api::jobs::registered());
+        // Only the sync: the other registered jobs, first scheduled in 1970 too, would be due at once and race it for
+        // the user's lock.
+        let sync_only = pulse_api::jobs::registered().into_iter().filter(|job| job.kind() == KIND).collect();
+        let scheduler = Scheduler::new(state, sync_only);
         assert!(scheduler.run_due(0).await.unwrap().is_empty(), "{kind}: scheduled, not due yet");
         let now = pulse_api::db::now_ms();
         jobs::request_run(pool, &alice(), KIND, now).await.unwrap();
         jobs::request_run(pool, &bob(), KIND, now).await.unwrap();
         let mut reports = scheduler.run_due(now).await.unwrap();
-        // The other jobs, first scheduled in 1970 too, are due as well; only the sync is under test.
-        reports.retain(|r| r.kind == KIND);
         reports.sort_by(|a, b| a.user.user_id().cmp(b.user.user_id()));
         let outcomes: Vec<_> = reports.iter().map(|r| (r.user.user_id().to_owned(), r.kind, r.status)).collect();
         assert_eq!(

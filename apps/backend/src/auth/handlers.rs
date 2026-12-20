@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::limits::ClientAddr;
 use super::{AdminUser, AuthUser, password, tokens};
-use crate::accounts::{self, Refreshed, RegisterError, Tokens, User};
+use crate::accounts::{self, ProfileError, Refreshed, RegisterError, Tokens, User};
 use crate::app::AppState;
 use crate::db;
 use crate::error::{ApiError, FieldError};
@@ -26,6 +26,8 @@ pub const MIN_PASSWORD_CHARS: usize = 8;
 pub const MAX_PASSWORD_CHARS: usize = 256;
 /// The longest email accepted (RFC 5321's limit for a path).
 pub const MAX_EMAIL_CHARS: usize = 254;
+/// The longest account name accepted.
+pub const MAX_NAME_CHARS: usize = 100;
 /// The longest device name accepted.
 pub const MAX_DEVICE_NAME_CHARS: usize = 100;
 /// How long an invite lasts when the admin doesn't say.
@@ -47,6 +49,21 @@ pub struct RegisterRequest {
     pub device_name: String,
     #[serde(default)]
     pub invite_code: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AccountUpdate {
+    pub email: String,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PasswordChange {
+    pub current_password: String,
+    pub new_password: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -65,8 +82,12 @@ pub struct RefreshRequest {
 pub struct Account {
     pub id: String,
     pub email: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub is_admin: bool,
     pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password_changed_at: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -141,14 +162,11 @@ async fn register_checked(
     let id = id.clone();
     let email = normalize_email(&req.email);
     let device_name = req.device_name.trim().to_owned();
+    let name = normalize_name(req.name.as_deref());
     let mut fields = Vec::new();
     check_email(&email, &mut fields);
-    let chars = req.password.chars().count();
-    if chars < MIN_PASSWORD_CHARS {
-        fields.push(FieldError::new("password", "Use at least 8 characters."));
-    } else if chars > MAX_PASSWORD_CHARS {
-        fields.push(FieldError::new("password", "Use at most 256 characters."));
-    }
+    check_name(name.as_deref(), &mut fields);
+    check_new_password(&req.password, "password", &mut fields);
     check_device_name(&device_name, &mut fields);
     if !fields.is_empty() {
         return Err(ApiError::invalid_request(fields, &id));
@@ -165,7 +183,17 @@ async fn register_checked(
         ApiError::internal(&id)
     })?;
     let now = db::now_ms();
-    match accounts::register(&state.db, &email, &password_hash, invite_hash.as_deref(), &device_name, now).await {
+    match accounts::register(
+        &state.db,
+        &email,
+        name.as_deref(),
+        &password_hash,
+        invite_hash.as_deref(),
+        &device_name,
+        now,
+    )
+    .await
+    {
         Ok((user, tokens)) => {
             tracing::info!(admin = user.admin(), "account created");
             Ok((StatusCode::CREATED, Json(session(&user, tokens))))
@@ -290,6 +318,83 @@ pub async fn me(
     Ok(Json(account(&user)))
 }
 
+/// `PUT /api/v1/me`: replaces the signed-in account's email and name. No name, or a blank one, removes it.
+pub async fn update_me(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+    auth: AuthUser,
+    ApiJson(req): ApiJson<AccountUpdate>,
+) -> Result<Json<Account>, ApiError> {
+    let email = normalize_email(&req.email);
+    let name = normalize_name(req.name.as_deref());
+    let mut fields = Vec::new();
+    check_email(&email, &mut fields);
+    check_name(name.as_deref(), &mut fields);
+    if !fields.is_empty() {
+        return Err(ApiError::invalid_request(fields, &id));
+    }
+    match accounts::update_profile(&state.db, &auth.scope, &email, name.as_deref()).await {
+        Ok(user) => {
+            tracing::info!("account profile changed");
+            Ok(Json(account(&user)))
+        }
+        Err(ProfileError::EmailTaken) => {
+            Err(ApiError::new(StatusCode::CONFLICT, "email_taken", "Another account already uses this email.", &id))
+        }
+        Err(ProfileError::NotFound) => Err(ApiError::unauthorized(&id)),
+        Err(ProfileError::Db(err)) => Err(db_error(&id)(err)),
+    }
+}
+
+/// `POST /api/v1/me/password`: replaces the signed-in account's password once the current one is confirmed. Every
+/// device stays signed in. Wrong current passwords count towards the account's sign-in lock (`src/auth/limits.rs`),
+/// so a signed-in phone can't be used to guess the password faster than sign-in allows.
+pub async fn change_password(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+    auth: AuthUser,
+    ApiJson(req): ApiJson<PasswordChange>,
+) -> Result<StatusCode, Response> {
+    let mut fields = Vec::new();
+    if req.current_password.is_empty() {
+        fields.push(FieldError::new("current_password", "Enter your current password."));
+    } else if req.current_password.chars().count() > MAX_PASSWORD_CHARS {
+        fields.push(FieldError::new("current_password", "Use at most 256 characters."));
+    }
+    check_new_password(&req.new_password, "new_password", &mut fields);
+    if !fields.is_empty() {
+        return Err(ApiError::invalid_request(fields, &id).into_response());
+    }
+
+    let user = accounts::user(&state.db, &auth.scope).await.map_err(|e| db_error(&id)(e).into_response())?;
+    let user = user.ok_or_else(|| ApiError::unauthorized(&id).into_response())?;
+    if let Err(limited) = state.auth_limiter.account_locked(&user.email, Instant::now()) {
+        tracing::info!("password change refused: the account is locked after too many wrong passwords");
+        return Err(limited.response(&id));
+    }
+    if !password::verify(req.current_password, Some(user.password_hash.clone())).await {
+        state.auth_limiter.sign_in_failed(&user.email, Instant::now());
+        tracing::info!("password change refused: wrong current password");
+        // Not 401: the session is fine, and the app must not take this for a signed-out device.
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "invalid_credentials", "The current password is wrong.", &id)
+            .into_response());
+    }
+    state.auth_limiter.sign_in_succeeded(&user.email);
+
+    let password_hash = password::hash(req.new_password).await.ok_or_else(|| {
+        tracing::error!("password hashing failed");
+        ApiError::internal(&id).into_response()
+    })?;
+    let changed = accounts::change_password(&state.db, &auth.scope, &password_hash, db::now_ms())
+        .await
+        .map_err(|e| db_error(&id)(e).into_response())?;
+    if !changed {
+        return Err(ApiError::unauthorized(&id).into_response());
+    }
+    tracing::info!("password changed");
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `GET /api/v1/devices`: the signed-in account's devices.
 pub async fn devices(
     State(state): State<AppState>,
@@ -388,6 +493,30 @@ fn check_email(email: &str, fields: &mut Vec<FieldError>) {
     }
 }
 
+/// A name as stored: trimmed, and none when blank.
+pub fn normalize_name(name: Option<&str>) -> Option<String> {
+    name.map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned)
+}
+
+fn check_name(name: Option<&str>, fields: &mut Vec<FieldError>) {
+    let Some(name) = name else { return };
+    if name.chars().count() > MAX_NAME_CHARS {
+        fields.push(FieldError::new("name", "Use at most 100 characters."));
+    } else if name.chars().any(char::is_control) {
+        fields.push(FieldError::new("name", "Use letters, spaces and punctuation only."));
+    }
+}
+
+/// The account rule for a new password (architecture.md, "Multi-user"): 8 to 256 characters.
+fn check_new_password(password: &str, field: &'static str, fields: &mut Vec<FieldError>) {
+    let chars = password.chars().count();
+    if chars < MIN_PASSWORD_CHARS {
+        fields.push(FieldError::new(field, "Use at least 8 characters."));
+    } else if chars > MAX_PASSWORD_CHARS {
+        fields.push(FieldError::new(field, "Use at most 256 characters."));
+    }
+}
+
 fn check_device_name(name: &str, fields: &mut Vec<FieldError>) {
     if name.is_empty() {
         fields.push(FieldError::new("device_name", "Name this device."));
@@ -400,8 +529,10 @@ fn account(user: &User) -> Account {
     Account {
         id: user.id.clone(),
         email: user.email.clone(),
+        name: user.name.clone(),
         is_admin: user.admin(),
         created_at: rfc3339(user.created_at),
+        password_changed_at: user.password_changed_at.map(rfc3339),
     }
 }
 
@@ -443,5 +574,22 @@ mod tests {
             assert_eq!(email_errors(bad), 1, "{bad:?}");
         }
         assert_eq!(email_errors(&format!("{}@example.com", "a".repeat(250))), 1);
+    }
+
+    fn name_errors(name: &str) -> usize {
+        let mut fields = Vec::new();
+        check_name(normalize_name(Some(name)).as_deref(), &mut fields);
+        fields.len()
+    }
+
+    #[test]
+    fn names_are_trimmed_optional_and_checked() {
+        assert_eq!(normalize_name(Some("  Alex Example ")), Some("Alex Example".to_owned()));
+        assert_eq!(normalize_name(Some("   ")), None);
+        assert_eq!(normalize_name(None), None);
+        assert_eq!(name_errors("A"), 0);
+        assert_eq!(name_errors(&"é".repeat(100)), 0);
+        assert_eq!(name_errors(&"a".repeat(101)), 1);
+        assert_eq!(name_errors("Alex\nExample"), 1);
     }
 }

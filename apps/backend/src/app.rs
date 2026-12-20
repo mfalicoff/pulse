@@ -93,6 +93,8 @@ pub fn routes() -> Routes {
         .post("/api/v1/auth/sign-in", auth::sign_in)
         .post("/api/v1/auth/refresh", auth::refresh)
         .get("/api/v1/me", auth::me)
+        .put("/api/v1/me", auth::update_me)
+        .post("/api/v1/me/password", auth::change_password)
         .get("/api/v1/me/export", account_data::export)
         .post("/api/v1/me/delete", account_data::delete)
         .get("/api/v1/devices", auth::devices)

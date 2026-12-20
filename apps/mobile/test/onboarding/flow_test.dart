@@ -1,5 +1,7 @@
 // Onboarding in the whole app, against an invented server: Welcome, the server address, signing in and creating an
 // account, and where the app opens afterwards.
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -317,6 +319,7 @@ void main() {
       expect(find.text("You're the first one here"), findsOneWidget);
       expect(find.text('Invite code'), findsNothing);
 
+      await tester.enterText(field('Name'), ' Alex ');
       await tester.enterText(field('Email'), 'admin@example.com');
       await tester.enterText(field('Password'), 'staple battery');
       await tap(tester, 'Create account');
@@ -326,6 +329,7 @@ void main() {
         (r) => r.url.path.endsWith('/auth/register'),
       );
       expect(register.body, isNot(contains('invite_code')));
+      expect(jsonDecode(register.body), containsPair('name', 'Alex'));
     });
   });
 }

@@ -81,6 +81,7 @@ final settingsSummaryProvider = FutureProvider.autoDispose<SettingsSummary?>((
   final units = await ref.watch(unitSettingsProvider.future);
   final notifications = await ref.watch(notificationSettingsProvider.future);
   return SettingsSummary(
+    name: account.name,
     email: account.email,
     admin: account.isAdmin,
     server: serverLabel(server),

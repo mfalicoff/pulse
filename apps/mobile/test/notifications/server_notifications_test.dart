@@ -25,10 +25,14 @@ class FakeNotifier implements LocalNotifier {
     required String title,
     required String body,
     required String payload,
+    List<NotificationAction> actions = const [],
   }) async {
     if (failing.contains(title)) throw StateError('not shown');
     shown.add((id: id, title: title, body: body, payload: payload));
   }
+
+  @override
+  bool get supportsActions => false;
 
   @override
   Stream<String> get taps => const Stream.empty();
@@ -246,6 +250,14 @@ void main() {
         expect(await notifications().open(payload), '/connect');
         expect(await notifications().open('not json'), isNull);
         expect(await notifications().open('{"id": 3}'), isNull);
+        // A notification the phone raised itself only opens its route.
+        expect(
+          await notifications().open(
+            const NotificationPayload.route('/settings/export').encode(),
+          ),
+          '/settings/export',
+        );
+        expect(opened, ['n-7']);
       },
     );
 

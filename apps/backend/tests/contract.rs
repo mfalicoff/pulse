@@ -563,6 +563,45 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "put", lift, Some(json!({ "routine_id": "invented-missing" }))).await);
     all.push(send(&up, "put", lift, Some(pick)).await);
 
+    // Days: an invented night, steps, a run and two meals from the phone on 2026-03-04 (the strength sessions above
+    // load the muscles and the routine is previewed); each score endpoint, a refused date and time zone, no token.
+    let day = json!({
+        "source": "health_connect",
+        "samples": [
+            { "record_id": "invented-night-1", "kind": "sleep", "start": "2026-03-03T22:30:00Z",
+              "end": "2026-03-04T06:10:00Z", "utc_offset_min": 60,
+              "sleep": { "stages": [
+                  { "stage": "light", "start": "2026-03-03T22:40:00Z", "end": "2026-03-04T01:00:00Z" },
+                  { "stage": "deep", "start": "2026-03-04T01:00:00Z", "end": "2026-03-04T02:30:00Z" },
+                  { "stage": "rem", "start": "2026-03-04T02:30:00Z", "end": "2026-03-04T04:00:00Z" },
+                  { "stage": "awake", "start": "2026-03-04T04:00:00Z", "end": "2026-03-04T04:10:00Z" },
+                  { "stage": "light", "start": "2026-03-04T04:10:00Z", "end": "2026-03-04T06:10:00Z" } ] } },
+            { "record_id": "invented-steps-2", "kind": "steps", "start": "2026-03-04T07:00:00Z",
+              "end": "2026-03-04T11:00:00Z", "utc_offset_min": 60, "steps": { "count": 5200 } },
+            { "record_id": "invented-run-1", "kind": "workout", "start": "2026-03-04T08:00:00Z",
+              "end": "2026-03-04T08:40:00Z", "utc_offset_min": 60,
+              "workout": { "activity_type": "running", "title": "invented easy run" } },
+            { "record_id": "invented-meal-1", "kind": "nutrition", "start": "2026-03-04T07:30:00Z",
+              "utc_offset_min": 60, "nutrition": { "meal_type": "breakfast", "energy_kcal": 520, "protein_g": 30,
+              "carbohydrate_g": 70 } },
+            { "record_id": "invented-meal-2", "kind": "nutrition", "start": "2026-03-04T12:30:00Z",
+              "utc_offset_min": 60, "nutrition": { "meal_type": "lunch", "energy_kcal": 780, "protein_g": 45,
+              "carbohydrate_g": 90 } },
+            { "record_id": "invented-weight-2", "kind": "weight", "start": "2026-03-04T06:20:00Z",
+              "utc_offset_min": 60, "weight": { "kg": 70.0 } },
+        ],
+    });
+    assert_eq!(send_as(&up, admin_auth, "post", "/api/v1/health/samples", Some(day)).await.status, StatusCode::OK);
+    for part in ["", "/recovery", "/strain", "/sleep", "/train"] {
+        let uri = format!("/api/v1/days/2026-03-04{part}?time_zone=Europe/Paris");
+        all.push(send_as(&up, admin_auth, "get", &uri, None).await);
+        all.push(send_as(&up, admin_auth, "get", &format!("/api/v1/days/2026-02-30{part}"), None).await);
+        all.push(
+            send_as(&up, admin_auth, "get", &format!("/api/v1/days/2026-03-04{part}?time_zone=Mars/Base"), None).await,
+        );
+        all.push(send(&up, "get", &uri, None).await);
+    }
+
     // Deletes last: the routine, the exercise, each again (not found), and no token.
     all.push(send_as(&up, admin_auth, "delete", &path, None).await);
     all.push(send_as(&up, admin_auth, "delete", &path, None).await);
@@ -705,6 +744,41 @@ async fn exchanges() -> Vec<Exchange> {
         let preferences = json!({ "update_from_garmin": false });
         all.push(send_as(&up, admin_auth, "put", "/api/v1/zone-preferences", Some(preferences.clone())).await);
         all.push(send(&up, "put", "/api/v1/zone-preferences", Some(preferences)).await);
+    }
+
+    // Workouts: three earlier runs and one with recovery heart rate (metrics, the usual drop, the watch's values), a
+    // phone workout without streams; refused parameters, an unknown workout and no token.
+    {
+        use common::workouts::Run;
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        let start = 1_935_752_400; // 2031-05-05T13:00:00Z
+        for (i, after) in [(1, (140, 120)), (2, (130, 110)), (3, (120, 100))] {
+            Run { after: Some(after), ..Run::new(9000 + i, start - i * 86_400) }.save(&up_db, &scope).await;
+        }
+        Run { after: Some((125, 105)), ..Run::new(9100, start) }.save(&up_db, &scope).await;
+        let list = "/api/v1/workouts?from=2031-05-01&to=2031-05-31&time_zone=Europe/Paris";
+        all.push(send_as(&up, admin_auth, "get", list, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts?from=2031-05-01&to=2031-09-01", None).await);
+        all.push(send(&up, "get", list, None).await);
+        let detail = "/api/v1/workouts/garmin:9100?time_zone=Europe/Paris&distance_unit=mi";
+        let shown = send_as(&up, admin_auth, "get", detail, None).await;
+        let body = shown.body.clone().unwrap();
+        for pointer in [
+            "/metrics/recovery_hr/drop_60_bpm",
+            "/metrics/time_in_zones/0/zones/0",
+            "/metrics/splits/0",
+            "/usual_recovery/drop_60_bpm",
+            "/recorded/running_dynamics",
+            "/recorded/training_effect_aerobic",
+        ] {
+            assert!(body.pointer(pointer).is_some(), "the detail exercises {pointer}: {body}");
+        }
+        all.push(shown);
+        let lift = "/api/v1/workouts/health_connect:invented-lift-1?time_zone=Europe/Paris";
+        all.push(send_as(&up, admin_auth, "get", lift, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:9100?distance_unit=yards", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:424242", None).await);
+        all.push(send(&up, "get", detail, None).await);
     }
 
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused

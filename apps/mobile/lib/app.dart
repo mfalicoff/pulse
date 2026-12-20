@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth/auth.dart';
 import 'health/health_sync.dart';
+import 'notifications/routine_prompts.dart';
 import 'notifications/server_notifications.dart';
 import 'offline/write_queue.dart';
 import 'router.dart';
@@ -70,10 +71,12 @@ class _PulseAppState extends ConsumerState<PulseApp> {
           .onError<Object>((_, _) {}),
     );
     final notifications = ref.read(serverNotificationsProvider);
+    final prompts = ref.read(routinePromptsProvider);
     unawaited(
       ref
           .read(healthSyncProvider)
           .run()
+          .then<void>((_) => prompts.prompt())
           .then<void>((_) => notifications.deliver())
           .onError<Object>((_, _) {}),
     );

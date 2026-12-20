@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth.dart';
+import '../notifications/server_notifications.dart';
 import '../onboarding/onboarding_layout.dart';
 import '../theme/motion.dart';
 import '../theme/pulse_theme.dart';
@@ -75,12 +76,35 @@ final exportProvider = NotifierProvider<ExportController, ExportState>(
   ExportController.new,
 );
 
+/// Whether the app is in the foreground. Read when an export finishes, to tell whether the user sees it.
+final appInForegroundProvider = Provider<bool Function()>(
+  (ref) => () {
+    try {
+      return WidgetsBinding.instance.lifecycleState ==
+          AppLifecycleState.resumed;
+    } on Object {
+      return true;
+    }
+  },
+);
+
 class ExportController extends Notifier<ExportState> {
   /// How long a downloaded export stays on the phone.
   static const keepFor = Duration(days: 7);
 
+  /// The id of the "Your export is ready" notification: a newer export replaces it.
+  static final readyNotificationId = ServerNotifications.notificationId(
+    'export_ready',
+  );
+
+  /// How many export screens are showing ([ExportRoute] counts itself in and out).
+  int _screens = 0;
+
   @override
   ExportState build() => const ExportState();
+
+  /// The export screen opened or closed: while one shows in the foreground, a finished export needs no notification.
+  void screenShown(bool shown) => _screens += shown ? 1 : -1;
 
   DateTime _now() => ref.read(clockProvider)();
 
@@ -182,9 +206,28 @@ class ExportController extends Notifier<ExportState> {
           readyUntil: _now().add(keepFor),
         ),
       );
+      await _tellReady();
     } on Object catch (e) {
       if (await partial.exists()) await partial.delete();
       state = ExportState(error: _describe(e));
+    }
+  }
+
+  /// "Your export is ready", when the export screen isn't in front of the user: the card says Pulse tells them.
+  Future<void> _tellReady() async {
+    if (_screens > 0 && ref.read(appInForegroundProvider)()) return;
+    try {
+      await ref
+          .read(localNotifierProvider)
+          .show(
+            id: readyNotificationId,
+            title: 'Your export is ready',
+            body: 'Pulse keeps it on this phone for 7 days.',
+            payload: const NotificationPayload.route(SettingsRoutes.export)
+                .encode(),
+          );
+    } on Object {
+      // The export is ready all the same; the screen shows it.
     }
   }
 
@@ -273,7 +316,16 @@ class _ExportRouteState extends ConsumerState<ExportRoute> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(exportProvider.notifier).restore());
+    _controller = ref.read(exportProvider.notifier)..screenShown(true);
+    Future.microtask(() => _controller.restore());
+  }
+
+  late final ExportController _controller;
+
+  @override
+  void dispose() {
+    _controller.screenShown(false);
+    super.dispose();
   }
 
   @override

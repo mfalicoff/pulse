@@ -27,7 +27,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from enum import Enum
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -41,8 +41,9 @@ from .plan import Session, Sport, Week, is_past, phase_notes, season
 from .planner import WeekEdits, day_before, plan_week, week_sessions
 from .races import CUSTOM, REGISTRY, goal_check, race_pace, race_type
 from .readiness import Level
+from .running import EVENT, TEMPLATES, threshold_from
 from .scheduler import DayBefore, Leg, Pin, Placement, Schedule, blocking_event, placement_place
-from .settings import DAY_FULL, FinishedWeek, Settings, StartingVolume
+from .settings import DAY_FULL, FinishedWeek, RecentRace, RunPlan, Settings, StartingVolume
 from .store import SessionLog
 from .weather import Forecast, Hour, hour_weather, penalties, reasons
 from .workouts import describe, for_session
@@ -126,7 +127,76 @@ class Goal(_In):
             update["race_name"] = self.race_name
         if self.custom_legs_km is not None:
             update["custom_legs_km"] = self.custom_legs_km
+        return _settings({**settings.model_dump(), **update, "run_plan": None}, "goal")
+
+
+class RunGoal(_In):
+    """A running plan's goal: its template from the catalogue (`running.TEMPLATES`), when it starts, how it ends (a
+    race, an end date, or open-ended) and the template's inputs. It sets the race fields of `Settings` and
+    `Settings.run_plan`."""
+
+    kind: Literal["run"]
+    template: str
+    plan_start: date
+    # A race on this date ends the plan (an event).
+    race_date: date | None = None
+    race_name: str | None = None
+    # The plan's last day without a race (a performance's date, a habit's end); neither: open-ended or the template's
+    # usual length.
+    end_date: date | None = None
+    goal_seconds: int | None = Field(default=None, ge=60, le=24 * 3600)
+    distance_km: float | None = Field(default=None, gt=0, le=100)
+    days_per_week: int | None = Field(default=None, ge=2, le=7)
+    long_run_day: int | None = Field(default=None, ge=0, le=6)
+    weekly_km: float | None = Field(default=None, gt=0, le=250)
+    run_minutes: int | None = Field(default=None, ge=0, le=60)
+    weeks_off: int | None = Field(default=None, ge=0, le=104)
+    recent_race: RecentRace | None = None
+
+    @field_validator("template")
+    @classmethod
+    def _known(cls, v: str) -> str:
+        if v not in TEMPLATES:
+            raise ValueError("unknown running plan template")
+        return v
+
+    @model_validator(mode="after")
+    def _one_end(self) -> RunGoal:
+        if self.race_date is not None and self.end_date is not None:
+            raise ValueError("a race date and an end date")
+        return self
+
+    def apply(self, settings: Settings) -> Settings:
+        template = TEMPLATES[self.template]
+        if self.race_date is not None and EVENT not in template.goals:
+            raise InvalidRequest("invalid_goal", f"A {template.label} plan has no race: send an end date instead.")
+        plan = RunPlan(
+            template=self.template,
+            days=self.days_per_week,
+            long_run_day=self.long_run_day,
+            distance_km=self.distance_km,
+            end=self.end_date,
+            weekly_km=self.weekly_km,
+            run_minutes=self.run_minutes,
+            weeks_off=self.weeks_off,
+            recent_race=self.recent_race,
+        )
+        update: dict[str, Any] = {
+            "race_type": self.template,
+            "race_date": self.race_date,
+            "plan_start": self.plan_start,
+            "goal_seconds": self.goal_seconds,
+            "race_name": self.race_name or "",
+            "run_plan": plan.model_dump(),
+        }
+        if settings.run_threshold_s_per_km is None and self.recent_race is not None:
+            # Paces from the recent race until a threshold pace is set (`running.threshold_from`).
+            update["run_threshold_s_per_km"] = threshold_from(settings.model_copy(update={"run_plan": plan}))
         return _settings({**settings.model_dump(), **update}, "goal")
+
+
+# A plan's goal, by its kind: a triathlon's race or a running plan.
+AnyGoal = Annotated[Goal | RunGoal, Field(discriminator="kind")]
 
 
 # The most active plans one week's solve takes (plans.md, "Several plans at once").
@@ -141,7 +211,7 @@ class WeekPlan(_In):
     priority: Literal["primary", "secondary"] = "primary"
     # How the week's words name the plan ("Spring half marathon"); else its race's name.
     name: str | None = None
-    goal: Goal | None = None
+    goal: AnyGoal | None = None
     week: Week
 
 
@@ -233,7 +303,7 @@ class SolveWeekRequest(_In):
 class BuildPlanRequest(_In):
     today: date
     settings: dict[str, Any]
-    goal: Goal
+    goal: AnyGoal
     finished_weeks: list[FinishedWeek] | None = None
     starting_volume: StartingVolume | None = None
 
@@ -318,7 +388,10 @@ def _edits(data: dict[str, Any] | None, prefix: str) -> WeekEdits | None:
 
 
 def _require_race(settings: Settings) -> None:
-    """Settings have no race by default: a request that plans needs one, from its goal or its settings."""
+    """Settings have no race by default: a request that plans needs one, from its goal or its settings. A running plan
+    needs only its start: its end may be a date, its template's usual length or none."""
+    if settings.run_plan is not None and settings.plan_start is not None:
+        return
     if settings.race_date is None or settings.plan_start is None:
         raise InvalidRequest("invalid_goal", "A plan needs a race date and a start date: send its goal.")
 

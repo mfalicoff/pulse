@@ -32,6 +32,18 @@ GOAL = {
 TODAY = "2027-02-01"
 # Invented thresholds, for the goal time's realism check.
 THRESHOLDS = {"ftp_w": 230, "run_threshold_s_per_km": 290, "swim_css_s_per_100m": 115}
+# A running plan's goal: an invented half marathon with a goal time, a long-run day and a recent 10 km.
+RUN_GOAL = {
+    "kind": "run",
+    "template": "half-marathon",
+    "race_name": "Riverside Half",
+    "race_date": "2027-05-02",
+    "plan_start": "2027-02-01",
+    "goal_seconds": 6300,
+    "days_per_week": 4,
+    "long_run_day": 5,
+    "recent_race": {"distance_km": 10.0, "seconds": 2880},
+}
 # A secondary plan's goal, for the solve over several plans.
 SECOND_GOAL = {
     "kind": "race",
@@ -115,6 +127,27 @@ def build_plan_cases() -> dict[str, tuple[str, dict]]:
         "goal_time_without_thresholds": (
             "A goal time with no thresholds to judge it by: the check can't tell (unknown), every sport missing.",
             {"today": TODAY, "settings": settings(), "goal": {**GOAL, "goal_seconds": 9400}},
+        "half_marathon_running_plan": (
+            "A running plan from the catalogue: a half marathon in May with a goal time, four runs a week, the long "
+            "run on Saturdays and paces from a recent 10 km.",
+            {"today": TODAY, "settings": settings(), "goal": RUN_GOAL},
+        ),
+        "start_running_without_a_date": (
+            "Start running, from a minute without stopping, three runs a week: run-walk weeks, then easy running, "
+            "then 5 km without stopping.",
+            {
+                "today": TODAY,
+                "settings": settings(),
+                "goal": {"kind": "run", "template": "start-running", "plan_start": "2027-02-01", "run_minutes": 1},
+            },
+        ),
+        "marathon_too_soon": (
+            "A marathon eight weeks after the plan starts is under the template's 14 weeks: 422 invalid_goal.",
+            {
+                "today": TODAY,
+                "settings": settings(),
+                "goal": {"kind": "run", "template": "marathon", "race_date": "2027-03-28", "plan_start": "2027-02-01"},
+            },
         ),
         "race_too_soon": (
             "A race two weeks after the plan starts is too soon for a plan: 422 invalid_goal.",
@@ -149,7 +182,14 @@ def solve_week_cases() -> dict[str, tuple[str, dict]]:
         "week": _week(_plan(SECOND_GOAL), 2),
     }
     moved = next(p for p in first["placements"] if p["session"]["sport"] == "swim")
+    run_plan = _plan(RUN_GOAL)
+    run_week = {"plan_id": "plan-run", "name": "Riverside Half", "goal": RUN_GOAL, "week": _week(run_plan, 5)}
     return {
+        "running_plan_week": (
+            "A Build week of the half marathon running plan: four runs, the long run on its Saturday, strength "
+            "around them.",
+            _solve(run_week, today=_day(run_week["week"]["start"], -1), now="20:00"),
+        ),
         "week_not_started": (
             "A Base week solved the Monday before it starts, with no edits, forecast or history.",
             _solve(base, today=_day(start, -1), now="20:00"),

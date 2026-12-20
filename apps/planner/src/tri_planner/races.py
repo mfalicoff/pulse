@@ -881,7 +881,12 @@ REGISTRY: dict[str, RaceType] = {r.key: r for r in TRIATHLONS}
 
 
 def race_type(settings: Settings) -> RaceType:
-    """The race type the settings describe."""
+    """The race type the settings describe: a running plan's (`running.race_type`), a custom triathlon or one of
+    `REGISTRY`."""
+    if settings.run_plan is not None:
+        from .running import race_type as running_race
+
+        return running_race(settings)
     if settings.race_type == CUSTOM:
         legs = settings.custom_legs_km
         return custom_triathlon(legs.get("swim", 1.9), legs.get("bike", 90.0), legs.get("run", 21.1))

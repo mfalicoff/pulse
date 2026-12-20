@@ -189,6 +189,27 @@ SleepDay sleepDay() => SleepDay(
     bedAt: DateTime.utc(2026, 12, 18, 4, 2),
     wakeAt: DateTime.utc(2026, 12, 18, 11, 58),
     utcOffsetMin: -300,
+    stages: [
+      for (final (stage, from, to) in const [
+        (SleepSpanStage.awake, (4, 2), (4, 8)),
+        (SleepSpanStage.light, (4, 8), (5, 0)),
+        (SleepSpanStage.deep, (5, 0), (6, 0)),
+        (SleepSpanStage.rem, (6, 0), (6, 40)),
+        (SleepSpanStage.asleep, (6, 40), (8, 0)),
+        (SleepSpanStage.awake, (8, 0), (8, 5)),
+        (SleepSpanStage.deep, (8, 5), (8, 33)),
+        (SleepSpanStage.rem, (8, 33), (9, 35)),
+        (SleepSpanStage.light, (9, 35), (11, 58)),
+      ])
+        SleepSpan(
+          stage: stage,
+          start: DateTime.utc(2026, 12, 18, from.$1, from.$2),
+          end: DateTime.utc(2026, 12, 18, to.$1, to.$2),
+        ),
+    ],
+    awakeCount: 2,
+    deepUsual: StageUsual.normal,
+    remUsual: StageUsual.high,
   ),
   need: _need,
   tonight: const SleepTonight(need: _need, wake: '06:55', bedBy: '22:45'),
@@ -204,7 +225,10 @@ SleepDay sleepDay() => SleepDay(
   ],
   driftMin: 24.4,
   hrvMs: 58,
-  restingHr: 46,
+  restingHr: 48,
+  lowestHr: 46,
+  lowestHrAt: DateTime.utc(2026, 12, 18, 8, 12),
+  breathingRate: 14.2,
 );
 
 List<RangeValue> _points(List<double?> values, ScoreRange range) {
@@ -651,8 +675,32 @@ void main() {
       );
       expect(
         [for (final t in view.totals) '${t.label} ${t.duration} ${t.note}'],
-        ['Deep 1:28 18%', 'REM 1:42 21%', 'Light 4:46 60%', 'Awake 0:14 null'],
+        [
+          'Deep 1:28 18% · normal',
+          'REM 1:42 21% · high',
+          'Light 4:46 60%',
+          'Awake 0:14 2 wakes',
+        ],
       );
+      expect(view.stages, hasLength(9));
+      expect(view.stages.first, (
+        stage: StageKind.awake,
+        start: 0.0,
+        end: 6 / 476,
+      ));
+      expect(view.stages[4].stage, StageKind.light, reason: 'unstaged sleep');
+      expect(view.stages.last.end, 1.0);
+      expect(
+        [for (final l in view.stageLabels) (l.text, l.align)],
+        [
+          ('11 pm', 0.0),
+          ('1 am', 0.5),
+          ('3 am', 0.5),
+          ('5 am', 0.5),
+          ('7 am', 1.0),
+        ],
+      );
+      expect(view.stageLabels[1].at, closeTo(118 / 476, 1e-9));
       expect(
         [for (final r in view.needRows) r.value],
         ['7:50', '+0:06', '+0:14', '0:00'],
@@ -663,8 +711,43 @@ void main() {
       expect(view.consistency.nights.first.bed, -1);
       expect(view.consistency.nights.first.wake, 7);
       expect(view.consistency.bedBy, closeTo(-1.25, 1e-9));
-      expect(view.overnight.map((s) => s.value), ['46 bpm', '58 ms']);
+      expect(view.overnight, [
+        (value: '46 bpm', label: 'Lowest HR, 3:12 am'),
+        (value: '58 ms', label: 'HRV average'),
+        (value: '14.2', label: 'Breaths / min'),
+      ]);
     });
+
+    test(
+      'sleep: without a timeline, wakes, usual shares or Garmin\'s overnight',
+      () {
+        final view = sleepView(
+          SleepDay.fromJson({
+            ...sleepDay().toJson(),
+            'night': {
+              ...sleepDay().night!.toJson(),
+              'stages': null,
+              'awake_count': null,
+              'deep_usual': null,
+              'rem_usual': null,
+            },
+            'lowest_hr': null,
+            'lowest_hr_at': null,
+            'breathing_rate': null,
+          }),
+        );
+        expect(view.stages, isEmpty);
+        expect(view.stageLabels, isEmpty);
+        expect(
+          [for (final t in view.totals) t.note],
+          ['18%', '21%', '60%', null],
+        );
+        expect(view.overnight, [
+          (value: '48 bpm', label: 'Resting HR'),
+          (value: '58 ms', label: 'HRV average'),
+        ]);
+      },
+    );
 
     test('ranges: labels for a week, a month and 6 months', () {
       final week = _points(List.filled(7, null), ScoreRange.week);

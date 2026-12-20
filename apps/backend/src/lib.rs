@@ -9,6 +9,7 @@ pub mod app;
 pub mod auth;
 pub mod check_ins;
 pub mod config;
+pub mod days;
 pub mod db;
 pub mod error;
 pub mod exercises;

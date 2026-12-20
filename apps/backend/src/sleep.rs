@@ -134,7 +134,7 @@ pub struct Night {
 
 impl Night {
     /// Bed and wake as minutes past local midnight.
-    fn clock(&self) -> Option<(f64, f64)> {
+    pub fn clock(&self) -> Option<(f64, f64)> {
         let offset = self.utc_offset_min.unwrap_or(0) as f64;
         let minute = |ms: i64| (ms as f64 / 60_000.0 + offset).rem_euclid(DAY_MINUTES);
         Some((minute(self.bed_at?), minute(self.wake_at?)))
@@ -434,14 +434,14 @@ pub fn duration_part(asleep_s: f64, need_s: f64) -> f64 {
 }
 
 /// The circular mean of clock minutes, so 23:50 and 00:10 average to midnight.
-fn clock_mean(minutes: &[f64]) -> f64 {
+pub fn clock_mean(minutes: &[f64]) -> f64 {
     let angle = |m: f64| m / DAY_MINUTES * std::f64::consts::TAU;
     let (sin, cos) = minutes.iter().fold((0.0, 0.0), |(s, c), m| (s + angle(*m).sin(), c + angle(*m).cos()));
     (sin.atan2(cos) / std::f64::consts::TAU * DAY_MINUTES).rem_euclid(DAY_MINUTES)
 }
 
 /// Minutes between two clock times, the short way round.
-fn clock_distance(a: f64, b: f64) -> f64 {
+pub fn clock_distance(a: f64, b: f64) -> f64 {
     let d = (a - b).rem_euclid(DAY_MINUTES);
     d.min(DAY_MINUTES - d)
 }

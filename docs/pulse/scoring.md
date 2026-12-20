@@ -11,7 +11,7 @@ Pulse's scores are built on tri-planner's model (its `docs/training-science.md` 
 
 ## Strain (0–21, live)
 
-Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9, 100 ≈ 14, 150 ≈ 17, 200 ≈ 19. It moves during the day as activities and steps arrive (steps add a small TSS-equivalent: 10,000 steps ≈ 10). Only the steps taken outside the day's activities count, so a run's steps aren't counted twice; a stretch of steps that overlaps an activity keeps the share outside it. With no step data the strain is the activities' alone, and it says steps are missing.
+Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9, 100 ≈ 14, 150 ≈ 17, 200 ≈ 19. It moves during the day as activities and steps arrive (steps add a small TSS-equivalent: 10,000 steps ≈ 10). Only the steps taken outside the day's activities count, so a run's steps aren't counted twice; a stretch of steps that overlaps an activity keeps the share outside it. On a day the phone sent no steps, Garmin's daily count is one stretch over the day (so far), so its share during the activities comes off the same way. With no step data the strain is the activities' alone, and it says steps are missing.
 
 Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0–10, by the band the recovery score falls in (so a score capped by illness or an energy deficit gets the lower target), then narrowed by the plan's session for the day when there is one (v2). While recovery has no score (calibrating) there is no target.
 
@@ -21,7 +21,7 @@ Every constant (the 21, k, steps per TSS, each target) is a setting with a defau
 
 tri-planner's readiness compares last night's HRV, sleep, resting HR and this morning's body battery with the user's own baselines (`readiness.normal_range`, `seven_day_baseline`, `usual_sleep`) and gives green, yellow or red. In Rust, `apps/backend/src/readiness.rs`, which matches `contracts/fixtures/readiness`. Pulse keeps that verdict and adds a number (`apps/backend/src/recovery.rs`):
 
-- z-scores against the same baselines (the 28 nights before the day, at least 14 of them, as readiness): ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise. Each z is the value's distance from the window's mean in the window's sample standard deviations, held within ±3 so one extreme night can't outweigh the rest. Sleep is measured from tonight's need (the sleep score's) or, until there is one, from the usual night (the median); stress is Garmin's daily average. An input with no value for the night, or too few nights for a baseline, is listed as missing.
+- z-scores against the same baselines (the 28 nights before the day, at least 14 of them, as readiness): ln(rMSSD) HRV weight 0.5, resting HR (inverted) 0.2, sleep vs need 0.2, overnight stress (inverted) 0.1; missing inputs drop out and weights re-normalise. Each z is the value's distance from the window's mean in the window's sample standard deviations, held within ±3 so one extreme night can't outweigh the rest. Sleep is measured from tonight's need (the sleep score's) or, until there is one, from the usual night (the median); stress is Garmin's daily average. HRV is Garmin's only, one baseline from one source: Garmin sends rMSSD, taken as ln(rMSSD), while HealthKit records SDNN, which is on another scale, so phone HRV is left out rather than mixed into the baseline. Each night has one value per input: Garmin's HRV, resting heart rate and stress, and the night's sleep from the sleep history (Garmin's night, else the phone's). An input with no value for the night, or too few nights for a baseline, is listed as missing.
 - Score = 100 × Φ(weighted z / 1.2), where Φ is the normal CDF, rounded to a whole number, then bounded by the readiness verdict so the two never disagree: green → 67–100, yellow → 34–66, red → 0–33. No verdict, or no weighted input (only body battery), means no score.
 - Caps: illness check-in → at most 33; energy deficit over 25% (of the day's energy target) → at most 66. A cap is shown only when it lowered the score. First 14 days, counted from the user's first night of data: "calibrating", no score.
 
@@ -68,6 +68,18 @@ As in the model doc: fatigue per muscle F = Σ w_m × E(RIR) × K(%1RM) × X_ex 
 - Bands: 80–100 ready, 60–79 trainable (lighter), 40–59 recovering, under 40 rest.
 - Overall = mean of the 6 muscles trained most in the last 14 days (by their undecayed load; ties in the list's order above), so untrained muscles don't inflate it; estimated, with a range, when one of them is. None when no muscle was trained.
 - Feeds the planner: tri-planner's "tired legs" rule reads leg readiness instead of leg sets alone.
+
+## The day endpoints
+
+`/api/v1/days/{date}` and its Recovery, Strain, Sleep and Train details (`apps/backend/src/days.rs`) compute every score above on the server from the inputs read for the date, so the app computes none. What they add:
+
+- **Activities** are scored from their merged summary (average power, distance, average heart rate, duration) against the zones in force on their date, as Training load above; a day's TSS is the sum of its activities', and fitness, fatigue and form start from zero 120 days before the date.
+- **Recovery's inputs:** the night's need (the sleep score's), the morning check-in's illness, and the day before's energy deficit: (expenditure − intake) ÷ expenditure, from a day that is over.
+- **Fuel's targets** take the day's recorded activities as its training until Pulse plans training (v2); the bedtime is the next night's. Intake is the phone's food entries, else MacroFactor's daily totals.
+- **Muscle readiness** is computed at the end of a past date, or now. Each day's recovery rate takes its recovery score, the night's sleep, and the energy balance and protein of a day that is over. A run's descent and a ride's minutes at zone 3 or above come from its recording (power zones with power, else the sport's heart rate zones). A muscle's **ready time** is when its fatigue decays to readiness 80 at today's rate. **Last trained** is the last local date a set trained it as a primary or secondary muscle, or cardio loaded it; its sets that day count 1 where primary and 0.5 where secondary.
+- **Weekly hard sets** run from Monday to the date, 1 per set where the muscle is primary and 0.5 where secondary; a group (chest; back: lats, upper and lower back; shoulders: the three delts; arms: biceps, triceps, forearms; quads; hamstrings; glutes) shows its most-trained muscle, so one row isn't counted twice. The growth range is 10–20 sets a week.
+- **The next routine** is the likeliest, ranked as a strength session's suggestions (rotation, weekday, longest ago), for the date, or for the day after once a linked session is done on it. Its estimated strain is its usual length at a moderate effort. **A routine's preview** is its primary muscles' readiness if its template sets (unscaled, RIR 2, with the RIR 1–3 range) were done now.
+- **Tonight's bedtime** is the usual wake time (the circular mean of the week's nights, from 3 of them) less tonight's need divided by the last night's efficiency.
 
 ## Fitness trend
 

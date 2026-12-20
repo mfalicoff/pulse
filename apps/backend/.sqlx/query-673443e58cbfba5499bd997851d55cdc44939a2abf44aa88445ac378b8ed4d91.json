@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO muscle_half_lives (user_id, muscle, factor, raised_on, updated_at) VALUES ($1, $2, $3, $4, $5)\n         ON CONFLICT (user_id, muscle) DO UPDATE SET\n            factor = excluded.factor, raised_on = excluded.raised_on, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "673443e58cbfba5499bd997851d55cdc44939a2abf44aa88445ac378b8ed4d91"
+}

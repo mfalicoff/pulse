@@ -72,6 +72,7 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("solved_weeks", Exported::As("solved_weeks")),
     ("plans", Exported::As("plans")),
     ("planning_settings", Exported::As("planning_settings")),
+    ("muscle_half_lives", Exported::As("muscle_half_lives")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -267,6 +268,15 @@ pub struct PlanningSettingsRow {
     pub updated_at: i64,
 }
 
+/// A muscle's learned half-life as stored (`muscle_half_lives`).
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
+pub struct MuscleHalfLifeRow {
+    pub muscle: String,
+    pub factor: f64,
+    pub raised_on: String,
+    pub updated_at: i64,
+}
+
 /// Every row of the user's that the export carries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserData {
@@ -295,6 +305,8 @@ pub struct UserData {
     /// The user's training plans, ended ones included.
     pub plans: Vec<PlanRow>,
     pub planning_settings: Option<PlanningSettingsRow>,
+    /// The half-lives the muscle model learned from the user's soreness check-ins.
+    pub muscle_half_lives: Vec<MuscleHalfLifeRow>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -474,6 +486,13 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_all(&mut *tx)
     .await?;
+    let muscle_half_lives = crate::query_as!(
+        MuscleHalfLifeRow,
+        "SELECT muscle, factor, raised_on, updated_at FROM muscle_half_lives WHERE user_id = $1 ORDER BY muscle",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     let planning_settings = crate::query_as!(
         PlanningSettingsRow,
         "SELECT settings, time_zone, updated_at FROM planning_settings WHERE user_id = $1",
@@ -504,6 +523,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         solved_weeks,
         plans,
         planning_settings,
+        muscle_half_lives,
     })
 }
 
@@ -541,6 +561,7 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM solved_weeks WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM plans WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM planning_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM muscle_half_lives WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM access_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM refresh_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM devices WHERE user_id = $1", user_id).execute(&mut *tx).await?;

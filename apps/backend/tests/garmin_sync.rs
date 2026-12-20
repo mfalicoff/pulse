@@ -310,6 +310,8 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         );
         assert!(store::state(pool, &alice()).await.unwrap().synced_through.is_some(), "{kind}");
         assert_eq!(GarminSync.every(), std::time::Duration::from_secs(3600));
+        let registered: Vec<&str> = pulse_api::jobs::registered().iter().map(|j| j.kind()).collect();
+        assert_eq!(registered, [KIND, pulse_api::plans::job::KIND, pulse_api::muscle_calibration::KIND], "{kind}");
         test_db.close().await;
     }
 }

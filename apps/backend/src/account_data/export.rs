@@ -54,6 +54,7 @@ pub struct ExportJson {
     pub plans: Vec<ExportedPlan>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub planning_settings: Option<ExportedPlanningSettings>,
+    pub muscle_half_lives: Vec<MuscleHalfLife>,
 }
 
 #[derive(Debug, Serialize)]
@@ -519,6 +520,14 @@ pub struct ExportedPlanningSettings {
     pub updated_at: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct MuscleHalfLife {
+    pub muscle: String,
+    pub factor: f64,
+    pub raised_on: String,
+    pub updated_at: String,
+}
+
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
 pub fn file_name(now: i64) -> String {
     format!("pulse-export-{}.zip", &rfc3339(now)[..10])
@@ -852,6 +861,16 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             time_zone: s.time_zone.clone(),
             updated_at: rfc3339(s.updated_at),
         }),
+        muscle_half_lives: data
+            .muscle_half_lives
+            .iter()
+            .map(|h| MuscleHalfLife {
+                muscle: h.muscle.clone(),
+                factor: h.factor,
+                raised_on: h.raised_on.clone(),
+                updated_at: rfc3339(h.updated_at),
+            })
+            .collect(),
     }
 }
 

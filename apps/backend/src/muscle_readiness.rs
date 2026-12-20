@@ -18,9 +18,12 @@
 //! (`r` up to 1.15) shortens it. Readiness per muscle = 100 × e^(−F/C), with C the muscle's capacity in hard sets
 //! (scaled by training age); overall = the mean readiness of the 6 muscles trained most in the last 14 days.
 //!
+//! Each user's half-lives can be longer than the defaults: [`Settings::half_life_factors`], learned from soreness
+//! check-ins by [`crate::muscle_calibration`].
+//!
 //! Pure functions, no tables. Every constant is a setting with a default.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -70,6 +73,9 @@ pub struct Settings {
     pub half_life_small_h: f64,
     pub half_life_medium_h: f64,
     pub half_life_large_h: f64,
+    /// The user's own half-lives: a muscle's default half-life is multiplied by its factor here (learned from soreness
+    /// check-ins, [`crate::muscle_calibration`]). A muscle without one keeps the default.
+    pub half_life_factors: BTreeMap<Muscle, f64>,
     /// Capacities `C` in hard sets, by size.
     pub capacity_small: f64,
     pub capacity_medium: f64,
@@ -124,6 +130,7 @@ impl Default for Settings {
             half_life_small_h: 18.0,
             half_life_medium_h: 24.0,
             half_life_large_h: 30.0,
+            half_life_factors: BTreeMap::new(),
             capacity_small: 6.0,
             capacity_medium: 8.0,
             capacity_large: 8.0,
@@ -160,12 +167,15 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The muscle's half-life in hours: its size's, times the user's factor for it.
     pub fn half_life_h(&self, muscle: Muscle) -> f64 {
-        match size(muscle) {
+        let base = match size(muscle) {
             Size::Small => self.half_life_small_h,
             Size::Medium => self.half_life_medium_h,
             Size::Large => self.half_life_large_h,
-        }
+        };
+        let factor = self.half_life_factors.get(&muscle).copied().filter(|f| f.is_finite() && *f > 0.0);
+        base * factor.unwrap_or(1.0)
     }
 
     /// `C`: the muscle's capacity in hard sets, scaled by training age.
@@ -968,6 +978,26 @@ mod tests {
         assert_eq!(s.capacity(Muscle::Chest), 6.0);
         let s = Settings { training_age: TrainingAge::Advanced, ..Settings::default() };
         assert_eq!(s.capacity(Muscle::Biceps), 7.5);
+    }
+
+    #[test]
+    fn a_users_factor_lengthens_that_muscles_half_life_only() {
+        let s = Settings {
+            half_life_factors: BTreeMap::from([(Muscle::Chest, 1.21), (Muscle::Quads, f64::NAN)]),
+            ..Settings::default()
+        };
+        assert!((s.half_life_h(Muscle::Chest) - 24.0 * 1.21).abs() < 1e-12);
+        assert_eq!(s.half_life_h(Muscle::FrontDelts), 24.0);
+        // A factor that isn't a positive number is ignored.
+        assert_eq!(s.half_life_h(Muscle::Quads), 30.0);
+
+        // One half-life of the default later, the chest keeps more of its fatigue than with the default.
+        let sets = [set(0, bench(), Some(0.0))];
+        let at = 24 * H;
+        let default = readiness(at, &sets, &[], &[], &Settings::default());
+        let learned = readiness(at, &sets, &[], &[], &s);
+        assert!(state(&learned, Muscle::Chest).fatigue > state(&default, Muscle::Chest).fatigue);
+        assert_eq!(state(&learned, Muscle::Triceps).fatigue, state(&default, Muscle::Triceps).fatigue);
     }
 
     #[test]

@@ -13,16 +13,20 @@ class PulseCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(PulseSpacing.space4),
+    this.radius = PulseRadius.lg,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
 
+  /// The corners: `lg`, or `xl` for a hero card.
+  final double radius;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.pulseColors;
     final light = Theme.of(context).brightness == Brightness.light;
-    final radius = BorderRadius.circular(PulseRadius.lg);
+    final radius = BorderRadius.circular(this.radius);
     return Container(
       padding: padding,
       decoration: BoxDecoration(color: colors.surface1, borderRadius: radius),

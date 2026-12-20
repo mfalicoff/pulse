@@ -929,6 +929,8 @@ def plan_week(
     no_hard_days: set[int] | None = None,
     previous: dict[str, tuple[int, str]] | None = None,
     before: DayBefore | None = None,
+    sessions: list[Session] | None = None,
+    extra_fixed: list[FixedEvent] | None = None,
 ) -> Schedule:
     """Solve one week. Days before `today` are locked to what happened; so is a session already done today.
 
@@ -962,8 +964,12 @@ def plan_week(
 
     `before` is the previous week's Sunday (`day_before`) when there is no ``previous_week`` to read it from: the
     headless planner API is sent it rather than the whole week.
+
+    `sessions` replaces the week's own (`week_sessions`): a week solved over several plans passes every plan's, and
+    `extra_fixed` the other plans' race days (`multi_plan.combine`).
     """
-    sessions = week_sessions(settings, week, edits)
+    if sessions is None:
+        sessions = week_sessions(settings, week, edits)
     first_open = 0
     opens = 0
     locked: dict[str, Pin] = {}
@@ -1041,7 +1047,7 @@ def plan_week(
         week_start=week.start,
         sessions=sessions,
         windows=week_windows(settings, edits),
-        fixed=fixed_events(settings, week, edits),
+        fixed=sorted([*fixed_events(settings, week, edits), *(extra_fixed or [])], key=lambda e: (e.day, e.start)),
         # Home's forecast isn't the weather on a day away in another time zone.
         weather={k: v for k, v in weather.items() if k[0] not in elsewhere},
         previous=stable,

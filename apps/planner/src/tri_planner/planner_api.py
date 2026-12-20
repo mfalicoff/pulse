@@ -35,6 +35,7 @@ from . import scheduler
 from .adaptation import Signals, evaluate
 from .logs import describe_failure
 from .matching import Result, Status, WeekActuals
+from .multi_plan import Combined, PlanPart, combine, plan_name, report
 from .nutrition import LowIntake
 from .plan import Session, Sport, Week, is_past, phase_notes, season
 from .planner import WeekEdits, day_before, plan_week, week_sessions
@@ -128,12 +129,18 @@ class Goal(_In):
         return _settings({**settings.model_dump(), **update}, "goal")
 
 
+# The most active plans one week's solve takes (plans.md, "Several plans at once").
+MAX_PLANS = 4
+
+
 class WeekPlan(_In):
     """One active plan's week, as `/build-plan` returned it, with the plan's goal."""
 
-    plan_id: str
-    # The plan's priority among the user's active plans; no rule reads it until several plans are solved together.
+    plan_id: str = Field(min_length=1, pattern=r"^[^/]+$")
+    # The plan's priority among the user's active plans: the primary plan's sessions go first (`multi_plan`).
     priority: Literal["primary", "secondary"] = "primary"
+    # How the week's words name the plan ("Spring half marathon"); else its race's name.
+    name: str | None = None
     goal: Goal | None = None
     week: Week
 
@@ -190,7 +197,7 @@ class SolveWeekRequest(_In):
     today: date
     now: time
     settings: dict[str, Any]
-    plans: list[WeekPlan] = Field(max_length=1)
+    plans: list[WeekPlan] = Field(max_length=MAX_PLANS)
     day_before: DayBefore | None = None
     recent_load: list[DayLoad] = Field(default_factory=list)
     readiness: list[DayReadiness] = Field(default_factory=list)
@@ -212,6 +219,15 @@ class SolveWeekRequest(_In):
         if any(p.week.start != self.week_start for p in self.plans):
             raise ValueError("a plan's week doesn't start on week_start")
         return self
+
+    @field_validator("plans")
+    @classmethod
+    def _one_primary(cls, v: list[WeekPlan]) -> list[WeekPlan]:
+        if sum(p.priority == "primary" for p in v) > 1:
+            raise ValueError("more than one primary plan")
+        if len({p.plan_id for p in v}) < len(v):
+            raise ValueError("a plan is sent twice")
+        return v
 
 
 class BuildPlanRequest(_In):
@@ -346,10 +362,13 @@ def _workout(settings: Settings, week_start: date, p: Placement, effort: Callabl
     }
 
 
-def placement_json(settings: Settings, week_start: date, p: Placement, effort: Callable[[date], Any]) -> dict:
+def placement_json(
+    settings: Settings, week_start: date, p: Placement, effort: Callable[[date], Any], plan_id: str | None = None
+) -> dict:
     place = placement_place(settings, p)
     return {
         **to_json(p),
+        "plan_id": plan_id,
         "place": place.value if place else None,
         "workout": _workout(settings, week_start, p, effort),
     }
@@ -377,12 +396,35 @@ def _effort(settings: Settings) -> Callable[[date], Any]:
     return effort
 
 
-def schedule_json(settings: Settings, schedule: Schedule) -> dict:
-    effort = _effort(settings)
+def schedule_json(settings: Settings, schedule: Schedule, plans: Combined | PlanPart | None = None) -> dict:
+    """The solved week as `/solve-week` answers it. With ``plans`` (the one plan, or every plan combined), each
+    placement and drop names its plan, and reads its plan's settings for its workout; a secondary plan's drop says
+    the plan gave it up."""
+    if isinstance(plans, PlanPart):
+        plans = Combined(primary=plans, parts={"": plans}, sessions=[])
+    efforts: dict[str, Callable[[date], Any]] = {}
+
+    def part(s: Session) -> tuple[Settings, Callable[[date], Any], str | None]:
+        if plans is None:
+            return settings, efforts.setdefault("", _effort(settings)), None
+        p = plans.part(s)
+        return p.settings, efforts.setdefault(s.plan, _effort(p.settings)), p.plan_id
+
+    def placed(p: Placement) -> dict:
+        own, effort, plan_id = part(p.session)
+        return placement_json(own, schedule.week_start, p, effort, plan_id)
+
+    def dropped(s: Session) -> dict:
+        reason = _drop_reason(schedule, s)
+        if plans is not None and s.plan:
+            name = plans.part(s).name
+            reason = f"{name[:1].upper()}{name[1:]} gave this up. {reason}"
+        return {"session": to_json(s), "plan_id": part(s)[2], "reason": reason}
+
     return {
         "week_start": schedule.week_start.isoformat(),
-        "placements": [placement_json(settings, schedule.week_start, p, effort) for p in schedule.placements],
-        "dropped": [{"session": to_json(s), "reason": _drop_reason(schedule, s)} for s in schedule.dropped],
+        "placements": [placed(p) for p in schedule.placements],
+        "dropped": [dropped(s) for s in schedule.dropped],
         "fixed": [to_json(f) for f in schedule.fixed],
         "trade_offs": list(schedule.tradeoffs),
         "decisions": to_json(schedule.decisions),
@@ -458,16 +500,30 @@ def _empty_week(settings: Settings, req: SolveWeekRequest) -> dict:
     return schedule_json(settings, schedule)
 
 
+def _parts(settings: Settings, plans: list[WeekPlan]) -> list[PlanPart]:
+    """Every plan's week with the settings its goal gives, the primary plan first (else the first sent)."""
+    ordered = sorted(plans, key=lambda p: p.priority != "primary")
+    parts = []
+    for i, plan in enumerate(ordered):
+        own = plan.goal.apply(settings) if plan.goal is not None else settings
+        _season(own)
+        name = plan_name(i, plan.name, plan.goal.race_name if plan.goal is not None else None)
+        parts.append(PlanPart(plan.plan_id, name, own, plan.week))
+    return parts
+
+
 def solve_week(body: Any) -> dict:
     req = _parse(SolveWeekRequest, body)
     settings = _settings(req.settings)
     if not req.plans:
         return _empty_week(settings, req)
-    plan = req.plans[0]
-    if plan.goal is not None:
-        settings = plan.goal.apply(settings)
-    _season(settings)
+    parts = _parts(settings, req.plans)
+    primary = parts[0]
+    settings = primary.settings
     edits = _edits(req.edits, "edits")
+    combined = None
+    if len(parts) > 1:
+        combined = combine(parts, edits, {d.date: d.tss for d in req.recent_load})
     now = datetime.combine(req.today, req.now)
     readiness = _readiness(req.readiness)
     weather = hour_weather(
@@ -478,7 +534,7 @@ def solve_week(body: Any) -> dict:
     with scheduler.solver_run(scheduler.DETERMINISTIC):
         schedule = plan_week(
             settings,
-            plan.week,
+            primary.week,
             edits,
             last_solve=last_solve,
             today=req.today,
@@ -490,8 +546,12 @@ def solve_week(body: Any) -> dict:
             now=now,
             red_days=red_days(readiness, req.week_start, req.today),
             before=req.day_before,
+            sessions=combined.sessions if combined is not None else None,
+            extra_fixed=combined.fixed if combined is not None else None,
         )
-    return schedule_json(settings, schedule)
+    if combined is not None:
+        report(schedule, combined)
+    return schedule_json(settings, schedule, combined or primary)
 
 
 def build_plan(body: Any) -> dict:

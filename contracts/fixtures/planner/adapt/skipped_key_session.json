@@ -242,6 +242,7 @@
             "mark_from": null,
             "minutes": 65,
             "place": "pool",
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -320,6 +321,7 @@
             "mark_from": null,
             "minutes": 60,
             "place": "gym",
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -398,6 +400,7 @@
             "mark_from": null,
             "minutes": 55,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -476,6 +479,7 @@
             "mark_from": null,
             "minutes": 55,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -554,6 +558,7 @@
             "mark_from": null,
             "minutes": 60,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -632,6 +637,7 @@
             "mark_from": null,
             "minutes": 60,
             "place": "gym",
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -710,6 +716,7 @@
             "mark_from": null,
             "minutes": 55,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -788,6 +795,7 @@
             "mark_from": null,
             "minutes": 60,
             "place": "pool",
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -866,6 +874,7 @@
             "mark_from": null,
             "minutes": 45,
             "place": "pool",
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -952,6 +961,7 @@
             "mark_from": null,
             "minutes": 90,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -1030,6 +1040,7 @@
             "mark_from": null,
             "minutes": 90,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -1108,6 +1119,7 @@
             "mark_from": null,
             "minutes": 55,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -1186,6 +1198,7 @@
             "mark_from": null,
             "minutes": 150,
             "place": null,
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -1264,6 +1277,7 @@
             "mark_from": null,
             "minutes": 60,
             "place": "gym",
+            "plan_id": "plan-1",
             "run_outdoors": false,
             "session": {
               "commute": false,

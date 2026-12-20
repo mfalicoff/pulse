@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse planner (internal)
-  version: 0.3.0
+  version: 0.4.0
   summary: The internal contract between pulse-api and pulse-planner.
   description: |
     `pulse-api` (`apps/backend`) calls `pulse-planner` (`apps/planner`) with JSON over HTTP, on localhost or the
@@ -263,14 +263,23 @@ components:
       properties:
         plan_id:
           type: string
-          description: The plan's id in `pulse-api`; the planner doesn't read it.
+          minLength: 1
+          pattern: "^[^/]+$"
+          description: |
+            The plan's id in `pulse-api`. A secondary plan's sessions carry it before a `/` in their ids
+            (`plan-2/run-1`), so the plans' sessions never collide; the primary plan's keep their own. Each placement
+            and drop names it (`plan_id`).
         priority:
           type: string
           enum: [primary, secondary]
           default: primary
           description: |
             The plan's priority among the user's active plans (plans.md, "Several plans at once"): the primary plan's
-            key sessions go first. Accepted for v2's solve of several plans together; no rule reads it yet.
+            sessions go first, a secondary plan holds its volume while the primary recovers or tapers, fills what is
+            left of the load budget and gives up first. At most one plan is primary; with none, the first sent is.
+        name:
+          type: [string, "null"]
+          description: How the week's words name the plan ("Harbour Sprint gave up …"). Absent, its goal's race name.
         goal:
           oneOf:
             - $ref: "#/components/schemas/Goal"
@@ -471,9 +480,10 @@ components:
         plans:
           type: array
           description: |
-            Every active plan's week (plans.md). One at most until several plans are solved together (v2): until then
-            `pulse-api` sends the primary plan's week, or the next active plan's that has one; none places nothing.
-          maxItems: 1
+            Every active plan's week (plans.md, "Several plans at once"), solved together in one solve: the primary
+            plan's sessions first, the others' around them. None places nothing. The plans' ids differ, and at most one
+            is primary (else 422 `invalid_request`).
+          maxItems: 4
           items:
             $ref: "#/components/schemas/WeekPlan"
         day_before:
@@ -483,7 +493,11 @@ components:
           description: The week before's `day_after`. Absent or null, nothing from the Sunday before carries over.
         recent_load:
           type: array
-          description: Accepted for v2's shared load budget; no rule of the weekly solve reads it yet.
+          description: |
+            Each day's load before the week (`pulse-api` sends the last 42 days). With several plans it sets the week's
+            load budget (`multi_plan.budget`): fitness from it, and the most the week may add up to with acute:chronic
+            at most 1.3 and fitness rising at most 7 a week. A secondary plan's easy sessions are shortened, then left
+            out, to fit. Too little load (fitness under 10) sets no budget. A single plan's solve doesn't read it.
           items:
             $ref: "#/components/schemas/DayLoad"
         readiness:
@@ -571,6 +585,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Leg"
+        plan_id:
+          type: [string, "null"]
+          description: The plan the session belongs to (a `WeekPlan`'s `plan_id`); null only with no plan.
         trimmed:
           type: integer
         run_outdoors:
@@ -634,9 +651,14 @@ components:
       properties:
         session:
           $ref: "#/components/schemas/Session"
+        plan_id:
+          type: [string, "null"]
+          description: The plan that gave it up (a `WeekPlan`'s `plan_id`).
         reason:
           type: string
-          description: Why no day fit it, in plain words.
+          description: |
+            Why no day fit it, in plain words. A secondary plan's drop starts with the plan's name ("Harbour Sprint gave
+            this up."), and one the load budget left out says so.
     SolveWeekResponse:
       type: object
       required: [week_start, placements, dropped, fixed, trade_offs, decisions, not_kept, cost, optimal]

@@ -30,6 +30,14 @@ GOAL = {
     "plan_start": "2027-02-01",
 }
 TODAY = "2027-02-01"
+# A secondary plan's goal, for the solve over several plans.
+SECOND_GOAL = {
+    "kind": "race",
+    "race_type": "sprint",
+    "race_name": "Harbour Sprint",
+    "race_date": "2027-05-09",
+    "plan_start": "2027-02-01",
+}
 
 
 def settings(**changes: Any) -> dict:
@@ -118,6 +126,13 @@ def solve_week_cases() -> dict[str, tuple[str, dict]]:
         for i, p in enumerate(monday_sessions)
     ]
     wednesday = _day(start, 2)
+    secondary = {
+        "plan_id": "plan-2",
+        "priority": "secondary",
+        "name": "Harbour Sprint",
+        "goal": SECOND_GOAL,
+        "week": _week(_plan(SECOND_GOAL), 2),
+    }
     moved = next(p for p in first["placements"] if p["session"]["sport"] == "swim")
     return {
         "week_not_started": (
@@ -178,6 +193,21 @@ def solve_week_cases() -> dict[str, tuple[str, dict]]:
                 now="20:00",
                 day_before={"hard": True, "strength": True, "legs": True, "long": True},
             ),
+        ),
+        "two_plans": (
+            "Two active plans in one solve: the last six weeks' load sets the week's budget, the primary plan's "
+            "sessions go first, and the secondary plan gives up what doesn't fit, each drop naming its plan.",
+            _solve(
+                base,
+                today=_day(start, -1),
+                now="20:00",
+                plans=[base, secondary],
+                recent_load=[{"date": _day(start, -d), "tss": 45.0} for d in range(42, 0, -1)],
+            ),
+        ),
+        "two_primary_plans": (
+            "Two plans both primary: 422 invalid_request.",
+            _solve(base, plans=[base, {**secondary, "priority": "primary"}]),
         ),
         "no_active_plan": (
             "No active plan: nothing to place.",

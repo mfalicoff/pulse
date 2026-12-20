@@ -14,6 +14,7 @@ use crate::fit::{ParsedFit, RunningDynamics, Session};
 use crate::macrofactor::Zone;
 use crate::scope::UserScope;
 use crate::workout_metrics::{self, WorkoutMetrics};
+use crate::workout_streams::{self, WorkoutStreams};
 use crate::zones::DistanceUnit;
 use crate::zones::repo::ZonesError;
 
@@ -166,6 +167,20 @@ pub async fn detail(
     };
     let recorded = Recorded::of(&stored.parsed);
     Ok(Detail { activity, metrics: Some(metrics), usual_recovery, recorded: Some(recorded) })
+}
+
+/// `activity`'s streams, downsampled, and its route, simplified ([`workout_streams`]), from the recording with streams
+/// and the zones in force on its date. Neither when no recording of it has a FIT file.
+pub async fn streams(pool: &AnyPool, user: &UserScope, activity: &Activity) -> Result<WorkoutStreams, WorkoutsError> {
+    let stored = match file_id(activity) {
+        Some(id) => activity_files::get(pool, user, &id).await?,
+        None => None,
+    };
+    let Some(stored) = stored else {
+        return Ok(WorkoutStreams { streams: None, route: None });
+    };
+    let setups = workout_metrics::setups_for(pool, user, &stored.parsed).await?;
+    Ok(workout_streams::compute(&stored.parsed, &setups))
 }
 
 /// The usual recovery drop after `activity`'s sport: the median ([`workout_metrics::usual_recovery`]) of the drops of

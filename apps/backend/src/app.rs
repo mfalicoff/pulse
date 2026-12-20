@@ -109,6 +109,7 @@ pub fn routes() -> Routes {
         .put("/api/v1/strength-sessions/{id}/routine", strength::pick_routine)
         .get("/api/v1/workouts", workouts::list_workouts)
         .get("/api/v1/workouts/{id}", workouts::get_workout)
+        .get("/api/v1/workouts/{id}/streams", workouts::get_workout_streams)
         .get("/api/v1/check-ins", check_ins::list_check_ins)
         .get("/api/v1/check-ins/{date}", check_ins::get_check_in)
         .get("/api/v1/days/{date}", days::get_day)

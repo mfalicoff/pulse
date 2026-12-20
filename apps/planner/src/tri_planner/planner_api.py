@@ -38,12 +38,12 @@ from .matching import Result, Status, WeekActuals
 from .multi_plan import Combined, PlanPart, combine, plan_name, report
 from .nutrition import LowIntake
 from .plan import Session, Sport, Week, is_past, phase_notes, season
-from .planner import WeekEdits, day_before, plan_week, week_sessions
+from .planner import WeekEdits, day_before, plan_week, week_sessions, week_windows
 from .races import CUSTOM, REGISTRY, goal_check, race_pace, race_type
 from .readiness import Level
 from .running import EVENT, TEMPLATES, threshold_from
 from .scheduler import DayBefore, Leg, Pin, Placement, Schedule, blocking_event, placement_place
-from .settings import DAY_FULL, FinishedWeek, RecentRace, RunPlan, Settings, StartingVolume
+from .settings import DAY_FULL, FinishedWeek, RecentRace, RunPlan, Settings, StartingVolume, Window
 from .store import SessionLog
 from .weather import Forecast, Hour, hour_weather, penalties, reasons
 from .workouts import describe, for_session
@@ -247,18 +247,32 @@ class ForecastHour(_In):
 
 
 class DraftPin(_In):
-    """Where the user put a session in a draft week (`scheduler.Pin`)."""
+    """Where the user put a session in a draft week (`scheduler.Pin`). Without a window and start it is a pin to the
+    day: the solve takes the first of the day's windows that keeps it there (`_day_pins`)."""
 
     session_id: str
     day: int = Field(ge=0, le=6)
-    window: str
-    start: time
+    window: str | None = None
+    start: time | None = None
     minutes: int | None = Field(default=None, ge=0)
     indoor: bool | None = None
     exact: bool = False
     legs: tuple[Leg, ...] = ()
 
+    @model_validator(mode="after")
+    def _window_and_start(self) -> DraftPin:
+        if (self.window is None) != (self.start is None):
+            raise ValueError("a pin has both a window and a start, or neither")
+        if self.window is None and (self.exact or self.legs):
+            raise ValueError("a pin to a day has no exact time and no commute legs")
+        return self
+
+    def at(self, window: Window) -> DraftPin:
+        """This pin to a day, in ``window`` from its start."""
+        return self.model_copy(update={"window": window.name, "start": window.start})
+
     def pin(self) -> Pin:
+        assert self.window is not None and self.start is not None, "a pin to a day is resolved first"
         return Pin(self.day, self.window, self.start, self.minutes, self.indoor, self.legs, self.exact)
 
 
@@ -615,6 +629,41 @@ def _parts(settings: Settings, plans: list[WeekPlan]) -> list[PlanPart]:
     return parts
 
 
+def _day_pins(
+    req: SolveWeekRequest, windows: list[list[Window]], solve: Callable[[list[DraftPin]], Schedule]
+) -> Schedule:
+    """The week solved with the request's pins, each pin to a day (no window) resolved in the order sent: in the
+    first of the day's windows that keeps it there, those not over yet first, else in the first window (its reason
+    not kept is that window's). A day with no window keeps no pin."""
+    pins = [p for p in req.pins if p.window is not None]
+    unplaced: dict[str, str] = {}
+    schedule: Schedule | None = None
+    first_open = (req.today - req.week_start).days
+    for loose in (p for p in req.pins if p.window is None):
+        day = windows[loose.day] if loose.day < len(windows) else []
+        if not day:
+            unplaced[loose.session_id] = f"{DAY_FULL[loose.day]} has no training window this week"
+            continue
+        today = loose.day == first_open
+        tries = sorted(day, key=lambda w: today and w.end <= req.now)
+        first: tuple[DraftPin, Schedule] | None = None
+        for w in tries:
+            tried = loose.at(w)
+            schedule = solve([*pins, tried])
+            if tried.session_id not in schedule.not_kept:
+                first = (tried, schedule)
+                break
+            first = first or (tried, schedule)
+        assert first is not None
+        pins.append(first[0])
+        schedule = first[1]
+    if schedule is None:
+        schedule = solve(pins)
+    for sid, reason in unplaced.items():
+        schedule.not_kept.setdefault(sid, reason)
+    return schedule
+
+
 def solve_week(body: Any) -> dict:
     req = _parse(SolveWeekRequest, body)
     settings = _settings(req.settings)
@@ -634,24 +683,29 @@ def solve_week(body: Any) -> dict:
     )
     recover = recover_days(readiness, req.week_start, req.today)
     last_solve = _last_solve(req.week_start, req.previous)
-    with scheduler.solver_run(scheduler.DETERMINISTIC):
-        schedule = plan_week(
-            settings,
-            primary.week,
-            edits,
-            last_solve=last_solve,
-            today=req.today,
-            weather=penalties(weather),
-            weather_reasons=reasons(weather),
-            actuals=_actuals(req.done) if last_solve is not None else None,
-            pinned={p.session_id: p.pin() for p in req.pins} or None,
-            recover_days=recover,
-            now=now,
-            red_days=red_days(readiness, req.week_start, req.today),
-            before=req.day_before,
-            sessions=combined.sessions if combined is not None else None,
-            extra_fixed=combined.fixed if combined is not None else None,
-        )
+
+    def solve(pins: list[DraftPin]) -> Schedule:
+        with scheduler.solver_run(scheduler.DETERMINISTIC):
+            return plan_week(
+                settings,
+                primary.week,
+                edits,
+                last_solve=last_solve,
+                today=req.today,
+                weather=penalties(weather),
+                weather_reasons=reasons(weather),
+                actuals=_actuals(req.done) if last_solve is not None else None,
+                pinned={p.session_id: p.pin() for p in pins} or None,
+                recover_days=recover,
+                now=now,
+                red_days=red_days(readiness, req.week_start, req.today),
+                before=req.day_before,
+                sessions=combined.sessions if combined is not None else None,
+                extra_fixed=combined.fixed if combined is not None else None,
+            )
+
+    windows = week_windows(settings, edits)
+    schedule = _day_pins(req, windows, solve)
     if combined is not None:
         report(schedule, combined)
     return schedule_json(settings, schedule, combined or primary)

@@ -315,3 +315,58 @@ def test_server_answers_over_http():
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_solve_week_pin_to_a_day_takes_a_window_that_keeps_it(plan):
+    first = solve(plan, today="2027-02-15", now="05:00")
+    p = next(p for p in first["placements"] if p["session"]["sport"] == "swim" and p["day"] >= 2)
+    target = 1 if p["day"] != 1 else 3
+    out = solve(
+        plan,
+        today="2027-02-15",
+        now="05:00",
+        previous=first["placements"],
+        pins=[{"session_id": p["session"]["id"], "day": target}],
+    )
+    placed = {q["session"]["id"]: q for q in out["placements"]}
+    assert placed[p["session"]["id"]]["day"] == target
+    assert p["session"]["id"] not in out["not_kept"]
+
+
+def test_solve_week_pin_to_a_day_without_a_window_is_not_kept(plan):
+    first = solve(plan, today="2027-02-15", now="05:00")
+    p = next(p for p in first["placements"] if p["day"] < 6)
+    out = solve(
+        plan,
+        today="2027-02-15",
+        now="05:00",
+        previous=first["placements"],
+        edits={"windows": {"6": []}},
+        pins=[{"session_id": p["session"]["id"], "day": 6}],
+    )
+    assert out["not_kept"][p["session"]["id"]] == "Sunday has no training window this week"
+    assert all(q["day"] != 6 for q in out["placements"])
+
+
+@pytest.mark.parametrize(
+    "pin",
+    [
+        {"session_id": "s", "day": 2, "window": "Morning"},
+        {"session_id": "s", "day": 2, "start": "06:00"},
+        {"session_id": "s", "day": 2, "exact": True},
+    ],
+)
+def test_solve_week_refuses_a_pin_half_to_a_day(plan, pin):
+    wp = week_plan(plan, 2)
+    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": settings()}
+    status, out = post("/solve-week", {**body, "plans": [wp], "pins": [pin]})
+    assert status == 422 and out["code"] == "invalid_request" and "pins" in out["message"]
+
+
+def test_solve_week_skipped_session_is_left_out(plan):
+    first = solve(plan, today="2027-02-15", now="05:00")
+    p = first["placements"][-1]
+    sid = p["session"]["id"]
+    edits = {"choices": [{"session": sid, "action": "skip", "name": p["session"]["name"]}]}
+    out = solve(plan, today="2027-02-15", now="05:00", previous=first["placements"], edits=edits)
+    assert sid not in {q["session"]["id"] for q in out["placements"]} | {d["session"]["id"] for d in out["dropped"]}

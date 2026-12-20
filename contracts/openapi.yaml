@@ -2469,6 +2469,107 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/moves:
+    get:
+      operationId: getSessionMoves
+      summary: Where a planned session could move, and what skipping it does.
+      description: |
+        The move or skip sheet (plans.md, "Moving or skipping a session"). For each day of the session's week that
+        isn't over, other than its own: whether the week's solve keeps the session there, why not in plain words, and
+        what the rest of the week does about it (each other session moved, shortened, lengthened, dropped or placed).
+        Then what skipping it this week does. Each is a dry run of the week's solve against the week as last solved;
+        nothing is stored. It waits for the planner: about a second. Days run on the clock of the week solves (the
+        planning settings' time zone). A week never solved, another user's, or a session not placed in it is not
+        found.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "200":
+          description: The days and the skip.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionMoves"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/SessionOver"
+        "503":
+          description: The planner couldn't be reached or failed (`planner_unavailable`). Try again later.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/move:
+    post:
+      operationId: moveSession
+      summary: Move a planned session to another day of its week.
+      description: |
+        Pins the session to the day (replacing an earlier move of it) and asks for the week solve, which re-plans the
+        rest of the week around it (`week_solve` in `GET /api/v1/jobs`; the week's `solved_at` changes when it lands).
+        The solve puts it in the day's first window that keeps it; if none can, the week's `not_kept` says why and the
+        session goes where the solve can put it.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveSessionRequest"
+      responses:
+        "202":
+          description: The move is stored and the week solve is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/SessionOver"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/skip:
+    post:
+      operationId: skipSession
+      summary: Skip a planned session this week.
+      description: |
+        Skips the session this week (its move, if any, comes off) and asks for the week solve, which re-plans the rest
+        of the week without it. The session leaves the week's sessions; it isn't listed as dropped.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "202":
+          description: The skip is stored and the week solve is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/SessionOver"
   /api/v1/planning-settings:
     get:
       operationId: getPlanningSettings
@@ -3486,6 +3587,102 @@ components:
           type: string
         reason:
           type: string
+    SessionMoves:
+      type: object
+      description: |
+        Where a planned session could move this week and what skipping it does (`GET …/sessions/{session_id}/moves`).
+        Fields may be added; the app ignores what it doesn't know.
+      required: [session_id, name, date, weekday, days, skip]
+      properties:
+        session_id:
+          type: string
+        plan_id:
+          type: string
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+          description: The session's day now.
+        weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        days:
+          type: array
+          description: Every day of the week that isn't over, other than the session's own, in order. Empty when none.
+          items:
+            $ref: "#/components/schemas/SessionMoveDay"
+        skip:
+          $ref: "#/components/schemas/SessionSkip"
+    SessionMoveDay:
+      type: object
+      description: Moving the session to one day.
+      required: [date, weekday, fits, changes]
+      properties:
+        date:
+          type: string
+          format: date
+        weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        fits:
+          type: boolean
+          description: Whether the week's solve keeps the session on that day.
+        reason:
+          type: string
+          description: Why it doesn't fit there, in plain words, starting lower case. Only when it doesn't fit.
+        changes:
+          type: array
+          description: What the rest of the week does about the move, by session id. Empty when it doesn't fit.
+          items:
+            $ref: "#/components/schemas/SessionChange"
+    SessionSkip:
+      type: object
+      description: Skipping the session this week.
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          description: What the rest of the week does about the skip, by session id.
+          items:
+            $ref: "#/components/schemas/SessionChange"
+    SessionChange:
+      type: object
+      description: |
+        Another session of the week a move or a skip changes: on another day (`moved`), shorter or longer on its day
+        (`shortened`, `lengthened`), left out of the week (`dropped`), or placed when the week had left it out
+        (`placed`). A new start on the same day is no change. Minutes count commute legs.
+      required: [session_id, name, change]
+      properties:
+        session_id:
+          type: string
+        plan_id:
+          type: string
+        name:
+          type: string
+        change:
+          type: string
+          enum: [moved, shortened, lengthened, dropped, placed]
+        from_weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        from_minutes:
+          type: integer
+          minimum: 0
+        to_weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        to_minutes:
+          type: integer
+          minimum: 0
+    MoveSessionRequest:
+      type: object
+      required: [weekday]
+      additionalProperties: false
+      properties:
+        weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+    PlanWeekday:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: A day of the week, 0 (Monday) to 6 (Sunday).
     PlanningSettings:
       type: object
       required: [settings]
@@ -7550,6 +7747,20 @@ components:
         message:
           type: string
   parameters:
+    WeekStart:
+      name: week_start
+      in: path
+      required: true
+      description: The week's Monday, a local date.
+      schema:
+        $ref: "#/components/schemas/LocalDate"
+    PlannedSessionId:
+      name: session_id
+      in: path
+      required: true
+      description: A placed session's id in that week (`PlannedSession.id`).
+      schema:
+        type: string
     DayDate:
       name: date
       in: path
@@ -7615,6 +7826,15 @@ components:
         type: integer
         minimum: 1
   responses:
+    SessionOver:
+      description: The session's day is over, so it stays where it was (`session_over`).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     TooManyAttempts:
       description: |
         Too many attempts (`too_many_attempts`): from this client's address on sign-up, sign-in and refresh together,

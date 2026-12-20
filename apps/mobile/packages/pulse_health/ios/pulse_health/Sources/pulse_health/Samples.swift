@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import PulseHealthCore
 
 /// What HealthKit reads for one `HealthSampleKind` of the API contract.
 struct HealthKind {
@@ -8,7 +9,7 @@ struct HealthKind {
   /// The types the user is asked to allow reading. A food correlation can't be asked for itself: its nutrients are.
   let readTypes: Set<HKObjectType>
   /// Whether the query also reads nutrient samples outside any food correlation, to group them into foods
-  /// (`FoodGroups.swift`).
+  /// (`FoodGroups.swift`, in `PulseHealthCore`).
   let groupsNutrients: Bool
 
   init(queryType: HKSampleType, readTypes: Set<HKObjectType>) {
@@ -39,7 +40,8 @@ struct HealthKind {
 let healthKinds: [String: HealthKind] = {
   var kinds: [String: HealthKind] = [:]
   // A food is a food correlation, or nutrient samples some app wrote with no correlation around them
-  // (`FoodGroups.swift`). A nutrient sample inside a correlation is read with its correlation.
+  // (`FoodGroups.swift`, in `PulseHealthCore`). A nutrient sample inside a correlation is read with its
+  // correlation.
   kinds["nutrition"] = HealthKind(
     queryTypes: [(HKCorrelationType(.food), nil)]
       + nutrients.map { (HKQuantityType($0.type), HKQuery.predicateForObjectsWithNoCorrelation()) },
@@ -152,7 +154,7 @@ func toSample(_ sample: HKSample) -> [String: Any]? {
 }
 
 /// A nutrient sample as a part of a food, or nil when Pulse doesn't read its nutrient. Only for a sample outside any
-/// food correlation (`FoodGroups.swift`).
+/// food correlation (`FoodGroups.swift`, in `PulseHealthCore`).
 func nutrientPart(_ sample: HKSample) -> NutrientPart? {
   guard let quantity = sample as? HKQuantitySample,
     let nutrient = nutrients.first(where: { HKQuantityType($0.type) == quantity.quantityType })
@@ -172,14 +174,6 @@ private func offsetMinutes(_ sample: HKSample) -> Int {
   let zone = (sample.metadata?[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:))
   return (zone ?? .current).secondsFromGMT(for: sample.startDate) / 60
 }
-
-private let isoFormatter: ISO8601DateFormatter = {
-  let f = ISO8601DateFormatter()
-  f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-  return f
-}()
-
-func iso(_ date: Date) -> String { isoFormatter.string(from: date) }
 
 /// HealthKit's menstrual flow (`HKCategoryValueVaginalBleeding`, formerly `HKCategoryValueMenstrualFlow`) by raw
 /// value. 5 is "none": a day marked with no flow is not a flow sample.

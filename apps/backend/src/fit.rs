@@ -1,6 +1,7 @@
 //! FIT parsing: an activity's FIT file, decoded with `fitparser`, turned into what the scores and the workout views
 //! read: the sessions (one per sport in a multisport file), the laps, the per-second streams (heart rate, power, speed
-//! and pace, GPS, cadence, altitude, temperature, running dynamics) and the timer pauses.
+//! and pace, GPS, cadence, altitude, temperature, running dynamics, Garmin's performance condition) and the timer
+//! pauses.
 //!
 //! The result is plain data with SI-style units named in each field ([`ParsedFit`]), serialized as JSON for storage
 //! (`crate::activity_files`). Bump [`PARSER_VERSION`] whenever the output changes, so stored activities can be parsed
@@ -17,12 +18,18 @@ use fitparser::{FitDataRecord, Value};
 use serde::{Deserialize, Serialize};
 
 /// The version of [`ParsedFit`]'s shape and rules. Stored with each parsed file; a change to the output bumps it.
-pub const PARSER_VERSION: i64 = 1;
+pub const PARSER_VERSION: i64 = 2;
 
 /// Seconds between the Unix epoch and the FIT epoch (1989-12-31T00:00:00Z).
 const FIT_EPOCH_S: i64 = 631_065_600;
 /// The largest UTC offset a place has, in seconds (UTC+14).
 const MAX_UTC_OFFSET_S: i64 = 14 * 3600;
+/// The record message's field that holds Garmin's performance condition: undocumented in the FIT profile, so
+/// `fitparser` names it by its number.
+const PERFORMANCE_CONDITION_FIELD: &str = "unknown_field_90";
+/// The largest performance condition Garmin gives either way; anything beyond (127, the invalid signed byte) is no
+/// reading.
+const PERFORMANCE_CONDITION_MAX: f64 = 20.0;
 /// Degrees per FIT semicircle.
 const DEGREES_PER_SEMICIRCLE: f64 = 180.0 / 2_147_483_648.0;
 
@@ -185,6 +192,11 @@ pub struct Streams {
     pub vertical_ratio_pct: Option<Vec<Option<f64>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub respiration_rate_brpm: Option<Vec<Option<f64>>>,
+    /// Garmin's performance condition, −20 to +20: how today's effort compares with the watch's estimate of the
+    /// user's fitness, recorded from a few minutes in. Garmin writes it as the record message's undocumented field
+    /// 90, a signed byte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance_condition: Option<Vec<Option<f64>>>,
 }
 
 /// Parses an activity's FIT file.
@@ -371,6 +383,11 @@ fn streams(records: &[(i64, &FitDataRecord)], sessions: &[Session], start_s: i64
         columns
             .respiration_rate
             .push(fields.num("enhanced_respiration_rate").or_else(|| fields.num("respiration_rate")));
+        columns.performance_condition.push(
+            fields
+                .num(PERFORMANCE_CONDITION_FIELD)
+                .filter(|v| (-PERFORMANCE_CONDITION_MAX..=PERFORMANCE_CONDITION_MAX).contains(v)),
+        );
     }
 
     Streams {
@@ -391,6 +408,7 @@ fn streams(records: &[(i64, &FitDataRecord)], sessions: &[Session], start_s: i64
         step_length_mm: recorded(columns.step_length),
         vertical_ratio_pct: recorded(columns.vertical_ratio),
         respiration_rate_brpm: recorded(columns.respiration_rate),
+        performance_condition: recorded(columns.performance_condition),
     }
 }
 
@@ -412,6 +430,7 @@ struct Columns {
     step_length: Vec<Option<f64>>,
     vertical_ratio: Vec<Option<f64>>,
     respiration_rate: Vec<Option<f64>>,
+    performance_condition: Vec<Option<f64>>,
 }
 
 /// A channel, or `None` when no record carried it.

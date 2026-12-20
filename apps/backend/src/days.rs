@@ -697,7 +697,12 @@ impl<'a> Model<'a> {
 
     /// Muscle readiness now, from `sets` (the strength sessions' and any added) and the runs and rides.
     pub fn muscles(&self, sets: &[WorkSet], cardio: &[Cardio]) -> MuscleReadiness {
-        mr::readiness(self.inputs.now, sets, cardio, &self.day_contexts(), &self.muscle_settings)
+        self.muscles_at(self.inputs.now, sets, cardio)
+    }
+
+    /// Muscle readiness at `at` (Unix milliseconds, on or before the date), from `sets` and the runs and rides.
+    pub fn muscles_at(&self, at: i64, sets: &[WorkSet], cardio: &[Cardio]) -> MuscleReadiness {
+        mr::readiness(at, sets, cardio, &self.day_contexts(), &self.muscle_settings)
     }
 
     /// Fitness, fatigue and form for each day read, through the date.

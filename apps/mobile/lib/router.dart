@@ -24,6 +24,7 @@ import 'settings/settings_screen.dart';
 import 'settings/units_screen.dart';
 import 'today/today_screen.dart';
 import 'train/train_routes.dart';
+import 'workouts/workout_routes.dart';
 import 'zones/zones_screen.dart';
 
 /// The app's routes. Screens are added by their own issues, each built from its design card in `design/cards`.
@@ -70,6 +71,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       routinesRoute(),
       trainRoute(),
       ...scoreRoutes(),
+      workoutRoute(),
       for (final (path, screen) in const [
         (SettingsRoutes.settings, SettingsRoute()),
         (SettingsRoutes.account, AccountRoute()),

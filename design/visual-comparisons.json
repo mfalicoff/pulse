@@ -742,35 +742,213 @@
     },
     "strength-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/strength-detail/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/strength-detail/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "imported",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/strength-detail/imported.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "imported",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/strength-detail/imported.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "unlinked",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/strength-detail/unlinked.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "unlinked",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/strength-detail/unlinked.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "walk-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/walk-detail/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/walk-detail/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "no-map",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/walk-detail/no-map.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "no-map",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/walk-detail/no-map.light.png",
+          "date": "2026-12-19"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (states default, no-map): the workout API serves no weather or steps, so the hike's day line ends at the start time without \"4 °C, clear\", and a walk without GPS has no steps tile (its tiles are distance, duration, pace, heart rate and strain). The muscle load note says only \"Readiness now.\", without the card's sentence on what loaded which muscle. The screen draws them when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-530/workout-details-strength-walkhike-other#comment-2089bc7b"
+        }
+      ]
     },
     "swim-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/swim-detail/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/swim-detail/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "open-water",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/swim-detail/open-water.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "open-water",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/swim-detail/open-water.light.png",
+          "date": "2026-12-19"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (states default, open-water): the workout API serves no pool sets, lengths, SWOLF, strokes per length, pool length or water temperature, so a pool swim has no Sets card and no SWOLF or strokes-per-length tiles, the day line has no pool length or water temperature, and the tiles are distance, moving time, pace, strokes per minute (when the watch recorded a cadence) and strain. The screen draws them when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-530/workout-details-strength-walkhike-other#comment-aebf5430"
+        }
+      ]
     },
     "other-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/other-detail/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/other-detail/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "no-heart-rate",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/other-detail/no-heart-rate.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "no-heart-rate",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/other-detail/no-heart-rate.light.png",
+          "date": "2026-12-19"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (states default, no-heart-rate): the API has no way to store a workout's perceived effort or activity type, so the \"How hard was it?\" scale is hidden (a session without heart rate is scored at a moderate effort) and the Activity type row has no chevron and opens nothing. The screen draws the scale and the chevron when given handlers; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-530/workout-details-strength-walkhike-other#comment-4b40aa1d"
+        }
+      ]
     },
     "routines": {
       "verdict": {

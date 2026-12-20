@@ -745,9 +745,12 @@ WorkoutView workoutView(WorkoutInputs inputs) {
   final openWater = kind == WorkoutKind.swim && map != null;
   final activity = inputs.activity;
   final unit = detail.distanceUnit;
-  final strainTile = activity == null
+  // What the workout did to its day, as the server scores it now.
+  final effect = detail.strain;
+  final ownStrain = activity?.strain ?? effect?.strain;
+  final strainTile = ownStrain == null
       ? null
-      : StatTile(oneDecimal(activity.strain), 'strain', strain: true);
+      : StatTile(oneDecimal(ownStrain), 'strain', strain: true);
   final avgHr = w.avgHrBpm;
   final hrTile = StatTile(avgHr == null ? '—' : '${avgHr.round()}', 'avg bpm');
 
@@ -872,7 +875,7 @@ WorkoutView workoutView(WorkoutInputs inputs) {
         ? null
         : WorkoutLoadView(
             tss: '${activity.tss.round()}',
-            strain: oneDecimal(activity.strain),
+            strain: oneDecimal(effect?.added ?? activity.strain),
             note: loadNote(activity, kind, strength, inputs.zones),
           ),
     activityType: kind == WorkoutKind.other ? typeWords(w.typeKey) : null,

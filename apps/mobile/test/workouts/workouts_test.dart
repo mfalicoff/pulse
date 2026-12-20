@@ -317,14 +317,28 @@ Map<String, dynamic> _streams({bool route = false, bool speed = false}) => {
     },
 };
 
+/// What a workout did, with nothing scored.
+const Map<String, dynamic> _noEffect = {
+  'trimp': {
+    'missing': ['heart_rate'],
+  },
+  'muscle_load': {'muscles': <Object>[], 'missing': <Object>[]},
+  'fuel': {
+    'missing': ['energy'],
+  },
+};
+
 WorkoutDetail _detail(
   Map<String, dynamic> workout, [
   Map<String, dynamic>? metrics,
+  Map<String, dynamic>? strain,
 ]) => WorkoutDetail.fromJson({
   'workout': workout,
   'distance_unit': 'km',
   'metrics': ?metrics,
   'recorded': {'ascent_m': 640, 'descent_m': 640},
+  'strain': ?strain,
+  ..._noEffect,
 }, 'test');
 
 void main() {
@@ -695,7 +709,53 @@ void main() {
       );
       expect(view.blocks, isEmpty);
       expect(view.load!.note, '52 min at a moderate effort.');
+      expect(view.load!.strain, '1.9');
       expect(view.activityType, 'Yoga');
+    });
+
+    test('on a busy day the load adds what the server says it added', () {
+      final yoga = _workout(
+        sport: 'other',
+        typeKey: 'yoga',
+        name: null,
+        duration: 2700,
+        avgHr: null,
+      );
+      final view = workoutView(
+        WorkoutInputs(
+          detail: _detail(yoga, null, {
+            'local_date': _date,
+            'strain': 1.9,
+            'tss': 25,
+            'tss_method': 'effort',
+            'day_strain': 12.4,
+            'added': 0.8,
+          }),
+          activity: DayActivity.fromJson(
+            _activity(sport: 'other', typeKey: 'yoga', tss: 25, strain: 1.9),
+            'test',
+          ),
+        ),
+      );
+      // The tile is the workout's own strain; the load row what it added.
+      expect(view.stats.last.value, '1.9');
+      expect(view.load!.strain, '0.8');
+
+      // Without the day's activities, the tile still has the workout's strain.
+      final alone = workoutView(
+        WorkoutInputs(
+          detail: _detail(yoga, null, {
+            'local_date': _date,
+            'strain': 1.9,
+            'tss': 25,
+            'tss_method': 'effort',
+            'day_strain': 1.9,
+            'added': 1.9,
+          }),
+        ),
+      );
+      expect(alone.stats.last.value, '1.9');
+      expect(alone.load, isNull);
     });
   });
 
@@ -795,6 +855,7 @@ class _FakeServer implements ApiTransport {
         'workout': _workout(),
         'distance_unit': 'km',
         'metrics': _metrics(timeInZones: [_hrZones]),
+        ..._noEffect,
       },
       '/api/v1/workouts/garmin%3A1/streams' => _streams(),
       '/api/v1/strength-sessions' => {

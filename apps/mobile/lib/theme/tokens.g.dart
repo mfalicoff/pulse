@@ -575,7 +575,27 @@ enum PulseIcon {
   check('assets/icons/check.svg'),
   sync('assets/icons/sync.svg'),
   run('assets/icons/run.svg'),
-  scale('assets/icons/scale.svg');
+  scale('assets/icons/scale.svg'),
+  zones('assets/icons/zones.svg'),
+  units('assets/icons/units.svg'),
+  bell('assets/icons/bell.svg'),
+  phone('assets/icons/phone.svg'),
+  tablet('assets/icons/tablet.svg'),
+  download('assets/icons/download.svg'),
+  trash('assets/icons/trash.svg'),
+  users('assets/icons/users.svg'),
+  gear('assets/icons/gear.svg'),
+  clock('assets/icons/clock.svg'),
+  glass('assets/icons/glass.svg'),
+  bowl('assets/icons/bowl.svg'),
+  link('assets/icons/link.svg'),
+  bike('assets/icons/bike.svg'),
+  flag('assets/icons/flag.svg'),
+  calendar('assets/icons/calendar.svg'),
+  watch('assets/icons/watch.svg'),
+  pause('assets/icons/pause.svg'),
+  skip('assets/icons/skip.svg'),
+  minus('assets/icons/minus.svg');
 
   const PulseIcon(this.asset);
 

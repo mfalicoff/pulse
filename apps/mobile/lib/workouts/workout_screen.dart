@@ -11,7 +11,6 @@ import '../settings/routes.dart';
 import '../theme/pulse_theme.dart';
 import '../train/train_routes.dart';
 import '../train/train_screen.dart' show numStyle, sansStyle;
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';

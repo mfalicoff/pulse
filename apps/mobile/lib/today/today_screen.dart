@@ -16,7 +16,6 @@ import '../theme/motion.dart';
 import '../theme/pulse_theme.dart';
 import '../train/train_routes.dart';
 import '../train/train_screen.dart' show numStyle, sansStyle;
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
@@ -292,7 +291,7 @@ class _Header extends StatelessWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    const DraftIconView(DraftIcon.bell, size: 20),
+                    const PulseIconView(PulseIcon.bell, size: 20),
                     if (unread)
                       // An 8-point dot 10 points from the button's top and 11 from its right, in a 2-point ring of
                       // the button's fill; the icon sits 12 points in on each side.
@@ -320,7 +319,7 @@ class _Header extends StatelessWidget {
                 label: 'Settings',
                 onTap: () =>
                     GoRouter.maybeOf(context)?.push(SettingsRoutes.settings),
-                child: const DraftIconView(DraftIcon.gear, size: 20),
+                child: const PulseIconView(PulseIcon.gear, size: 20),
               ),
             ],
           ),
@@ -1136,7 +1135,7 @@ class _TimelineIcon extends StatelessWidget {
         size: 20,
         color: ink,
       ),
-      TimelineKind.meals => DraftIconView(DraftIcon.bowl, size: 20, color: ink),
+      TimelineKind.meals => PulseIconView(PulseIcon.bowl, size: 20, color: ink),
       TimelineKind.strength => PulseIconView(
         PulseIcon.body,
         size: 20,

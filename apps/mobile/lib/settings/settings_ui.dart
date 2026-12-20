@@ -449,7 +449,7 @@ class SettingsIconTile extends StatelessWidget {
     this.color,
   });
 
-  /// A [PulseIconView] or a `DraftIconView`; drawn in [color].
+  /// A [PulseIconView], drawn in [color].
   final Widget icon;
   final Color Function(PulseColors colors)? background;
   final Color Function(PulseColors colors)? color;

@@ -7,7 +7,7 @@ Pulse's design system, exported for the app, and the design cards every screen i
 | `source/` | The raw export of the design artifacts on claude.ai: the design system and the screens canvas. Read-only input; see [source/README.md](source/README.md). The brand book is [source/design-system/README.md](source/design-system/README.md) and the motion patterns are in [source/design-system/Motion.md](source/design-system/Motion.md) |
 | `drafts/` | Artboards for screens that aren't on the canvas, drafted by an agent from the design system; each is a card like the canvas's. See [drafts/README.md](drafts/README.md) |
 | `tokens.json` | Every token: colours per theme, fonts, text styles, spacing, radii, shadows, durations, easing curves and the icon list. Generated |
-| `icons/` | The 16 icons as SVG. Generated |
+| `icons/` | The 36 icons as SVG. Generated |
 | `cards/` | The design cards: each designed screen of the canvas or of `drafts/` in every state, in dark and light, rendered by [scripts/design_cards.py](../scripts/design_cards.py). See [cards/README.md](cards/README.md) |
 | `visual-acceptance.md` | What a built screen must match in its card and what may differ |
 | `visual-comparisons.json` | Each card's verdict on Android and iOS, with the captures and deviations behind it ([cards/README.md](cards/README.md#verdicts)) |
@@ -49,7 +49,9 @@ Product code uses the semantic tokens only, never a raw hex or size.
 
 ## Icons
 
-24 × 24 stroke icons, 1.75 stroke, round caps and joins, drawn with `currentColor` so they take the text or domain colour they sit in. Tab bar: `today`, `train`, `fuel`, `sleep`, `trends`. Metrics: `heart` (HRV, resting heart rate), `flame` (strain), `body` (muscle), `scale` (weight), `run` (cardio). The rest: `alert`, `info`, `chevron-right`, `plus`, `check`, `sync`.
+24 × 24 stroke icons, 1.75 stroke, round caps and joins, drawn with `currentColor` so they take the text or domain colour they sit in. Tab bar: `today`, `train`, `fuel`, `sleep`, `trends`. Metrics: `heart` (HRV, resting heart rate), `flame` (strain), `body` (muscle), `scale` (weight), `run` (cardio). The rest: `alert`, `info`, `chevron-right`, `plus`, `minus`, `check`, `sync`, `clock`, `glass` (alcohol), `bowl` (a meal), `link`. Settings and admin: `gear`, `zones`, `units`, `bell`, `phone`, `tablet`, `download`, `trash`, `users`. Plans: `bike`, `flag` (a race), `calendar`, `watch`, `pause`, `skip`.
+
+The last 20 were drawn on the screens and the drafted cards, and added to the set from them on 2026-12-20 (see [source/README.md](source/README.md)).
 
 ## Approved deviations
 

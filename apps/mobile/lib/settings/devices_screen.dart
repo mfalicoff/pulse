@@ -5,7 +5,6 @@ import '../api/api.g.dart';
 import '../auth/auth.dart';
 import '../onboarding/onboarding_layout.dart';
 import '../theme/pulse_theme.dart';
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import 'routes.dart';
@@ -174,8 +173,8 @@ class DevicesScreen extends StatelessWidget {
               for (final d in devices)
                 SettingsRow(
                   leading: SettingsIconTile(
-                    icon: DraftIconView(
-                      d.tablet ? DraftIcon.tablet : DraftIcon.phone,
+                    icon: PulseIconView(
+                      d.tablet ? PulseIcon.tablet : PulseIcon.phone,
                     ),
                   ),
                   title: d.name,

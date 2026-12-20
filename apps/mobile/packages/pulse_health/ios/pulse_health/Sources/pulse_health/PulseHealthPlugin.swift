@@ -1,14 +1,14 @@
 import Flutter
 import HealthKit
 import PulseHealthCore
+import PulseHealthSamples
 import UIKit
 
 /// The iOS side of the `pulse/health` channel (see `lib/pulse_health.dart`): reads HealthKit.
 ///
-/// Each type is read with an `HKAnchoredObjectQuery`, which returns what was added and deleted after an anchor.
-/// Anchors are JSON: `{"anchor": the archived HKQueryAnchor, "v": its version}`, plus `"since"` while the first read is still paging
-/// through the records that start from `since_ms`. After that, reads take everything added after the anchor, whatever
-/// its date, so a back-dated record isn't missed. HealthKit has no edit: a changed record is a deletion and a new one.
+/// Each type is read with an `HKAnchoredObjectQuery`, which returns what was added and deleted after an anchor
+/// (`HealthAnchor`, in `PulseHealthCore`'s `PulseHealthSamples`, with the mapping of HealthKit's samples to the
+/// contract's). HealthKit has no edit: a changed record is a deletion and a new one.
 /// Food is read from food correlations and from nutrient samples written with no correlation (`FoodGroups.swift`, in
 /// `PulseHealthCore`).
 /// Nothing here logs values.
@@ -102,17 +102,10 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
     sinceMs: Double,
     _ done: @escaping (Result<[String: Any], HealthError>) -> Void
   ) {
-    var anchor: HKQueryAnchor?
-    var since: Double? = sinceMs
-    if let raw {
-      // A food anchor from before uncorrelated nutrient samples were read would skip the ones already there: the
-      // window is read again instead.
-      guard let state = Anchor.decode(raw), !kind.groupsNutrients || state.version >= 2 else {
-        return done(.failure(.anchorExpired))
-      }
-      anchor = state.anchor
-      since = state.since
+    guard let start = HealthAnchor.start(from: raw, sinceMs: sinceMs, for: kind) else {
+      return done(.failure(.anchorExpired))
     }
+    let (anchor, since) = start
     let window = since.map {
       HKQuery.predicateForSamples(
         withStart: Date(timeIntervalSince1970: $0 / 1000), end: nil, options: .strictStartDate)
@@ -121,14 +114,12 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
       queryDescriptors: kind.descriptors(within: window), anchor: anchor, limit: Self.pageSize
     ) { _, samples, deleted, next, error in
       if let error { return done(.failure(HealthError(error))) }
-      guard let next, let encoded = Anchor(anchor: next, since: nil).encode() else {
-        return done(.failure(.failed))
-      }
       let samples = samples ?? []
       let deleted = deleted ?? []
       let hasMore = samples.count + deleted.count >= Self.pageSize
-      // The first read keeps its window until it has paged through it.
-      let nextAnchor = hasMore && since != nil ? Anchor(anchor: next, since: since).encode() ?? encoded : encoded
+      guard let next, let nextAnchor = HealthAnchor.page(after: next, since: since, hasMore: hasMore) else {
+        return done(.failure(.failed))
+      }
       let deletedIds = deleted.map { $0.uuid.uuidString }
       if !kind.groupsNutrients {
         return done(
@@ -197,39 +188,6 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
   }
 
   private static let pageSize = 500
-}
-
-/// The channel's anchor: an archived `HKQueryAnchor`, and the first read's window while it is still paging.
-private struct Anchor {
-  /// 2 since food is also read from uncorrelated nutrient samples (`HealthKind.groupsNutrients`). An anchor without a
-  /// version is 1.
-  static let version = 2
-
-  let anchor: HKQueryAnchor
-  let since: Double?
-  var version: Int = Anchor.version
-
-  func encode() -> String? {
-    guard let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) else {
-      return nil
-    }
-    var json: [String: Any] = ["anchor": data.base64EncodedString(), "v": version]
-    if let since { json["since"] = since }
-    guard let out = try? JSONSerialization.data(withJSONObject: json) else { return nil }
-    return String(data: out, encoding: .utf8)
-  }
-
-  /// Nil when the anchor can't be read back (written by another platform or version): read again without one.
-  static func decode(_ raw: String) -> Anchor? {
-    guard let json = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-      let base64 = json["anchor"] as? String,
-      let data = Data(base64Encoded: base64),
-      let anchor = try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
-    else { return nil }
-    return Anchor(
-      anchor: anchor, since: (json["since"] as? NSNumber)?.doubleValue,
-      version: (json["v"] as? NSNumber)?.intValue ?? 1)
-  }
 }
 
 /// The channel's error codes (see `HealthStoreException`). HealthKit's own messages are never passed on.

@@ -14,7 +14,7 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
-        // The pure logic, with its own tests (`swift test --package-path PulseHealthCore`).
+        // The logic that needs no Flutter, with its own tests (`swift test --package-path PulseHealthCore`).
         .package(path: "PulseHealthCore"),
     ],
     targets: [
@@ -23,6 +23,7 @@ let package = Package(
             dependencies: [
                 .product(name: "FlutterFramework", package: "FlutterFramework"),
                 .product(name: "PulseHealthCore", package: "PulseHealthCore"),
+                .product(name: "PulseHealthSamples", package: "PulseHealthCore"),
             ]
         )
     ]

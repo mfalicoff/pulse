@@ -157,6 +157,7 @@ fn cases() -> Vec<Case> {
         isolated!("post", "/api/v1/plans", plans_of_one_sport_are_counted_per_user),
         isolated!("get", "/api/v1/plans/{id}", a_plan_is_read_only_by_its_user),
         isolated!("patch", "/api/v1/plans/{id}", a_user_cannot_change_another_users_plan),
+        isolated_with_db!("get", "/api/v1/plan-weeks/{week_start}", a_solved_week_is_read_only_by_its_user),
         isolated!("get", "/api/v1/planning-settings", planning_settings_read_are_each_users_own),
         isolated!("put", "/api/v1/planning-settings", planning_settings_saved_are_each_users_own),
     ]
@@ -1609,6 +1610,65 @@ async fn a_user_cannot_change_another_users_plan(app: Router, users: TwoUsers, k
     assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
     let (_, kept) = call(&app, "GET", &uri, token(&a), None).await;
     assert_eq!((&kept["status"], &kept["name"]), (&json!("active"), &json!("Invented A runs")), "{kind}");
+}
+
+/// Saves an invented solved week for `user`: one easy run of `plan_id`, solved with that plan.
+async fn seed_solved_week(pool: &AnyPool, user: &TestUser, week_start: &str, plan_id: &str, session: &str) {
+    let week = pulse_api::solved_weeks::SolvedWeek {
+        week_start: week_start.into(),
+        plans: vec![json!({ "plan_id": plan_id, "week": { "index": 0, "start": week_start, "phase": "Base" } })],
+        edits: None,
+        pins: vec![],
+        solution: serde_json::from_value(json!({
+            "week_start": week_start, "fixed": [], "decisions": [], "not_kept": {}, "cost": 0, "optimal": true,
+            "trade_offs": [], "dropped": [],
+            "placements": [{
+                "session": { "id": session, "sport": "run", "name": "Invented easy run", "minutes": 40 },
+                "day": 1, "window": "Morning", "start": "07:00", "minutes": 40, "indoor": false, "shortened": false,
+                "plan_id": plan_id,
+            }],
+        }))
+        .unwrap(),
+        solved_today: week_start.into(),
+        solved_now: "06:00".into(),
+        solved_at: 1_000,
+    };
+    pulse_api::solved_weeks::save(pool, &user.scope(), &week).await.unwrap();
+}
+
+async fn a_solved_week_is_read_only_by_its_user(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, a_plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let (_, b_plan) = start_run_plan(&app, &b, "Invented B runs", false).await;
+    let a_plan = a_plan["id"].as_str().unwrap();
+    let b_plan = b_plan["id"].as_str().unwrap();
+    seed_solved_week(&pool, &a, "2031-03-03", a_plan, "a-run").await;
+    seed_solved_week(&pool, &a, "2031-03-10", a_plan, "a-run").await;
+    // B's week names A's plan: B still doesn't learn its name.
+    seed_solved_week(&pool, &b, "2031-03-03", a_plan, "b-run").await;
+    let week = |user: &TestUser, monday: &str| {
+        let (app, token) = (app.clone(), token(user).map(str::to_owned));
+        let uri = format!("/api/v1/plan-weeks/{monday}");
+        async move { call(&app, "GET", &uri, token.as_deref(), None).await }
+    };
+
+    let (status, mine) = week(&a, "2031-03-03").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {mine}");
+    assert_eq!(mine["sessions"][0]["id"], json!("a-run"), "{kind}: {mine}");
+    assert_eq!(mine["plans"][0]["name"], json!("Invented A runs"), "{kind}: {mine}");
+    let (status, theirs) = week(&b, "2031-03-03").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {theirs}");
+    assert_eq!(theirs["sessions"][0]["id"], json!("b-run"), "{kind}: {theirs}");
+    assert_eq!(theirs["plans"][0].get("name"), None, "{kind}: A's plan isn't B's: {theirs}");
+    assert_ne!(theirs["plans"][0]["plan_id"], json!(b_plan), "{kind}");
+    // A week only A solved is not found for B; the admin is no exception the other way.
+    let (status, err) = week(&b, "2031-03-10").await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    pulse_api::solved_weeks::delete(&pool, &b.scope(), "2031-03-03").await.unwrap();
+    let (status, _) = week(&a, "2031-03-03").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: deleting B's week left A's");
+    let (status, _) = week(&b, "2031-03-03").await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
 }
 
 async fn put_planning_settings(app: &Router, user: &TestUser, rest_days: Value) {

@@ -271,3 +271,9 @@ pub async fn two_users(app: &axum::Router) -> TwoUsers {
     let b = sign_up(app, email_b, Some(&code)).await;
     TwoUsers { a: TestUser::from_session(email_a, &a), b: TestUser::from_session(email_b, &b) }
 }
+
+/// Whether the week solve (`week_solve`) is due now for `user`: something asked for the weeks ahead to be solved again.
+pub async fn week_solve_due(pool: &sqlx::AnyPool, user: &pulse_api::scope::UserScope) -> bool {
+    let due = pulse_api::jobs::repo::due(pool, "week_solve", pulse_api::db::now_ms(), 1_000).await.unwrap();
+    due.iter().any(|d| d.user.user_id() == user.user_id())
+}

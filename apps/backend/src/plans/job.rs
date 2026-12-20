@@ -49,6 +49,15 @@ impl Job for WeekSolve {
     }
 }
 
+/// Asks for the week solve for `user` now, after a change that rewrites the workouts' targets (the units, the zones).
+/// A request that can't be stored is logged, not returned: the daily run still comes, and what asked for it has done
+/// its own work.
+pub async fn request(pool: &sqlx::AnyPool, user: &UserScope, now: i64) {
+    if crate::jobs::repo::request_run(pool, user, KIND, now).await.is_err() {
+        tracing::warn!(job = KIND, "the week solve could not be requested");
+    }
+}
+
 /// What one run did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {

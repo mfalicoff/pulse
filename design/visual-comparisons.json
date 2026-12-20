@@ -1463,7 +1463,7 @@
     },
     "admin": {
       "verdict": {
-        "android": "matches",
+        "android": "deviates",
         "ios": "not-built"
       },
       "comparisons": [
@@ -1500,7 +1500,17 @@
           "date": "2026-12-19"
         }
       ],
-      "deviations": []
+      "deviations": [
+        {
+          "description": "The app's real data (state default): the server keeps only an invite code's hash and accounts have no name, so each user is titled by their email (no separate email line) and each listed invite by what became of it (Open, Used or Expired invite, in Inter) instead of its code. The screen draws names and codes when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-636/design-decision-admin-card-shows-invite-codes-and-user-names-the"
+        }
+      ]
     },
     "check-in-cycle": {
       "verdict": {

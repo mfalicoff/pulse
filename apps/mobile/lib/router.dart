@@ -19,6 +19,7 @@ import 'settings/cycle_screen.dart';
 import 'settings/delete_screen.dart';
 import 'settings/devices_screen.dart';
 import 'settings/export_screen.dart';
+import 'settings/import_screen.dart';
 import 'settings/notifications_screen.dart';
 import 'settings/routes.dart';
 import 'settings/settings_screen.dart';
@@ -85,6 +86,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         (SettingsRoutes.units, UnitsRoute()),
         (SettingsRoutes.cycle, CycleRoute()),
         (SettingsRoutes.export, ExportRoute()),
+        (SettingsRoutes.import, ImportRoute()),
         (SettingsRoutes.delete, DeleteAccountRoute()),
         (SettingsRoutes.admin, AdminRoute()),
         (SettingsRoutes.zones, ZonesRoute()),

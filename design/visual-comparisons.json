@@ -1150,7 +1150,7 @@
     },
     "settings": {
       "verdict": {
-        "android": "matches",
+        "android": "deviates",
         "ios": "not-built"
       },
       "comparisons": [
@@ -1158,7 +1158,7 @@
           "platform": "android",
           "state": "default",
           "theme": "dark",
-          "verdict": "matches",
+          "verdict": "deviates",
           "capture": "design/captures/android/settings/default.dark.png",
           "date": "2026-12-20"
         },
@@ -1166,7 +1166,7 @@
           "platform": "android",
           "state": "default",
           "theme": "light",
-          "verdict": "matches",
+          "verdict": "deviates",
           "capture": "design/captures/android/settings/default.light.png",
           "date": "2026-12-20"
         },
@@ -1174,7 +1174,7 @@
           "platform": "android",
           "state": "member",
           "theme": "dark",
-          "verdict": "matches",
+          "verdict": "deviates",
           "capture": "design/captures/android/settings/member.dark.png",
           "date": "2026-12-20"
         },
@@ -1182,12 +1182,22 @@
           "platform": "android",
           "state": "member",
           "theme": "light",
-          "verdict": "matches",
+          "verdict": "deviates",
           "capture": "design/captures/android/settings/member.light.png",
           "date": "2026-12-20"
         }
       ],
-      "deviations": []
+      "deviations": [
+        {
+          "description": "The Import from MacroFactor row (Your data, after Routines), which the settings-import card's notes add to Settings: the Settings card doesn't draw it yet, so everything under Routines sits one row lower, and the row's upload icon is the design system's download icon turned upside down.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-594/import-a-macrofactor-export-or-workout-log-csv-from-the-app#comment-1212e94c"
+        }
+      ]
     },
     "settings-account": {
       "verdict": {
@@ -1437,10 +1447,75 @@
     },
     "settings-import": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/default.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/default.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "importing",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/importing.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "importing",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/importing.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "imported",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/imported.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "imported",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/imported.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "rejected",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/rejected.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "rejected",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/settings-import/rejected.light.png",
+          "date": "2026-12-20"
+        }
+      ],
       "deviations": []
     },
     "settings-delete": {

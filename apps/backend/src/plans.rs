@@ -21,6 +21,7 @@
 //! read the plans, apply them and write what changed in one transaction. Every public function that reaches the
 //! database takes the [`UserScope`] whose plans it reads or writes, and every query is scoped to it.
 
+pub mod adapt;
 pub mod handlers;
 pub mod job;
 
@@ -244,6 +245,7 @@ impl Plan {
         Some(json!({
             "plan_id": self.id,
             "priority": self.priority,
+            "name": self.name,
             "goal": self.planner_goal(),
             "week": week,
         }))

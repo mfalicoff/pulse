@@ -168,15 +168,22 @@ def test_solve_week_without_a_plan_places_nothing(plan):
     assert out["placements"] == [] and out["cost"] == 0
 
 
-def test_solve_week_one_plan_at_most(plan):
+def test_solve_week_refuses_plans_it_cant_solve_together(plan):
     wp = week_plan(plan, 2)
-    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": {}, "plans": [wp] * 2}
-    status, out = post("/solve-week", body)
-    assert status == 422 and "plans" in out["message"]
+    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": {}}
+    # The same plan twice, two primary plans, more than the most, or a plan id with the separator in it.
+    for plans in (
+        [wp, {**wp, "priority": "secondary"}],
+        [wp, {**wp, "plan_id": "q"}],
+        [{**wp, "plan_id": f"p{i}", "priority": "secondary"} for i in range(5)],
+        [{**wp, "plan_id": "a/b"}],
+    ):
+        status, out = post("/solve-week", {**body, "plans": plans})
+        assert status == 422 and "plans" in out["message"], plans
 
 
 def test_solve_week_takes_the_plans_priority(plan):
-    # No rule reads the priority yet: a secondary plan's week is placed as a primary one's.
+    # A single plan's week is placed the same whatever its priority.
     wp = week_plan(plan, 2)
     secondary = {**wp, "priority": "secondary"}
     assert solve(plan, plans=[secondary]) == solve(plan)

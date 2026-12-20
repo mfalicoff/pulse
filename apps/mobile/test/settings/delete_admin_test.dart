@@ -132,7 +132,19 @@ void main() {
   });
 
   group('admin', () {
+    late bool revoked;
+    late bool created;
+
+    Map<String, Object?> job(String kind, Map<String, Object?> fields) => {
+      'kind': kind,
+      'next_run_at': '2026-03-02T07:00:00Z',
+      'running': false,
+      ...fields,
+    };
+
     setUp(() {
+      revoked = false;
+      created = false;
       server.route = (request, account) => switch ((
         request.method,
         request.url.path,
@@ -144,17 +156,168 @@ void main() {
           ],
           'users': <Object>[],
         }),
-        ('POST', '/api/v1/admin/invites') => _json(201, {
-          'id': 'inv-1',
-          'code': 'P3WN-6HTA-K7QD-82MX',
-          'created_at': '2026-03-02T06:15:00Z',
-          'expires_at': '2026-03-09T06:15:00Z',
+        ('GET', '/api/v1/admin/users') => _json(200, {
+          'users': [
+            {
+              'id': 'u-1',
+              'email': 'alex@example.com',
+              'is_admin': true,
+              'created_at': '2026-01-01T12:00:00Z',
+              'jobs': [
+                job('garmin_sync', {
+                  'last_status': 'ok',
+                  'last_success_at': '2026-03-02T06:09:00Z',
+                }),
+              ],
+            },
+            {
+              'id': 'u-2',
+              'email': 'sam@example.com',
+              'is_admin': false,
+              'created_at': '2026-01-02T12:00:00Z',
+              'jobs': [
+                job('garmin_sync', {
+                  'last_status': 'failed',
+                  'last_error': 'key_expired',
+                  'last_success_at': '2026-02-27T12:00:00Z',
+                  'failing_since': '2026-02-28T06:15:00Z',
+                }),
+              ],
+            },
+            {
+              'id': 'u-3',
+              'email': 'robin@example.com',
+              'is_admin': false,
+              'created_at': '2026-01-03T12:00:00Z',
+              'jobs': <Object>[],
+            },
+          ],
         }),
+        ('GET', '/api/v1/admin/invites') => _json(200, {
+          'invites': [
+            if (created)
+              {
+                'id': 'inv-3',
+                'created_at': '2026-03-02T06:15:00Z',
+                'expires_at': '2026-03-09T06:15:00Z',
+              },
+            if (!revoked)
+              {
+                'id': 'inv-2',
+                'created_at': '2026-02-28T12:00:00Z',
+                'expires_at': '2026-03-07T12:00:00Z',
+              },
+            {
+              'id': 'inv-1',
+              'created_at': '2026-02-10T12:00:00Z',
+              'expires_at': '2026-02-17T12:00:00Z',
+              'used_at': '2026-02-12T12:00:00Z',
+              'used_by': {'id': 'u-3', 'email': 'robin@example.com'},
+            },
+            {
+              'id': 'inv-0',
+              'created_at': '2026-01-10T12:00:00Z',
+              'expires_at': '2026-01-17T12:00:00Z',
+            },
+          ],
+        }),
+        ('GET', '/api/v1/admin/planner') => _json(200, {
+          'reachable': true,
+          'checked_at': '2026-03-02T06:15:00Z',
+        }),
+        ('DELETE', '/api/v1/admin/invites/inv-2') => () {
+          revoked = true;
+          return http.Response('', 204);
+        }(),
+        ('POST', '/api/v1/admin/invites') => () {
+          created = true;
+          return _json(201, {
+            'id': 'inv-3',
+            'code': 'P3WN-6HTA-K7QD-82MX',
+            'created_at': '2026-03-02T06:15:00Z',
+            'expires_at': '2026-03-09T06:15:00Z',
+          });
+        }(),
         _ => null,
       };
     });
 
-    testWidgets('shows job health and creates an invite to copy', (
+    testWidgets('shows job health, the planner, the users and the invites', (
+      tester,
+    ) async {
+      await pump(tester, const AdminRoute());
+
+      expect(find.text('Garmin sync'), findsOneWidget);
+      expect(find.text('2 of 3 ok'), findsOneWidget);
+      expect(find.text('All ok'), findsOneWidget);
+      expect(find.text('Planner'), findsOneWidget);
+      expect(find.text('Reachable'), findsOneWidget);
+
+      expect(find.text('USERS · 3'), findsOneWidget);
+      expect(find.text('alex@example.com'), findsOneWidget);
+      expect(find.text('Admin'), findsOneWidget);
+      expect(find.text('Last sync 6 min ago'), findsOneWidget);
+      expect(
+        find.text('Garmin sync failing for 2 days · key expired'),
+        findsOneWidget,
+      );
+      expect(find.text('No Garmin sync yet'), findsOneWidget);
+
+      expect(find.text('Open invite'), findsOneWidget);
+      expect(find.text('Created 28 Feb · expires 7 Mar'), findsOneWidget);
+      expect(find.text('Used invite'), findsOneWidget);
+      expect(find.text('Used by robin@example.com on 12 Feb'), findsOneWidget);
+      expect(find.text('Expired invite'), findsOneWidget);
+      expect(find.text('Created 10 Jan · expired 17 Jan'), findsOneWidget);
+      // Only the open invite can be revoked.
+      expect(find.text('Revoke'), findsOneWidget);
+    });
+
+    testWidgets('Revoke revokes the open invite and reads the list again', (
+      tester,
+    ) async {
+      await pump(tester, const AdminRoute());
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Revoke'));
+      await tester.pumpAndSettle();
+
+      expect(
+        server.requests.where(
+          (r) =>
+              r.method == 'DELETE' &&
+              r.url.path == '/api/v1/admin/invites/inv-2',
+        ),
+        hasLength(1),
+      );
+      expect(find.text('Open invite'), findsNothing);
+      expect(find.text('Revoke'), findsNothing);
+      expect(find.text('Used invite'), findsOneWidget);
+    });
+
+    testWidgets('a server without the lists still shows the jobs', (
+      tester,
+    ) async {
+      final full = server.route;
+      server.route = (request, account) {
+        final path = request.url.path;
+        if (request.method == 'GET' &&
+            path != '/api/v1/admin/jobs' &&
+            path.startsWith('/api/v1/admin/')) {
+          return _error(404, 'not_found');
+        }
+        return full!(request, account);
+      };
+      await pump(tester, const AdminRoute());
+
+      expect(find.text('Garmin sync'), findsOneWidget);
+      expect(find.text('Planner'), findsNothing);
+      expect(find.text('USERS · 3'), findsNothing);
+      expect(find.text('Create invite'), findsOneWidget);
+    });
+
+    testWidgets('creates an invite to copy, shown once above the list', (
       tester,
     ) async {
       String? copied;
@@ -175,23 +338,78 @@ void main() {
       );
       await pump(tester, const AdminRoute());
 
-      expect(find.text('Garmin sync'), findsOneWidget);
-      expect(find.text('2 of 3 ok'), findsOneWidget);
-      expect(find.text('All ok'), findsOneWidget);
-      // No users or invites endpoint yet: those sections are left out.
-      expect(find.text('USERS · 3'), findsNothing);
-
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create invite'));
       await tester.pumpAndSettle();
 
       expect(find.text('New invite'), findsOneWidget);
       expect(find.text('P3WN-6HTA-K7QD-82MX'), findsOneWidget);
       expect(find.text('Create invite'), findsNothing);
+      // The list is read again, but the new invite isn't listed twice.
+      expect(
+        server.requests.where((r) => r.url.path == '/api/v1/admin/invites'),
+        hasLength(3),
+      );
+      expect(find.text('Open invite'), findsOneWidget);
 
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Copy'));
       await tester.pumpAndSettle();
       expect(copied, 'P3WN-6HTA-K7QD-82MX');
     });
+  });
+
+  test('a user\'s sync reads its garmin_sync job', () {
+    final now = DateTime.utc(2026, 3, 2, 12);
+    JobStatus sync({
+      JobRunStatus? status,
+      String? error,
+      DateTime? success,
+      DateTime? failing,
+    }) => JobStatus(
+      kind: 'garmin_sync',
+      nextRunAt: now,
+      running: false,
+      lastStatus: status,
+      lastError: error,
+      lastSuccessAt: success,
+      failingSince: failing,
+    );
+    expect(AdminUserRow.syncStatus(null, now), ('No Garmin sync yet', false));
+    expect(AdminUserRow.syncStatus(sync(status: JobRunStatus.skipped), now), (
+      'No Garmin sync yet',
+      false,
+    ));
+    expect(
+      AdminUserRow.syncStatus(
+        sync(
+          status: JobRunStatus.ok,
+          success: now.subtract(const Duration(hours: 3)),
+        ),
+        now,
+      ),
+      ('Last sync 3 hours ago', false),
+    );
+    expect(
+      AdminUserRow.syncStatus(
+        sync(
+          status: JobRunStatus.failed,
+          error: 'timed_out',
+          failing: now.subtract(const Duration(hours: 5)),
+        ),
+        now,
+      ),
+      ('Garmin sync failing for 5 hours · timed out', true),
+    );
+    expect(
+      AdminUserRow.syncStatus(
+        sync(status: JobRunStatus.failed, failing: now),
+        now,
+      ),
+      ('Garmin sync failing', true),
+    );
   });
 
   test('job rows read the job health', () {

@@ -239,25 +239,89 @@ class AuthController extends AsyncNotifier<AuthState> {
   }
 
   /// Creates an account on the chosen server and signs in as a new device. [inviteCode] is needed unless the server
-  /// waits for its first account. Throws [ApiException] (`invalid_invite`, `email_taken`, `invalid_request`) or
-  /// [NetworkException].
+  /// waits for its first account; [name] is optional. Throws [ApiException] (`invalid_invite`, `email_taken`,
+  /// `invalid_request`) or [NetworkException].
   Future<void> register({
     required String email,
     required String password,
+    String? name,
     String? inviteCode,
   }) async {
     final server = await _chosenServer();
     final code = inviteCode?.trim();
+    final trimmedName = name?.trim();
     final session = await _api(server).register(
       RegisterRequest(
         email: email.trim(),
         password: password,
         deviceName: await ref.read(deviceNameProvider.future),
         inviteCode: code == null || code.isEmpty ? null : code,
+        name: trimmedName == null || trimmedName.isEmpty ? null : trimmedName,
       ),
     );
     await _signedIn(server, session);
   }
+
+  /// Changes the signed-in account's email and name (a blank name removes it). Throws [ApiException] (`email_taken`,
+  /// `invalid_request`) or [NetworkException].
+  Future<void> updateProfile({required String email, String? name}) async {
+    final trimmedName = name?.trim();
+    final account = await ref
+        .read(apiProvider)
+        .updateMe(
+          AccountUpdate(
+            email: email.trim(),
+            name: trimmedName == null || trimmedName.isEmpty
+                ? null
+                : trimmedName,
+          ),
+        );
+    await _storeAccount(account);
+  }
+
+  /// Changes the signed-in account's password. Every device stays signed in. Throws [ApiException]
+  /// (`invalid_credentials` for a wrong current password, `invalid_request`, `too_many_attempts`) or
+  /// [NetworkException].
+  Future<void> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    final api = ref.read(apiProvider);
+    await api.changePassword(
+      PasswordChange(currentPassword: current, newPassword: next),
+    );
+    try {
+      // When it changed: the account page says so.
+      await _storeAccount(await api.getMe());
+    } on Object {
+      // Changed either way; the date shows after the next refresh.
+    }
+  }
+
+  /// Keeps [account] in the stored session, so the app shows it at once and after a restart. The refresh lock is
+  /// held: the background upload may be renewing the tokens, and the stored tokens are the truth.
+  Future<void> _storeAccount(Account account) =>
+      ref.read(sessionLockProvider).run(() async {
+        final store = ref.read(sessionStoreProvider);
+        final latest = await store.read();
+        // Signed out meanwhile, or someone else signed in: nothing to keep.
+        if (latest == null || latest.session.account.id != account.id) return;
+        final s = latest.session;
+        final next = StoredSession(
+          server: latest.server,
+          session: Session(
+            tokenType: s.tokenType,
+            accessToken: s.accessToken,
+            accessExpiresAt: s.accessExpiresAt,
+            refreshToken: s.refreshToken,
+            refreshExpiresAt: s.refreshExpiresAt,
+            deviceId: s.deviceId,
+            account: account,
+          ),
+        );
+        await store.write(next);
+        state = AsyncData(AuthState(server: next.server, session: next));
+      });
 
   /// Signs this device out: the server forgets its tokens when it can be reached, and the phone forgets them
   /// either way.

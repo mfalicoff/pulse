@@ -330,7 +330,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     let mut tx = pool.begin().await?;
     let account = crate::query_as!(
         User,
-        "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE id = $1",
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE id = $1",
         user_id
     )
     .fetch_optional(&mut *tx)

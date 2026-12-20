@@ -61,8 +61,12 @@ pub struct ExportJson {
 pub struct Account {
     pub id: String,
     pub email: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub is_admin: bool,
     pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password_changed_at: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -603,8 +607,10 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
         account: Account {
             id: user.id.clone(),
             email: user.email.clone(),
+            name: user.name.clone(),
             is_admin: user.admin(),
             created_at: rfc3339(user.created_at),
+            password_changed_at: user.password_changed_at.map(rfc3339),
         },
         devices: data
             .devices

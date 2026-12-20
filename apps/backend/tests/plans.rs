@@ -5,6 +5,9 @@
 //! - the week solve: nothing to do without plans or solved weeks; a triathlon plan's weeks built once, then this week
 //!   and the next solved with the primary plan's week; a plan ended, the weeks ahead solved again with none; a change
 //!   of planning settings building the weeks again from this week on, keeping the ones before;
+//! - the adaptation rules: nothing to do without an active plan or a solved week; this week and the next sent as last
+//!   solved, with the signals; each change added to its week's edits and the week solve asked for; a change for a week
+//!   not sent left out; the next solve sending the edits;
 //! - neither user's run reading or writing the other's plans or weeks.
 
 mod common;
@@ -20,7 +23,7 @@ use chrono::NaiveDate;
 use common::fixtures;
 use pulse_api::app::AppState;
 use pulse_api::jobs::Outcome;
-use pulse_api::plans::{self, Change, Goal, GoalType, NewPlan, PlanSport, Priority, RaceType, Status, job};
+use pulse_api::plans::{self, Change, Goal, GoalType, NewPlan, PlanSport, Priority, RaceType, Status, adapt, job};
 use pulse_api::scope::UserScope;
 use pulse_api::solved_weeks;
 use serde_json::{Map, Value, json};
@@ -46,6 +49,22 @@ async fn fake(State(seen): State<Seen>, uri: Uri, body: Bytes) -> (StatusCode, S
             let mut out = fixture("solve-week", "week_not_started");
             out["week_start"] = body["week_start"].clone();
             (StatusCode::OK, out.to_string())
+        }
+        "/adapt" => {
+            // Red readiness eases this week's session, deep fatigue cuts the next week's hours, and a change for a week
+            // that wasn't sent.
+            let mut eased = fixture("adapt", "red_readiness_eases_today")["changes"][0].clone();
+            eased["week_start"] = body["weeks"][0]["plan"]["week"]["start"].clone();
+            let mut changes = vec![eased];
+            if let Some(next) = body["weeks"].get(1) {
+                let mut cut = fixture("adapt", "deep_fatigue_cuts_next_week")["changes"][0].clone();
+                cut["week_start"] = next["plan"]["week"]["start"].clone();
+                changes.push(cut);
+            }
+            let mut stray = changes[0].clone();
+            stray["week_start"] = json!("2030-01-07");
+            changes.push(stray);
+            (StatusCode::OK, json!({ "changes": changes }).to_string())
         }
         _ => (StatusCode::NOT_FOUND, String::new()),
     }
@@ -181,6 +200,7 @@ async fn the_week_solve_builds_the_plans_weeks_and_solves_the_weeks_ahead() {
             assert_eq!(solve["week_start"], "2027-02-01", "{kind}");
             let plan = &solve["plans"][0];
             assert_eq!((&plan["plan_id"], &plan["priority"]), (&json!(tri.id), &json!("primary")), "{kind}");
+            assert_eq!(plan["name"], json!(tri.name), "{kind}: the week's words name the plan");
             assert_eq!(plan["week"]["start"], "2027-02-01", "{kind}");
             assert!(plan["week"].get("sessions").is_none(), "{kind}: a solve takes the week without its sessions");
         }
@@ -245,6 +265,80 @@ async fn the_week_solve_runs_on_the_users_clock() {
         assert_eq!(report.solved, [date("2027-02-08"), date("2027-02-15")], "{kind}");
         let timezone = seen.lock().unwrap()[0].1["settings"]["timezone"].clone();
         assert_eq!(timezone, "Pacific/Auckland", "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_adaptation_rules_add_their_changes_to_the_weeks_and_ask_for_a_solve() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let (a, b) = (UserScope::system("user-a"), UserScope::system("user-b"));
+        let (state, seen) = state(pool).await;
+        let wednesday = ms("2027-02-03T12:00:00Z");
+
+        // No active plan, then a plan whose weeks aren't solved yet: nothing to do, nothing asked of the planner.
+        assert_eq!(adapt::run_at(&state, &a, wednesday).await.unwrap().outcome, Outcome::NothingToDo, "{kind}");
+        let (tri, _) = plans::create(pool, &a, olympic(), false, date("2027-02-03")).await.unwrap();
+        assert_eq!(adapt::run_at(&state, &a, wednesday).await.unwrap().outcome, Outcome::NothingToDo, "{kind}");
+        assert!(paths(&seen).is_empty(), "{kind}");
+
+        job::run_at(&state, &a, wednesday).await.unwrap();
+        let before = solved_weeks::list(pool, &a, "2027-01-01", "2027-12-31").await.unwrap();
+        seen.lock().unwrap().clear();
+        let report = adapt::run_at(&state, &a, wednesday).await.unwrap();
+        assert_eq!(report.outcome, Outcome::Done, "{kind}");
+        assert_eq!((report.changes, report.weeks), (2, vec![date("2027-02-01"), date("2027-02-08")]), "{kind}");
+        assert_eq!(paths(&seen), ["/adapt"], "{kind}");
+        {
+            let seen = seen.lock().unwrap();
+            let body = &seen[0].1;
+            assert_eq!(body["today"], "2027-02-03", "{kind}");
+            assert_eq!(body["settings"]["activities"], json!([]), "{kind}");
+            // No training yet: no form or ramp; under-fuelling isn't read yet.
+            let signals = &body["signals"];
+            assert_eq!(
+                (&signals["form"], &signals["ramp"], &signals["fuelling"]),
+                (&Value::Null, &Value::Null, &Value::Null)
+            );
+            assert!(signals["readiness"].is_array(), "{kind}");
+            let weeks = body["weeks"].as_array().unwrap();
+            assert_eq!(weeks.len(), 2, "{kind}");
+            for (sent, stored) in weeks.iter().zip(&before) {
+                assert_eq!(sent["plan"], stored.plans[0], "{kind}: the week as last solved");
+                assert_eq!(sent["plan"]["plan_id"], json!(tri.id), "{kind}");
+                assert_eq!(sent["placements"], json!(stored.solution.placements), "{kind}");
+                assert_eq!(sent["results"], json!([]), "{kind}");
+            }
+        }
+        let after = solved_weeks::list(pool, &a, "2027-01-01", "2027-12-31").await.unwrap();
+        let changes = |i: usize| after[i].edits.as_ref().unwrap()["changes"].as_array().unwrap().clone();
+        assert_eq!(changes(0).len(), 1, "{kind}");
+        assert_eq!((&changes(0)[0]["rule"], &changes(0)[0]["kind"]), (&json!("readiness"), &json!("easier")), "{kind}");
+        assert_eq!((&changes(1)[0]["rule"], &changes(1)[0]["hours"]), (&json!("fatigue"), &json!(8.1)), "{kind}");
+        assert_eq!(after.len(), 2, "{kind}: the stray week isn't stored");
+        assert_eq!(after[0].solution, before[0].solution, "{kind}: the solve waits for the week solve");
+        // The week solve is asked for now.
+        let states = pulse_api::jobs::repo::states(pool, &a, wednesday).await.unwrap();
+        let solve = states.iter().find(|s| s.kind == job::KIND).unwrap();
+        assert!(solve.next_run_at <= wednesday, "{kind}");
+
+        // The solve sends the week's edits with the rules' changes.
+        seen.lock().unwrap().clear();
+        job::run_at(&state, &a, wednesday).await.unwrap();
+        {
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen[0].1["edits"]["changes"][0]["rule"], "readiness", "{kind}");
+            assert_eq!(seen[1].1["edits"]["changes"][0]["rule"], "fatigue", "{kind}");
+        }
+
+        // B has no plan: nothing to do, and A's runs reached none of B's data.
+        assert_eq!(adapt::run_at(&state, &b, wednesday).await.unwrap().outcome, Outcome::NothingToDo, "{kind}");
+        assert!(solved_weeks::list(pool, &b, "2027-01-01", "2027-12-31").await.unwrap().is_empty(), "{kind}");
+        assert!(
+            pulse_api::jobs::repo::states(pool, &b, wednesday).await.unwrap().iter().all(|s| s.kind != job::KIND),
+            "{kind}"
+        );
         test_db.close().await;
     }
 }

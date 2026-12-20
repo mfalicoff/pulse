@@ -27,6 +27,17 @@ All active plans feed **one weekly solve** (the existing scheduler), not one sol
 
 Changing priorities, pausing or ending a plan re-solves the weeks ahead; past weeks keep what was planned.
 
+### How the one solve shares the week
+
+`pulse-api` sends every active plan's week to `/solve-week`, the primary's first; the planner (`multi_plan.py`, the science and figures in [training-science.md, "Several plans"](../training-science.md#several-plans)) builds one set of sessions from them and solves it once:
+
+- **Ids.** The primary plan's sessions keep their ids; a secondary plan's carry the plan's id before a `/` (`plan-2/run-1`). Each placement and drop names its plan (`plan_id`), and the week's edits name a session by that id.
+- **Load budget.** From the last 42 days' load: fitness, and the most the week may add up to (acute:chronic at most 1.3, fitness rising at most about 7 a week). When the plans' sessions add up to more, the secondary plans' easy sessions are shortened, then left out, the last plan's first; key sessions and the primary plan's stay. Too little history sets no budget.
+- **Phases.** The primary plan's recovery week cuts a secondary plan's easy sessions to 70%; its taper and race week make every secondary session easy and cut its long ones.
+- **Hard days and long sessions** count every plan: one hard session and one long session a day, and the back-to-back cost between hard days whatever their sport. Allowing long sessions of different plans on one day is not built yet.
+- **Legs.** A hard ride, run or brick of one plan the same day or the day before a key ride, run or brick of another is tired legs, priced as leg strength before a long session. It reads the planned sessions; leg readiness (scoring.md) doesn't feed it yet.
+- **Conflicts.** A primary plan's session costs more to drop than any secondary one's, so the secondary plan gives up first. Its drops start with its name ("Harbour Sprint gave this up."), the budget's say so, and a line under Trade-offs names what each plan gave up.
+
 ### The plan model
 
 How `pulse-api` stores and changes plans (`apps/backend/src/plans.rs`, `/api/v1/plans` in `contracts/openapi.yaml`):
@@ -45,7 +56,7 @@ The `week_solve` job (`apps/backend/src/plans/job.rs`) solves the current week, 
 - **at once after a change that moves the weeks ahead:** a plan started, merged, paused, resumed or ended, a priority changed, or the planning settings saved;
 - **once a day for each user**, staggered like every job, so each day's solve carries what was done and the day's readiness into the week, and the next week appears.
 
-After a sync, the adaptation rules (`/adapt`, with the week view) will add their changes to the week's edits and ask for the same job; a sync alone doesn't re-solve. Until the planner solves several plans together (V2-3), each week is solved with one plan's week: the primary plan's, or the next active plan's that has one. A week with no plan's week is solved with none only when it was solved before, so a plan paused or ended leaves the weeks ahead.
+After a sync, the adaptation rules add their changes to the week's edits and ask for the same job; a sync alone doesn't re-solve. They run as the `plan_adapt` job (`apps/backend/src/plans/adapt.rs`), at once after each Garmin sync, each phone upload with a workout (or a deleted record) and each MacroFactor import with workouts, and once a day for each user. It sends `/adapt` this week and the next as last solved (the next only when solved with the same plan) with the morning's signals: readiness over the 7 days to today, and form and the ramp to yesterday once there are 42 days of training. Each change goes into its week's edits, and the week solve is asked for at once when there was any. Two signals aren't sent yet: what happened to each placed session (Pulse doesn't match activities to planned sessions, so the missed-session rule doesn't act) and under-fuelling (its reading of intake isn't ported). The rules read the edits, so each acts at most once per week and session however often the job runs. With several active plans, `/adapt` is sent the week's first plan (the primary's) with every plan's placements. Each week is solved once over every active plan that has a week then (see "How the one solve shares the week"). A week with no plan's week is solved with none only when it was solved before, so a plan paused or ended leaves the weeks ahead.
 
 ## Running plans (catalogue)
 

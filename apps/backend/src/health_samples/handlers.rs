@@ -169,6 +169,12 @@ pub async fn upload(
         rejected = rejected.len(),
         "health samples uploaded"
     );
+    // A workout stored, changed or deleted may change the plan: the adaptation rules run next.
+    let brings_workout =
+        samples.iter().any(|s| matches!(s.values, Values::Workout(_))) && applied.stored + applied.updated > 0;
+    if brings_workout || applied.deleted > 0 {
+        crate::plans::adapt::request(&state.db, &auth.scope, now).await;
+    }
     Ok(Json(UploadResult {
         stored: applied.stored,
         updated: applied.updated,

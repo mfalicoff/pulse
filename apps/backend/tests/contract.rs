@@ -417,6 +417,30 @@ async fn exchanges() -> Vec<Exchange> {
     // The account and its devices.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/me", None).await);
     all.push(send(&up, "get", "/api/v1/me", None).await);
+    let profile = json!({ "email": "Admin@Example.com ", "name": "Alex" });
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/me", Some(profile.clone())).await);
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/me", Some(json!({ "email": "not-an-email" }))).await);
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/me", Some(json!({ "email": "member@example.com" }))).await);
+    all.push(send(&up, "put", "/api/v1/me", Some(profile)).await);
+    // The same password again, so the account deletes below still use it.
+    let change = json!({ "current_password": "invented-pass-1", "new_password": "invented-pass-1" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/me/password", Some(change.clone())).await);
+    let short = json!({ "current_password": "invented-pass-1", "new_password": "short" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/me/password", Some(short)).await);
+    let wrong = json!({ "current_password": "not-the-password", "new_password": "invented-pass-9" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/me/password", Some(wrong.clone())).await);
+    all.push(send(&up, "post", "/api/v1/me/password", Some(change)).await);
+    {
+        // A server that locks an account after one wrong password.
+        let (locking, _db, _dir) =
+            app_with_settings(&closed_port().await, &[("PULSE_AUTH_ACCOUNT_FAILURES", "1")]).await;
+        let signup = json!({ "email": "lock@example.com", "password": "invented-pass-1", "device_name": "Phone" });
+        let session = send(&locking, "post", "/api/v1/auth/register", Some(signup)).await;
+        let token = field(&session, "/access_token");
+        let first = send_as(&locking, Some(&token), "post", "/api/v1/me/password", Some(wrong.clone())).await;
+        assert_eq!(first.status, StatusCode::FORBIDDEN);
+        all.push(send_as(&locking, Some(&token), "post", "/api/v1/me/password", Some(wrong)).await);
+    }
     all.push(send_as(&up, admin_auth, "get", "/api/v1/devices", None).await);
     all.push(send(&up, "get", "/api/v1/devices", None).await);
     all.push(send_as(&up, admin_auth, "delete", &format!("/api/v1/devices/{second_device}"), None).await);

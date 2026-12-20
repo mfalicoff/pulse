@@ -374,6 +374,7 @@ async fn exchanges() -> Vec<Exchange> {
     let admin_auth = Some(admin_token.as_str());
     let invite = send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 3 }))).await;
     let code = field(&invite, "/code");
+    let used_invite = field(&invite, "/id");
     all.push(invite);
     all.push(send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 99 }))).await);
     all.push(send(&up, "post", "/api/v1/admin/invites", None).await);
@@ -449,6 +450,20 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "get", "/api/v1/admin/jobs", None).await);
     all.push(send(&up, "get", "/api/v1/admin/jobs", None).await);
     all.push(send_as(&up, Some(&member_token), "get", "/api/v1/admin/jobs", None).await);
+    // The admin's users, invites and planner status: as the admin, with no token, and as the member.
+    for path in ["/api/v1/admin/users", "/api/v1/admin/invites", "/api/v1/admin/planner"] {
+        all.push(send_as(&up, admin_auth, "get", path, None).await);
+        all.push(send(&up, "get", path, None).await);
+        all.push(send_as(&up, Some(&member_token), "get", path, None).await);
+    }
+    let open = send_as(&up, admin_auth, "post", "/api/v1/admin/invites", None).await;
+    let open_invite = format!("/api/v1/admin/invites/{}", field(&open, "/id"));
+    let used_invite = format!("/api/v1/admin/invites/{used_invite}");
+    all.push(send_as(&up, Some(&member_token), "delete", &open_invite, None).await);
+    all.push(send(&up, "delete", &open_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &used_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &open_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &open_invite, None).await);
     // Health samples: a batch with one stored and one rejected sample, a refused envelope (an empty deletion id), and no token.
     let batch = json!({
         "source": "health_connect",
@@ -830,6 +845,53 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "put", "/api/v1/settings/units", Some(units)).await);
         all.push(send_as(&up, admin_auth, "get", "/api/v1/settings", None).await);
         all.push(send(&up, "get", "/api/v1/settings", None).await);
+    }
+
+    // Plans: a running plan started (201), a second refused (409) then merged (200), a bad one (400); the list and one
+    // plan (and an unknown one); a pause, a refused priority (409) and a bad name (400); the planning settings saved,
+    // refused and read; no token.
+    {
+        let plan = json!({
+            "name": "Invented 10K", "sport": "run", "goal_type": "event", "start_date": "2030-01-07",
+            "end_date": "2030-03-31", "goal": { "event_name": "Invented 10K", "distance_km": 10, "target_seconds": 2700 },
+            "priority": "primary",
+        });
+        let started = send_as(&up, admin_auth, "post", "/api/v1/plans?time_zone=Europe/Paris", Some(plan)).await;
+        let id = started.body.as_ref().unwrap()["id"].as_str().unwrap().to_owned();
+        all.push(started);
+        let base = json!({
+            "name": "Invented base", "sport": "run", "goal_type": "habit", "start_date": "2030-01-07",
+            "goal": { "sessions_per_week": 3, "weekly_distance_km": 30 },
+        });
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plans", Some(base.clone())).await);
+        let mut merged = base.clone();
+        merged["merge"] = json!(true);
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plans", Some(merged)).await);
+        let mut bad = base;
+        bad["goal"] = json!({ "metric": "ftp" });
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plans", Some(bad.clone())).await);
+        all.push(send(&up, "post", "/api/v1/plans", Some(bad)).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plans", None).await);
+        all.push(send(&up, "get", "/api/v1/plans", None).await);
+        let one = format!("/api/v1/plans/{id}");
+        all.push(send_as(&up, admin_auth, "get", &one, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plans/no-such-plan", None).await);
+        all.push(send(&up, "get", &one, None).await);
+        let pause = json!({ "status": "paused", "name": "Invented 10K, paused" });
+        all.push(send_as(&up, admin_auth, "patch", &format!("{one}?time_zone=Europe/Paris"), Some(pause)).await);
+        let primary = json!({ "priority": "primary" });
+        all.push(send_as(&up, admin_auth, "patch", &one, Some(primary.clone())).await);
+        all.push(send_as(&up, admin_auth, "patch", &one, Some(json!({ "name": "   " }))).await);
+        all.push(send_as(&up, admin_auth, "patch", "/api/v1/plans/no-such-plan", Some(primary.clone())).await);
+        all.push(send(&up, "patch", &one, Some(primary)).await);
+
+        let settings = json!({ "settings": { "rest_days": [0], "activities": [] } });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/planning-settings", Some(settings.clone())).await);
+        let owned = json!({ "settings": { "ftp_w": 250 } });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/planning-settings", Some(owned)).await);
+        all.push(send(&up, "put", "/api/v1/planning-settings", Some(settings)).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/planning-settings", None).await);
+        all.push(send(&up, "get", "/api/v1/planning-settings", None).await);
     }
 
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused

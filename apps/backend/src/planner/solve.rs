@@ -4,8 +4,8 @@
 //! - **settings**: the user's planning settings as tri-planner's `Settings` (windows, facilities, other activities…),
 //!   with what Pulse already knows written over them: the time zone, the units ([`crate::user_settings`]) and the
 //!   thresholds in force today ([`crate::zones`]: FTP, the running LTHR, threshold pace and CSS, each only within the
-//!   range the planner accepts). Pulse doesn't store planning settings yet (they come with the plan setup flow, v2), so
-//!   the caller passes them; the planner's default other activities are never used, as they are someone else's.
+//!   range the planner accepts). The caller passes the stored planning settings ([`crate::plans`]); the planner's
+//!   default other activities are never used, as they are someone else's.
 //! - **readiness**: each day's verdict from the Sunday before through today ([`crate::days::Model::recovery`]);
 //! - **done**: the week's activities so far, merged from every source ([`crate::activities`]), on their own clock;
 //! - **recent_load**: each day's training stress, from what has started, over the [`RECENT_LOAD_DAYS`] days to today
@@ -13,8 +13,9 @@
 //! - **previous**: the week's last solve's placements, so what is over or done stays and the rest stays near it;
 //! - **day_before**: the week before's `day_after`, when that week was solved.
 //!
-//! The plans' weeks, the edits, the pins and the forecast are the caller's (the plan model, the week view and the
-//! forecast come later); they are stored with the answer.
+//! The plans' weeks, the edits, the pins and the forecast are the caller's (the week solve, [`crate::plans::job`],
+//! passes the plans' weeks and the week's last edits and pins; the week view and the forecast come later); they are
+//! stored with the answer.
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Timelike, Weekday};
 use serde_json::{Map, Value, json};

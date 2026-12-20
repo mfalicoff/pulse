@@ -10,7 +10,6 @@ import '../settings/routes.dart';
 import '../settings/settings_ui.dart';
 import '../theme/motion.dart';
 import '../theme/pulse_theme.dart';
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import 'zones_data.dart';
@@ -455,8 +454,8 @@ class _SuggestionBanner extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: DraftIconView(
-                DraftIcon.zones,
+              child: PulseIconView(
+                PulseIcon.zones,
                 size: 20,
                 color: c.recovery,
               ),

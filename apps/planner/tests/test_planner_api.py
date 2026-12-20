@@ -175,6 +175,16 @@ def test_solve_week_one_plan_at_most(plan):
     assert status == 422 and "plans" in out["message"]
 
 
+def test_solve_week_takes_the_plans_priority(plan):
+    # No rule reads the priority yet: a secondary plan's week is placed as a primary one's.
+    wp = week_plan(plan, 2)
+    secondary = {**wp, "priority": "secondary"}
+    assert solve(plan, plans=[secondary]) == solve(plan)
+    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": {}}
+    status, out = post("/solve-week", {**body, "plans": [{**wp, "priority": "first"}]})
+    assert status == 422 and "priority" in out["message"]
+
+
 def test_solve_week_plan_of_another_week(plan):
     wp = week_plan(plan, 2)
     body = {"week_start": "2027-02-08", "today": "2027-02-01", "now": "00:00", "settings": {}, "plans": [wp]}

@@ -133,6 +133,14 @@ pub async fn put_check_in(
     match saved {
         Saved::Stored(stored) => {
             tracing::info!(repeat = false, "check-in saved");
+            // Soreness may teach the muscle model this user's half-lives: calibrate soon rather than at the daily run.
+            if crate::muscle_calibration::reports_soreness(&stored.check_in.soreness)
+                && crate::jobs::repo::request_run(&state.db, &auth.scope, crate::muscle_calibration::KIND, now)
+                    .await
+                    .is_err()
+            {
+                tracing::warn!(job = crate::muscle_calibration::KIND, "the muscle calibration could not be requested");
+            }
             Ok(Json(stored.into()))
         }
         Saved::Repeat(stored) => {

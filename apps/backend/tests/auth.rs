@@ -441,3 +441,45 @@ async fn too_many_wrong_passwords_lock_the_accounts_sign_in_but_not_its_devices(
         test_db.close().await;
     }
 }
+
+#[tokio::test]
+async fn a_revoked_invite_signs_nobody_up_and_an_expired_one_is_still_listed() {
+    for test_db in common::databases().await {
+        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
+        let admin = sign_up(&app, "admin@example.com", None).await;
+        let admin_token = text(&admin, "access_token");
+        let admin_id = text(&admin["account"], "id");
+
+        let (_, created) = call(&app, "POST", "/api/v1/admin/invites", Some(&admin_token), None).await;
+        let path = format!("/api/v1/admin/invites/{}", text(&created, "id"));
+        let (status, _) = call(&app, "DELETE", &path, Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        let body = json!({
+            "email": "late@example.com", "password": PASSWORD, "device_name": "Phone", "invite_code": text(&created, "code"),
+        });
+        let (status, err) = call(&app, "POST", "/api/v1/auth/register", None, Some(body)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_invite")), "{kind}");
+        let (status, _) = call(&app, "DELETE", &path, Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: revoked once");
+
+        // An expired, unused invite stays listed (the app shows it as expired) and can still be revoked.
+        let now = db::now_ms();
+        let expired = accounts::create_invite(
+            &test_db.pool,
+            &UserScope::system(admin_id),
+            "invented-hash",
+            now - 10_000,
+            now - 1,
+        )
+        .await
+        .unwrap();
+        let (status, list) = call(&app, "GET", "/api/v1/admin/invites", Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        assert_eq!(list["invites"].as_array().unwrap().len(), 1, "{kind}: {list}");
+        assert_eq!(list["invites"][0]["id"], expired, "{kind}: {list}");
+        let (status, _) =
+            call(&app, "DELETE", &format!("/api/v1/admin/invites/{expired}"), Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        test_db.close().await;
+    }
+}

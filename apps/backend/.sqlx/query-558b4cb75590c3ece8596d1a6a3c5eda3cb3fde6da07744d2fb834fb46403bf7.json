@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO planning_settings (user_id, settings, time_zone, updated_at) VALUES ($1, '{}', $2, $3)\n         ON CONFLICT (user_id) DO UPDATE SET time_zone = excluded.time_zone\n         WHERE planning_settings.time_zone IS NULL OR planning_settings.time_zone <> excluded.time_zone",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "558b4cb75590c3ece8596d1a6a3c5eda3cb3fde6da07744d2fb834fb46403bf7"
+}

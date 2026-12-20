@@ -11,6 +11,7 @@ use axum::{Router, middleware};
 use sqlx::AnyPool;
 
 use crate::account_data::handlers as account_data;
+use crate::admin::handlers as admin;
 use crate::auth::handlers as auth;
 use crate::auth::limits::AuthLimiter;
 use crate::check_ins::handlers as check_ins;
@@ -28,6 +29,7 @@ use crate::jobs::handlers as jobs;
 use crate::macrofactor::handlers as macrofactor;
 use crate::notifications::handlers as notifications;
 use crate::planner::Planner;
+use crate::plans::handlers as plans;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
@@ -96,6 +98,10 @@ pub fn routes() -> Routes {
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)
+        .get("/api/v1/admin/invites", admin::list_invites)
+        .delete("/api/v1/admin/invites/{id}", admin::revoke_invite)
+        .get("/api/v1/admin/users", admin::list_users)
+        .get("/api/v1/admin/planner", admin::planner_status)
         .get("/api/v1/jobs", jobs::list_jobs)
         .get("/api/v1/admin/jobs", jobs::admin_jobs)
         .post("/api/v1/health/samples", health_samples::upload)
@@ -144,6 +150,12 @@ pub fn routes() -> Routes {
         .put("/api/v1/notification-settings", notifications::put_settings)
         .get("/api/v1/settings", user_settings::get_settings)
         .put("/api/v1/settings/units", user_settings::put_units)
+        .get("/api/v1/plans", plans::list_plans)
+        .post("/api/v1/plans", plans::create_plan)
+        .get("/api/v1/plans/{id}", plans::get_plan)
+        .patch("/api/v1/plans/{id}", plans::change_plan)
+        .get("/api/v1/planning-settings", plans::get_planning_settings)
+        .put("/api/v1/planning-settings", plans::put_planning_settings)
 }
 
 pub fn router(state: AppState) -> Router {

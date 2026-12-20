@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/api.g.dart';
 import '../theme/pulse_theme.dart';
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_page.dart';
 import '../widgets/pulse_tab_bar.dart';
@@ -165,15 +164,15 @@ class RecoveryScreen extends StatelessWidget {
       switch (kind) {
         MovedKind.alcohol => IconTile(
           fill: colors.recoverySoft,
-          icon: DraftIconView(
-            DraftIcon.glass,
+          icon: PulseIconView(
+            PulseIcon.glass,
             size: 20,
             color: colors.recovery,
           ),
         ),
         MovedKind.meal => IconTile(
           fill: colors.fuelSoft,
-          icon: DraftIconView(DraftIcon.clock, size: 20, color: colors.fuel),
+          icon: PulseIconView(PulseIcon.clock, size: 20, color: colors.fuel),
         ),
         MovedKind.training => IconTile(
           fill: colors.strainSoft,

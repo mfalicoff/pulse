@@ -42,7 +42,11 @@ pub const CONCURRENCY: usize = 4;
 
 /// The jobs `pulse-api` runs. Each feature adds its job here (the Garmin sync, the score refresh, …).
 pub fn registered() -> Vec<Arc<dyn Job>> {
-    vec![Arc::new(crate::garmin::sync::GarminSync)]
+    vec![
+        Arc::new(crate::garmin::sync::GarminSync),
+        Arc::new(crate::plans::job::WeekSolve),
+        Arc::new(crate::muscle_calibration::MuscleCalibration),
+    ]
 }
 
 /// What a run returns.

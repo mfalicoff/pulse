@@ -8,7 +8,6 @@ import '../auth/auth.dart';
 import '../routines/routes.dart';
 import '../theme/pulse_theme.dart';
 import '../settings/settings_ui.dart';
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
@@ -228,7 +227,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       ),
     if (s.sleepGoal case final goal?)
       (
-        const DraftIconView(DraftIcon.clock),
+        const PulseIconView(PulseIcon.clock),
         'Sleep goal',
         'Pulse adjusts it nightly',
         '${goal.inHours}:${(goal.inMinutes % 60).toString().padLeft(2, '0')}',

@@ -26,6 +26,7 @@ class AdminJobRow {
     final (title, subtitle) = switch (kind.kind) {
       'garmin_sync' => ('Garmin sync', 'Hourly, per user'),
       'score_refresh' => ('Score refresh', 'After each sync'),
+      'week_solve' => ('Week solve', 'Daily, per user'),
       final other => (_sentence(other), null),
     };
     final ok = kind.failing == 0;

@@ -6,7 +6,6 @@ import '../routines/routines_data.dart' show problemMessage;
 import '../settings/routes.dart';
 import '../theme/pulse_theme.dart';
 import '../train/train_screen.dart' show numStyle, sansStyle;
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
@@ -414,7 +413,7 @@ class _Empty extends StatelessWidget {
                 color: colors.surface2,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: DraftIconView(DraftIcon.bell, size: 20, color: colors.ink),
+              child: PulseIconView(PulseIcon.bell, size: 20, color: colors.ink),
             ),
           ),
           const SizedBox(height: PulseSpacing.space3),

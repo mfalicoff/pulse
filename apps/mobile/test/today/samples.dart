@@ -63,6 +63,13 @@ Day sampleDay() => Day(
       startAt: DateTime(2026, 12, 18, 7, 40).toUtc(),
       sources: const ['macrofactor'],
       meals: 2,
+      mealDetails: [
+        TimelineMeal(startAt: DateTime(2026, 12, 18, 7, 40).toUtc()),
+        TimelineMeal(
+          startAt: DateTime(2026, 12, 18, 12, 5).toUtc(),
+          mealType: 'lunch',
+        ),
+      ],
       energyKcal: 1840,
     ),
     TimelineItem(
@@ -111,8 +118,8 @@ const sampleInsights = [
   ),
 ];
 
-/// Today as the card shows it: the sample day on a 12-hour clock, with the card's insights, its meals named, and the
-/// plan's session (v2) at the end of the timeline.
+/// Today as the card shows it: the sample day on a 12-hour clock, with the card's insights and the plan's session
+/// (v2) at the end of the timeline.
 TodayView sampleToday() {
   final day = todayView(sampleDay(), clock12h: true);
   return TodayView(
@@ -125,16 +132,7 @@ TodayView sampleToday() {
     muscles: day.muscles,
     insights: sampleInsights,
     timeline: [
-      for (final entry in day.timeline)
-        entry.kind == TimelineKind.meals
-            ? TimelineEntry(
-                kind: entry.kind,
-                title: 'Breakfast, lunch',
-                subtitle: entry.subtitle,
-                value: entry.value,
-                unit: entry.unit,
-              )
-            : entry,
+      ...day.timeline,
       const TimelineEntry(
         kind: TimelineKind.planned,
         title: 'Planned: intervals',

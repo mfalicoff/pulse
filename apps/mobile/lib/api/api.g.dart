@@ -8177,6 +8177,34 @@ enum TimelineItemKind {
   String toJson() => value;
 }
 
+/// One meal of the day's timeline.
+class TimelineMeal {
+  const TimelineMeal({required this.startAt, this.mealType});
+
+  factory TimelineMeal.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'TimelineMeal',
+  ]) => TimelineMeal(
+    startAt: _dateTime(json['start_at'], '$where.start_at'),
+    mealType: json['meal_type'] == null
+        ? null
+        : _as<String>(json['meal_type'], '$where.meal_type'),
+  );
+
+  /// Its first food entry's time.
+  final DateTime startAt;
+
+  /// The meal type most of its entries name (`breakfast`, `lunch`, `dinner` or `snack`), when the source gives
+  /// one; left out otherwise. A plain string, so a type added later doesn't break released apps: the app names
+  /// a meal it doesn't know from its time of day.
+  final String? mealType;
+
+  Map<String, dynamic> toJson() => {
+    'start_at': startAt.toUtc().toIso8601String(),
+    'meal_type': ?mealType,
+  };
+}
+
 /// One entry of the day's timeline, by start: `sleep`, the night that ended on the date; `meals`, the day's food
 /// (its count of meals and energy, from the phone's food entries, or MacroFactor's daily totals without a time);
 /// `activity`, one activity.
@@ -8188,6 +8216,7 @@ class TimelineItem {
     required this.sources,
     this.score,
     this.meals,
+    this.mealDetails,
     this.energyKcal,
     this.activity,
   });
@@ -8214,6 +8243,13 @@ class TimelineItem {
     meals: json['meals'] == null
         ? null
         : _as<int>(json['meals'], '$where.meals'),
+    mealDetails: json['meal_details'] == null
+        ? null
+        : _list(
+            json['meal_details'],
+            '$where.meal_details',
+            (v, w) => TimelineMeal.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
     energyKcal: json['energy_kcal'] == null
         ? null
         : _as<num>(json['energy_kcal'], '$where.energy_kcal').toDouble(),
@@ -8240,6 +8276,10 @@ class TimelineItem {
   /// For `meals`, the food entries within 30 minutes of each other counted as one; left out for daily totals.
   final int? meals;
 
+  /// For `meals`, each meal in `meals` by start, from the food entries whose time is known. Left out for daily
+  /// totals and when no entry's time is known; optional so a day cached by an earlier app version still reads.
+  final List<TimelineMeal>? mealDetails;
+
   /// For `meals`.
   final double? energyKcal;
 
@@ -8252,6 +8292,8 @@ class TimelineItem {
     'sources': sources,
     'score': ?score,
     'meals': ?meals,
+    if (mealDetails case final value?)
+      'meal_details': [for (final v in value) v.toJson()],
     'energy_kcal': ?energyKcal,
     if (activity case final value?) 'activity': value.toJson(),
   };

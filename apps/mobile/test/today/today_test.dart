@@ -61,10 +61,42 @@ void main() {
         [for (final e in view.timeline) (e.title, e.subtitle, e.value, e.unit)],
         [
           ('Sleep', '11:02 pm – 6:58 am', '88', 'sleep'),
-          ('Meals', 'from MacroFactor · 2 meals', '1,840', 'kcal'),
+          ('Breakfast, lunch', 'from MacroFactor · 2 meals', '1,840', 'kcal'),
           ('Easy walk', '12:40 pm · 34 min · Garmin', '3.1', 'strain'),
         ],
       );
+    });
+
+    test('meals are named from their type, else their time of day', () {
+      TimelineMeal at(int hour, [String? type]) => TimelineMeal(
+        startAt: DateTime(2026, 12, 18, hour, 15).toUtc(),
+        mealType: type,
+      );
+      expect(mealNames(const []), isNull);
+      expect(mealNames([at(8), at(13)]), 'Breakfast, lunch');
+      expect(
+        mealNames([at(3), at(10), at(11), at(15), at(16), at(19), at(22)]),
+        'Snack, breakfast, lunch, dinner',
+      );
+      expect(
+        mealNames([at(9, 'lunch'), at(15, 'dinner'), at(23, 'brunch')]),
+        'Lunch, dinner, snack',
+        reason: 'the type wins; a type the app does not know falls back',
+      );
+    });
+
+    test('a meal with no times keeps the counted titles', () {
+      final day = sampleDay().toJson();
+      final timeline = [
+        for (final item
+            in (day['timeline'] as List).cast<Map<String, dynamic>>())
+          {...item}..remove('meal_details'),
+      ];
+      final view = todayView(
+        Day.fromJson({...day, 'timeline': timeline}),
+        clock12h: true,
+      );
+      expect(view.timeline[1].title, 'Meals');
     });
 
     test('a 24-hour clock writes times without am and pm', () {

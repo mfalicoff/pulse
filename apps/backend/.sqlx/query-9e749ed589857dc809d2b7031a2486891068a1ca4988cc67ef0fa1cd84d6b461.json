@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT sent_at, workouts, sent, error, first_day, last_day FROM watch_sends WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "sent_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "watch_sends",
+            "name": "sent_at"
+          }
+        }
+      },
+      {
+        "name": "workouts",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "watch_sends",
+            "name": "workouts"
+          }
+        }
+      },
+      {
+        "name": "sent",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "watch_sends",
+            "name": "sent"
+          }
+        }
+      },
+      {
+        "name": "error",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_sends",
+            "name": "error"
+          }
+        }
+      },
+      {
+        "name": "first_day",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_sends",
+            "name": "first_day"
+          }
+        }
+      },
+      {
+        "name": "last_day",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_sends",
+            "name": "last_day"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "9e749ed589857dc809d2b7031a2486891068a1ca4988cc67ef0fa1cd84d6b461"
+}

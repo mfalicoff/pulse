@@ -4287,6 +4287,167 @@ class GarminKeyRequest {
   Map<String, dynamic> toJson() => {'key': key};
 }
 
+/// The saved key, as far as it is shown. Absent when no key is saved.
+class IntervalsKey {
+  const IntervalsKey({required this.last4, required this.savedAt});
+
+  factory IntervalsKey.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'IntervalsKey',
+  ]) => IntervalsKey(
+    last4: _as<String>(json['last4'], '$where.last4'),
+    savedAt: _dateTime(json['saved_at'], '$where.saved_at'),
+  );
+
+  /// The key's last 4 characters.
+  final String last4;
+
+  final DateTime savedAt;
+
+  Map<String, dynamic> toJson() => {
+    'last4': last4,
+    'saved_at': savedAt.toUtc().toIso8601String(),
+  };
+}
+
+/// The last daily send: how many of the workouts planned from `first` to `last` are on the intervals.icu calendar
+/// as planned, and the first failure, worded for the user, when one failed.
+class IntervalsLastSend {
+  const IntervalsLastSend({
+    required this.at,
+    required this.workouts,
+    required this.sent,
+    this.error,
+    required this.first,
+    required this.last,
+  });
+
+  factory IntervalsLastSend.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'IntervalsLastSend',
+  ]) => IntervalsLastSend(
+    at: _dateTime(json['at'], '$where.at'),
+    workouts: _as<int>(json['workouts'], '$where.workouts'),
+    sent: _as<int>(json['sent'], '$where.sent'),
+    error: json['error'] == null
+        ? null
+        : _as<String>(json['error'], '$where.error'),
+    first: _as<String>(json['first'], '$where.first'),
+    last: _as<String>(json['last'], '$where.last'),
+  );
+
+  /// When the send ran.
+  final DateTime at;
+
+  /// The watch workouts planned from `first` to `last` (two for a brick).
+  final int workouts;
+
+  /// How many of them are on the intervals.icu calendar as planned.
+  final int sent;
+
+  /// The send's first failure, worded for the user. Absent when nothing failed.
+  final String? error;
+
+  final String first;
+
+  final String last;
+
+  Map<String, dynamic> toJson() => {
+    'at': at.toUtc().toIso8601String(),
+    'workouts': workouts,
+    'sent': sent,
+    'error': ?error,
+    'first': first,
+    'last': last,
+  };
+}
+
+/// The account's intervals.icu connection. `last_send` is left out until a daily send finishes.
+class IntervalsStatus {
+  const IntervalsStatus({required this.connected, this.key, this.lastSend});
+
+  factory IntervalsStatus.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'IntervalsStatus',
+  ]) => IntervalsStatus(
+    connected: _as<bool>(json['connected'], '$where.connected'),
+    key: json['key'] == null
+        ? null
+        : IntervalsKey.fromJson(
+            _as<Map<String, dynamic>>(json['key'], '$where.key'),
+            '$where.key',
+          ),
+    lastSend: json['last_send'] == null
+        ? null
+        : IntervalsLastSend.fromJson(
+            _as<Map<String, dynamic>>(json['last_send'], '$where.last_send'),
+            '$where.last_send',
+          ),
+  );
+
+  /// Whether a key is saved.
+  final bool connected;
+
+  final IntervalsKey? key;
+
+  final IntervalsLastSend? lastSend;
+
+  Map<String, dynamic> toJson() => {
+    'connected': connected,
+    if (key case final value?) 'key': value.toJson(),
+    if (lastSend case final value?) 'last_send': value.toJson(),
+  };
+}
+
+class IntervalsKeyRequest {
+  const IntervalsKeyRequest({required this.key});
+
+  factory IntervalsKeyRequest.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'IntervalsKeyRequest',
+  ]) => IntervalsKeyRequest(key: _as<String>(json['key'], '$where.key'));
+
+  /// The intervals.icu API key, 8 to 512 characters with no spaces (surrounding whitespace is removed).
+  final String key;
+
+  Map<String, dynamic> toJson() => {'key': key};
+}
+
+/// What disconnecting removed from intervals.icu.
+class IntervalsDisconnected {
+  const IntervalsDisconnected({
+    required this.removed,
+    required this.left,
+    this.message,
+  });
+
+  factory IntervalsDisconnected.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'IntervalsDisconnected',
+  ]) => IntervalsDisconnected(
+    removed: _as<int>(json['removed'], '$where.removed'),
+    left: _as<int>(json['left'], '$where.left'),
+    message: json['message'] == null
+        ? null
+        : _as<String>(json['message'], '$where.message'),
+  );
+
+  /// Workouts removed from the intervals.icu calendar.
+  final int removed;
+
+  /// Workouts that couldn't be removed; the user deletes them on intervals.icu.
+  final int left;
+
+  /// A sentence for the user about the workouts removed or left. Absent when none had been sent.
+  final String? message;
+
+  Map<String, dynamic> toJson() => {
+    'removed': removed,
+    'left': left,
+    'message': ?message,
+  };
+}
+
 class MacroFactorImportRequest {
   const MacroFactorImportRequest({
     required this.timeZone,
@@ -14384,6 +14545,85 @@ class PulseApi {
   Future<void> requestGarminSync() async {
     final response = await _transport.send(
       ApiRequest('POST', '/api/v1/garmin/sync', authenticated: true),
+    );
+    if (response.statusCode != 202) {
+      throw ApiException.fromResponse(response);
+    }
+  }
+
+  /// The account's intervals.icu connection.
+  ///
+  /// Whether an intervals.icu key is saved, its last 4 characters, and the last daily send. Whether the send is
+  /// running or failing is in `GET /api/v1/jobs` (`workout_send`).
+  ///
+  /// `GET /api/v1/intervals`.
+  Future<IntervalsStatus> getIntervals() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/intervals', authenticated: true),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException.fromResponse(response);
+    }
+    return IntervalsStatus.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getIntervals'),
+      'getIntervals',
+    );
+  }
+
+  /// Save or replace the account's intervals.icu key.
+  ///
+  /// Stores the intervals.icu API key encrypted, replacing any earlier one, and asks for a send now. The key is
+  /// never returned: only its last 4 characters. intervals.icu checks it on the first send: a refused key fails
+  /// the `workout_send` job with `intervals_key_rejected`.
+  ///
+  /// `PUT /api/v1/intervals/key`.
+  Future<IntervalsStatus> putIntervalsKey(IntervalsKeyRequest body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/intervals/key',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException.fromResponse(response);
+    }
+    return IntervalsStatus.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'putIntervalsKey'),
+      'putIntervalsKey',
+    );
+  }
+
+  /// Disconnect intervals.icu.
+  ///
+  /// Removes the workouts sent for today on from the intervals.icu calendar (and so the watch), since nothing
+  /// would keep them up to date any more, then deletes the key. A send already running finishes first. Workouts of
+  /// past days stay on the calendar.
+  ///
+  /// `DELETE /api/v1/intervals/key`.
+  Future<IntervalsDisconnected> deleteIntervalsKey() async {
+    final response = await _transport.send(
+      ApiRequest('DELETE', '/api/v1/intervals/key', authenticated: true),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException.fromResponse(response);
+    }
+    return IntervalsDisconnected.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'deleteIntervalsKey'),
+      'deleteIntervalsKey',
+    );
+  }
+
+  /// Send workouts to intervals.icu now.
+  ///
+  /// Asks for a send as soon as the scheduler has a free slot. Follow it in `GET /api/v1/jobs` (`workout_send`)
+  /// and `GET /api/v1/intervals` (`last_send`).
+  ///
+  /// `POST /api/v1/intervals/send`.
+  Future<void> requestIntervalsSend() async {
+    final response = await _transport.send(
+      ApiRequest('POST', '/api/v1/intervals/send', authenticated: true),
     );
     if (response.statusCode != 202) {
       throw ApiException.fromResponse(response);

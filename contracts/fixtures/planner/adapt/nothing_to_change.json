@@ -252,6 +252,11 @@
             "minutes": 65,
             "place": "pool",
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -332,6 +337,11 @@
             "minutes": 60,
             "place": "gym",
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -412,6 +422,11 @@
             "minutes": 55,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -492,6 +507,11 @@
             "minutes": 55,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -572,6 +592,11 @@
             "minutes": 60,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -652,6 +677,11 @@
             "minutes": 60,
             "place": "gym",
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -732,6 +762,11 @@
             "minutes": 55,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -812,6 +847,11 @@
             "minutes": 60,
             "place": "pool",
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -892,6 +932,11 @@
             "minutes": 45,
             "place": "pool",
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -980,6 +1025,11 @@
             "minutes": 90,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -1060,6 +1110,11 @@
             "minutes": 90,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -1140,6 +1195,11 @@
             "minutes": 55,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": true,
@@ -1220,6 +1280,11 @@
             "minutes": 150,
             "place": null,
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,
@@ -1300,6 +1365,11 @@
             "minutes": 60,
             "place": "gym",
             "plan_id": "plan-1",
+            "race_effort": {
+              "bike_ftp": 0.85,
+              "run_threshold": 0.95,
+              "swim_css_plus_s": 5
+            },
             "run_outdoors": false,
             "session": {
               "commute": false,

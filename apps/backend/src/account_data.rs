@@ -73,6 +73,11 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("plans", Exported::As("plans")),
     ("planning_settings", Exported::As("planning_settings")),
     ("muscle_half_lives", Exported::As("muscle_half_lives")),
+    (
+        "watch_workouts",
+        Exported::No("the intervals.icu event ids of the planned workouts sent; the plan itself is in solved_weeks"),
+    ),
+    ("watch_sends", Exported::No("when the last send to intervals.icu ran and how it went, not the user's data")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -563,6 +568,8 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM plans WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM planning_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM muscle_half_lives WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM watch_workouts WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM watch_sends WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM access_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM refresh_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM devices WHERE user_id = $1", user_id).execute(&mut *tx).await?;

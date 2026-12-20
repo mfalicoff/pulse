@@ -718,7 +718,28 @@ components:
         workout:
           $ref: "#/components/schemas/Workout"
           description: Response only.
+        race_effort:
+          $ref: "#/components/schemas/RaceEffort"
+          description: |
+            The effort its race-pace steps are held to on its day, from its plan's goal (`races.race_pace`). Response
+            only: `pulse-api` builds the watch workouts it sends to intervals.icu with it.
       additionalProperties: true
+    RaceEffort:
+      type: object
+      description: |
+        How hard a race's legs are held (`races.RaceEffort`): with a goal time, each leg's share of it against today's
+        thresholds; without one, the race type's usual effort.
+      required: [swim_css_plus_s, bike_ftp, run_threshold]
+      properties:
+        swim_css_plus_s:
+          type: number
+          description: Seconds per 100 m slower than CSS.
+        bike_ftp:
+          type: number
+          description: A share of FTP.
+        run_threshold:
+          type: number
+          description: A share of threshold speed.
     FixedEvent:
       type: object
       description: Something already in the day at its own time (`scheduler.FixedEvent`).

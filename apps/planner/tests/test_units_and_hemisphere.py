@@ -1,12 +1,13 @@
 """The outdoor riding months follow the hemisphere, and race distances and body weight follow the unit choice (made-up
 places and figures only)."""
 
+from race import race_settings
+
 from tri_planner.races import HALF, OLYMPIC, format_km
 from tri_planner.settings import (
     NORTH_RIDE_MONTHS,
     SOUTH_RIDE_MONTHS,
     Location,
-    Settings,
     outdoor_months_for,
 )
 
@@ -16,7 +17,7 @@ from tri_planner.settings import (
 def test_the_default_months_follow_the_hemisphere():
     assert outdoor_months_for(None) == NORTH_RIDE_MONTHS == (5, 10)
     assert outdoor_months_for(Location(name="Southtown", latitude=-33.9, longitude=151.2)) == SOUTH_RIDE_MONTHS
-    south = Settings(outdoor_ride_months=SOUTH_RIDE_MONTHS)
+    south = race_settings(outdoor_ride_months=SOUTH_RIDE_MONTHS)
     assert [m for m in range(1, 13) if south.ride_outdoors(m)] == [1, 2, 3, 4, 10, 11, 12]
 
 

@@ -6,11 +6,12 @@ import os
 from datetime import date, time
 
 import pytest
+from race import race_settings
 
 from tri_planner import draft as drafts
 from tri_planner.plan import Intensity, Session, Sport
 from tri_planner.scheduler import GRID, FixedEvent, FixedKind, Placement, Schedule, minute_of
-from tri_planner.settings import Facility, FacilityHours, Settings, Window, format_clock, parse_clock
+from tri_planner.settings import Facility, FacilityHours, Window, format_clock, parse_clock
 
 TODAY = date(2027, 1, 6)  # a Wednesday
 MONDAY = "/week/2027-01-04"
@@ -44,7 +45,9 @@ def lift(sid: str = "strength-1") -> Session:
 
 
 def test_each_quarter_hour_says_whether_it_can_work_and_why_not():
-    settings = Settings(activities=[], facilities={Facility.GYM: FacilityHours.from_text("17:45–21:00", "17:45–21:00")})
+    settings = race_settings(
+        activities=[], facilities={Facility.GYM: FacilityHours.from_text("17:45–21:00", "17:45–21:00")}
+    )
     window = Window(name="Evening", start=time(17, 30), end=time(21, 0))
     busy = FixedEvent(2, time(19, 30), 60, FixedKind.BLOCKED, "Busy")
     schedule = Schedule(WEEK, [], [busy], [], [], 0, True)
@@ -76,7 +79,7 @@ def test_each_quarter_hour_says_whether_it_can_work_and_why_not():
 
 
 def test_the_trip_to_the_gym_has_to_fit_the_window_too():
-    settings = Settings(activities=[], travel_minutes={Facility.GYM: 30})
+    settings = race_settings(activities=[], travel_minutes={Facility.GYM: 30})
     window = Window(name="Evening", start=time(17, 30), end=time(19, 30))
     s = lift()
     p = Placement(s, 0, "Evening", time(18), 45, True, False)

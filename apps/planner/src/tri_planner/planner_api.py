@@ -299,7 +299,14 @@ def _edits(data: dict[str, Any] | None, prefix: str) -> WeekEdits | None:
         raise _invalid(e, prefix) from None
 
 
+def _require_race(settings: Settings) -> None:
+    """Settings have no race by default: a request that plans needs one, from its goal or its settings."""
+    if settings.race_date is None or settings.plan_start is None:
+        raise InvalidRequest("invalid_goal", "A plan needs a race date and a start date: send its goal.")
+
+
 def _season(settings: Settings) -> list[Week]:
+    _require_race(settings)
     try:
         return season(settings)
     except ValueError as e:  # the plan's length: the message states the rule, not the user's data
@@ -525,6 +532,7 @@ def adapt(body: Any) -> dict:
     this = req.weeks[0]
     if this.plan.goal is not None:
         settings = this.plan.goal.apply(settings)
+    _require_race(settings)
     nxt = req.weeks[1] if len(req.weeks) == 2 else None
     f = req.signals.fuelling
     signals = Signals(

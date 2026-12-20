@@ -3,13 +3,14 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from race import race_settings
 
 from tri_planner import adaptation
 from tri_planner import health_import as hi
 from tri_planner import nutrition as n
 from tri_planner.plan import Intensity, season
 from tri_planner.planner import ChangeKind, Rule, WeekEdits, plan_week
-from tri_planner.settings import Settings, SweatTest
+from tri_planner.settings import SweatTest
 from tri_planner.store import Activity, Store
 
 TODAY = date(2027, 2, 16)  # a Tuesday
@@ -136,7 +137,7 @@ def test_a_short_long_session_isnt_a_long_day():
 
 def test_a_red_day_fuels_for_the_eased_sessions():
     """Readiness red: the day's hard sessions are made easy and re-planned; its targets follow what's planned now."""
-    settings = Settings()
+    settings = race_settings()
     week = season(settings)[0]
     before = plan_week(settings, week)
     day = next(
@@ -186,14 +187,14 @@ def test_fuelling_by_session_length():
 
 
 def test_a_sweat_test_sets_a_personal_fluid_range():
-    settings = Settings(sweat_test=SweatTest(before_kg=74.0, after_kg=73.0, drunk_ml=500, minutes=60))
+    settings = race_settings(sweat_test=SweatTest(before_kg=74.0, after_kg=73.0, drunk_ml=500, minutes=60))
     assert settings.sweat_test.litres_per_hour == pytest.approx(1.5)
     f = n.session_fuelling(120, 74, settings)
     # Up to the sweat rate; at least enough to keep the 2 h loss under 2% of 74 kg (1.48 L).
     assert f.fluid_ml_per_hour == (750, 1500) and f.personal_fluid
     assert "from your sweat test" in f.detail
     # A light sweater in a short session needs no minimum.
-    light = Settings(sweat_test=SweatTest(before_kg=74.0, after_kg=73.8, minutes=60))
+    light = race_settings(sweat_test=SweatTest(before_kg=74.0, after_kg=73.8, minutes=60))
     assert n.session_fuelling(60, 74, light).fluid_ml_per_hour == (0, 200)
 
 
@@ -234,11 +235,11 @@ def test_the_weight_trend_is_a_7_day_average_unless_macrofactor_sends_one():
 
 
 def test_the_weight_for_targets_falls_back_to_settings():
-    settings = Settings(body_weight_kg=70)
+    settings = race_settings(body_weight_kg=70)
     assert n.current_weight({}, settings, TODAY) == 70
     assert n.current_weight({TODAY - timedelta(days=20): 72.0}, settings, TODAY) == 70
     assert n.current_weight({TODAY - timedelta(days=3): 72.04}, settings, TODAY) == 72.0
-    assert n.current_weight({}, Settings(), TODAY) is None
+    assert n.current_weight({}, race_settings(), TODAY) is None
 
 
 def test_fast_weight_loss_needs_two_weeks_over_1_percent():
@@ -260,7 +261,7 @@ def test_resting_estimate():
 
 
 def test_energy_balance_prefers_macrofactors_expenditure():
-    settings = Settings(body_weight_kg=74)
+    settings = race_settings(body_weight_kg=74)
     day = TODAY - timedelta(days=1)
     rows = [
         hi.NutritionDay("macrofactor", day, calories_kcal=2500, expenditure_kcal=3000),
@@ -278,13 +279,13 @@ def test_energy_balance_prefers_macrofactors_expenditure():
 def test_energy_availability_needs_body_fat():
     day = TODAY - timedelta(days=1)
     energy = {day: n.EnergyDay(day, 2400, 3200, False, 900)}
-    assert n.energy_availability(energy, 74, Settings(), day) is None
-    ea = n.energy_availability(energy, 74, Settings(body_fat_percent=15), day)
+    assert n.energy_availability(energy, 74, race_settings(), day) is None
+    ea = n.energy_availability(energy, 74, race_settings(body_fat_percent=15), day)
     assert ea == pytest.approx(1500 / (74 * 0.85))
 
 
 def test_training_calories_count_on_the_athletes_local_day():
-    settings = Settings(timezone="America/Toronto")
+    settings = race_settings(timezone="America/Toronto")
     late = Activity("garmin", "1", "run", "running", None, datetime(2027, 2, 16, 2, 0, tzinfo=UTC), 3600, calories=700)
     assert n.training_kcal_by_day([late], settings) == {date(2027, 2, 15): 700}
 
@@ -350,7 +351,7 @@ def test_a_weigh_in_far_from_the_others_is_left_out_of_the_average():
 
 
 def test_the_weight_for_targets_is_never_outside_settings_range():
-    settings = Settings(body_weight_kg=70)
+    settings = race_settings(body_weight_kg=70)
     assert n.current_weight({TODAY - timedelta(days=1): 4999.5}, settings, TODAY) == 70
     assert n.current_weight({TODAY - timedelta(days=2): 61.0, TODAY - timedelta(days=1): 0.0}, settings, TODAY) == 61
 

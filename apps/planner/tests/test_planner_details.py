@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import time
 
 import pytest
+from race import race_settings
 
 from tri_planner import planner
 from tri_planner import scheduler as sch
@@ -33,8 +34,8 @@ def _with_request(settings: Settings, week, previous=None):
 
 
 def _commuter() -> Settings:
-    """An athlete who runs to work and has hockey in the week (the defaults' practice and game)."""
-    return Settings(
+    """An athlete who runs to work and has hockey in the week (`race.activities`)."""
+    return race_settings(
         show_planner_details=True,
         commute=Commute(run_minutes=25, days=[0, 1, 2, 3, 4], max_days=2, leave_home=time(8), leave_work=time(17, 30)),
     )
@@ -46,7 +47,7 @@ def _chosen(settings: Settings, req: ScheduleRequest, schedule) -> tuple[list, d
 
 
 def test_the_explanation_recounts_the_solvers_cost_every_week_of_the_season():
-    settings = Settings(show_planner_details=True)
+    settings = race_settings(show_planner_details=True)
     previous = None
     for week in season(settings):
         schedule = plan_week(settings, week, previous_week=previous)
@@ -150,7 +151,7 @@ def test_the_commute_and_the_hockey_day_are_explained():
 
 
 def test_a_dropped_session_says_what_blocked_each_place():
-    settings = Settings(show_planner_details=True, max_sessions_per_day=1)
+    settings = race_settings(show_planner_details=True, max_sessions_per_day=1)
     week = season(settings)[10]
     schedule = plan_week(settings, week)
     assert schedule.dropped
@@ -167,7 +168,7 @@ def test_a_dropped_session_says_what_blocked_each_place():
 
 
 def test_the_weights_come_from_the_settings_and_the_scheduler():
-    settings = Settings(penalties=Penalties(indoor=7))
+    settings = race_settings(penalties=Penalties(indoor=7))
     rows = {w["name"]: w for w in weights(settings)}
     assert set(Penalties.model_fields) <= set(rows)
     assert rows["indoor"]["value"] == 7
@@ -202,13 +203,13 @@ def test_the_explainer_rebuilds_from_a_stored_schedule():
 
 def test_the_details_are_stored_with_the_week_and_go_with_a_solve_without_them(tmp_path):
     store = Store(tmp_path / "db")
-    settings = Settings(show_planner_details=True)
+    settings = race_settings(show_planner_details=True)
     week = season(settings)[10]
     schedule = plan_week(settings, week)
     store.save_schedule(schedule)
     assert store.planner_details(week.start)["week_start"] == week.start.isoformat()
     assert "details" not in store.db.execute("select json from schedules").fetchone()[0]
-    store.save_schedule(plan_week(Settings(), week))
+    store.save_schedule(plan_week(race_settings(), week))
     assert store.planner_details(week.start) is None
     store.save_schedule(schedule)
     store.delete_schedule(week.start)
@@ -219,7 +220,7 @@ def test_a_kept_session_names_its_keep_and_prices_every_other_place_without_it(o
     """A session the athlete kept at one place: every other place says so, priced as if the keep were lifted, never
     "no start fits" for a window that has room; and its summary says where it was kept."""
     one_worker()  # one of the equally good weeks, the same each run
-    settings = Settings(show_planner_details=True)
+    settings = race_settings(show_planner_details=True)
     week = season(settings)[10]
     schedule, req = _with_request(settings, week)
     # A session with another place free in the week as solved (the week holds every session it can, so not every
@@ -247,7 +248,7 @@ def test_a_kept_session_names_its_keep_and_prices_every_other_place_without_it(o
 
 
 def test_no_room_names_only_the_trips_to_the_sessions_own_place():
-    settings = Settings(travel_minutes={Facility.POOL: 15, Facility.GYM: 30})
+    settings = race_settings(travel_minutes={Facility.POOL: 15, Facility.GYM: 30})
     week = season(settings)[10]
     _, req = _with_request(settings, week)
     tiny = Window(name="Early", start=time(6, 0), end=time(6, 20))
@@ -262,7 +263,7 @@ def test_no_room_names_only_the_trips_to_the_sessions_own_place():
 
 def test_a_trip_names_the_sessions_own_place_in_a_shared_building():
     """The pool and the gym in one building: the trip for a gym session is to the gym, not the building's pool."""
-    settings = Settings(
+    settings = race_settings(
         travel_minutes={Facility.POOL: 30, Facility.GYM: 30}, same_building=[(Facility.POOL, Facility.GYM)]
     )
     week = season(settings)[10]
@@ -299,7 +300,12 @@ class OneWorker(scheduler.cp_model.CpSolver):
         return super().solve(model, *args, **kwargs)
 
 scheduler.cp_model.CpSolver = OneWorker
-s = Settings(show_planner_details=True, commute=Commute(run_minutes=25, leave_home=time(8), leave_work=time(17, 30)))
+s = Settings(
+    race_date="2027-06-20",
+    plan_start="2026-12-07",
+    show_planner_details=True,
+    commute=Commute(run_minutes=25, leave_home=time(8), leave_work=time(17, 30)),
+)
 d = plan_week(s, season(s)[10]).details
 d.pop("solver")
 print(json.dumps(d))

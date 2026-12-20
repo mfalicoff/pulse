@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from race import race_settings
 
 from tri_planner.fixtures.fit_file import fit_file
 from tri_planner.plan import Sport, season
@@ -70,7 +71,7 @@ def test_bike_watts_is_the_inverse_of_flat_speed():
 
 
 def test_race_pace_sessions_target_the_goal_pace():
-    settings = Settings(**ATHLETE, goal_seconds=5 * 3600 + 5 * 60)
+    settings = race_settings(**ATHLETE, goal_seconds=5 * 3600 + 5 * 60)
     check = goal_check(HALF, settings, season(settings), TODAY)
     run_goal = next(g for g in check.legs if g.leg.sport is Sport.RUN)
     # The run is behind a 5:05 goal today, and can reach it by race day.
@@ -89,7 +90,7 @@ def test_race_pace_sessions_target_the_goal_pace():
 
 
 def test_race_pace_bike_power_and_swim_pace_follow_the_goal():
-    settings = Settings(**ATHLETE, goal_seconds=5 * 3600 + 5 * 60)
+    settings = race_settings(**ATHLETE, goal_seconds=5 * 3600 + 5 * 60)
     check = goal_check(HALF, settings, season(settings), TODAY)
     effort = race_pace_effort(HALF, settings, season(settings), TODAY)
     bike = next(g for g in check.legs if g.leg.sport is Sport.BIKE)
@@ -103,7 +104,7 @@ def test_race_pace_bike_power_and_swim_pace_follow_the_goal():
 
 def test_a_leg_ahead_of_its_goal_keeps_todays_pace():
     # A 5:30 goal is slower than this athlete can ride: race pace doesn't drop below what they hold today.
-    settings = Settings(**ATHLETE, goal_seconds=5 * 3600 + 30 * 60)
+    settings = race_settings(**ATHLETE, goal_seconds=5 * 3600 + 30 * 60)
     bike = next(g for g in goal_check(HALF, settings, season(settings), TODAY).legs if g.leg.sport is Sport.BIKE)
     assert bike.gap_seconds < 0 and bike.target_seconds == bike.now_seconds
     effort = race_pace_effort(HALF, settings, season(settings), TODAY)
@@ -112,7 +113,7 @@ def test_a_leg_ahead_of_its_goal_keeps_todays_pace():
 
 def test_an_out_of_reach_leg_targets_what_it_can_reach():
     # A 4:30 70.3 is far beyond FTP 245 W in the weeks left.
-    settings = Settings(**ATHLETE, goal_seconds=4 * 3600 + 30 * 60)
+    settings = race_settings(**ATHLETE, goal_seconds=4 * 3600 + 30 * 60)
     weeks = season(settings)
     check = goal_check(HALF, settings, weeks, TODAY)
     bike = next(g for g in check.legs if g.leg.sport is Sport.BIKE)
@@ -123,7 +124,7 @@ def test_an_out_of_reach_leg_targets_what_it_can_reach():
 
 def test_race_pace_targets_need_thresholds():
     # No threshold, no numbers to hold: race pace stays the race type's usual effort.
-    settings = Settings(goal_seconds=5 * 3600)
+    settings = race_settings(goal_seconds=5 * 3600)
     assert race_pace_effort(HALF, settings, season(settings), TODAY) == HALF.effort
 
 
@@ -133,9 +134,9 @@ def test_race_pace_targets_need_thresholds():
 def test_the_biggest_gap_gets_more_of_the_split_within_the_hours():
     # The swim is furthest behind a 5:15 goal (CSS 1:55 against a goal pace near 1:55 /100 m with CSS + 9 s).
     athlete = {"ftp_w": 240, "run_threshold_s_per_km": 280, "swim_css_s_per_100m": 120, "body_weight_kg": 74}
-    settings = Settings(**athlete, goal_seconds=5 * 3600 + 15 * 60)
+    settings = race_settings(**athlete, goal_seconds=5 * 3600 + 15 * 60)
     assert goal_emphasis(HALF, settings) is Sport.SWIM
-    without = Settings(**athlete)
+    without = race_settings(**athlete)
     with_goal, plain = HALF.sport_split(settings), HALF.sport_split(without)
     for group in SplitGroup:
         assert with_goal[group][0] > plain[group][0] and sum(with_goal[group]) == 100
@@ -146,7 +147,7 @@ def test_the_biggest_gap_gets_more_of_the_split_within_the_hours():
 
 
 def test_the_emphasis_moves_to_the_run_when_it_is_furthest_behind():
-    settings = Settings(**{**ATHLETE, "run_threshold_s_per_km": 330}, goal_seconds=5 * 3600 + 30 * 60)
+    settings = race_settings(**{**ATHLETE, "run_threshold_s_per_km": 330}, goal_seconds=5 * 3600 + 30 * 60)
     assert goal_emphasis(HALF, settings) is Sport.RUN
     assert HALF.weaker(settings) == ["run"]
     # Already a weaker sport: nothing more.
@@ -155,8 +156,8 @@ def test_the_emphasis_moves_to_the_run_when_it_is_furthest_behind():
 
 
 def test_no_emphasis_when_on_goal_or_with_an_own_split():
-    assert goal_emphasis(HALF, Settings(**ATHLETE, goal_seconds=6 * 3600)) is None
-    own = Settings(**ATHLETE, goal_seconds=4 * 3600 + 45 * 60, split_base=(0.2, 0.5, 0.3))
+    assert goal_emphasis(HALF, race_settings(**ATHLETE, goal_seconds=6 * 3600)) is None
+    own = race_settings(**ATHLETE, goal_seconds=4 * 3600 + 45 * 60, split_base=(0.2, 0.5, 0.3))
     assert HALF.sport_split(own)[SplitGroup.BASE] == (20, 50, 30)
 
 
@@ -164,7 +165,7 @@ def test_no_emphasis_when_on_goal_or_with_an_own_split():
 
 
 def test_thresholds_improve_by_the_table_over_the_weeks_left():
-    settings = Settings(**ATHLETE)
+    settings = race_settings(**ATHLETE)
     weeks = season(settings)
     better = improved(settings, weeks, TODAY)
     assert better.ftp_w > 245 and better.run_threshold_s_per_km < 285 and better.swim_css_s_per_100m < 112

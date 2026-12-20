@@ -5,12 +5,12 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner import draft as drafts
 from tri_planner.plan import Sport, season
 from tri_planner.service import week_schedule
-from tri_planner.settings import Settings
 from tri_planner.store import Store
 
 # Week 17 of the default season: the long run on Saturday, the brick on Sunday, both in the morning.
@@ -21,7 +21,7 @@ TODAY = MONDAY
 @pytest.fixture
 def store(tmp_path):
     s = Store(tmp_path / "swap.db")
-    s.save_settings(Settings())
+    s.save_settings(race_settings())
     s.mark_set_up()
     yield s
     s.close()
@@ -229,7 +229,7 @@ def test_a_draft_ends_with_its_week(store, week):
 def test_a_second_long_session_is_refused_up_front_when_the_other_cant_move():
     from tri_planner.planner import plan_week
 
-    settings = Settings()
+    settings = race_settings()
     for w in season(settings):
         schedule = plan_week(settings, w)
         ride = next((p for p in schedule.placements if p.session.long and p.session.sport is Sport.BIKE), None)
@@ -255,7 +255,7 @@ def test_a_second_long_session_is_refused_up_front_when_the_other_cant_move():
 def test_the_long_run_is_never_offered_a_swap_that_puts_it_the_day_before_the_rehearsal_brick():
     from tri_planner.planner import plan_week
 
-    settings = Settings()
+    settings = race_settings()
     for w in season(settings):
         schedule = plan_week(settings, w)
         brick = next((p for p in schedule.placements if p.session.rehearsal), None)

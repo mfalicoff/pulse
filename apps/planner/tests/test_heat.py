@@ -4,6 +4,7 @@ machine's clock."""
 from datetime import UTC, date, datetime, time, timedelta
 
 from forecasts import forecast_json
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner import nutrition as n
@@ -24,7 +25,7 @@ HOT = {"temperature_2m": 41.0, "apparent_temperature": 44.0, "weather_code": 0}
 
 
 def located(**update) -> Settings:
-    return Settings(location=PLACE, **update)
+    return race_settings(location=PLACE, **update)
 
 
 def hot_afternoons(start: date = MAY, days: int = 16, first: int = 10, last: int = 20) -> dict:
@@ -146,7 +147,7 @@ def test_heat_raises_fluids_and_brings_sodium_from_an_hour():
     assert "300–700 mg of sodium" in hot.detail
     assert n.session_fuelling(45, hot=True).sodium_mg_per_hour is None  # under an hour, water is enough
     # A sweat test stays the limit: the personal range doesn't rise.
-    settings = Settings(sweat_test={"before_kg": 70, "after_kg": 69.4, "drunk_ml": 300, "minutes": 60})
+    settings = race_settings(sweat_test={"before_kg": 70, "after_kg": 69.4, "drunk_ml": 300, "minutes": 60})
     assert (
         n.session_fuelling(120, 70, settings, hot=True).fluid_ml_per_hour
         == n.session_fuelling(120, 70, settings).fluid_ml_per_hour
@@ -163,7 +164,7 @@ def race_schedule(settings: Settings):
 
 
 def test_the_race_counts_as_the_days_session_by_its_expected_duration():
-    settings = Settings(goal_seconds=4 * 3600 + 25 * 60)  # a 70.3 in 4:25
+    settings = race_settings(goal_seconds=4 * 3600 + 25 * 60)  # a 70.3 in 4:25
     week, schedule = race_schedule(settings)
     race_day = settings.race_date
     training = n.training_by_day([schedule])

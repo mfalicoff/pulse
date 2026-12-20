@@ -4,6 +4,8 @@ All data here is synthetic, and every test passes its own clock."""
 
 from datetime import UTC, date, datetime, time, timedelta
 
+from race import race_settings
+
 from tri_planner import load
 from tri_planner.adaptation import signals
 from tri_planner.matching import PARTLY_DONE, Status, WeekActuals, apply_logs, kept_logs, log_activity
@@ -17,7 +19,7 @@ START = date(2027, 1, 4)  # a Monday
 
 
 def settings() -> Settings:
-    return Settings(plan_start=START, race_date=START + timedelta(weeks=20))
+    return race_settings(plan_start=START, race_date=START + timedelta(weeks=20))
 
 
 def _log(monday: date, p, status: str = "done", minutes: int | None = None, effort: int | None = 3) -> SessionLog:

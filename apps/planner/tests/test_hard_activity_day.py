@@ -6,6 +6,7 @@ import time as clock
 from datetime import date, time
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.commute_view import leg_cells, unused_reason
@@ -44,7 +45,7 @@ def athlete(race_type: str = "70.3", race_date: date = date(2027, 4, 4), **commu
     """Commute Tuesday to Thursday (run and bike, both legs), a hard game Wednesday 21:30–23:00, windows 5:45–8:30 and
     17:30–21:00 on weekdays and 7:00–12:00 and 16:00–20:00 at weekends, a gym open only in the day and 30 minutes
     away, the trainer at home from 8:00, easy runs allowed after dark."""
-    s = Settings(
+    s = race_settings(
         race_type=race_type,
         race_date=race_date,
         plan_start=date(2026, 12, 14),

@@ -969,27 +969,6 @@ def outdoor_months_for(location: Location | None) -> tuple[int, int]:
     return SOUTH_RIDE_MONTHS if location is not None and location.latitude < 0 else NORTH_RIDE_MONTHS
 
 
-def default_activities() -> list[OtherActivity]:
-    return [
-        OtherActivity(
-            id=LEGACY_HOCKEY["game"],
-            name="Hockey game",
-            intensity=ActivityIntensity.HARD,
-            legs=True,
-            minutes=75,
-            times=[ActivityTime(weekday=3, start=time(17))],
-        ),
-        OtherActivity(
-            id=LEGACY_HOCKEY["practice"],
-            name="Hockey practice",
-            intensity=ActivityIntensity.MODERATE,
-            legs=True,
-            minutes=75,
-            times=[ActivityTime(weekday=1, start=time(17))],
-        ),
-    ]
-
-
 class FinishedWeek(BaseModel):
     """A week that was over when the plan last changed, kept as it was planned.
 
@@ -1058,15 +1037,18 @@ class SweatTest(BaseModel):
 
 
 class Settings(BaseModel):
-    race_name: str = "Half Ironman"
-    race_date: date = date(2027, 6, 20)
+    # The race the season counts back from. None until the athlete sets one (or a request's goal does): nothing about
+    # one person's race is a default, and planning a season without a race date and a plan start is refused
+    # (`plan.check_length`).
+    race_name: str = ""
+    race_date: date | None = None
     # A key of `races.REGISTRY`, or "custom" with `custom_legs_km` (sport value to km).
     race_type: str = "70.3"
     custom_legs_km: dict[str, float] = Field(default_factory=lambda: {"swim": 1.9, "bike": 90.0, "run": 21.1})
     # Optional goal finish time, in seconds.
     goal_seconds: int | None = Field(default=None, ge=60, le=24 * 3600)
-    # 6 to 52 weeks before race week; it may be in the past, to join a plan midway.
-    plan_start: date = date(2026, 12, 7)
+    # 6 to 52 weeks before race week; it may be in the past, to join a plan midway. None until a race is set.
+    plan_start: date | None = None
     min_hours: float = Field(default=12.0, ge=3, le=30)
     max_hours: float = Field(default=15.0, ge=3, le=30)
     # Sports the athlete is weaker at (values of `SPORTS`); empty for none.
@@ -1082,7 +1064,8 @@ class Settings(BaseModel):
     changeover_minutes: int = Field(default=10, ge=0, le=60)
     # When each place is open. A pool, gym or track session fits inside the opening hours and its window.
     facilities: dict[Facility, FacilityHours] = Field(default_factory=default_facilities)
-    activities: list[OtherActivity] = Field(default_factory=default_activities)
+    # The athlete's other activities: none until they add theirs.
+    activities: list[OtherActivity] = Field(default_factory=list)
     # Strength sessions in a full week; the phases lower it (see `plan._strength`).
     strength_sessions: int = Field(default=3, ge=0, le=6)
     strength_split: StrengthSplit = StrengthSplit.FULL_BODY

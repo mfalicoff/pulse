@@ -207,6 +207,8 @@ def plan_weeks(settings: Settings) -> int:
 
 
 def check_length(settings: Settings) -> int:
+    if settings.race_date is None or settings.plan_start is None:
+        raise ValueError("A plan needs a race date and a start date.")
     total = plan_weeks(settings)
     if not MIN_WEEKS <= total <= MAX_WEEKS:
         raise ValueError(
@@ -269,8 +271,10 @@ def season(settings: Settings) -> list[Week]:
     """Weeks from the plan start to race week, with phase, hours and recovery flags.
 
     Weeks in `settings.finished_weeks` keep their phase, hours and recovery flag; the weeks after
-    the last of them are planned from there to race day.
+    the last of them are planned from there to race day. Settings without a race (the default) have no season.
     """
+    if settings.race_date is None or settings.plan_start is None:
+        return []
     total = check_length(settings)
     first = monday_of(settings.plan_start)
     race_monday = monday_of(settings.race_date)

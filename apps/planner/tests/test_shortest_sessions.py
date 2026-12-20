@@ -4,6 +4,7 @@ half an hour, and a sport whose minutes can't hold every session drops the least
 from datetime import date
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import Intensity, Phase, Session, Sport, Week, season, sessions_for
@@ -15,7 +16,7 @@ from tri_planner.workouts import Part, for_session, tempo, workout
 
 def _olympic() -> Settings:
     """The second QA persona: an Olympic distance on 6 to 8 hours a week."""
-    return Settings(
+    return race_settings(
         race_type="olympic", min_hours=6, max_hours=8, plan_start=date(2027, 2, 1), race_date=date(2027, 6, 20)
     )
 
@@ -30,7 +31,7 @@ def _base_week(hours: float, run_hours: float | None = None) -> Week:
 
 def test_a_small_run_week_keeps_a_tempo_worth_doing():
     # QA case: a Base week with about 1 h 40 of running gave a 25-minute "key" tempo of 2 × 1 min.
-    settings = Settings()
+    settings = race_settings()
     runs = [s for s in sessions_for(settings, _base_week(8, run_hours=100 / 60)) if s.sport is Sport.RUN]
     tempo_run = next(s for s in runs if s.name == "Tempo or hills")
     assert tempo_run.key and tempo_run.minutes >= SHORTEST_KEY[Sport.RUN]

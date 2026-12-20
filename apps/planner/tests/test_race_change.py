@@ -6,6 +6,7 @@ from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules, assert_phase_rules
 
 from tri_planner import planner
@@ -39,7 +40,7 @@ def _w(name: str, h1: int, m1: int, h2: int, m2: int) -> Window:
 def olympic() -> Settings:
     """An Olympic on May 30 from January 4: Base from week 1, which is a test week. Weekdays 5:45–8:30 and
     17:30–21:00."""
-    return Settings(
+    return race_settings(
         race_type="olympic",
         plan_start=MONDAY,
         race_date=date(2027, 5, 30),
@@ -134,7 +135,7 @@ def test_sessions_held_where_they_happened_that_break_a_rule_stay_and_the_week_i
 def sprint_then_olympic() -> Settings:
     """A Sprint on February 21 from December 14 (Build 7, Peak 2, Taper 1); after three weeks of Build, the race
     becomes an Olympic on May 30."""
-    sprint = Settings(
+    sprint = race_settings(
         race_type="sprint", plan_start=date(2026, 12, 14), race_date=date(2027, 2, 21), min_hours=4, max_hours=6
     )
     assert [(p, n) for p, n, *_ in phase_lengths(season(sprint))] == [
@@ -166,7 +167,9 @@ def test_a_longer_race_after_three_build_weeks_starts_again_from_base():
 
 
 def test_a_race_moved_two_weeks_later_mid_build_keeps_build_within_the_races_longest():
-    settings = Settings(race_type="olympic", plan_start=MONDAY, race_date=date(2027, 3, 28), min_hours=4, max_hours=6)
+    settings = race_settings(
+        race_type="olympic", plan_start=MONDAY, race_date=date(2027, 3, 28), min_hours=4, max_hours=6
+    )
     weeks = season(settings)
     first_build = next(w.index for w in weeks if w.phase is Phase.BUILD)
     done = [
@@ -198,7 +201,7 @@ def test_once_base_has_started_prep_does_not_come_back():
 
 def swimmer() -> Settings:
     """About 6 h a week of recent training, 45 min of it running, and a Sprint at 4–6 h."""
-    return Settings(
+    return race_settings(
         race_type="sprint",
         plan_start=MONDAY,
         race_date=date(2027, 3, 14),
@@ -209,7 +212,7 @@ def swimmer() -> Settings:
 
 
 def test_a_week_with_fewer_strength_sessions_than_settings_says_why():
-    settings = Settings(
+    settings = race_settings(
         min_hours=4,
         max_hours=6,
         strength_sessions=2,
@@ -232,7 +235,7 @@ def test_a_week_with_fewer_strength_sessions_than_settings_says_why():
 
 
 def test_the_default_season_keeps_the_phase_rules():
-    settings = Settings()
+    settings = race_settings()
     assert_phase_rules(settings, season(settings))
 
 

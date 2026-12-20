@@ -4,12 +4,12 @@
 from datetime import date, timedelta
 
 import pytest
+from race import race_settings
 from test_garmin import KEY, FakeGarmin, activity, box
 
 from tri_planner import garmin
 from tri_planner.plan import season
 from tri_planner.service import ensure_solved, remeasure_after_sync
-from tri_planner.settings import Settings
 from tri_planner.store import Store
 
 SETUP_DAY = date(2026, 11, 25)  # a Wednesday: the plan starts next Monday
@@ -57,7 +57,7 @@ def set_up(store: Store) -> None:
     """A late start, 12 weeks before the race, with a range well above the athlete's recent training, set up with
     no data source."""
     store.save_settings(
-        Settings(race_type="70.3", race_date=date(2027, 2, 21), plan_start=MONDAY, min_hours=10, max_hours=14)
+        race_settings(race_type="70.3", race_date=date(2027, 2, 21), plan_start=MONDAY, min_hours=10, max_hours=14)
     )
     store.mark_set_up()
 

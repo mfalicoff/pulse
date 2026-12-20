@@ -3,6 +3,7 @@
 from datetime import date, time
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import Phase, Sport, season, sessions_for
@@ -26,7 +27,7 @@ def w(name: str, start: str, end: str) -> Window:
 
 def _settings(race: str, **kw) -> Settings:
     lo, hi = RACES[race]
-    return Settings(
+    return race_settings(
         race_type=race,
         race_date=date(2027, 7, 11),
         plan_start=date(2026, 12, 14),

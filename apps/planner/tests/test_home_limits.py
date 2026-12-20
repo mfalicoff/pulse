@@ -6,6 +6,7 @@ import time as clock
 from datetime import date, time, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import Intensity, Sport, season
@@ -59,7 +60,7 @@ def apartment(**kw) -> Settings:
         activities=[],
     )
     base.update(kw)
-    s = Settings(**base)
+    s = race_settings(**base)
     if "facilities" not in kw:
         # A gym open in the day only: early and late, indoor sessions are at home.
         s.facilities[Facility.GYM] = FacilityHours.from_text("9:00–20:00", "9:00–18:00")
@@ -320,7 +321,7 @@ def test_a_run_limit_is_saved_and_read_back():
     s = limited()
     again = Settings.model_validate_json(s.model_dump_json())
     assert again.run_limit == s.run_limit and again.home_hours == s.home_hours
-    assert Settings().run_limit is None and Settings().home_on(0) is None and Settings().has_gym
+    assert race_settings().run_limit is None and race_settings().home_on(0) is None and race_settings().has_gym
 
 
 def test_the_morning_windows_open_before_the_home_hours_but_rides_wait():

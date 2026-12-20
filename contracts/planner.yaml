@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse planner (internal)
-  version: 0.2.0
+  version: 0.2.1
   summary: The internal contract between pulse-api and pulse-planner.
   description: |
     `pulse-api` (`apps/backend`) calls `pulse-planner` (`apps/planner`) with JSON over HTTP, on localhost or the
@@ -268,7 +268,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Goal"
             - type: "null"
-          description: The plan's goal. Absent or null, the race fields in `settings` stand.
+          description: The plan's goal. Absent or null, the race fields in `settings` stand; with none there (settings have no race by default), the request answers 422 `invalid_goal`.
         week:
           $ref: "#/components/schemas/PlanWeek"
     Session:

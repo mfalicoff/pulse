@@ -8,18 +8,7 @@ import '../api/api.g.dart';
 import '../auth/auth.dart';
 import '../routines/muscles.dart';
 import '../routines/routines_data.dart';
-
-/// The time zone the server places dates in. Dart doesn't know the phone's IANA zone name, so this is the fixed
-/// offset zone of the phone's current offset (`Etc/GMT+5` is UTC−5), or null (UTC) for an offset that isn't whole
-/// hours.
-String? timeZoneOf(DateTime now) {
-  final offset = now.timeZoneOffset;
-  if (offset.inMinutes % 60 != 0) return null;
-  final hours = offset.inHours;
-  if (hours == 0) return 'Etc/UTC';
-  // The Etc zones' signs are inverted: Etc/GMT+5 is five hours behind UTC.
-  return hours > 0 ? 'Etc/GMT-$hours' : 'Etc/GMT+${-hours}';
-}
+import '../time_zone.dart';
 
 /// A local date as the API writes it: `2026-12-18`.
 String isoDate(DateTime day) =>
@@ -275,8 +264,9 @@ TrainView trainView(
 final trainProvider = FutureProvider.autoDispose<TrainView>((ref) async {
   final api = ref.watch(apiProvider);
   final now = ref.watch(clockProvider)();
+  final zone = await ref.watch(timeZoneProvider).at(now);
   final results = await (
-    api.getTrainDay(isoDate(now), timeZone: timeZoneOf(now)),
+    api.getTrainDay(isoDate(now), timeZone: zone),
     ref.watch(routinesProvider.future),
   ).wait;
   return trainView(results.$1, results.$2, now);
@@ -524,7 +514,7 @@ final logRoutineProvider = FutureProvider.autoDispose
     .family<LogRoutineView?, String?>((ref, sessionId) async {
       final api = ref.watch(apiProvider);
       final now = ref.watch(clockProvider)();
-      final zone = timeZoneOf(now);
+      final zone = await ref.watch(timeZoneProvider).at(now);
       final today = isoDate(now);
       final results = await (
         api.listStrengthSessions(

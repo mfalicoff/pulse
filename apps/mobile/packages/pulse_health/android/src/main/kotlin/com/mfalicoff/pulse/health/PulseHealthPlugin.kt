@@ -20,6 +20,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import java.time.Instant
+import java.util.TimeZone
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,7 @@ import org.json.JSONObject
  *
  * Anchors are JSON: `{"token": changes token}` once the first read is done, plus `"since"` and `"page"` while the
  * first read is still paging. The changes token is taken before the first read, so nothing written meanwhile is
- * missed. Nothing here logs values.
+ * missed. Nothing here logs values. The plugin also answers `pulse/time_zone` with the phone's IANA time zone.
  */
 class PulseHealthPlugin :
     FlutterPlugin,
@@ -41,6 +42,7 @@ class PulseHealthPlugin :
     ActivityAware,
     PluginRegistry.ActivityResultListener {
     private lateinit var channel: MethodChannel
+    private lateinit var timeZoneChannel: MethodChannel
     private lateinit var context: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var activity: ActivityPluginBinding? = null
@@ -50,10 +52,17 @@ class PulseHealthPlugin :
         context = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, "pulse/health")
         channel.setMethodCallHandler(this)
+        // The phone's IANA time zone (`pulse/time_zone`, see `lib/phone_time_zone.dart`). Android updates the
+        // process's default zone when the phone's changes, so this is read on every call.
+        timeZoneChannel = MethodChannel(binding.binaryMessenger, "pulse/time_zone")
+        timeZoneChannel.setMethodCallHandler { call, result ->
+            if (call.method == "current") result.success(TimeZone.getDefault().id) else result.notImplemented()
+        }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        timeZoneChannel.setMethodCallHandler(null)
         scope.cancel()
     }
 

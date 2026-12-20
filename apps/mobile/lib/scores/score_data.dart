@@ -9,7 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api.g.dart';
 import '../auth/auth.dart';
-import '../train/train_data.dart' show isoDate, timeZoneOf;
+import '../time_zone.dart';
+import '../train/train_data.dart' show isoDate;
 import 'score_widgets.dart';
 
 // --- Wording ----------------------------------------------------------------------------------------------------
@@ -458,7 +459,7 @@ final recoveryProvider = FutureProvider.autoDispose
       final now = ref.watch(clockProvider)();
       final day = await api.getRecoveryDay(
         date ?? isoDate(now),
-        timeZone: timeZoneOf(now),
+        timeZone: await ref.watch(timeZoneProvider).at(now),
       );
       return recoveryView(day, now);
     });
@@ -706,7 +707,7 @@ final strainProvider = FutureProvider.autoDispose.family<StrainView, String?>((
   final now = ref.watch(clockProvider)();
   final day = await api.getStrainDay(
     date ?? isoDate(now),
-    timeZone: timeZoneOf(now),
+    timeZone: await ref.watch(timeZoneProvider).at(now),
   );
   return strainView(day, now);
 });
@@ -1003,7 +1004,7 @@ final sleepProvider = FutureProvider.autoDispose.family<SleepView, String?>((
   final now = ref.watch(clockProvider)();
   final day = await api.getSleepDay(
     date ?? isoDate(now),
-    timeZone: timeZoneOf(now),
+    timeZone: await ref.watch(timeZoneProvider).at(now),
   );
   return sleepView(day);
 });

@@ -13,7 +13,8 @@ import '../routines/muscles.dart';
 import '../scores/score_routes.dart';
 import '../settings/preferences.dart';
 import '../theme/tokens.g.dart';
-import '../train/train_data.dart' show isoDate, timeZoneOf;
+import '../time_zone.dart';
+import '../train/train_data.dart' show isoDate;
 import '../train/train_routes.dart';
 
 const _weekdays = [
@@ -480,7 +481,7 @@ final todayProvider = FutureProvider.autoDispose<TodayView>((ref) async {
   final units = await ref.watch(unitSettingsProvider.future);
   final account = (await ref.read(authProvider.future)).account;
   final date = isoDate(now);
-  final zone = timeZoneOf(now);
+  final zone = await ref.watch(timeZoneProvider).at(now);
   Future<Map<String, dynamic>> load() async =>
       (await api.getDay(date, timeZone: zone)).toJson();
   // Signed out, the router is leaving for onboarding: keep loading rather than ask the server.

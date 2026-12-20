@@ -11,13 +11,18 @@ import 'package:pulse/auth/auth.dart';
 import 'package:pulse/offline/write_queue.dart';
 import 'package:pulse/routines/routes.dart';
 import 'package:pulse/theme/pulse_theme.dart';
+import 'package:pulse/time_zone.dart';
 import 'package:pulse/train/train_data.dart';
 import 'package:pulse/train/train_routes.dart';
 
 import '../routines/samples.dart';
+import '../support/time_zone.dart';
 
 /// Friday 18 December 2026, 5:30 pm, local time.
 final _now = DateTime(2026, 12, 18, 17, 30);
+
+/// The phone's (invented) time zone.
+const _zone = 'Europe/Paris';
 
 MuscleReadinessEntry entry(
   Muscle muscle,
@@ -206,6 +211,7 @@ Future<GoRouter> pumpTrain(
         apiProvider.overrideWithValue(PulseApi(server)),
         clockProvider.overrideWithValue(() => _now),
         writeQueueProvider.overrideWithValue(queue ?? RecordingQueue()),
+        timeZoneProvider.overrideWithValue(const FixedTimeZone(_zone)),
       ],
       child: MaterialApp.router(
         theme: pulseTheme(Brightness.dark),
@@ -244,10 +250,6 @@ void main() {
       expect(muscleLine(day.muscles[1], _now), 'Wed · RDL · ready Tomorrow');
       expect(muscleLine(day.muscles[2], _now), 'Run Thu · ready Tonight');
       expect(muscleLine(day.muscles[3], _now), 'Mon · 8 sets · ready Ready');
-    });
-
-    test('the time zone is the phone offset as an Etc zone', () {
-      expect(timeZoneOf(DateTime.utc(2026)), 'Etc/UTC');
     });
 
     test('routine rows say when they were last done', () {
@@ -475,6 +477,14 @@ void main() {
       expect(method, 'PUT');
       expect(path, '/api/v1/strength-sessions/garmin%3A4/routine');
       expect((body! as Map)['routine_id'], 'r-push-a');
+      // Dated in the phone's own zone, as is every read.
+      expect((body as Map)['time_zone'], _zone);
+      final zoned = [
+        for (final r in server.requests)
+          if (r.path != '/api/v1/routines') r.query['time_zone'],
+      ];
+      expect(zoned, isNotEmpty);
+      expect(zoned, everyElement(_zone));
       expect(find.text('Push A logged · readiness updated'), findsOneWidget);
     });
 

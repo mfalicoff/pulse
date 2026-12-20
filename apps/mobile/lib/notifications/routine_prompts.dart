@@ -36,6 +36,7 @@ import '../auth/auth.dart';
 import '../settings/preferences.dart';
 import '../storage/isolate_lock.dart';
 import '../storage/json_store.dart';
+import '../time_zone.dart';
 import 'server_notifications.dart';
 
 /// Held while the prompts' state on the phone (the workouts waiting, the recordings asked about, the picks not sent
@@ -46,12 +47,15 @@ final routinePromptsLockProvider = Provider<IsolateLock>(
 
 final routinePromptsProvider = Provider<RoutinePrompts>((ref) {
   final auth = ref.read(authProvider.notifier);
+  final now = ref.watch(clockProvider);
+  final zone = ref.watch(timeZoneProvider);
   return RoutinePrompts(
     api: ref.watch(apiProvider),
     notifier: ref.watch(localNotifierProvider),
     lock: ref.watch(routinePromptsLockProvider),
     store: ref.watch(jsonStoreProvider),
-    now: ref.watch(clockProvider),
+    now: now,
+    timeZone: () => zone.at(now()),
     accountId: () async => (await auth.current()).account?.id,
   );
 });
@@ -116,6 +120,7 @@ class RoutinePrompts {
     required this._lock,
     required this._store,
     required this._now,
+    required this._timeZone,
     required this._accountId,
     math.Random? random,
   }) : _random = random ?? math.Random.secure();
@@ -139,6 +144,9 @@ class RoutinePrompts {
   final IsolateLock _lock;
   final JsonStore _store;
   final DateTime Function() _now;
+
+  /// The zone a pick is sent with ([AppTimeZone.at]), which places the session on its local date.
+  final Future<String?> Function() _timeZone;
   final Future<String?> Function() _accountId;
   final math.Random _random;
 
@@ -308,7 +316,10 @@ class RoutinePrompts {
       try {
         await _api.pickStrengthSessionRoutine(
           pick.recording,
-          api.StrengthRoutinePick(routineId: pick.routineId),
+          api.StrengthRoutinePick(
+            routineId: pick.routineId,
+            timeZone: await _timeZone(),
+          ),
           idempotencyKey: pick.key,
         );
         state.picks.remove(pick);

@@ -8,6 +8,15 @@
         "default.light.png": "af1dce76fb2d27b0a322d2366021a7e6c97645fca89ddced9dd0051f93f7ea98"
       }
     },
+    "today-days": {
+      "source": "91615508cf324e42b46065dde64c3e74118b985945f10021653c90a5ab5d49d9",
+      "renders": {
+        "today.dark.png": "03f977c717f39e0350066f7b2ef7ec935b4b8159cdd5ed7bc3ac79b2242eb325",
+        "today.light.png": "5296488309464b7b3ad3ead2971a0293f80fb36983fa4687cf210dd3f63fe86c",
+        "past.dark.png": "486bc755a20fe3aa42861edfa14b128eff342f031f99f6979cea6d998fef69a4",
+        "past.light.png": "844c1484f455a75d662330f54b2665272f8b72ca9d6701319db06ea049aa5597"
+      }
+    },
     "recovery": {
       "source": "798f70381c9c24893096f0a12ccd8a75a2f7be733302e8c68074d8c8a3a2e412",
       "renders": {
@@ -110,6 +119,36 @@
         "sleep.light.png": "69fef9da285461363abe078769bede73a3fc4220b47533ee01d9f5c0239078dc",
         "trends.dark.png": "6853051a81a704096c9fcfb891aab6d8b6f6c243ae9aa5c75d7820f57157862e",
         "trends.light.png": "7bafb69f34d83b576fdea75da4fefd08aee35c66e0e564427bc8261694b6643a"
+      }
+    },
+    "tab-bar-fitness": {
+      "source": "7de21739a3fd4ac4f260bd3c83608904f85cd03e29a5df6a1e1005ec0457bc99",
+      "renders": {
+        "today.dark.png": "c4c8cc81fbcb739900e2d67d5f2dc951720a2f6ee0aa29a0fe9040006f22c4fb",
+        "today.light.png": "821dfa068baf80a63f747f739d0844e72fd2795e07eeb17c87f74990a2e490d8",
+        "fitness.dark.png": "b11f5b00ff5eab6aec2abf53b873e103321ec7fc14ad5d9c8eb69b2c02add6c0",
+        "fitness.light.png": "ba258f321e54e4f40d47359ae44c630efea8d936f3677fe21cf4053d5c800a04",
+        "fuel.dark.png": "96d41452f50df6080414c949f7eb7f82fc96d5574d146e4d068580f76cd411bc",
+        "fuel.light.png": "67469bb83da63c8bb69cad1e676a7c892ba7d137a6a0e7870b33a106b6f7f858",
+        "sleep.dark.png": "be0c5d9444a0bbd2ee082ebe9fe442197b25769e7e78c8c53ca8c30b9ba30247",
+        "sleep.light.png": "a42b9372bf8ca35eb75dbd6959ad531a9b5857fc111a3bb2f277cc5005b53094",
+        "trends.dark.png": "cb8dac1b6d0fa7986f9d442489158cb5d06d255b209794b3b20d7f169751bab5",
+        "trends.light.png": "f6c1ec2bed8e4c04fee8d3549488ff6068f7771df74c649c6e2505f1cc3da1e1"
+      }
+    },
+    "fitness": {
+      "source": "6a002897ca8f285520cfa2023fa47ebc38edca88d5374f2abedc5ee8272c6075",
+      "renders": {
+        "default.dark.png": "e8be3a855e1a8c7d966b6c10561a1e3d88af56c7e40084aaddff837490464778",
+        "default.light.png": "1f4e87d47e5c50fd4630a6414a5f695372d0ae119f40454c6df82f7962adfb9a",
+        "filtered.dark.png": "9e74c54da9296e212f74190ad6b1b42449f2e3f0947458a4c711a5604cfe739e",
+        "filtered.light.png": "7d195ab7652c86ab0583a7f493bb7681e451691a0fbd1ebcbc4052f188c127e3",
+        "loading.dark.png": "90132e5d704db9d2fca856f877fb2765f74abf0a24aef2d3792f82d595263e7f",
+        "loading.light.png": "9b2d94c785c856258f4af73b0bf550c6c0afcf3052408304e74a5f028b4bcf5d",
+        "empty.dark.png": "d34c2eacae2cf36e48f0e655242ae99a3a6c34d8104cb333ac685bf11eded3cd",
+        "empty.light.png": "02ba66b35a06db29814de1f735907a6be77633c7251e6a368548326c62ca2c2a",
+        "offline.dark.png": "d5b1692d1094490e20d45bc5245e7975d9f8da10a43b7c10c6df9f94e233805d",
+        "offline.light.png": "884ac4ef80bbcc53ba3da76204269ef8f3366016ba36bcbd10c5f6ceb81d3c58"
       }
     },
     "run-detail": {

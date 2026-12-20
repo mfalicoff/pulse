@@ -171,6 +171,21 @@
    "w": 390,
    "h": 844,
    "title": "Import from MacroFactor"
+  },
+  "TabBarFitness.dc.html": {
+   "w": 358,
+   "h": 72,
+   "title": "Tab bar with Fitness"
+  },
+  "Fitness.dc.html": {
+   "w": 390,
+   "h": 1480,
+   "title": "Fitness"
+  },
+  "TodayDay.dc.html": {
+   "w": 390,
+   "h": 1748,
+   "title": "Today, any day"
   }
  }
 }

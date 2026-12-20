@@ -10,6 +10,7 @@ Android and iOS from day one, the same features on both. Designs live in the scr
 | Sign in, server address, create account from invite | Drafted | [Card](../../design/cards/sign-in/README.md) |
 | Connect data (Garmin key, Health Connect / HealthKit permissions, MacroFactor, calibration progress) | Connect; Garmin key sheet drafted | [Card](../../design/cards/connect/README.md), [Garmin key sheet](../../design/cards/connect-garmin-key/README.md) |
 | Today (recovery hero, strain, sleep, fuel, muscles, insights, timeline) | Today | [Card](../../design/cards/today/README.md) |
+| Today on any past day (the day stepper: previous and next day, a date picker, swipe; no future days) | Today; day stepper drafted | [Card](../../design/cards/today-days/README.md) |
 | Recovery detail | Recovery | [Card](../../design/cards/recovery/README.md) |
 | Strain detail (activities list, zones, load) | Strain | [Card](../../design/cards/strain/README.md); activity rows open the workout views |
 | Sleep detail | Sleep | [Card](../../design/cards/sleep/README.md) |
@@ -17,7 +18,8 @@ Android and iOS from day one, the same features on both. Designs live in the scr
 | Workout detail: indoor with power (ride) | Ride detail | [Card](../../design/cards/ride-detail/README.md) |
 | Workout detail: strength (routine, template sets, muscle load) | Drafted | [Card](../../design/cards/strength-detail/README.md) |
 | Workout detail: walk / hike, swim, other | Drafted | [Walk or hike](../../design/cards/walk-detail/README.md), [swim](../../design/cards/swim-detail/README.md), [other](../../design/cards/other-detail/README.md) |
-| Train: muscle map, readiness list, weekly sets | Train | [Card](../../design/cards/train/README.md) (v1 shows routines, not the plan) |
+| Fitness tab: the activity history by day with a sport filter, and Train as its first section (decided 2026-12-20) | Drafted | [Card](../../design/cards/fitness/README.md) |
+| Train: muscle map, readiness list, weekly sets | Train | [Card](../../design/cards/train/README.md) (v1 shows routines, not the plan); opened from the Train section on Fitness |
 | Log a routine | Log a routine | [Card](../../design/cards/log-routine/README.md) |
 | Routines: list, edit a routine, map an exercise to muscles | Drafted | [List](../../design/cards/routines/README.md), [edit](../../design/cards/routine-edit/README.md), [map an exercise](../../design/cards/exercise-muscles/README.md) |
 | Morning check-in (with cycle symptoms when enabled) | Morning check-in; cycle fields drafted | [Card](../../design/cards/check-in/README.md), [with cycle tracking](../../design/cards/check-in-cycle/README.md) |
@@ -26,7 +28,7 @@ Android and iOS from day one, the same features on both. Designs live in the scr
 | Settings index, account, devices, notifications, units, cycle tracking, data export, delete account | Drafted | [Index](../../design/cards/settings/README.md), [account](../../design/cards/settings-account/README.md), [devices](../../design/cards/settings-devices/README.md), [notifications](../../design/cards/settings-notifications/README.md), [units](../../design/cards/settings-units/README.md), [cycle tracking](../../design/cards/settings-cycle/README.md), [data export](../../design/cards/settings-export/README.md), [delete account](../../design/cards/settings-delete/README.md) |
 | MacroFactor export and Workout Log import (history backfill, data-sources.md) | Drafted | [Card](../../design/cards/settings-import/README.md) |
 | Admin: users and invites | Drafted | [Card](../../design/cards/admin/README.md) |
-| Tab bar | TabBar | [Card](../../design/cards/tab-bar/README.md) |
+| Tab bar (Today, Fitness, Fuel, Sleep, Trends) | TabBar; Fitness in place of Train drafted | [Card](../../design/cards/tab-bar/README.md), [with Fitness](../../design/cards/tab-bar-fitness/README.md) (replaces it once built) |
 
 ## v2: plans, food and trends
 

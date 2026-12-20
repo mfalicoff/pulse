@@ -244,6 +244,7 @@ impl Plan {
         Some(json!({
             "plan_id": self.id,
             "priority": self.priority,
+            "name": self.name,
             "goal": self.planner_goal(),
             "week": week,
         }))

@@ -45,6 +45,10 @@ class Intensity(StrEnum):
     HARD = "hard"
 
 
+# Between a secondary plan's id and its own session id ("plan-2/run-1"), in a week solved over several plans.
+PLAN_SEP = "/"
+
+
 @dataclass(frozen=True)
 class Session:
     id: str
@@ -109,6 +113,12 @@ class Session:
     def fresh(self) -> bool:
         """A session that needs fresh legs: a threshold test, or a key hard session (intervals)."""
         return self.endurance and (self.test or (self.key and self.hard and not self.long))
+
+    @property
+    def plan(self) -> str:
+        """The plan it belongs to in a week solved over several plans (`multi_plan`): a secondary plan's sessions carry
+        its id before `PLAN_SEP` in theirs; the primary plan's, and every session of a single plan, are "" ."""
+        return self.id.split(PLAN_SEP, 1)[0] if PLAN_SEP in self.id else ""
 
 
 @dataclass(frozen=True)

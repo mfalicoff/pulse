@@ -181,6 +181,7 @@ async fn the_week_solve_builds_the_plans_weeks_and_solves_the_weeks_ahead() {
             assert_eq!(solve["week_start"], "2027-02-01", "{kind}");
             let plan = &solve["plans"][0];
             assert_eq!((&plan["plan_id"], &plan["priority"]), (&json!(tri.id), &json!("primary")), "{kind}");
+            assert_eq!(plan["name"], json!(tri.name), "{kind}: the week's words name the plan");
             assert_eq!(plan["week"]["start"], "2027-02-01", "{kind}");
             assert!(plan["week"].get("sessions").is_none(), "{kind}: a solve takes the week without its sessions");
         }

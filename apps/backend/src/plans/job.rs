@@ -7,10 +7,10 @@
 //! day's readiness into the week; and at once after a change that moves the weeks ahead: a plan added, merged, paused,
 //! resumed or ended, a priority, the planning settings ([`super::handlers`]).
 //!
-//! Until the planner solves several plans together (`contracts/planner.yaml`, `SolveWeekRequest.plans`), each week is
-//! solved with one plan's week: the primary's, or, when it has none that week, the next active plan's that does, by
-//! priority and then by whose goal comes first. A week with no plan's week is solved with none when it was solved
-//! before (so a plan paused or ended leaves it), and not at all otherwise.
+//! Each week is solved once over every active plan that has a week then (`contracts/planner.yaml`,
+//! `SolveWeekRequest.plans`; plans.md, "Several plans at once"): the primary's first, then by whose goal comes first.
+//! A week with no plan's week is solved with none when it was solved before (so a plan paused or ended leaves it), and
+//! not at all otherwise.
 
 use std::time::Duration;
 
@@ -90,7 +90,7 @@ fn finished_weeks(plan: &Plan, monday: NaiveDate) -> Option<Vec<Value>> {
     (!finished.is_empty()).then_some(finished)
 }
 
-/// The order plans' weeks are picked in: the primary first, then by whose goal comes first.
+/// The order plans' weeks are sent in: the primary first, then by whose goal comes first.
 fn pick_order(p: &Plan) -> (bool, bool, Option<NaiveDate>, i64) {
     (p.priority != Priority::Primary, p.end_date.is_none(), p.end_date, p.created_at)
 }
@@ -160,7 +160,7 @@ pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Repo
     let mut solved = Vec::new();
     for week_start in weeks {
         let stored = solved_ahead.iter().find(|w| w.week_start == ymd(week_start));
-        let plan_week: Vec<Value> = plans.iter().find_map(|p| p.week_plan(week_start)).into_iter().collect();
+        let plan_week: Vec<Value> = plans.iter().filter_map(|p| p.week_plan(week_start)).collect();
         if plan_week.is_empty() && stored.is_none() {
             continue;
         }

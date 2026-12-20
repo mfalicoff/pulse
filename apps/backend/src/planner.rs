@@ -202,6 +202,9 @@ pub struct SolveWeekRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DroppedSession {
     pub session: Value,
+    /// The plan that gave it up, in a week solved over several plans.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_id: Option<String>,
     pub reason: String,
 }
 

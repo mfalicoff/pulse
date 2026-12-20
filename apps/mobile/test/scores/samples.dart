@@ -168,12 +168,6 @@ final sampleStrain = StrainView(
       note: '6,420 steps',
       strain: '2.4',
     ),
-    ActivityView(
-      kind: ActivityKind.stress,
-      title: 'Day stress',
-      note: 'avg 31 · low',
-      strain: '1.3',
-    ),
   ],
   zones: const [48, 22, 4, 0, 0],
   load: const LoadView(

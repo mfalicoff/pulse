@@ -4797,7 +4797,7 @@ components:
           minimum: 0
     TrainingLoad:
       type: object
-      description: Fitness (CTL), fatigue (ATL) and form (TSB) at the end of the date, with the acute:chronic ratio and the weekly ramp.
+      description: Fitness (CTL), fatigue (ATL) and form (TSB) at the end of the date, with the acute:chronic ratio, the weekly ramp and the training-load state.
       required: [fitness, fatigue, form]
       properties:
         fitness:
@@ -4812,6 +4812,14 @@ components:
         ramp:
           type: number
           description: Fitness on the date minus 7 days before.
+        state:
+          type: string
+          description: >-
+            Where the training load is heading: `overreaching` with form below −30 or fitness rising more than 8 a
+            week, `building` rising 2 to 8, `maintaining` changing by less than 2 either way, `detraining` falling more
+            than 2 (the default thresholds, docs/pulse/scoring.md, "Fitness trend"). Left out while fitness is 0, and
+            with under 8 days of history unless form alone says `overreaching`.
+          enum: [building, maintaining, detraining, overreaching]
     StrainDay:
       type: object
       required: [date, strain, tss, steps_tss, missing, activities, through_day, heart_rate_zones, load, history]

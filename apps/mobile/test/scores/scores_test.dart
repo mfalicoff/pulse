@@ -122,7 +122,10 @@ DayActivity _walk() => DayActivity(
   strain: 3.1,
 );
 
-StrainDay strainDay({double? steps = 6420}) => StrainDay(
+StrainDay strainDay({
+  double? steps = 6420,
+  TrainingLoadState? state = TrainingLoadState.building,
+}) => StrainDay(
   date: '2026-12-18',
   strain: 6.8,
   target: const StrainTarget(low: 14, high: 18),
@@ -140,11 +143,12 @@ StrainDay strainDay({double? steps = 6420}) => StrainDay(
     ZoneSeconds(zone: 2, seconds: 22 * 60),
     ZoneSeconds(zone: 3, seconds: 4 * 60),
   ],
-  load: const TrainingLoad(
+  load: TrainingLoad(
     fitness: 64.2,
     fatigue: 60.4,
     form: 3.8,
     acuteChronic: 0.94,
+    state: state,
   ),
   history: [
     for (final (i, d) in _dates(7).indexed)
@@ -423,6 +427,15 @@ void main() {
       expect(view.zones, [48, 22, 4, 0, 0]);
       expect(view.load.fitness, '64');
       expect(view.load.form, '+4');
+      expect(view.load.state, 'Building');
+      for (final (state, label) in [
+        (TrainingLoadState.maintaining, 'Maintaining'),
+        (TrainingLoadState.detraining, 'Detraining'),
+        (TrainingLoadState.overreaching, 'Overreaching'),
+        (null, null),
+      ]) {
+        expect(strainView(strainDay(state: state), _now).load.state, label);
+      }
       expect(view.throughDay.labels.first.text, '6 am');
       expect(view.throughDay.labels.last.text, '10 pm');
       expect(strainView(strainDay(steps: null), _now).activities, hasLength(1));

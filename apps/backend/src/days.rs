@@ -30,6 +30,7 @@ use crate::fuel::{self, FoodEntry, Fuel, FuelInputs, Intake};
 use crate::garmin::store::{self as garmin_store, GarminDay};
 use crate::health_samples::{self, Kind, SampleError, StoredSample, Values};
 use crate::load::{self, ActivityLoad, Intensity, LoadDay, Stress};
+use crate::load_state;
 use crate::macrofactor::{self, NutritionDayRow, SetRow, Zone};
 use crate::muscle_readiness::{self as mr, Cardio, DayContext, MuscleReadiness, WorkSet};
 use crate::nutrition::{self, EnergyDay, NutritionDay, Training, TrainingByDay};
@@ -364,6 +365,7 @@ pub struct Model<'a> {
     pub recovery_settings: recovery::Settings,
     pub nutrition_settings: nutrition::Settings,
     pub muscle_settings: mr::Settings,
+    pub load_state_settings: load_state::Settings,
     pub thresholds: readiness::Thresholds,
     /// Every activity read, scored, in start order.
     pub scored: Vec<Scored>,
@@ -512,6 +514,7 @@ impl<'a> Model<'a> {
             recovery_settings: recovery::Settings::default(),
             nutrition_settings,
             muscle_settings: mr::Settings::default(),
+            load_state_settings: load_state::Settings::default(),
             thresholds: readiness::Thresholds::default(),
             scored,
             strain: strain_by_day,

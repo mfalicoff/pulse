@@ -10,6 +10,7 @@ use chrono::{NaiveDate, TimeDelta};
 use common::{TestDb, call, text};
 use pulse_api::garmin::DailyMetrics;
 use pulse_api::garmin::store;
+use pulse_api::load_state;
 use pulse_api::scope::UserScope;
 use serde_json::{Value, json};
 
@@ -224,6 +225,11 @@ async fn recovery_strain_and_sleep_details() {
         assert!((last - num(&st["strain"])).abs() < 1e-9, "{kind}: the chart ends on the day's strain: {st}");
         assert!(points.windows(2).all(|w| num(&w[1]["strain"]) >= num(&w[0]["strain"])), "{kind}");
         assert!(num(&st["load"]["fitness"]) > 0.0 && st["load"]["ramp"].is_number(), "{kind}: {}", st["load"]);
+        // The training-load state from the ramp and form, by the default thresholds.
+        let load = &st["load"];
+        let state =
+            load_state::classify(Some(num(&load["ramp"])), num(&load["form"]), &load_state::Settings::default());
+        assert_eq!(load["state"], serde_json::to_value(state).unwrap(), "{kind}: {load}");
         assert_eq!(st["history"].as_array().unwrap().len(), 7, "{kind}");
         assert_eq!(st["heart_rate_zones"], json!([]), "{kind}: no recording with heart rate");
         let target = &st["target_note"];
@@ -341,6 +347,7 @@ async fn a_user_with_no_data_gets_every_score_with_what_it_lacks() {
         assert!(r.get("history_note").is_none() && r["factors"] == json!([]), "{kind}: {r}");
         let st = s.get(&format!("/api/v1/days/{DATE}/strain")).await;
         assert!(st.get("target_note").is_none(), "{kind}");
+        assert!(st["load"].get("state").is_none(), "{kind}: no fitness, no state: {}", st["load"]);
         let sl = s.get(&format!("/api/v1/days/{DATE}/sleep")).await;
         assert!(sl.get("consistency_note").is_none() && sl.get("overnight_note").is_none(), "{kind}: {sl}");
         s.db.close().await;

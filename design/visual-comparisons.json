@@ -73,7 +73,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strain/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -81,7 +81,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strain/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": []

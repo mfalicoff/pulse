@@ -8412,7 +8412,32 @@ class ZoneSeconds {
   Map<String, dynamic> toJson() => {'zone': zone, 'seconds': seconds};
 }
 
-/// Fitness (CTL), fatigue (ATL) and form (TSB) at the end of the date, with the acute:chronic ratio and the weekly ramp.
+/// Where the training load is heading: `overreaching` with form below −30 or fitness rising more than 8 a week, `building` rising 2 to 8, `maintaining` changing by less than 2 either way, `detraining` falling more than 2 (the default thresholds, docs/pulse/scoring.md, "Fitness trend"). Left out while fitness is 0, and with under 8 days of history unless form alone says `overreaching`.
+enum TrainingLoadState {
+  building('building'),
+  maintaining('maintaining'),
+  detraining('detraining'),
+  overreaching('overreaching');
+
+  const TrainingLoadState(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static TrainingLoadState fromJson(
+    Object? json, [
+    String where = 'TrainingLoadState',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// Fitness (CTL), fatigue (ATL) and form (TSB) at the end of the date, with the acute:chronic ratio, the weekly ramp and the training-load state.
 class TrainingLoad {
   const TrainingLoad({
     required this.fitness,
@@ -8420,6 +8445,7 @@ class TrainingLoad {
     required this.form,
     this.acuteChronic,
     this.ramp,
+    this.state,
   });
 
   factory TrainingLoad.fromJson(
@@ -8435,6 +8461,9 @@ class TrainingLoad {
     ramp: json['ramp'] == null
         ? null
         : _as<num>(json['ramp'], '$where.ramp').toDouble(),
+    state: json['state'] == null
+        ? null
+        : TrainingLoadState.fromJson(json['state'], '$where.state'),
   );
 
   final double fitness;
@@ -8449,12 +8478,16 @@ class TrainingLoad {
   /// Fitness on the date minus 7 days before.
   final double? ramp;
 
+  /// Where the training load is heading: `overreaching` with form below −30 or fitness rising more than 8 a week, `building` rising 2 to 8, `maintaining` changing by less than 2 either way, `detraining` falling more than 2 (the default thresholds, docs/pulse/scoring.md, "Fitness trend"). Left out while fitness is 0, and with under 8 days of history unless form alone says `overreaching`.
+  final TrainingLoadState? state;
+
   Map<String, dynamic> toJson() => {
     'fitness': fitness,
     'fatigue': fatigue,
     'form': form,
     'acute_chronic': ?acuteChronic,
     'ramp': ?ramp,
+    if (state case final value?) 'state': value.value,
   };
 }
 

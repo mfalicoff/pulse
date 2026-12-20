@@ -2,10 +2,10 @@
   "format": 1,
   "cards": {
     "today": {
-      "source": "b498e991ce103111b9ab9c538b955a8424ae9e88176a2f90fd78b65e2086c816",
+      "source": "f8352338d87ac654d268f1f32ad15efa581fc4e7126c5dd36101ab6e54186d5d",
       "renders": {
-        "default.dark.png": "e04e7df5f8e40574f5d0b5a67da61c03f69a472a5dca05fc1814331ee9d15898",
-        "default.light.png": "73fcde51ade1436d6ad6d79465ca12da870bf75e9686be9351483e53aca52e89"
+        "default.dark.png": "4211404572210c7521ba056edf9d515649fc2c4eabd86db1d0db85553efe27e3",
+        "default.light.png": "af1dce76fb2d27b0a322d2366021a7e6c97645fca89ddced9dd0051f93f7ea98"
       }
     },
     "recovery": {
@@ -454,7 +454,7 @@
       }
     },
     "inbox": {
-      "source": "148f6e949433de8ef500e10418da8ff576b4fb85d117496144eb8bbdeb1a8c4b",
+      "source": "f42a7b1d5fc2aa5a60b742fbbc3159445aa8c0805a1bce53d2f95da196d254c7",
       "renders": {
         "default.dark.png": "33dd273e469f2a1673d0d2cdca95cf3de3c29e5259083a13e5dd87845a6b918b",
         "default.light.png": "fd5a3fe0f5de823b59b1ff67e658b4170bd64e76f844227222fc05fa440e50a5",

@@ -3,7 +3,7 @@
   "cards": {
     "today": {
       "verdict": {
-        "android": "matches",
+        "android": "deviates",
         "ios": "not-built"
       },
       "comparisons": [
@@ -24,7 +24,17 @@
           "date": "2026-12-19"
         }
       ],
-      "deviations": []
+      "deviations": [
+        {
+          "description": "The inbox bell button between sync and the settings gear, with its unread dot, isn't built: it comes with the notification inbox screen it opens.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-574/add-the-inbox-bell-to-todays-header#comment-d357f1b6"
+        }
+      ]
     },
     "recovery": {
       "verdict": {

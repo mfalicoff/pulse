@@ -12,7 +12,7 @@
 - Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.
 - Every notification Pulse raised, newest first; a dot marks the unread ones. A row opens the screen the notification is about.
 - The "which routine?" row answers in place with the likely routines, as the notification's actions do.
-- Where the inbox opens from is decided by the issue that builds it; Today's card doesn't show an entry yet.
+- It opens from the bell button in Today's header, next to the settings gear, which carries a dot while something is unread (today), and from tapping a notification.
 
 ## States
 

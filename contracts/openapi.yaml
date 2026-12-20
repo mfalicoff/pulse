@@ -1809,11 +1809,22 @@ paths:
         Each muscle's readiness now (the end of the date for a past date), lowest first, with when it was last
         trained and when it will be ready; the overall readiness; the routine likeliest next; the hard sets of the week
         so far by muscle group; and, for each of the user's routines, its primary muscles' readiness if it were done
-        now. See `docs/pulse/scoring.md`, "Muscle readiness".
+        now. With `session_id`, each routine's preview is that strength session done as the routine instead (Log a
+        routine). See `docs/pulse/scoring.md`, "Muscle readiness".
       tags: [days]
       parameters:
         - $ref: "#/components/parameters/DayDate"
         - $ref: "#/components/parameters/DayTimeZone"
+        - name: session_id
+          in: query
+          required: false
+          description: |
+            A strength session's id (`StrengthSession.id`) in the 120 days through the date. Each routine's preview
+            then counts its template sets scaled by the session's length, as the session's own template would be,
+            at the session's end, without the session's own sets; `not_ready` is then its primary muscles under 40
+            without them. A session the user doesn't have answers 404.
+          schema:
+            type: string
       responses:
         "200":
           description: Muscle readiness.
@@ -1828,6 +1839,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/days/{date}/recovery/range:
     get:
       operationId: getRecoveryRange
@@ -2282,6 +2295,9 @@ components:
           type: integer
         reps_max:
           type: integer
+        rir:
+          type: integer
+          description: The reps in reserve each set is assumed to end with. Left out for the default, 2.
     ExportedCheckIn:
       type: object
       required: [local_date, utc_offset_min, soreness, ill, created_at, updated_at]
@@ -3091,6 +3107,12 @@ components:
         duration_s:
           type: number
           minimum: 0
+        avg_hr_bpm:
+          type: number
+          description: Its average heart rate, from the first recording that has one. Left out when none has.
+        energy_kcal:
+          type: number
+          description: The energy it spent, as the first recording that has it recorded it. Left out when none has.
         name:
           type: string
           description: The session's title, from the first recording that has one. Left out when none has.
@@ -3139,7 +3161,7 @@ components:
       type: object
       description: |
         The routine's template sets for the session, when it has a routine and no real sets. Each template set counts
-        as a hard set at an assumed 2 reps in reserve, multiplied by `scale`: the session's length over the routine's
+        as a hard set at its exercise's reps in reserve (2 unless the routine sets one), multiplied by `scale`: the session's length over the routine's
         usual length, clamped to 0.7–1.3 (`scaled`), or 1 when the routine has no usual length.
       required: [scale, scaled, exercises]
       properties:
@@ -3174,7 +3196,7 @@ components:
           type: integer
         rir:
           type: number
-          description: The reps in reserve each set is assumed to end with.
+          description: The reps in reserve each set is assumed to end with, the routine exercise's or else 2.
     StrengthLogged:
       type: object
       description: The real sets an imported Workout Log gave the session. Left out when none did.
@@ -4521,8 +4543,9 @@ components:
       type: object
       description: |
         One exercise of a routine: its name as the program writes it (1 to 100 characters), 1 to 20 template sets of
-        `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `exercise_id` picks a
-        catalogue exercise or one of the account's own for it; without one, the name is matched.
+        `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `rir`, 0 to 10, is the reps
+        in reserve each set is assumed to end with; left out, 2. `exercise_id` picks a catalogue exercise or one of
+        the account's own for it; without one, the name is matched.
       required: [name, sets, reps_min]
       properties:
         name:
@@ -4534,6 +4557,8 @@ components:
         reps_min:
           type: integer
         reps_max:
+          type: integer
+        rir:
           type: integer
     Routine:
       type: object
@@ -4586,6 +4611,9 @@ components:
           type: integer
         reps_max:
           type: integer
+        rir:
+          type: integer
+          description: The reps in reserve each set is assumed to end with. Left out when not given, for the default, 2.
         muscles:
           type: array
           items:
@@ -5433,14 +5461,23 @@ components:
           type: string
         name:
           type: string
+        scale:
+          type: number
+          minimum: 0.7
+          maximum: 1.3
+          description: |
+            With `session_id`, what its template sets were multiplied by for the session's length (as
+            `StrengthTemplate.scale`). Left out without `session_id`, or when the routine has no usual length.
         not_ready:
           type: array
-          description: Its primary muscles under 40 now.
+          description: Its primary muscles under 40 now (without the session's sets, with `session_id`).
           items:
             $ref: "#/components/schemas/Muscle"
         after:
           type: array
-          description: Its primary muscles' readiness if it were done now, at its template sets.
+          description: |
+            Its primary muscles' readiness if it were done now at its template sets, or with `session_id` as that
+            session (its template scaled by the session's length).
           items:
             $ref: "#/components/schemas/MuscleAfter"
     TrainDay:

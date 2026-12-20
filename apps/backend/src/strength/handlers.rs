@@ -63,6 +63,10 @@ pub struct SessionView {
     pub start_at: String,
     pub duration_s: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_hr_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub energy_kcal: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub sources: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -144,6 +148,8 @@ impl From<StrengthSession> for SessionView {
             local_date: a.local_date.format("%Y-%m-%d").to_string(),
             start_at: rfc3339(a.start_at.value),
             duration_s: a.duration_s.value,
+            avg_hr_bpm: a.avg_hr.map(|v| v.value),
+            energy_kcal: a.calories.map(|v| v.value),
             name: a.name.map(|n| n.value),
             sources,
             routine: s.routine.map(|(r, linked_by)| LinkedRoutineView { id: r.id, name: r.name, linked_by }),

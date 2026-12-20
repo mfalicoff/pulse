@@ -30,6 +30,8 @@ pub const MAX_EXERCISES: usize = 50;
 pub const MAX_SETS: i64 = 20;
 /// The most template reps of one set.
 pub const MAX_REPS: i64 = 100;
+/// The most reps in reserve a routine exercise's sets can be set to end with.
+pub const MAX_RIR: i64 = 10;
 /// The longest usual length of a routine, in minutes.
 pub const MAX_USUAL_MINUTES: i64 = 600;
 /// How far back the list looks for when each routine was last done.
@@ -60,6 +62,8 @@ pub struct RoutineExerciseRequest {
     pub reps_min: i64,
     #[serde(default)]
     pub reps_max: Option<i64>,
+    #[serde(default)]
+    pub rir: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,6 +90,8 @@ pub struct RoutineExerciseView {
     pub sets: i64,
     pub reps_min: i64,
     pub reps_max: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rir: Option<i64>,
     pub muscles: Vec<MuscleView>,
 }
 
@@ -110,6 +116,7 @@ fn view(routine: Routine, resolver: &Resolver) -> RoutineView {
                 sets: e.sets,
                 reps_min: e.reps_min,
                 reps_max: e.reps_max,
+                rir: e.rir,
             }
         })
         .collect();
@@ -182,12 +189,16 @@ pub fn check_request(req: RoutineRequest, resolver: &Resolver) -> Result<NewRout
         if e.reps_max.is_some() && !(e.reps_min.max(1)..=MAX_REPS).contains(&reps_max) {
             errors.push(FieldError::new(&field("reps_max"), "Give reps_min to 100 reps, or leave it out."));
         }
+        if e.rir.is_some_and(|rir| !(0..=MAX_RIR).contains(&rir)) {
+            errors.push(FieldError::new(&field("rir"), "Give 0 to 10 reps in reserve, or leave it out."));
+        }
         exercises.push(RoutineExercise {
             name: exercise_name,
             exercise_id: e.exercise_id,
             sets: e.sets,
             reps_min: e.reps_min,
             reps_max,
+            rir: e.rir,
         });
     }
     if errors.is_empty() {
@@ -369,7 +380,7 @@ mod tests {
             "name": "  Upper   A ",
             "usual_minutes": 60,
             "exercises": [
-                { "name": " Bench Press ", "sets": 3, "reps_min": 6, "reps_max": 8 },
+                { "name": " Bench Press ", "sets": 3, "reps_min": 6, "reps_max": 8, "rir": 1 },
                 { "name": "Pull-Up", "exercise_id": "pull_up", "sets": 3, "reps_min": 8 },
             ],
         }))
@@ -378,6 +389,7 @@ mod tests {
         assert_eq!(routine.exercises[0].name, "Bench Press");
         assert_eq!((routine.exercises[0].reps_min, routine.exercises[0].reps_max), (6, 8));
         assert_eq!((routine.exercises[1].reps_min, routine.exercises[1].reps_max), (8, 8));
+        assert_eq!((routine.exercises[0].rir, routine.exercises[1].rir), (Some(1), None));
     }
 
     #[test]
@@ -409,6 +421,8 @@ mod tests {
                 one(serde_json::json!({ "name": "Dip", "sets": 1, "reps_min": 8, "reps_max": 101 })),
                 vec!["exercises[0].reps_max"],
             ),
+            (one(serde_json::json!({ "name": "Dip", "sets": 1, "reps_min": 8, "rir": -1 })), vec!["exercises[0].rir"]),
+            (one(serde_json::json!({ "name": "Dip", "sets": 1, "reps_min": 8, "rir": 11 })), vec!["exercises[0].rir"]),
         ];
         for (body, fields) in cases {
             assert_eq!(check(body.clone()).unwrap_err(), fields, "{body}");

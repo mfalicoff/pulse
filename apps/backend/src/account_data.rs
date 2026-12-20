@@ -146,6 +146,7 @@ pub struct RoutineExerciseRow {
     pub sets: i64,
     pub reps_min: i64,
     pub reps_max: i64,
+    pub rir: Option<i64>,
 }
 
 /// A check-in as stored, its soreness and cycle answers as JSON text.
@@ -324,7 +325,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     .await?;
     let routine_exercises = crate::query_as!(
         RoutineExerciseRow,
-        "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max
+        "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max, rir
          FROM routine_exercises WHERE user_id = $1 ORDER BY routine_id, position",
         user_id
     )

@@ -6,8 +6,8 @@
 //!   ([`crate::routines::routine_key`]), or picked by the user ([`pick`], stored in `strength_links` against the
 //!   recording it was picked for; a pick overrides the title). An unlinked session is offered the [`SUGGESTIONS`]
 //!   likeliest routines ([`likeliest`]) for the "which routine?" prompt (`docs/pulse/notifications.md`). A linked
-//!   session's sets are the routine's template sets ([`template`]): each a hard set at an assumed RIR of
-//!   [`ASSUMED_RIR`], scaled by the session's real length against the routine's usual length (clamped
+//!   session's sets are the routine's template sets ([`template`]): each a hard set at the exercise's RIR, else
+//!   an assumed [`ASSUMED_RIR`], scaled by the session's real length against the routine's usual length (clamped
 //!   [`MIN_SCALE`]–[`MAX_SCALE`]), and marked estimated;
 //! - **a Workout Log import**, when a workout imported from MacroFactor joined the session: its real sets replace the
 //!   template's ([`Logged`]).
@@ -33,7 +33,7 @@ use crate::scope::UserScope;
 pub const MIN_SCALE: f64 = 0.7;
 /// The most a routine's template sets are scaled to, however long the session.
 pub const MAX_SCALE: f64 = 1.3;
-/// The reps in reserve each template set is assumed to end with.
+/// The reps in reserve each template set is assumed to end with, unless its routine exercise sets its own.
 pub const ASSUMED_RIR: f64 = 2.0;
 /// How many routines an unlinked session is offered.
 pub const SUGGESTIONS: usize = 2;
@@ -128,7 +128,7 @@ pub fn template(routine: &Routine, duration_s: f64, resolver: &Resolver) -> Temp
                 sets: e.sets as f64 * factor,
                 reps_min: e.reps_min,
                 reps_max: e.reps_max,
-                rir: ASSUMED_RIR,
+                rir: e.rir.map_or(ASSUMED_RIR, |r| r as f64),
             })
             .collect(),
     }

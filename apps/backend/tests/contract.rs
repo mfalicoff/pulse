@@ -604,6 +604,10 @@ async fn exchanges() -> Vec<Exchange> {
         );
         all.push(send(&up, "get", &uri, None).await);
     }
+    let uri = "/api/v1/days/2026-03-04/train?session_id=health_connect:invented-lift-1&time_zone=Europe/Paris";
+    all.push(send_as(&up, admin_auth, "get", uri, None).await);
+    let uri = "/api/v1/days/2026-03-04/train?session_id=health_connect:invented-nothing&time_zone=Europe/Paris";
+    all.push(send_as(&up, admin_auth, "get", uri, None).await);
     for part in ["/recovery/range", "/strain/range", "/sleep/range"] {
         for range in ["week", "month", "six_months"] {
             let uri = format!("/api/v1/days/2026-03-04{part}?range={range}&time_zone=Europe/Paris");

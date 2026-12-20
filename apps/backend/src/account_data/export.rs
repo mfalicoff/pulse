@@ -149,6 +149,8 @@ pub struct RoutineExercise {
     pub sets: i64,
     pub reps_min: i64,
     pub reps_max: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rir: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -609,6 +611,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                         sets: e.sets,
                         reps_min: e.reps_min,
                         reps_max: e.reps_max,
+                        rir: e.rir,
                     })
                     .collect(),
                 created_at: rfc3339(r.created_at),

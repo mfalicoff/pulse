@@ -30,7 +30,7 @@ fn upper() -> Value {
         "name": "Upper A",
         "usual_minutes": 60,
         "exercises": [
-            { "name": "Bench Press (Barbell)", "sets": 3, "reps_min": 6, "reps_max": 8 },
+            { "name": "Bench Press (Barbell)", "sets": 3, "reps_min": 6, "reps_max": 8, "rir": 1 },
             { "name": "Invented Cable Thing", "sets": 3, "reps_min": 12 },
             { "name": "Pull-Up", "sets": 3, "reps_min": 5, "reps_max": 10 },
         ],
@@ -54,6 +54,8 @@ async fn a_routine_is_created_read_listed_replaced_and_deleted() {
         assert_eq!(exercises[0]["mapped"], true, "{kind}");
         assert_eq!(exercises[0]["name"], "Bench Press (Barbell)", "{kind}");
         assert_eq!((&exercises[0]["reps_min"], &exercises[0]["reps_max"]), (&json!(6), &json!(8)), "{kind}");
+        assert_eq!(exercises[0]["rir"], json!(1), "{kind}: its own reps in reserve");
+        assert!(exercises[1].get("rir").is_none(), "{kind}: left out for the default");
         assert_eq!(
             exercises[0]["muscles"],
             json!([

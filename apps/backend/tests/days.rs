@@ -325,6 +325,46 @@ async fn train_shows_muscles_the_week_and_the_routines() {
 }
 
 #[tokio::test]
+async fn train_previews_a_session_as_each_routine() {
+    for s in setups().await {
+        s.seed_garmin().await;
+        s.seed_day().await;
+        let kind = s.db.kind;
+        let list = s.get(&format!("/api/v1/strength-sessions?from={DATE}&to={DATE}&{ZONE}")).await;
+        let session = &list["sessions"][0];
+        let id = session["id"].as_str().unwrap();
+        let plain = s.get(&format!("/api/v1/days/{DATE}/train?{ZONE}")).await;
+        let t = s.get(&format!("/api/v1/days/{DATE}/train?{ZONE}&session_id={id}")).await;
+        // The screen's own parts don't change; only the previews do.
+        assert_eq!(t["muscles"], plain["muscles"], "{kind}");
+        assert_eq!(t["weekly_sets"], plain["weekly_sets"], "{kind}");
+
+        let preview = |day: &Value, name: &str| {
+            day["routines"].as_array().unwrap().iter().find(|p| p["name"] == json!(name)).unwrap().clone()
+        };
+        let chest_after = |p: &Value| {
+            num(&p["after"].as_array().unwrap().iter().find(|a| a["muscle"] == json!("chest")).unwrap()["readiness"])
+        };
+        // 50 minutes against Push's usual 50: scaled, at 1. Legs has no usual length, so nothing scales it.
+        let push = preview(&t, "Invented Push");
+        assert_eq!(push["scale"], json!(1.0), "{kind}: {push}");
+        assert!(preview(&t, "Invented Legs").get("scale").is_none(), "{kind}");
+        assert!(preview(&plain, "Invented Push").get("scale").is_none(), "{kind}: without a session");
+        // The session was Push already: previewed as itself, it doesn't count twice.
+        let chest_now =
+            num(&t["muscles"].as_array().unwrap().iter().find(|m| m["muscle"] == json!("chest")).unwrap()["readiness"]);
+        assert!(chest_after(&push) > chest_after(&preview(&plain, "Invented Push")), "{kind}: {push}");
+        assert!((chest_after(&push) - chest_now).abs() < 1e-9, "{kind}: as the session is counted now: {push}");
+
+        // A session the user doesn't have.
+        let uri = format!("/api/v1/days/{DATE}/train?{ZONE}&session_id=health_connect:nobody");
+        let (status, body) = call(&s.app, "GET", &uri, Some(&s.token), None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {body}");
+        s.db.close().await;
+    }
+}
+
+#[tokio::test]
 async fn week_month_and_six_month_ranges() {
     for s in setups().await {
         s.seed_garmin().await;

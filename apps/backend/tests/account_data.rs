@@ -111,7 +111,7 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
         "name": format!("Invented Day {n}"), "usual_minutes": 50,
         "exercises": [
             { "name": format!("Invented Sled Push {n}"), "sets": 3, "reps_min": 8, "reps_max": 10 },
-            { "name": "Bench Press", "sets": 2, "reps_min": 5 },
+            { "name": "Bench Press", "sets": 2, "reps_min": 5, "rir": 1 },
         ],
     });
     let (status, created) = call(app, "POST", "/api/v1/routines", token, Some(routine)).await;
@@ -366,6 +366,8 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         let names: Vec<&str> =
             routines[0]["exercises"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["Invented Sled Push 2", "Bench Press"], "{kind}: the exercises in order");
+        assert!(routines[0]["exercises"][0].get("rir").is_none(), "{kind}: the default left out");
+        assert_eq!(routines[0]["exercises"][1]["rir"], json!(1), "{kind}: its own reps in reserve");
         let check_ins = json["check_ins"].as_array().unwrap();
         assert_eq!(check_ins.len(), 1, "{kind}");
         assert_eq!(check_ins[0]["local_date"], json!("2026-03-02"), "{kind}");

@@ -43,6 +43,7 @@ class DraftExercise {
     required this.sets,
     required this.repsMin,
     required this.repsMax,
+    this.rir,
     this.muscles = const [],
     this.mapped = false,
   });
@@ -53,6 +54,7 @@ class DraftExercise {
     sets: e.sets,
     repsMin: e.repsMin,
     repsMax: e.repsMax,
+    rir: e.rir,
     muscles: e.muscles,
     mapped: e.mapped,
   );
@@ -80,6 +82,9 @@ class DraftExercise {
   int sets;
   int repsMin;
   int repsMax;
+
+  /// Its own reps in reserve, kept as the routine has it (null for the server's default).
+  int? rir;
   List<MuscleLoad> muscles;
   bool mapped;
 
@@ -89,6 +94,7 @@ class DraftExercise {
     sets: sets,
     repsMin: repsMin,
     repsMax: repsMax,
+    rir: rir,
   );
 }
 

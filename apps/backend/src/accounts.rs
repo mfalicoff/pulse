@@ -307,6 +307,89 @@ pub async fn create_invite(
     Ok(id)
 }
 
+/// An account on the server, as the admin sees it: no password hash, nothing of its data.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct Member {
+    pub id: String,
+    pub email: String,
+    /// 1 for the admin, 0 otherwise.
+    pub is_admin: i64,
+    pub created_at: i64,
+}
+
+/// An invite the admin created, without its code (never stored), and the account it created while that one exists.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct InviteRecord {
+    pub id: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub used_at: Option<i64>,
+    pub used_by: Option<String>,
+    pub used_by_email: Option<String>,
+}
+
+/// What revoking an invite did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Revoked {
+    /// It was open (or expired unused) and is gone.
+    Revoked,
+    /// It already created an account, so it stays.
+    Used,
+    /// The admin has no invite with this id.
+    NotFound,
+}
+
+/// Every account on the server, oldest first: the admin's users list. Ids, emails and dates only. The caller checked
+/// that `admin` is the admin.
+pub async fn members(pool: &AnyPool, _admin: &UserScope) -> Result<Vec<Member>, sqlx::Error> {
+    // isolation: unscoped, the admin's users list names every account, by email only and with none of their data
+    crate::query_as!(Member, "SELECT id, email, is_admin, created_at FROM users ORDER BY created_at, id")
+        .fetch_all(pool)
+        .await
+}
+
+/// The invites `admin` created, newest first, with the email of the account each one created.
+pub async fn invites(pool: &AnyPool, admin: &UserScope) -> Result<Vec<InviteRecord>, sqlx::Error> {
+    let admin_id = admin.user_id();
+    // isolation: unscoped, an invite the admin made names the account it created, by email only
+    crate::query_as!(
+        InviteRecord,
+        "SELECT i.id, i.created_at, i.expires_at, i.used_at, i.used_by, u.email AS used_by_email
+         FROM invites i LEFT JOIN users u ON u.id = i.used_by
+         WHERE i.created_by = $1
+         ORDER BY i.created_at DESC, i.id",
+        admin_id
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// Revokes (deletes) one of `admin`'s invites that hasn't created an account yet.
+pub async fn revoke_invite(pool: &AnyPool, admin: &UserScope, invite_id: &str) -> Result<Revoked, sqlx::Error> {
+    let admin_id = admin.user_id();
+    let mut tx = pool.begin().await?;
+    let deleted =
+        crate::query!("DELETE FROM invites WHERE id = $1 AND created_by = $2 AND used_at IS NULL", invite_id, admin_id)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+    let revoked = if deleted > 0 {
+        Revoked::Revoked
+    } else {
+        let left = crate::query_scalar!(
+            i64,
+            r#"SELECT count(*) AS "count!" FROM invites WHERE id = $1 AND created_by = $2"#,
+            invite_id,
+            admin_id
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        if left > 0 { Revoked::Used } else { Revoked::NotFound }
+    };
+    tx.commit().await?;
+    Ok(revoked)
+}
+
 async fn create_device(
     tx: &mut Transaction<'_, Any>,
     user_id: &str,

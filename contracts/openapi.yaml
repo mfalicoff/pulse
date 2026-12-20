@@ -436,6 +436,104 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+    get:
+      operationId: listInvites
+      summary: The admin's invites (admin only).
+      description: |
+        Every invite the admin created, newest first, open, used or expired, without its code: the server kept only
+        its hash. A used invite names the account it created, by email, while that account exists.
+      tags: [admin]
+      responses:
+        "200":
+          description: The invites.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminInviteList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/invites/{id}:
+    delete:
+      operationId: revokeInvite
+      summary: Revoke an invite (admin only).
+      description: Its code stops working at once. An invite that already created an account can't be revoked.
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The invite was revoked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The invite already created an account (`invite_used`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/admin/users:
+    get:
+      operationId: listUsers
+      summary: The accounts on the server (admin only).
+      description: |
+        Each account, oldest first, with its email and its jobs (when each runs next and how its last run went, as in
+        `/api/v1/admin/jobs`), so the admin sees whose syncs fail and why. Never anyone's health data.
+      tags: [admin]
+      responses:
+        "200":
+          description: The accounts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/planner:
+    get:
+      operationId: getPlannerStatus
+      summary: Whether the planning service answers (admin only).
+      description: |
+        Calls `pulse-planner`'s `/healthz`, as `/readyz` does, within the same timeout. Answers `200` either way;
+        `reachable` says whether it answered.
+      tags: [admin]
+      responses:
+        "200":
+          description: The planner's status.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/v1/jobs:
     get:
       operationId: listJobs
@@ -2744,6 +2842,81 @@ components:
           type: string
           format: date-time
         expires_at:
+          type: string
+          format: date-time
+    AdminInvite:
+      type: object
+      description: An invite the admin created, without its code. Open while `used_at` is absent and `expires_at` is ahead.
+      required: [id, created_at, expires_at]
+      properties:
+        id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+          description: When an account was created with it; absent while unused.
+        used_by:
+          $ref: "#/components/schemas/AdminInviteAccount"
+    AdminInviteAccount:
+      type: object
+      description: The account an invite created. Absent once that account is deleted.
+      required: [id, email]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+    AdminInviteList:
+      type: object
+      required: [invites]
+      properties:
+        invites:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/AdminInvite"
+    AdminUser:
+      type: object
+      description: An account on the server, and its jobs. Never its health data.
+      required: [id, email, is_admin, created_at, jobs]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        is_admin:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        jobs:
+          type: array
+          description: The account's jobs by kind (`garmin_sync` is its Garmin sync). Empty until they are scheduled.
+          items:
+            $ref: "#/components/schemas/JobStatus"
+    AdminUserList:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          description: Oldest first; the admin is the first.
+          items:
+            $ref: "#/components/schemas/AdminUser"
+    PlannerStatus:
+      type: object
+      required: [reachable, checked_at]
+      properties:
+        reachable:
+          type: boolean
+          description: Whether `pulse-planner` answered its `/healthz` in time.
+        checked_at:
           type: string
           format: date-time
     JobStatus:

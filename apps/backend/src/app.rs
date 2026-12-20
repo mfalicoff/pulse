@@ -11,6 +11,7 @@ use axum::{Router, middleware};
 use sqlx::AnyPool;
 
 use crate::account_data::handlers as account_data;
+use crate::admin::handlers as admin;
 use crate::auth::handlers as auth;
 use crate::auth::limits::AuthLimiter;
 use crate::check_ins::handlers as check_ins;
@@ -96,6 +97,10 @@ pub fn routes() -> Routes {
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)
+        .get("/api/v1/admin/invites", admin::list_invites)
+        .delete("/api/v1/admin/invites/{id}", admin::revoke_invite)
+        .get("/api/v1/admin/users", admin::list_users)
+        .get("/api/v1/admin/planner", admin::planner_status)
         .get("/api/v1/jobs", jobs::list_jobs)
         .get("/api/v1/admin/jobs", jobs::admin_jobs)
         .post("/api/v1/health/samples", health_samples::upload)

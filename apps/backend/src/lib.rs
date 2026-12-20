@@ -5,6 +5,7 @@ pub mod account_data;
 pub mod accounts;
 pub mod activities;
 pub mod activity_files;
+pub mod admin;
 pub mod app;
 pub mod auth;
 pub mod check_ins;

@@ -44,6 +44,9 @@ class FakeHealthStore implements PulseHealth {
 
   final reads = <(HealthDataType, String?, DateTime)>[];
 
+  /// The anchors the app said it saved, in order.
+  final saved = <String>[];
+
   void page(
     HealthDataType type,
     String? from,
@@ -70,6 +73,9 @@ class FakeHealthStore implements PulseHealth {
   Future<Set<HealthDataType>> requestPermissions(
     Set<HealthDataType> types,
   ) async => granted;
+
+  @override
+  Future<void> anchorSaved(String anchor) async => saved.add(anchor);
 
   @override
   Future<HealthPage> read(
@@ -275,6 +281,8 @@ void main() {
     expect(await sync().run(), HealthSyncOutcome.done);
     expect(uploadedIds(), ['w-a', 'w-b']);
     expect(health.reads.map((r) => r.$2), [null, 'p1']);
+    // Each anchor is reported once saved, so the platform can prune what it kept for the pages before it.
+    expect(health.saved, ['p1', 'p2']);
   });
 
   test('each allowed type is read, and only those', () async {
@@ -301,10 +309,13 @@ void main() {
 
     expect(await sync().run(), HealthSyncOutcome.retryLater);
     expect(await store.read(HealthSync.stateKey), isNull);
+    // Not saved, so not reported: the page is read again, deletions included.
+    expect(health.saved, isEmpty);
 
     server.offline = false;
     expect(await sync().run(), HealthSyncOutcome.done);
     expect(uploadedIds(), ['w-a']);
+    expect(health.saved, ['w1']);
   });
 
   test('a server error leaves the anchor for the next run', () async {

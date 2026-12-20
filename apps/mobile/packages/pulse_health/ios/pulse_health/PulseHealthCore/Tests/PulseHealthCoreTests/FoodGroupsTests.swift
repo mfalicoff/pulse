@@ -211,6 +211,78 @@ private func same(_ a: [String: Any]?, _ b: [String: Any]?) -> Bool {
     #expect(FoodIndex(url: url).keys(for: ["a", "d"]) == [key, other])
   }
 
+  @Test func aDeletionIsPrunedOnceAnAnchorPastItIsSaved() throws {
+    let url = temporaryFile()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let index = FoodIndex(url: url)
+    index.remember([("a", key), ("b", key), ("c", other)])
+
+    index.read(deleted: ["a", "unknown"], anchor: "page-1")
+    // Until the anchor is saved, the page may be read again and the deletion must still find its food.
+    #expect(index.keys(for: ["a"]) == [key])
+
+    index.anchorSaved("page-1")
+    #expect(index.keys(for: ["a"]).isEmpty)
+    #expect(index.keys(for: ["b", "c"]) == [key, other])
+    // And in the file.
+    #expect(FoodIndex(url: url).keys(for: ["a", "b", "c"]) == [key, other])
+  }
+
+  @Test func aPageReadAgainAfterAFailedUploadStillFindsItsFood() {
+    let index = FoodIndex(url: nil)
+    index.remember([("a", key)])
+    index.read(deleted: ["a"], anchor: "page-1")
+    // The upload failed: the anchor isn't saved and the same page is read again.
+    index.read(deleted: ["a"], anchor: "page-1-again")
+    #expect(index.keys(for: ["a"]) == [key])
+    // The first read's anchor, saved late, doesn't prune what the later read is still sending.
+    index.anchorSaved("page-1")
+    #expect(index.keys(for: ["a"]) == [key])
+    index.anchorSaved("page-1-again")
+    #expect(index.keys(for: ["a"]).isEmpty)
+  }
+
+  @Test func savingALaterAnchorPrunesTheEarlierPagesDeletions() {
+    let index = FoodIndex(url: nil)
+    index.remember([("a", key), ("b", other)])
+    index.read(deleted: ["a"], anchor: "page-1")
+    index.read(deleted: [], anchor: "page-2")
+    index.read(deleted: ["b"], anchor: "page-3")
+    index.anchorSaved("page-2")
+    #expect(index.keys(for: ["a"]).isEmpty)
+    // A deletion read after the saved page is kept.
+    #expect(index.keys(for: ["b"]) == [other])
+    index.anchorSaved("page-3")
+    #expect(index.keys(for: ["b"]).isEmpty)
+  }
+
+  @Test func anUnknownAnchorPrunesNothing() {
+    let index = FoodIndex(url: nil)
+    index.remember([("a", key)])
+    index.read(deleted: ["a"], anchor: "page-1")
+    // Another type's anchor, or one read before a restart.
+    index.anchorSaved("someone-elses")
+    #expect(index.keys(for: ["a"]) == [key])
+    // A restarted app knows no pages: the deletion is read again from the saved anchor.
+    let url = temporaryFile()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    FoodIndex(url: url).remember([("a", key)])
+    let restarted = FoodIndex(url: url)
+    restarted.anchorSaved("page-1")
+    #expect(restarted.keys(for: ["a"]) == [key])
+  }
+
+  @Test func aSampleStillThereIsNeverPruned() {
+    let index = FoodIndex(url: nil)
+    index.remember([("a", key), ("b", key)])
+    index.read(deleted: ["a"], anchor: "page-1")
+    index.anchorSaved("page-1")
+    #expect(index.keys(for: ["b"]) == [key])
+    // Saving the same anchor again changes nothing.
+    index.anchorSaved("page-1")
+    #expect(index.keys(for: ["b"]) == [key])
+  }
+
   @Test func aMissingFileIsAnEmptyIndex() {
     #expect(FoodIndex(url: temporaryFile()).keys(for: ["a"]).isEmpty)
   }

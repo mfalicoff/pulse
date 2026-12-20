@@ -22,7 +22,10 @@ services:
       # carry the key. Without a key file in it, pulse-api starts but can't store anyone's Garmin or intervals.icu key.
       - ${PULSE_SECRETS_DIR:-./secrets}:/run/pulse-secrets:ro
     environment:
-      PULSE_SECRET_KEY_FILE: /run/pulse-secrets/secret_key
+      # The server key file, the recommended way. To give the key as a variable instead, set PULSE_SECRET_KEY in .env
+      # and PULSE_SECRET_KEY_FILE to nothing there (.env.example): pulse-api refuses both together.
+      PULSE_SECRET_KEY_FILE: ${PULSE_SECRET_KEY_FILE-/run/pulse-secrets/secret_key}
+      PULSE_SECRET_KEY: ${PULSE_SECRET_KEY:-}
       PULSE_DATABASE_URL: sqlite:///data/pulse.db?mode=rwc
       PULSE_FILES_DIR: /data/files
       PULSE_PLANNER_URL: http://pulse-planner:8000

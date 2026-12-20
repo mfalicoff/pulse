@@ -48,7 +48,7 @@ pub struct AppState {
     pub ready_timeout: Duration,
     /// The files folder (`PULSE_FILES_DIR`): raw FIT files and imports, one folder per user.
     pub files_dir: PathBuf,
-    /// The server key (`PULSE_SECRET_KEY_FILE`) that encrypts each user's secrets; `None` when it isn't configured.
+    /// The server key (`PULSE_SECRET_KEY` or `PULSE_SECRET_KEY_FILE`) that encrypts each user's secrets; `None` when it isn't configured.
     pub secret_key: Option<ServerKey>,
     /// The Garmin Personal API client, with the bearer tokens it holds in memory.
     pub garmin: Garmin,

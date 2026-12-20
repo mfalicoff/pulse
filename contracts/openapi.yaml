@@ -1396,7 +1396,7 @@ paths:
         "503":
           description: |
             The server has no key to encrypt secrets with (`server_key_missing`): its admin sets
-            `PULSE_SECRET_KEY_FILE`. Nothing was saved.
+            `PULSE_SECRET_KEY_FILE` or `PULSE_SECRET_KEY`. Nothing was saved.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -1496,7 +1496,7 @@ paths:
         "503":
           description: |
             The server has no key to encrypt secrets with (`server_key_missing`): its admin sets
-            `PULSE_SECRET_KEY_FILE`. Nothing was saved.
+            `PULSE_SECRET_KEY_FILE` or `PULSE_SECRET_KEY`. Nothing was saved.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"

@@ -27,6 +27,7 @@ pub mod load;
 pub mod load_state;
 pub mod logging;
 pub mod macrofactor;
+pub mod muscle_calibration;
 pub mod muscle_readiness;
 pub mod notifications;
 pub mod nutrition;

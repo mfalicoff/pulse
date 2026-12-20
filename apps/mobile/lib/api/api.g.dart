@@ -1810,6 +1810,80 @@ class ExportedSolvedWeek {
   };
 }
 
+/// The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
+/// upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
+/// calves.
+enum Muscle {
+  chest('chest'),
+  frontDelts('front_delts'),
+  sideDelts('side_delts'),
+  rearDelts('rear_delts'),
+  biceps('biceps'),
+  triceps('triceps'),
+  forearms('forearms'),
+  lats('lats'),
+  upperBack('upper_back'),
+  lowerBack('lower_back'),
+  abs('abs'),
+  glutes('glutes'),
+  quads('quads'),
+  hamstrings('hamstrings'),
+  adductors('adductors'),
+  calves('calves');
+
+  const Muscle(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static Muscle fromJson(Object? json, [String where = 'Muscle']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// One muscle's learned half-life (`docs/pulse/scoring.md`, "Muscle readiness", Calibration): its default
+/// half-life times `factor`.
+class ExportedMuscleHalfLife {
+  const ExportedMuscleHalfLife({
+    required this.muscle,
+    required this.factor,
+    required this.raisedOn,
+    required this.updatedAt,
+  });
+
+  factory ExportedMuscleHalfLife.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedMuscleHalfLife',
+  ]) => ExportedMuscleHalfLife(
+    muscle: Muscle.fromJson(json['muscle'], '$where.muscle'),
+    factor: _as<num>(json['factor'], '$where.factor').toDouble(),
+    raisedOn: _as<String>(json['raised_on'], '$where.raised_on'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final Muscle muscle;
+
+  /// What the muscle's default half-life is multiplied by.
+  final double factor;
+
+  /// The local date of the check-in that last raised it.
+  final String raisedOn;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'muscle': muscle.value,
+    'factor': factor,
+    'raised_on': raisedOn,
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
 /// `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
 /// New fields may be added; `version` goes up only when a field changes meaning or goes away.
 class AccountExport {
@@ -1835,6 +1909,7 @@ class AccountExport {
     this.notificationSettings,
     this.unitSettings,
     this.solvedWeeks,
+    this.muscleHalfLives,
   });
 
   factory AccountExport.fromJson(
@@ -1968,6 +2043,16 @@ class AccountExport {
             (v, w) =>
                 ExportedSolvedWeek.fromJson(_as<Map<String, dynamic>>(v, w), w),
           ),
+    muscleHalfLives: json['muscle_half_lives'] == null
+        ? null
+        : _list(
+            json['muscle_half_lives'],
+            '$where.muscle_half_lives',
+            (v, w) => ExportedMuscleHalfLife.fromJson(
+              _as<Map<String, dynamic>>(v, w),
+              w,
+            ),
+          ),
   );
 
   final String format;
@@ -2028,6 +2113,10 @@ class AccountExport {
   /// The planner's answers for the account's weeks, oldest first.
   final List<ExportedSolvedWeek>? solvedWeeks;
 
+  /// The muscle half-lives learned from the account's soreness check-ins, by muscle. A muscle left out keeps
+  /// the default half-life.
+  final List<ExportedMuscleHalfLife>? muscleHalfLives;
+
   Map<String, dynamic> toJson() => {
     'format': format,
     'version': version,
@@ -2054,6 +2143,8 @@ class AccountExport {
     if (unitSettings case final value?) 'unit_settings': value.toJson(),
     if (solvedWeeks case final value?)
       'solved_weeks': [for (final v in value) v.toJson()],
+    if (muscleHalfLives case final value?)
+      'muscle_half_lives': [for (final v in value) v.toJson()],
   };
 }
 
@@ -5257,42 +5348,6 @@ class WorkoutTrimp {
     'value': ?value,
     'missing': [for (final v in missing) v.value],
   };
-}
-
-/// The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
-/// upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
-/// calves.
-enum Muscle {
-  chest('chest'),
-  frontDelts('front_delts'),
-  sideDelts('side_delts'),
-  rearDelts('rear_delts'),
-  biceps('biceps'),
-  triceps('triceps'),
-  forearms('forearms'),
-  lats('lats'),
-  upperBack('upper_back'),
-  lowerBack('lower_back'),
-  abs('abs'),
-  glutes('glutes'),
-  quads('quads'),
-  hamstrings('hamstrings'),
-  adductors('adductors'),
-  calves('calves');
-
-  const Muscle(this.value);
-
-  /// The value on the wire.
-  final String value;
-
-  static Muscle fromJson(Object? json, [String where = 'Muscle']) {
-    for (final v in values) {
-      if (v.value == json) return v;
-    }
-    throw FormatException('Unexpected value at $where');
-  }
-
-  String toJson() => value;
 }
 
 /// 80–100 `ready`, 60–79 `trainable` (lighter), 40–59 `recovering`, under 40 `rest`.

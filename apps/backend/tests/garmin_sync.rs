@@ -299,6 +299,8 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         jobs::request_run(pool, &alice(), KIND, now).await.unwrap();
         jobs::request_run(pool, &bob(), KIND, now).await.unwrap();
         let mut reports = scheduler.run_due(now).await.unwrap();
+        // The other registered jobs may be due too (the muscle calibration); this test is about the sync.
+        reports.retain(|r| r.kind == KIND);
         reports.sort_by(|a, b| a.user.user_id().cmp(b.user.user_id()));
         let outcomes: Vec<_> = reports.iter().map(|r| (r.user.user_id().to_owned(), r.kind, r.status)).collect();
         assert_eq!(
@@ -308,6 +310,8 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         );
         assert!(store::state(pool, &alice()).await.unwrap().synced_through.is_some(), "{kind}");
         assert_eq!(GarminSync.every(), std::time::Duration::from_secs(3600));
+        let registered: Vec<&str> = pulse_api::jobs::registered().iter().map(|j| j.kind()).collect();
+        assert_eq!(registered, [KIND, pulse_api::muscle_calibration::KIND], "{kind}");
         test_db.close().await;
     }
 }

@@ -2138,6 +2138,13 @@ components:
           description: The planner's answers for the account's weeks, oldest first.
           items:
             $ref: "#/components/schemas/ExportedSolvedWeek"
+        muscle_half_lives:
+          type: array
+          description: |
+            The muscle half-lives learned from the account's soreness check-ins, by muscle. A muscle left out keeps
+            the default half-life.
+          items:
+            $ref: "#/components/schemas/ExportedMuscleHalfLife"
     ExportedSolvedWeek:
       type: object
       description: |
@@ -2177,6 +2184,27 @@ components:
           type: string
           description: The user's local time when it was solved, `HH:MM`.
         solved_at:
+          type: string
+          format: date-time
+    ExportedMuscleHalfLife:
+      type: object
+      description: |
+        One muscle's learned half-life (`docs/pulse/scoring.md`, "Muscle readiness", Calibration): its default
+        half-life times `factor`.
+      required: [muscle, factor, raised_on, updated_at]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        factor:
+          type: number
+          minimum: 1
+          maximum: 1.5
+          description: What the muscle's default half-life is multiplied by.
+        raised_on:
+          type: string
+          format: date
+          description: The local date of the check-in that last raised it.
+        updated_at:
           type: string
           format: date-time
     ExportedDevice:

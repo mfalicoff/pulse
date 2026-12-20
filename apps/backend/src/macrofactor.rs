@@ -649,6 +649,15 @@ impl Zone {
         Zone { name: "UTC".to_owned(), tz: jiff::tz::TimeZone::UTC }
     }
 
+    /// A fixed offset of `offset_min` minutes east of UTC (a check-in's), named as `UTC+01:00`; `None` past ±25 hours.
+    pub fn fixed(offset_min: i64) -> Option<Zone> {
+        let seconds = i32::try_from(offset_min.checked_mul(60)?).ok()?;
+        let offset = jiff::tz::Offset::from_seconds(seconds).ok()?;
+        let sign = if offset_min < 0 { '-' } else { '+' };
+        let (h, m) = (offset_min.abs() / 60, offset_min.abs() % 60);
+        Some(Zone { name: format!("UTC{sign}{h:02}:{m:02}"), tz: jiff::tz::TimeZone::fixed(offset) })
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }

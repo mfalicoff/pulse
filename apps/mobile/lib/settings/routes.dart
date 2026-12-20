@@ -7,6 +7,7 @@ abstract final class SettingsRoutes {
   static const units = '/settings/units';
   static const cycle = '/settings/cycle';
   static const export = '/settings/export';
+  static const import = '/settings/import';
   static const delete = '/settings/delete';
   static const zones = '/settings/zones';
 

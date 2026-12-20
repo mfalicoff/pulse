@@ -27,8 +27,14 @@ void main() {
     );
 
     await tester.tap(find.text('Routines'));
+    await tester.ensureVisible(find.text('Import from MacroFactor'));
+    await tester.tap(find.text('Import from MacroFactor'));
     await tester.ensureVisible(find.text('Units'));
     await tester.tap(find.text('Units'));
-    expect(opened, [RoutineRoutes.fromSettings, SettingsRoutes.units]);
+    expect(opened, [
+      RoutineRoutes.fromSettings,
+      SettingsRoutes.import,
+      SettingsRoutes.units,
+    ]);
   });
 }

@@ -183,6 +183,19 @@ class SettingsScreen extends StatelessWidget {
                 chevron: true,
               ),
               SettingsRow(
+                // The design system has no upload icon yet: download, turned upside down.
+                leading: tile(
+                  Transform.flip(
+                    flipY: true,
+                    child: const PulseIconView(PulseIcon.download),
+                  ),
+                ),
+                title: 'Import from MacroFactor',
+                subtitle: 'Food history and real sets',
+                onTap: open(SettingsRoutes.import),
+                chevron: true,
+              ),
+              SettingsRow(
                 leading: tile(const PulseIconView(PulseIcon.units)),
                 title: 'Units',
                 value: s.units.label,

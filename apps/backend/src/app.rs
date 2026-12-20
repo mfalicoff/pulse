@@ -28,6 +28,7 @@ use crate::jobs::handlers as jobs;
 use crate::macrofactor::handlers as macrofactor;
 use crate::notifications::handlers as notifications;
 use crate::planner::Planner;
+use crate::plans::handlers as plans;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
@@ -144,6 +145,12 @@ pub fn routes() -> Routes {
         .put("/api/v1/notification-settings", notifications::put_settings)
         .get("/api/v1/settings", user_settings::get_settings)
         .put("/api/v1/settings/units", user_settings::put_units)
+        .get("/api/v1/plans", plans::list_plans)
+        .post("/api/v1/plans", plans::create_plan)
+        .get("/api/v1/plans/{id}", plans::get_plan)
+        .patch("/api/v1/plans/{id}", plans::change_plan)
+        .get("/api/v1/planning-settings", plans::get_planning_settings)
+        .put("/api/v1/planning-settings", plans::put_planning_settings)
 }
 
 pub fn router(state: AppState) -> Router {

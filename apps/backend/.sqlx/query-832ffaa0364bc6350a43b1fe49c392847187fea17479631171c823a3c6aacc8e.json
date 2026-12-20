@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE plans SET weeks = $1, weeks_stale = 0 WHERE user_id = $2 AND id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "832ffaa0364bc6350a43b1fe49c392847187fea17479631171c823a3c6aacc8e"
+}

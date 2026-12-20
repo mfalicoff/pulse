@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO plans\n                (id, user_id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,\n                 merged_into, weeks, weeks_stale, created_at, updated_at)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)\n             ON CONFLICT (id) DO UPDATE SET\n                name = excluded.name, sport = excluded.sport, goal_type = excluded.goal_type, goal = excluded.goal,\n                targets = excluded.targets, start_date = excluded.start_date, end_date = excluded.end_date,\n                priority = excluded.priority, status = excluded.status, ended_on = excluded.ended_on,\n                merged_into = excluded.merged_into, weeks = excluded.weeks, weeks_stale = excluded.weeks_stale,\n                updated_at = excluded.updated_at\n             WHERE plans.user_id = excluded.user_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": []
+  },
+  "hash": "abc68196a0c2c20ecd9208957813cc8f620e06153ebe199156c0d4f73fde40af"
+}

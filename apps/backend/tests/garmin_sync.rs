@@ -299,6 +299,8 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         jobs::request_run(pool, &alice(), KIND, now).await.unwrap();
         jobs::request_run(pool, &bob(), KIND, now).await.unwrap();
         let mut reports = scheduler.run_due(now).await.unwrap();
+        // The other jobs, first scheduled in 1970 too, are due as well; only the sync is under test.
+        reports.retain(|r| r.kind == KIND);
         reports.sort_by(|a, b| a.user.user_id().cmp(b.user.user_id()));
         let outcomes: Vec<_> = reports.iter().map(|r| (r.user.user_id().to_owned(), r.kind, r.status)).collect();
         assert_eq!(

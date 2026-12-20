@@ -132,6 +132,8 @@ class WeekPlan(_In):
     """One active plan's week, as `/build-plan` returned it, with the plan's goal."""
 
     plan_id: str
+    # The plan's priority among the user's active plans; no rule reads it until several plans are solved together.
+    priority: Literal["primary", "secondary"] = "primary"
     goal: Goal | None = None
     week: Week
 

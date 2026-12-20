@@ -2482,6 +2482,34 @@ enum PlanStatus {
   String toJson() => value;
 }
 
+/// A running plan's template from the catalogue.
+enum PlanGoalTemplate {
+  startRunning('start-running'),
+  v5k10k('5k-10k'),
+  personalBest('personal-best'),
+  halfMarathon('half-marathon'),
+  marathon('marathon'),
+  baseBuilding('base-building'),
+  returnToRunning('return-to-running');
+
+  const PlanGoalTemplate(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static PlanGoalTemplate fromJson(
+    Object? json, [
+    String where = 'PlanGoalTemplate',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
 /// A triathlon's distance.
 enum PlanGoalRaceType {
   sprint('sprint'),
@@ -2557,14 +2585,57 @@ enum PlanGoalMetric {
   String toJson() => value;
 }
 
+/// A recent race or time trial; the paces come from it while there is no threshold pace.
+class PlanGoalRecentRace {
+  const PlanGoalRecentRace({required this.distanceKm, required this.seconds});
+
+  factory PlanGoalRecentRace.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanGoalRecentRace',
+  ]) => PlanGoalRecentRace(
+    distanceKm: _as<num>(json['distance_km'], '$where.distance_km').toDouble(),
+    seconds: _as<int>(json['seconds'], '$where.seconds'),
+  );
+
+  final double distanceKm;
+
+  final int seconds;
+
+  Map<String, dynamic> toJson() => {
+    'distance_km': distanceKm,
+    'seconds': seconds,
+  };
+}
+
 /// A plan's goal: the fields its goal type and sport use, and no others (a field another goal type uses is
 /// refused). An event takes `event_name`, `distance_km` (running and cycling) or `race_type` (a triathlon, with
 /// `custom_legs_km` for a custom one), and `target_seconds`. A performance takes `metric` and its target:
 /// `distance_km` and `target_seconds` for a race time, `target_watts` for FTP (cycling), `target_pace_s_per_km`
 /// for threshold pace (running). A habit takes any of `sessions_per_week`, `weekly_distance_km` and
 /// `weekly_hours`. Values are metric.
+///
+/// A running plan with a `template` from the planner's catalogue has its weeks built by the planner, and the
+/// template, not the goal type, says which fields it takes (docs/pulse/plans.md, "Running plans (catalogue)").
+/// Every template takes `sessions_per_week` (runs a week, 2 to 7), `long_run_day` and `recent_race`, and an
+/// event's `event_name`; besides those:
+///
+/// | Template | Goal types | Weeks with an end date | Also takes |
+/// | --- | --- | --- | --- |
+/// | `start-running` | habit | 8–10 | `run_minutes` |
+/// | `5k-10k` | event, habit | 6–10 | `distance_km` (the nearest of 5 and 10), `target_seconds` |
+/// | `personal-best` | performance, event | 8–12 | `distance_km` (the nearest of 5 and 10), `target_seconds` |
+/// | `half-marathon` | event | 10–16 | `target_seconds` |
+/// | `marathon` | event | 14–20 | `target_seconds`, `weekly_distance_km` (the peak week) |
+/// | `base-building` | habit | 4–52 | `weekly_distance_km` (to build to) |
+/// | `return-to-running` | habit | 4–8 | `weeks_off` |
+///
+/// An event ends on its race (`end_date`); a habit or performance on `end_date`, or without one after the
+/// template's usual length (open-ended for base building). With a template, `distance_km` is at most 100,
+/// `target_seconds` at most 24 hours and `weekly_distance_km` at most 250; `metric` is not taken. A plan without
+/// a template refuses `long_run_day`, `run_minutes`, `weeks_off` and `recent_race`.
 class PlanGoal {
   const PlanGoal({
+    this.template,
     this.eventName,
     this.raceType,
     this.customLegsKm,
@@ -2576,12 +2647,19 @@ class PlanGoal {
     this.sessionsPerWeek,
     this.weeklyDistanceKm,
     this.weeklyHours,
+    this.longRunDay,
+    this.runMinutes,
+    this.weeksOff,
+    this.recentRace,
   });
 
   factory PlanGoal.fromJson(
     Map<String, dynamic> json, [
     String where = 'PlanGoal',
   ]) => PlanGoal(
+    template: json['template'] == null
+        ? null
+        : PlanGoalTemplate.fromJson(json['template'], '$where.template'),
     eventName: json['event_name'] == null
         ? null
         : _as<String>(json['event_name'], '$where.event_name'),
@@ -2624,7 +2702,28 @@ class PlanGoal {
     weeklyHours: json['weekly_hours'] == null
         ? null
         : _as<num>(json['weekly_hours'], '$where.weekly_hours').toDouble(),
+    longRunDay: json['long_run_day'] == null
+        ? null
+        : _as<int>(json['long_run_day'], '$where.long_run_day'),
+    runMinutes: json['run_minutes'] == null
+        ? null
+        : _as<int>(json['run_minutes'], '$where.run_minutes'),
+    weeksOff: json['weeks_off'] == null
+        ? null
+        : _as<int>(json['weeks_off'], '$where.weeks_off'),
+    recentRace: json['recent_race'] == null
+        ? null
+        : PlanGoalRecentRace.fromJson(
+            _as<Map<String, dynamic>>(
+              json['recent_race'],
+              '$where.recent_race',
+            ),
+            '$where.recent_race',
+          ),
   );
+
+  /// A running plan's template from the catalogue.
+  final PlanGoalTemplate? template;
 
   final String? eventName;
 
@@ -2651,7 +2750,20 @@ class PlanGoal {
 
   final double? weeklyHours;
 
+  /// The day the long run goes on when it has room, 0 for Monday to 6 for Sunday. Absent, a weekend day.
+  final int? longRunDay;
+
+  /// Start running's current ability, the minutes the user can run without stopping (0 for none).
+  final int? runMinutes;
+
+  /// Return to running's weeks without running.
+  final int? weeksOff;
+
+  /// A recent race or time trial; the paces come from it while there is no threshold pace.
+  final PlanGoalRecentRace? recentRace;
+
   Map<String, dynamic> toJson() => {
+    if (template case final value?) 'template': value.value,
     'event_name': ?eventName,
     if (raceType case final value?) 'race_type': value.value,
     if (customLegsKm case final value?) 'custom_legs_km': value.toJson(),
@@ -2663,6 +2775,10 @@ class PlanGoal {
     'sessions_per_week': ?sessionsPerWeek,
     'weekly_distance_km': ?weeklyDistanceKm,
     'weekly_hours': ?weeklyHours,
+    'long_run_day': ?longRunDay,
+    'run_minutes': ?runMinutes,
+    'weeks_off': ?weeksOff,
+    if (recentRace case final value?) 'recent_race': value.toJson(),
   };
 }
 
@@ -3294,8 +3410,8 @@ class Plan {
   /// The plan it was merged into, when that is how it ended.
   final String? mergedInto;
 
-  /// Whether the planner has built its weeks. A triathlon plan's are built by the next `week_solve`; running
-  /// and cycling plans have none until their catalogues come.
+  /// Whether the planner has built its weeks. A triathlon plan's, and a running plan's with a template, are
+  /// built by the next `week_solve`; other running plans and cycling plans have none.
   final bool weeksBuilt;
 
   /// How far the plan has come on the user's date. Absent until its weeks are built.
@@ -3524,7 +3640,8 @@ class PlanPreview {
           ),
   );
 
-  /// Whether the planner builds this plan's weeks: a triathlon, until the running and cycling catalogues come.
+  /// Whether the planner builds this plan's weeks: a triathlon, or a running plan with a template (cycling plans
+  /// until their catalogue comes have none).
   final bool buildable;
 
   /// The plan it would be merged into, with `merge`; what follows is that plan's.
@@ -15882,8 +15999,8 @@ class PulseApi {
 
   /// Save the account's planning settings.
   ///
-  /// Replaces them. The fields Pulse holds itself are refused (`timezone`, the units, the thresholds and the race
-  /// fields, which come from the user's settings, zones and plans); the planner checks the rest when it next builds
+  /// Replaces them. The fields Pulse holds itself are refused (`timezone`, the units, the thresholds, the race
+  /// fields and `run_plan`, which come from the user's settings, zones and plans); the planner checks the rest when it next builds
   /// or solves, and a field it refuses fails that run of `week_solve`. The plans' weeks are built again from this
   /// week on, and the weeks ahead solved again.
   ///

@@ -14,7 +14,7 @@ use super::preview::{FirstWeek, PreviewError};
 use super::progress::{self, PhaseSpan, Progress, WeekTarget};
 use super::{
     Change, Goal, GoalCheck, GoalType, Metric, NewPlan, OWNED_FIELDS, Plan, PlanError, PlanSport, PlanningSettings,
-    Priority, RACE_WEEKS, RaceType, RuleError, Status, Target,
+    Priority, RACE_WEEKS, RaceType, RuleError, RunTemplate, Status, Target,
 };
 use crate::app::AppState;
 use crate::auth::AuthUser;
@@ -109,7 +109,7 @@ pub struct PlanView {
 /// `POST /api/v1/plans/preview`'s answer (`PlanPreview`).
 #[derive(Debug, Serialize)]
 pub struct PreviewView {
-    /// Whether Pulse builds this plan's weeks yet (a triathlon, until the running and cycling catalogues come).
+    /// Whether Pulse builds this plan's weeks (a triathlon, or a running plan with a template).
     pub buildable: bool,
     /// The plan it would be merged into.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -284,106 +284,11 @@ pub fn check_request(req: PlanRequest, today: NaiveDate) -> Result<(NewPlan, boo
             None => refuse("goal.event_name", "Give the event a name of 1 to 100 characters, or leave it out."),
         }
     }
-    let unused = |present: bool, field: &str, errors: &mut Vec<FieldError>| {
-        if present {
-            errors.push(FieldError::new(field, "This goal type and sport don't use it: leave it out."));
-        }
-    };
     let mut more = Vec::new();
-    match req.goal_type {
-        GoalType::Event => {
-            if req.end_date.is_none() {
-                more.push(FieldError::new("end_date", "An event plan ends on the event's date: give it."));
-            }
-            let triathlon = req.sport == PlanSport::Triathlon;
-            match (triathlon, g.race_type) {
-                (true, None) => more.push(FieldError::new("goal.race_type", "Give the triathlon's distance.")),
-                (false, Some(_)) => unused(true, "goal.race_type", &mut more),
-                _ => {}
-            }
-            let custom = g.race_type == Some(RaceType::Custom);
-            if custom && g.custom_legs_km.is_none() {
-                more.push(FieldError::new("goal.custom_legs_km", "Give a custom race's swim, bike and run distances."));
-            }
-            unused(!custom && g.custom_legs_km.is_some(), "goal.custom_legs_km", &mut more);
-            if let Some(legs) = g.custom_legs_km
-                && [legs.swim, legs.bike, legs.run].iter().any(|km| !(*km > 0.0 && *km <= 1000.0))
-            {
-                more.push(FieldError::new("goal.custom_legs_km", "Give each leg more than 0 and at most 1000 km."));
-            }
-            unused(triathlon && g.distance_km.is_some(), "goal.distance_km", &mut more);
-            if triathlon
-                && let (Some(start), Some(end)) = (start, end)
-                && !(RACE_WEEKS.0..=RACE_WEEKS.1).contains(&super::race_weeks(start, end))
-            {
-                more.push(FieldError::new("start_date", "Start a triathlon plan 6 to 52 weeks before the race."));
-            }
-            unused(g.metric.is_some(), "goal.metric", &mut more);
-            unused(g.target_watts.is_some(), "goal.target_watts", &mut more);
-            unused(g.target_pace_s_per_km.is_some(), "goal.target_pace_s_per_km", &mut more);
-        }
-        GoalType::Performance => {
-            match (g.metric, req.sport) {
-                (None, _) => more.push(FieldError::new("goal.metric", "Give what the plan measures.")),
-                (Some(Metric::RaceTime), PlanSport::Run | PlanSport::Bike) => {
-                    if g.distance_km.is_none() {
-                        more.push(FieldError::new("goal.distance_km", "Give the distance the time is over."));
-                    }
-                    if g.target_seconds.is_none() {
-                        more.push(FieldError::new("goal.target_seconds", "Give the time aimed for."));
-                    }
-                }
-                (Some(Metric::Ftp), PlanSport::Bike) if g.target_watts.is_none() => {
-                    more.push(FieldError::new("goal.target_watts", "Give the FTP aimed for."));
-                }
-                (Some(Metric::ThresholdPace), PlanSport::Run) if g.target_pace_s_per_km.is_none() => {
-                    more.push(FieldError::new("goal.target_pace_s_per_km", "Give the threshold pace aimed for."));
-                }
-                (Some(Metric::Ftp), PlanSport::Bike) | (Some(Metric::ThresholdPace), PlanSport::Run) => {}
-                (Some(_), _) => more.push(FieldError::new("goal.metric", "This sport doesn't measure that.")),
-            }
-            if req.sport == PlanSport::Triathlon {
-                more.push(FieldError::new("goal_type", "A triathlon plan is an event plan."));
-            }
-            let metric = g.metric;
-            unused(metric != Some(Metric::Ftp) && g.target_watts.is_some(), "goal.target_watts", &mut more);
-            unused(
-                metric != Some(Metric::ThresholdPace) && g.target_pace_s_per_km.is_some(),
-                "goal.target_pace_s_per_km",
-                &mut more,
-            );
-            unused(metric != Some(Metric::RaceTime) && g.distance_km.is_some(), "goal.distance_km", &mut more);
-            unused(metric != Some(Metric::RaceTime) && g.target_seconds.is_some(), "goal.target_seconds", &mut more);
-            unused(g.event_name.is_some(), "goal.event_name", &mut more);
-            unused(g.race_type.is_some(), "goal.race_type", &mut more);
-            unused(g.custom_legs_km.is_some(), "goal.custom_legs_km", &mut more);
-        }
-        GoalType::Habit => {
-            if req.sport == PlanSport::Triathlon {
-                more.push(FieldError::new("goal_type", "A triathlon plan is an event plan."));
-            }
-            for (present, field) in [
-                (g.event_name.is_some(), "goal.event_name"),
-                (g.race_type.is_some(), "goal.race_type"),
-                (g.custom_legs_km.is_some(), "goal.custom_legs_km"),
-                (g.distance_km.is_some(), "goal.distance_km"),
-                (g.target_seconds.is_some(), "goal.target_seconds"),
-                (g.metric.is_some(), "goal.metric"),
-                (g.target_watts.is_some(), "goal.target_watts"),
-                (g.target_pace_s_per_km.is_some(), "goal.target_pace_s_per_km"),
-            ] {
-                unused(present, field, &mut more);
-            }
-        }
-    }
-    if req.goal_type != GoalType::Habit {
-        for (present, field) in [
-            (g.sessions_per_week.is_some(), "goal.sessions_per_week"),
-            (g.weekly_distance_km.is_some(), "goal.weekly_distance_km"),
-            (g.weekly_hours.is_some(), "goal.weekly_hours"),
-        ] {
-            unused(present, field, &mut more);
-        }
+    if let Some(template) = g.template {
+        check_template(&req, template, start, end, &mut more);
+    } else {
+        check_goal_type(&req, start, end, &mut more);
     }
     // Ranges.
     let out = |v: Option<f64>, low: f64, high: f64| v.is_some_and(|v| !(v > low && v <= high));
@@ -409,6 +314,34 @@ pub fn check_request(req: PlanRequest, today: NaiveDate) -> Result<(NewPlan, boo
     if out(g.weekly_hours, 0.0, 40.0) {
         more.push(FieldError::new("goal.weekly_hours", "Give more than 0 and at most 40 hours a week."));
     }
+    if g.template.is_some() {
+        // A running template's own ranges (the planner's `RunGoal`), on fields the ranges above let through.
+        let mut narrower = |bad: bool, field: &str, message: &str| {
+            if bad && !more.iter().any(|e| e.field == field) {
+                more.push(FieldError::new(field, message));
+            }
+        };
+        narrower(out(g.distance_km, 0.0, 100.0), "goal.distance_km", "Give more than 0 and at most 100 km.");
+        narrower(out_int(g.target_seconds, 60, 86_400), "goal.target_seconds", "Give 60 seconds to 24 hours.");
+        narrower(out_int(g.sessions_per_week, 2, 7), "goal.sessions_per_week", "Give 2 to 7 runs a week.");
+        narrower(
+            out(g.weekly_distance_km, 0.0, 250.0),
+            "goal.weekly_distance_km",
+            "Give more than 0 and at most 250 km a week.",
+        );
+        narrower(out_int(g.long_run_day, 0, 6), "goal.long_run_day", "Give a day from 0 (Monday) to 6 (Sunday).");
+        narrower(out_int(g.run_minutes, 0, 60), "goal.run_minutes", "Give 0 to 60 minutes.");
+        narrower(out_int(g.weeks_off, 0, 104), "goal.weeks_off", "Give 0 to 104 weeks.");
+        if let Some(race) = g.recent_race
+            && (out(Some(race.distance_km), 0.0, 100.0) || out_int(Some(race.seconds), 60, 86_400))
+        {
+            narrower(
+                true,
+                "goal.recent_race",
+                "Give a race of more than 0 and at most 100 km, in 60 seconds to 24 hours.",
+            );
+        }
+    }
     errors.extend(more);
 
     match (name, start, errors.is_empty()) {
@@ -425,6 +358,169 @@ pub fn check_request(req: PlanRequest, today: NaiveDate) -> Result<(NewPlan, boo
             req.merge,
         )),
         _ => Err(errors),
+    }
+}
+
+fn unused(present: bool, field: &str, errors: &mut Vec<FieldError>) {
+    if present {
+        errors.push(FieldError::new(field, "This goal type and sport don't use it: leave it out."));
+    }
+}
+
+/// A running plan with a template: the template takes the goal type, the length with an end date, and the goal fields
+/// its table names (`RunGoal` in `contracts/planner.yaml`); every other goal field is refused.
+fn check_template(
+    req: &PlanRequest,
+    template: RunTemplate,
+    start: Option<NaiveDate>,
+    end: Option<NaiveDate>,
+    more: &mut Vec<FieldError>,
+) {
+    let g = &req.goal;
+    if req.sport != PlanSport::Run {
+        more.push(FieldError::new("goal.template", "Only a running plan has a template."));
+    }
+    if !template.goal_types().contains(&req.goal_type) {
+        more.push(FieldError::new("goal_type", "This running plan doesn't take this goal type."));
+    }
+    if req.goal_type == GoalType::Event && req.end_date.is_none() {
+        more.push(FieldError::new("end_date", "An event plan ends on the event's date: give it."));
+    }
+    let (fewest, most) = template.weeks();
+    if let (Some(start), Some(end)) = (start, end)
+        && !(fewest..=most).contains(&super::race_weeks(start, end))
+    {
+        more.push(FieldError::new(
+            "end_date",
+            &format!("This running plan runs {fewest} to {most} weeks, its last included."),
+        ));
+    }
+    let reads = template.reads();
+    for (present, field) in [
+        (g.event_name.is_some() && req.goal_type != GoalType::Event, "event_name"),
+        (g.race_type.is_some(), "race_type"),
+        (g.custom_legs_km.is_some(), "custom_legs_km"),
+        (g.metric.is_some(), "metric"),
+        (g.target_watts.is_some(), "target_watts"),
+        (g.target_pace_s_per_km.is_some(), "target_pace_s_per_km"),
+        (g.weekly_hours.is_some(), "weekly_hours"),
+        (g.distance_km.is_some() && !reads.contains(&"distance_km"), "distance_km"),
+        (g.target_seconds.is_some() && !reads.contains(&"target_seconds"), "target_seconds"),
+        (g.weekly_distance_km.is_some() && !reads.contains(&"weekly_distance_km"), "weekly_distance_km"),
+        (g.run_minutes.is_some() && !reads.contains(&"run_minutes"), "run_minutes"),
+        (g.weeks_off.is_some() && !reads.contains(&"weeks_off"), "weeks_off"),
+    ] {
+        if present {
+            more.push(FieldError::new(&format!("goal.{field}"), "This running plan doesn't use it: leave it out."));
+        }
+    }
+}
+
+/// A plan without a template: its goal type and sport take the goal's fields.
+fn check_goal_type(req: &PlanRequest, start: Option<NaiveDate>, end: Option<NaiveDate>, more: &mut Vec<FieldError>) {
+    let g = &req.goal;
+    for (present, field) in [
+        (g.long_run_day.is_some(), "goal.long_run_day"),
+        (g.run_minutes.is_some(), "goal.run_minutes"),
+        (g.weeks_off.is_some(), "goal.weeks_off"),
+        (g.recent_race.is_some(), "goal.recent_race"),
+    ] {
+        unused(present, field, more);
+    }
+    match req.goal_type {
+        GoalType::Event => {
+            if req.end_date.is_none() {
+                more.push(FieldError::new("end_date", "An event plan ends on the event's date: give it."));
+            }
+            let triathlon = req.sport == PlanSport::Triathlon;
+            match (triathlon, g.race_type) {
+                (true, None) => more.push(FieldError::new("goal.race_type", "Give the triathlon's distance.")),
+                (false, Some(_)) => unused(true, "goal.race_type", more),
+                _ => {}
+            }
+            let custom = g.race_type == Some(RaceType::Custom);
+            if custom && g.custom_legs_km.is_none() {
+                more.push(FieldError::new("goal.custom_legs_km", "Give a custom race's swim, bike and run distances."));
+            }
+            unused(!custom && g.custom_legs_km.is_some(), "goal.custom_legs_km", more);
+            if let Some(legs) = g.custom_legs_km
+                && [legs.swim, legs.bike, legs.run].iter().any(|km| !(*km > 0.0 && *km <= 1000.0))
+            {
+                more.push(FieldError::new("goal.custom_legs_km", "Give each leg more than 0 and at most 1000 km."));
+            }
+            unused(triathlon && g.distance_km.is_some(), "goal.distance_km", more);
+            if triathlon
+                && let (Some(start), Some(end)) = (start, end)
+                && !(RACE_WEEKS.0..=RACE_WEEKS.1).contains(&super::race_weeks(start, end))
+            {
+                more.push(FieldError::new("start_date", "Start a triathlon plan 6 to 52 weeks before the race."));
+            }
+            unused(g.metric.is_some(), "goal.metric", more);
+            unused(g.target_watts.is_some(), "goal.target_watts", more);
+            unused(g.target_pace_s_per_km.is_some(), "goal.target_pace_s_per_km", more);
+        }
+        GoalType::Performance => {
+            match (g.metric, req.sport) {
+                (None, _) => more.push(FieldError::new("goal.metric", "Give what the plan measures.")),
+                (Some(Metric::RaceTime), PlanSport::Run | PlanSport::Bike) => {
+                    if g.distance_km.is_none() {
+                        more.push(FieldError::new("goal.distance_km", "Give the distance the time is over."));
+                    }
+                    if g.target_seconds.is_none() {
+                        more.push(FieldError::new("goal.target_seconds", "Give the time aimed for."));
+                    }
+                }
+                (Some(Metric::Ftp), PlanSport::Bike) if g.target_watts.is_none() => {
+                    more.push(FieldError::new("goal.target_watts", "Give the FTP aimed for."));
+                }
+                (Some(Metric::ThresholdPace), PlanSport::Run) if g.target_pace_s_per_km.is_none() => {
+                    more.push(FieldError::new("goal.target_pace_s_per_km", "Give the threshold pace aimed for."));
+                }
+                (Some(Metric::Ftp), PlanSport::Bike) | (Some(Metric::ThresholdPace), PlanSport::Run) => {}
+                (Some(_), _) => more.push(FieldError::new("goal.metric", "This sport doesn't measure that.")),
+            }
+            if req.sport == PlanSport::Triathlon {
+                more.push(FieldError::new("goal_type", "A triathlon plan is an event plan."));
+            }
+            let metric = g.metric;
+            unused(metric != Some(Metric::Ftp) && g.target_watts.is_some(), "goal.target_watts", more);
+            unused(
+                metric != Some(Metric::ThresholdPace) && g.target_pace_s_per_km.is_some(),
+                "goal.target_pace_s_per_km",
+                more,
+            );
+            unused(metric != Some(Metric::RaceTime) && g.distance_km.is_some(), "goal.distance_km", more);
+            unused(metric != Some(Metric::RaceTime) && g.target_seconds.is_some(), "goal.target_seconds", more);
+            unused(g.event_name.is_some(), "goal.event_name", more);
+            unused(g.race_type.is_some(), "goal.race_type", more);
+            unused(g.custom_legs_km.is_some(), "goal.custom_legs_km", more);
+        }
+        GoalType::Habit => {
+            if req.sport == PlanSport::Triathlon {
+                more.push(FieldError::new("goal_type", "A triathlon plan is an event plan."));
+            }
+            for (present, field) in [
+                (g.event_name.is_some(), "goal.event_name"),
+                (g.race_type.is_some(), "goal.race_type"),
+                (g.custom_legs_km.is_some(), "goal.custom_legs_km"),
+                (g.distance_km.is_some(), "goal.distance_km"),
+                (g.target_seconds.is_some(), "goal.target_seconds"),
+                (g.metric.is_some(), "goal.metric"),
+                (g.target_watts.is_some(), "goal.target_watts"),
+                (g.target_pace_s_per_km.is_some(), "goal.target_pace_s_per_km"),
+            ] {
+                unused(present, field, more);
+            }
+        }
+    }
+    if req.goal_type != GoalType::Habit {
+        for (present, field) in [
+            (g.sessions_per_week.is_some(), "goal.sessions_per_week"),
+            (g.weekly_distance_km.is_some(), "goal.weekly_distance_km"),
+            (g.weekly_hours.is_some(), "goal.weekly_hours"),
+        ] {
+            unused(present, field, more);
+        }
     }
 }
 
@@ -678,5 +774,75 @@ mod tests {
         event["goal_type"] = json!("event");
         event["goal"] = json!({"distance_km": 10});
         assert_eq!(fields(event), ["end_date"]);
+    }
+
+    #[test]
+    fn a_running_template_takes_its_goal_types_length_and_inputs() {
+        let half = json!({
+            "name": "Half", "sport": "run", "goal_type": "event", "start_date": "2027-01-04", "end_date": "2027-04-04",
+            "goal": {
+                "template": "half-marathon", "event_name": "Riverside", "target_seconds": 6300, "sessions_per_week": 4,
+                "long_run_day": 5, "recent_race": {"distance_km": 10, "seconds": 2880}
+            }
+        });
+        let (plan, _) = check_request(req(half.clone()), today()).unwrap();
+        assert_eq!(plan.goal.template, Some(RunTemplate::HalfMarathon));
+        assert_eq!(plan.goal.long_run_day, Some(5));
+        // 13 weeks: a half marathon runs 10 to 16.
+        let mut short = half.clone();
+        short["end_date"] = json!("2027-02-14");
+        assert_eq!(fields(short), ["end_date"]);
+        let mut no_race = half.clone();
+        no_race.as_object_mut().unwrap().remove("end_date");
+        assert_eq!(fields(no_race), ["end_date"]);
+        let mut habit = half.clone();
+        habit["goal_type"] = json!("habit");
+        assert_eq!(fields(habit), ["goal_type", "goal.event_name"]);
+        let mut extra = half.clone();
+        extra["goal"]["weeks_off"] = json!(3);
+        extra["goal"]["weekly_distance_km"] = json!(40);
+        assert_eq!(fields(extra), ["goal.weekly_distance_km", "goal.weeks_off"]);
+        let mut ranges = half.clone();
+        ranges["goal"]["sessions_per_week"] = json!(1);
+        ranges["goal"]["long_run_day"] = json!(7);
+        ranges["goal"]["target_seconds"] = json!(90_000);
+        ranges["goal"]["recent_race"]["seconds"] = json!(30);
+        assert_eq!(
+            fields(ranges),
+            ["goal.target_seconds", "goal.sessions_per_week", "goal.long_run_day", "goal.recent_race"]
+        );
+        let mut bike = half;
+        bike["sport"] = json!("bike");
+        assert_eq!(fields(bike), ["goal.template"]);
+
+        // Habits without a date: start running reads the minutes run now, return to running the weeks off.
+        let start = json!({
+            "name": "Start", "sport": "run", "goal_type": "habit", "start_date": "2027-01-04",
+            "goal": {"template": "start-running", "run_minutes": 1}
+        });
+        assert!(check_request(req(start.clone()), today()).is_ok());
+        let mut wrong = start;
+        wrong["goal"]["template"] = json!("return-to-running");
+        assert_eq!(fields(wrong.clone()), ["goal.run_minutes"]);
+        wrong["goal"] = json!({"template": "return-to-running", "weeks_off": 6});
+        assert!(check_request(req(wrong), today()).is_ok());
+        // A personal best is a performance or an event, without a metric.
+        let best = json!({
+            "name": "PB", "sport": "run", "goal_type": "performance", "start_date": "2027-01-04", "end_date": "2027-03-14",
+            "goal": {"template": "personal-best", "distance_km": 5, "target_seconds": 1260}
+        });
+        assert!(check_request(req(best.clone()), today()).is_ok());
+        let mut metric = best;
+        metric["goal"]["metric"] = json!("race_time");
+        assert_eq!(fields(metric), ["goal.metric"]);
+    }
+
+    #[test]
+    fn a_plan_without_a_template_refuses_the_template_inputs() {
+        let habit = json!({
+            "name": "Runs", "sport": "run", "goal_type": "habit", "start_date": "2027-01-04",
+            "goal": {"sessions_per_week": 3, "long_run_day": 6, "weeks_off": 2}
+        });
+        assert_eq!(fields(habit), ["goal.long_run_day", "goal.weeks_off"]);
     }
 }

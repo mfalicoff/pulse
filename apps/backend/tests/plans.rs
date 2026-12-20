@@ -23,7 +23,9 @@ use chrono::NaiveDate;
 use common::fixtures;
 use pulse_api::app::AppState;
 use pulse_api::jobs::Outcome;
-use pulse_api::plans::{self, Change, Goal, GoalType, NewPlan, PlanSport, Priority, RaceType, Status, adapt, job};
+use pulse_api::plans::{
+    self, Change, Goal, GoalType, NewPlan, PlanSport, Priority, RaceType, RecentRace, RunTemplate, Status, adapt, job,
+};
 use pulse_api::scope::UserScope;
 use pulse_api::solved_weeks;
 use serde_json::{Map, Value, json};
@@ -39,11 +41,14 @@ fn fixture(function: &str, name: &str) -> Value {
         .output
 }
 
-/// A planner that builds every plan as the Olympic fixture's weeks with a realistic goal time and solves every week as an unstarted week.
+/// A planner that builds every running plan as the half marathon fixture's weeks, every other plan as the Olympic fixture's weeks with a realistic goal time and solves every week as an unstarted week.
 async fn fake(State(seen): State<Seen>, uri: Uri, body: Bytes) -> (StatusCode, String) {
     let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     seen.lock().unwrap().push((uri.path().to_owned(), body.clone()));
     match uri.path() {
+        "/build-plan" if body["goal"]["kind"] == "run" => {
+            (StatusCode::OK, fixture("build-plan", "half_marathon_running_plan").to_string())
+        }
         "/build-plan" => (StatusCode::OK, fixture("build-plan", "goal_time_realistic").to_string()),
         "/solve-week" => {
             let mut out = fixture("solve-week", "week_not_started");
@@ -124,6 +129,27 @@ fn run_habit(name: &str) -> NewPlan {
         goal: Goal { sessions_per_week: Some(3), ..Goal::default() },
         start_date: date("2027-02-01"),
         end_date: None,
+        priority: None,
+    }
+}
+
+/// An invented half marathon, as the planner's half marathon fixture plans it.
+fn half_marathon() -> NewPlan {
+    NewPlan {
+        name: "Invented half".into(),
+        sport: PlanSport::Run,
+        goal_type: GoalType::Event,
+        goal: Goal {
+            template: Some(RunTemplate::HalfMarathon),
+            event_name: Some("Riverside Half".into()),
+            target_seconds: Some(6300),
+            sessions_per_week: Some(4),
+            long_run_day: Some(5),
+            recent_race: Some(RecentRace { distance_km: 10.0, seconds: 2880 }),
+            ..Goal::default()
+        },
+        start_date: date("2027-02-01"),
+        end_date: Some(date("2027-05-02")),
         priority: None,
     }
 }
@@ -453,4 +479,82 @@ async fn a_preview_builds_and_solves_without_storing_anything() {
         assert_eq!(preview.plan.targets.len(), 1, "{kind}");
         test_db.close().await;
     }
+}
+
+#[tokio::test]
+async fn a_running_plans_template_and_inputs_are_stored_and_build_its_weeks() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let (a, b) = (UserScope::system("user-a"), UserScope::system("user-b"));
+        let (state, seen) = state(pool).await;
+        let monday = ms("2027-02-01T12:00:00Z");
+
+        // A running plan without a template has no weeks to build.
+        plans::create(pool, &b, run_habit("Invented runs"), false, date("2027-02-01")).await.unwrap();
+        assert!(job::run_at(&state, &b, monday).await.unwrap().built.is_empty(), "{kind}");
+        assert!(paths(&seen).is_empty(), "{kind}: nothing built, and no week to solve");
+
+        // With its template, the goal and its inputs are stored, and sent as the planner's `run` goal.
+        let (half, _) = plans::create(pool, &a, half_marathon(), false, date("2027-02-01")).await.unwrap();
+        let stored = plans::get(pool, &a, &half.id).await.unwrap().unwrap();
+        assert_eq!(stored.goal, half_marathon().goal, "{kind}");
+        assert!(stored.buildable(), "{kind}");
+        let report = job::run_at(&state, &a, monday).await.unwrap();
+        assert_eq!(report.built, std::slice::from_ref(&half.id), "{kind}");
+        assert_eq!(paths(&seen), ["/build-plan", "/solve-week", "/solve-week"], "{kind}");
+        {
+            let seen = seen.lock().unwrap();
+            let fixture_goal = &fixtures::cases("planner", "build-plan")
+                .into_iter()
+                .find(|c| c.name == "build-plan/half_marathon_running_plan.json")
+                .unwrap()
+                .input["goal"];
+            assert_eq!(&seen[0].1["goal"], fixture_goal, "{kind}: the goal the planner's fixture plans");
+            assert_eq!(seen[1].1["plans"][0]["goal"], *fixture_goal, "{kind}: the solve's plan week carries it");
+            assert_eq!(seen[1].1["plans"][0]["week"]["start"], "2027-02-01", "{kind}");
+        }
+        let stored = plans::get(pool, &a, &half.id).await.unwrap().unwrap();
+        assert_eq!(stored.weeks.as_ref().map(Vec::len), Some(13), "{kind}");
+        assert!(stored.goal_check.is_some(), "{kind}");
+        // B's plan stays unbuilt, and B sees none of A's.
+        assert!(plans::list(pool, &b).await.unwrap().iter().all(|p| p.weeks.is_none()), "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[test]
+fn a_habit_template_without_a_date_sends_no_end() {
+    let mut plan = plans::Plan {
+        id: "p".into(),
+        name: "Invented start".into(),
+        sport: PlanSport::Run,
+        goal_type: GoalType::Habit,
+        goal: Goal { template: Some(RunTemplate::StartRunning), run_minutes: Some(1), ..Goal::default() },
+        targets: Vec::new(),
+        start_date: date("2027-02-01"),
+        end_date: None,
+        priority: Priority::Primary,
+        status: Status::Active,
+        ended_on: None,
+        merged_into: None,
+        weeks: None,
+        weeks_stale: false,
+        goal_check: None,
+        created_at: 0,
+        updated_at: 0,
+    };
+    let fixture_goal = fixtures::cases("planner", "build-plan")
+        .into_iter()
+        .find(|c| c.name == "build-plan/start_running_without_a_date.json")
+        .unwrap()
+        .input["goal"]
+        .clone();
+    assert_eq!(plan.planner_goal(), Some(fixture_goal));
+    // A habit's end date is the plan's last day, not a race.
+    plan.end_date = Some(date("2027-04-04"));
+    assert_eq!(plan.planner_goal().unwrap()["end_date"], "2027-04-04");
+    assert!(plan.planner_goal().unwrap().get("race_date").is_none());
+    // A cycling plan has no weeks until its catalogue comes.
+    plan.sport = PlanSport::Bike;
+    assert_eq!(plan.planner_goal(), None);
 }

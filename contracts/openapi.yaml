@@ -32,6 +32,11 @@ tags:
       refresh uses the refresh token up and returns new ones; presenting a used one again revokes the device.
   - name: account
     description: The signed-in account and its devices.
+  - name: settings
+    description: |
+      The account's settings, held on the server so each of the user's phones, and what the server writes for them,
+      read the same ones. One section per area (units first); each section is saved on its own, so an app that
+      doesn't know a later section never overwrites it. The phone keeps a copy for offline use.
   - name: admin
     description: The admin's tools. Never anyone's health data.
   - name: jobs
@@ -977,7 +982,7 @@ paths:
         - name: distance_unit
           in: query
           required: false
-          description: The unit the splits are counted in (1 km or 1 mile). `km` when left out.
+          description: The unit the splits are counted in (1 km or 1 mile). The account's distance unit when left out.
           schema:
             $ref: "#/components/schemas/DistanceUnit"
       responses:
@@ -1645,6 +1650,50 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/settings:
+    get:
+      operationId: getSettings
+      summary: Every section of the account's settings.
+      description: Each section holds its defaults until the account saves its own.
+      tags: [settings]
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/settings/units:
+    put:
+      operationId: putUnitSettings
+      summary: Save the account's units.
+      description: |
+        Replaces the units, and leaves every other section as it is. Units change how values are shown, never how
+        they are stored (always metric).
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitSettings"
+      responses:
+        "200":
+          description: The units as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/days/{date}:
     get:
       operationId: getDay
@@ -1982,6 +2031,9 @@ components:
             $ref: "#/components/schemas/ExportedStrengthLink"
         notification_settings:
           $ref: "#/components/schemas/ExportedNotificationSettings"
+          description: Absent when the account never changed them.
+        unit_settings:
+          $ref: "#/components/schemas/ExportedUnitSettings"
           description: Absent when the account never changed them.
     ExportedDevice:
       type: object
@@ -4065,6 +4117,69 @@ components:
         quiet_from:
           type: string
         quiet_to:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+    UserSettings:
+      type: object
+      description: |
+        Every section of the account's settings. Later sections (cycle tracking, the notification types) are added as
+        new properties, so a client ignores the ones it doesn't know.
+      required: [units]
+      properties:
+        units:
+          $ref: "#/components/schemas/UnitSettings"
+    UnitSettings:
+      type: object
+      description: The units values are shown in. The defaults are metric, weeks from Monday and the 24-hour clock.
+      required: [distance, weight, temperature, pool, week_start, clock]
+      properties:
+        distance:
+          $ref: "#/components/schemas/DistanceUnit"
+        weight:
+          $ref: "#/components/schemas/WeightUnit"
+        temperature:
+          $ref: "#/components/schemas/TemperatureUnit"
+        pool:
+          $ref: "#/components/schemas/PoolUnit"
+        week_start:
+          $ref: "#/components/schemas/WeekStart"
+        clock:
+          $ref: "#/components/schemas/ClockFormat"
+    WeightUnit:
+      type: string
+      enum: [kg, lb]
+    TemperatureUnit:
+      type: string
+      description: Degrees Celsius (`c`) or Fahrenheit (`f`).
+      enum: [c, f]
+    PoolUnit:
+      type: string
+      description: A pool's length in metres (`m`) or yards (`yd`).
+      enum: [m, yd]
+    WeekStart:
+      type: string
+      description: The first day of the week.
+      enum: [monday, sunday]
+    ClockFormat:
+      type: string
+      enum: [24h, 12h]
+    ExportedUnitSettings:
+      type: object
+      required: [distance, weight, temperature, pool, week_start, clock, updated_at]
+      properties:
+        distance:
+          type: string
+        weight:
+          type: string
+        temperature:
+          type: string
+        pool:
+          type: string
+        week_start:
+          type: string
+        clock:
           type: string
         updated_at:
           type: string

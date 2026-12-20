@@ -1579,6 +1579,55 @@ class ExportedNotificationSettings {
   };
 }
 
+class ExportedUnitSettings {
+  const ExportedUnitSettings({
+    required this.distance,
+    required this.weight,
+    required this.temperature,
+    required this.pool,
+    required this.weekStart,
+    required this.clock,
+    required this.updatedAt,
+  });
+
+  factory ExportedUnitSettings.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedUnitSettings',
+  ]) => ExportedUnitSettings(
+    distance: _as<String>(json['distance'], '$where.distance'),
+    weight: _as<String>(json['weight'], '$where.weight'),
+    temperature: _as<String>(json['temperature'], '$where.temperature'),
+    pool: _as<String>(json['pool'], '$where.pool'),
+    weekStart: _as<String>(json['week_start'], '$where.week_start'),
+    clock: _as<String>(json['clock'], '$where.clock'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
+
+  final String distance;
+
+  final String weight;
+
+  final String temperature;
+
+  final String pool;
+
+  final String weekStart;
+
+  final String clock;
+
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+    'distance': distance,
+    'weight': weight,
+    'temperature': temperature,
+    'pool': pool,
+    'week_start': weekStart,
+    'clock': clock,
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
 /// `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
 /// New fields may be added; `version` goes up only when a field changes meaning or goes away.
 class AccountExport {
@@ -1602,6 +1651,7 @@ class AccountExport {
     this.zonePreferences,
     required this.strengthLinks,
     this.notificationSettings,
+    this.unitSettings,
   });
 
   factory AccountExport.fromJson(
@@ -1718,6 +1768,15 @@ class AccountExport {
             ),
             '$where.notification_settings',
           ),
+    unitSettings: json['unit_settings'] == null
+        ? null
+        : ExportedUnitSettings.fromJson(
+            _as<Map<String, dynamic>>(
+              json['unit_settings'],
+              '$where.unit_settings',
+            ),
+            '$where.unit_settings',
+          ),
   );
 
   final String format;
@@ -1772,6 +1831,9 @@ class AccountExport {
   /// Absent when the account never changed them.
   final ExportedNotificationSettings? notificationSettings;
 
+  /// Absent when the account never changed them.
+  final ExportedUnitSettings? unitSettings;
+
   Map<String, dynamic> toJson() => {
     'format': format,
     'version': version,
@@ -1795,6 +1857,7 @@ class AccountExport {
     'strength_links': [for (final v in strengthLinks) v.toJson()],
     if (notificationSettings case final value?)
       'notification_settings': value.toJson(),
+    if (unitSettings case final value?) 'unit_settings': value.toJson(),
   };
 }
 
@@ -6332,6 +6395,175 @@ class NotificationSettings {
   };
 }
 
+enum WeightUnit {
+  kg('kg'),
+  lb('lb');
+
+  const WeightUnit(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static WeightUnit fromJson(Object? json, [String where = 'WeightUnit']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// Degrees Celsius (`c`) or Fahrenheit (`f`).
+enum TemperatureUnit {
+  c('c'),
+  f('f');
+
+  const TemperatureUnit(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static TemperatureUnit fromJson(
+    Object? json, [
+    String where = 'TemperatureUnit',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// A pool's length in metres (`m`) or yards (`yd`).
+enum PoolUnit {
+  m('m'),
+  yd('yd');
+
+  const PoolUnit(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static PoolUnit fromJson(Object? json, [String where = 'PoolUnit']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The first day of the week.
+enum WeekStart {
+  monday('monday'),
+  sunday('sunday');
+
+  const WeekStart(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static WeekStart fromJson(Object? json, [String where = 'WeekStart']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+enum ClockFormat {
+  v24h('24h'),
+  v12h('12h');
+
+  const ClockFormat(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ClockFormat fromJson(Object? json, [String where = 'ClockFormat']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The units values are shown in. The defaults are metric, weeks from Monday and the 24-hour clock.
+class UnitSettings {
+  const UnitSettings({
+    required this.distance,
+    required this.weight,
+    required this.temperature,
+    required this.pool,
+    required this.weekStart,
+    required this.clock,
+  });
+
+  factory UnitSettings.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'UnitSettings',
+  ]) => UnitSettings(
+    distance: DistanceUnit.fromJson(json['distance'], '$where.distance'),
+    weight: WeightUnit.fromJson(json['weight'], '$where.weight'),
+    temperature: TemperatureUnit.fromJson(
+      json['temperature'],
+      '$where.temperature',
+    ),
+    pool: PoolUnit.fromJson(json['pool'], '$where.pool'),
+    weekStart: WeekStart.fromJson(json['week_start'], '$where.week_start'),
+    clock: ClockFormat.fromJson(json['clock'], '$where.clock'),
+  );
+
+  final DistanceUnit distance;
+
+  final WeightUnit weight;
+
+  final TemperatureUnit temperature;
+
+  final PoolUnit pool;
+
+  final WeekStart weekStart;
+
+  final ClockFormat clock;
+
+  Map<String, dynamic> toJson() => {
+    'distance': distance.value,
+    'weight': weight.value,
+    'temperature': temperature.value,
+    'pool': pool.value,
+    'week_start': weekStart.value,
+    'clock': clock.value,
+  };
+}
+
+/// Every section of the account's settings. Later sections (cycle tracking, the notification types) are added as
+/// new properties, so a client ignores the ones it doesn't know.
+class UserSettings {
+  const UserSettings({required this.units});
+
+  factory UserSettings.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'UserSettings',
+  ]) => UserSettings(
+    units: UnitSettings.fromJson(
+      _as<Map<String, dynamic>>(json['units'], '$where.units'),
+      '$where.units',
+    ),
+  );
+
+  final UnitSettings units;
+
+  Map<String, dynamic> toJson() => {'units': units.toJson()};
+}
+
 /// How much a muscle works in an exercise. Its weight is 1.0 primary, 0.5 secondary, 0.25 stabiliser.
 enum MuscleRole {
   primary('primary'),
@@ -10352,7 +10584,7 @@ class PulseApi {
   /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which places a recording that doesn't carry its own UTC offset
   /// on a local date. UTC when left out.
   ///
-  /// `distanceUnit`: The unit the splits are counted in (1 km or 1 mile). `km` when left out.
+  /// `distanceUnit`: The unit the splits are counted in (1 km or 1 mile). The account's distance unit when left out.
   ///
   /// `GET /api/v1/workouts/{id}`.
   Future<WorkoutDetail> getWorkout(
@@ -10842,6 +11074,44 @@ class PulseApi {
     return NotificationSettings.fromJson(
       _as<Map<String, dynamic>>(response.json, 'putNotificationSettings'),
       'putNotificationSettings',
+    );
+  }
+
+  /// Every section of the account's settings.
+  ///
+  /// Each section holds its defaults until the account saves its own.
+  ///
+  /// `GET /api/v1/settings`.
+  Future<UserSettings> getSettings() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/settings', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return UserSettings.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getSettings'),
+      'getSettings',
+    );
+  }
+
+  /// Save the account's units.
+  ///
+  /// Replaces the units, and leaves every other section as it is. Units change how values are shown, never how
+  /// they are stored (always metric).
+  ///
+  /// `PUT /api/v1/settings/units`.
+  Future<UnitSettings> putUnitSettings(UnitSettings body) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'PUT',
+        '/api/v1/settings/units',
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return UnitSettings.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'putUnitSettings'),
+      'putUnitSettings',
     );
   }
 

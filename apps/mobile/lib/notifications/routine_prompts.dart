@@ -376,9 +376,8 @@ class RoutinePrompts {
   Future<NotificationSettings> _settings(String account) async {
     final stored = await _store.read(NotificationSettingsController.key);
     final mine =
-        stored is Map &&
-        stored[NotificationSettingsController.accountField] == account;
-    if (mine && stored[NotificationSettingsController.unsentField] == true) {
+        stored is Map && stored[ServerCopyController.accountField] == account;
+    if (mine && stored[ServerCopyController.unsentField] == true) {
       return NotificationSettings.fromJson(stored);
     }
     try {

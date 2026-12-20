@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock\n         FROM user_settings WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "distance_unit",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "distance_unit"
+          }
+        }
+      },
+      {
+        "name": "weight_unit",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "weight_unit"
+          }
+        }
+      },
+      {
+        "name": "temperature_unit",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "temperature_unit"
+          }
+        }
+      },
+      {
+        "name": "pool_unit",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "pool_unit"
+          }
+        }
+      },
+      {
+        "name": "week_start",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "week_start"
+          }
+        }
+      },
+      {
+        "name": "clock",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "clock"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "88ba02f3949b406f88f50ad9cd0b20945275d59e0cd3561333a1cd82a8541c4f"
+}

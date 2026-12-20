@@ -327,7 +327,7 @@ void main() {
       expect(savedSettings.single, {...serverSettings, 'garmin': false});
       expect(
         (store.values[NotificationSettingsController.key]
-            as Map)[NotificationSettingsController.unsentField],
+            as Map)[ServerCopyController.unsentField],
         isFalse,
       );
     });
@@ -366,8 +366,8 @@ void main() {
     test('another account\'s unsent change is not sent', () async {
       store.values[NotificationSettingsController.key] = {
         ...const NotificationSettings(garmin: false).toJson(),
-        NotificationSettingsController.accountField: 'acct-2',
-        NotificationSettingsController.unsentField: true,
+        ServerCopyController.accountField: 'acct-2',
+        ServerCopyController.unsentField: true,
       };
       await signIn();
       final s = await settled();

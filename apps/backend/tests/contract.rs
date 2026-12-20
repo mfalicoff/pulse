@@ -374,6 +374,7 @@ async fn exchanges() -> Vec<Exchange> {
     let admin_auth = Some(admin_token.as_str());
     let invite = send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 3 }))).await;
     let code = field(&invite, "/code");
+    let used_invite = field(&invite, "/id");
     all.push(invite);
     all.push(send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 99 }))).await);
     all.push(send(&up, "post", "/api/v1/admin/invites", None).await);
@@ -449,6 +450,20 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "get", "/api/v1/admin/jobs", None).await);
     all.push(send(&up, "get", "/api/v1/admin/jobs", None).await);
     all.push(send_as(&up, Some(&member_token), "get", "/api/v1/admin/jobs", None).await);
+    // The admin's users, invites and planner status: as the admin, with no token, and as the member.
+    for path in ["/api/v1/admin/users", "/api/v1/admin/invites", "/api/v1/admin/planner"] {
+        all.push(send_as(&up, admin_auth, "get", path, None).await);
+        all.push(send(&up, "get", path, None).await);
+        all.push(send_as(&up, Some(&member_token), "get", path, None).await);
+    }
+    let open = send_as(&up, admin_auth, "post", "/api/v1/admin/invites", None).await;
+    let open_invite = format!("/api/v1/admin/invites/{}", field(&open, "/id"));
+    let used_invite = format!("/api/v1/admin/invites/{used_invite}");
+    all.push(send_as(&up, Some(&member_token), "delete", &open_invite, None).await);
+    all.push(send(&up, "delete", &open_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &used_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &open_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &open_invite, None).await);
     // Health samples: a batch with one stored and one rejected sample, a refused envelope (an empty deletion id), and no token.
     let batch = json!({
         "source": "health_connect",

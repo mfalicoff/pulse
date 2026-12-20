@@ -3197,6 +3197,95 @@ class Invite {
   };
 }
 
+/// The account an invite created. Absent once that account is deleted.
+class AdminInviteAccount {
+  const AdminInviteAccount({required this.id, required this.email});
+
+  factory AdminInviteAccount.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'AdminInviteAccount',
+  ]) => AdminInviteAccount(
+    id: _as<String>(json['id'], '$where.id'),
+    email: _as<String>(json['email'], '$where.email'),
+  );
+
+  final String id;
+
+  final String email;
+
+  Map<String, dynamic> toJson() => {'id': id, 'email': email};
+}
+
+/// An invite the admin created, without its code. Open while `used_at` is absent and `expires_at` is ahead.
+class AdminInvite {
+  const AdminInvite({
+    required this.id,
+    required this.createdAt,
+    required this.expiresAt,
+    this.usedAt,
+    this.usedBy,
+  });
+
+  factory AdminInvite.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'AdminInvite',
+  ]) => AdminInvite(
+    id: _as<String>(json['id'], '$where.id'),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    expiresAt: _dateTime(json['expires_at'], '$where.expires_at'),
+    usedAt: json['used_at'] == null
+        ? null
+        : _dateTime(json['used_at'], '$where.used_at'),
+    usedBy: json['used_by'] == null
+        ? null
+        : AdminInviteAccount.fromJson(
+            _as<Map<String, dynamic>>(json['used_by'], '$where.used_by'),
+            '$where.used_by',
+          ),
+  );
+
+  final String id;
+
+  final DateTime createdAt;
+
+  final DateTime expiresAt;
+
+  /// When an account was created with it; absent while unused.
+  final DateTime? usedAt;
+
+  final AdminInviteAccount? usedBy;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'expires_at': expiresAt.toUtc().toIso8601String(),
+    if (usedAt case final value?) 'used_at': value.toUtc().toIso8601String(),
+    if (usedBy case final value?) 'used_by': value.toJson(),
+  };
+}
+
+class AdminInviteList {
+  const AdminInviteList({required this.invites});
+
+  factory AdminInviteList.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'AdminInviteList',
+  ]) => AdminInviteList(
+    invites: _list(
+      json['invites'],
+      '$where.invites',
+      (v, w) => AdminInvite.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  /// Newest first.
+  final List<AdminInvite> invites;
+
+  Map<String, dynamic> toJson() => {
+    'invites': [for (final v in invites) v.toJson()],
+  };
+}
+
 /// How a run ended: `ok` did its work, `skipped` had nothing to do (such as no Garmin connected), `failed` failed
 /// with an error code.
 enum JobRunStatus {
@@ -3298,6 +3387,95 @@ class JobStatus {
       'last_success_at': value.toUtc().toIso8601String(),
     if (failingSince case final value?)
       'failing_since': value.toUtc().toIso8601String(),
+  };
+}
+
+/// An account on the server, and its jobs. Never its health data.
+class AdminUser {
+  const AdminUser({
+    required this.id,
+    required this.email,
+    required this.isAdmin,
+    required this.createdAt,
+    required this.jobs,
+  });
+
+  factory AdminUser.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'AdminUser',
+  ]) => AdminUser(
+    id: _as<String>(json['id'], '$where.id'),
+    email: _as<String>(json['email'], '$where.email'),
+    isAdmin: _as<bool>(json['is_admin'], '$where.is_admin'),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    jobs: _list(
+      json['jobs'],
+      '$where.jobs',
+      (v, w) => JobStatus.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final String id;
+
+  final String email;
+
+  final bool isAdmin;
+
+  final DateTime createdAt;
+
+  /// The account's jobs by kind (`garmin_sync` is its Garmin sync). Empty until they are scheduled.
+  final List<JobStatus> jobs;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'email': email,
+    'is_admin': isAdmin,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'jobs': [for (final v in jobs) v.toJson()],
+  };
+}
+
+class AdminUserList {
+  const AdminUserList({required this.users});
+
+  factory AdminUserList.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'AdminUserList',
+  ]) => AdminUserList(
+    users: _list(
+      json['users'],
+      '$where.users',
+      (v, w) => AdminUser.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  /// Oldest first; the admin is the first.
+  final List<AdminUser> users;
+
+  Map<String, dynamic> toJson() => {
+    'users': [for (final v in users) v.toJson()],
+  };
+}
+
+class PlannerStatus {
+  const PlannerStatus({required this.reachable, required this.checkedAt});
+
+  factory PlannerStatus.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlannerStatus',
+  ]) => PlannerStatus(
+    reachable: _as<bool>(json['reachable'], '$where.reachable'),
+    checkedAt: _dateTime(json['checked_at'], '$where.checked_at'),
+  );
+
+  /// Whether `pulse-planner` answered its `/healthz` in time.
+  final bool reachable;
+
+  final DateTime checkedAt;
+
+  Map<String, dynamic> toJson() => {
+    'reachable': reachable,
+    'checked_at': checkedAt.toUtc().toIso8601String(),
   };
 }
 
@@ -12115,6 +12293,23 @@ class PulseApi {
     }
   }
 
+  /// The admin's invites (admin only).
+  ///
+  /// Every invite the admin created, newest first, open, used or expired, without its code: the server kept only
+  /// its hash. A used invite names the account it created, by email, while that account exists.
+  ///
+  /// `GET /api/v1/admin/invites`.
+  Future<AdminInviteList> listInvites() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/admin/invites', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return AdminInviteList.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'listInvites'),
+      'listInvites',
+    );
+  }
+
   /// Create an invite code (admin only).
   ///
   /// The code is returned once; the server keeps only its hash. It creates one account before it expires.
@@ -12135,6 +12330,56 @@ class PulseApi {
     return Invite.fromJson(
       _as<Map<String, dynamic>>(response.json, 'createInvite'),
       'createInvite',
+    );
+  }
+
+  /// Revoke an invite (admin only).
+  ///
+  /// Its code stops working at once. An invite that already created an account can't be revoked.
+  ///
+  /// `DELETE /api/v1/admin/invites/{id}`.
+  Future<void> revokeInvite(String id) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'DELETE',
+        '/api/v1/admin/invites/${Uri.encodeComponent(id)}',
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 204) throw ApiException.fromResponse(response);
+  }
+
+  /// The accounts on the server (admin only).
+  ///
+  /// Each account, oldest first, with its email and its jobs (when each runs next and how its last run went, as in
+  /// `/api/v1/admin/jobs`), so the admin sees whose syncs fail and why. Never anyone's health data.
+  ///
+  /// `GET /api/v1/admin/users`.
+  Future<AdminUserList> listUsers() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/admin/users', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return AdminUserList.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'listUsers'),
+      'listUsers',
+    );
+  }
+
+  /// Whether the planning service answers (admin only).
+  ///
+  /// Calls `pulse-planner`'s `/healthz`, as `/readyz` does, within the same timeout. Answers `200` either way;
+  /// `reachable` says whether it answered.
+  ///
+  /// `GET /api/v1/admin/planner`.
+  Future<PlannerStatus> getPlannerStatus() async {
+    final response = await _transport.send(
+      ApiRequest('GET', '/api/v1/admin/planner', authenticated: true),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return PlannerStatus.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getPlannerStatus'),
+      'getPlannerStatus',
     );
   }
 

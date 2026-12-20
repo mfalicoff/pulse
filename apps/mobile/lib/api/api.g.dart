@@ -847,6 +847,63 @@ class ExportedGarminActivity {
   };
 }
 
+enum SleepSpanStage {
+  deep('deep'),
+  light('light'),
+  rem('rem'),
+  awake('awake'),
+  asleep('asleep');
+
+  const SleepSpanStage(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static SleepSpanStage fromJson(
+    Object? json, [
+    String where = 'SleepSpanStage',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// One stretch of one sleep stage. `asleep` is sleep the source didn't stage (a phone that records only asleep and
+/// awake).
+class SleepSpan {
+  const SleepSpan({
+    required this.stage,
+    required this.start,
+    required this.end,
+  });
+
+  factory SleepSpan.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'SleepSpan',
+  ]) => SleepSpan(
+    stage: SleepSpanStage.fromJson(json['stage'], '$where.stage'),
+    start: _dateTime(json['start'], '$where.start'),
+    end: _dateTime(json['end'], '$where.end'),
+  );
+
+  final SleepSpanStage stage;
+
+  final DateTime start;
+
+  /// After `start`.
+  final DateTime end;
+
+  Map<String, dynamic> toJson() => {
+    'stage': stage.value,
+    'start': start.toUtc().toIso8601String(),
+    'end': end.toUtc().toIso8601String(),
+  };
+}
+
 /// A day of Garmin's daily metrics, by Garmin's calendar date. A metric the watch didn't record is absent.
 class ExportedGarminDay {
   const ExportedGarminDay({
@@ -862,6 +919,11 @@ class ExportedGarminDay {
     this.sleepEnd,
     this.sleepUtcOffsetMin,
     this.napSeconds,
+    this.sleepStages,
+    this.sleepLowestHr,
+    this.sleepLowestHrAt,
+    this.sleepRespirationAvg,
+    this.sleepAwakeCount,
     this.restingHr,
     this.bodyBatteryHigh,
     this.bodyBatteryLow,
@@ -910,6 +972,28 @@ class ExportedGarminDay {
     napSeconds: json['nap_seconds'] == null
         ? null
         : _as<int>(json['nap_seconds'], '$where.nap_seconds'),
+    sleepStages: json['sleep_stages'] == null
+        ? null
+        : _list(
+            json['sleep_stages'],
+            '$where.sleep_stages',
+            (v, w) => SleepSpan.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
+    sleepLowestHr: json['sleep_lowest_hr'] == null
+        ? null
+        : _as<int>(json['sleep_lowest_hr'], '$where.sleep_lowest_hr'),
+    sleepLowestHrAt: json['sleep_lowest_hr_at'] == null
+        ? null
+        : _dateTime(json['sleep_lowest_hr_at'], '$where.sleep_lowest_hr_at'),
+    sleepRespirationAvg: json['sleep_respiration_avg'] == null
+        ? null
+        : _as<num>(
+            json['sleep_respiration_avg'],
+            '$where.sleep_respiration_avg',
+          ).toDouble(),
+    sleepAwakeCount: json['sleep_awake_count'] == null
+        ? null
+        : _as<int>(json['sleep_awake_count'], '$where.sleep_awake_count'),
     restingHr: json['resting_hr'] == null
         ? null
         : _as<int>(json['resting_hr'], '$where.resting_hr'),
@@ -964,6 +1048,21 @@ class ExportedGarminDay {
   /// Naps on the calendar date.
   final int? napSeconds;
 
+  /// The night's stages over time, oldest first.
+  final List<SleepSpan>? sleepStages;
+
+  /// The lowest heart rate during the night's sleep.
+  final int? sleepLowestHr;
+
+  /// When the lowest heart rate was, its first reading.
+  final DateTime? sleepLowestHrAt;
+
+  /// The night's average breathing rate, in breaths a minute.
+  final double? sleepRespirationAvg;
+
+  /// How many times the night's sleep was woken.
+  final int? sleepAwakeCount;
+
   final int? restingHr;
 
   final int? bodyBatteryHigh;
@@ -995,6 +1094,13 @@ class ExportedGarminDay {
       'sleep_end': value.toUtc().toIso8601String(),
     'sleep_utc_offset_min': ?sleepUtcOffsetMin,
     'nap_seconds': ?napSeconds,
+    if (sleepStages case final value?)
+      'sleep_stages': [for (final v in value) v.toJson()],
+    'sleep_lowest_hr': ?sleepLowestHr,
+    if (sleepLowestHrAt case final value?)
+      'sleep_lowest_hr_at': value.toUtc().toIso8601String(),
+    'sleep_respiration_avg': ?sleepRespirationAvg,
+    'sleep_awake_count': ?sleepAwakeCount,
     'resting_hr': ?restingHr,
     'body_battery_high': ?bodyBatteryHigh,
     'body_battery_low': ?bodyBatteryLow,
@@ -9257,6 +9363,28 @@ class SleepNeed {
   };
 }
 
+/// The night's share of a stage against the person's usual range for it: the mean share of the 30 nights before,
+/// give or take one standard deviation (`docs/pulse/scoring.md`, "Sleep").
+enum StageUsual {
+  low('low'),
+  normal('normal'),
+  high('high');
+
+  const StageUsual(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static StageUsual fromJson(Object? json, [String where = 'StageUsual']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
 class SleepNight {
   const SleepNight({
     required this.asleepS,
@@ -9269,6 +9397,11 @@ class SleepNight {
     this.bedAt,
     this.wakeAt,
     this.utcOffsetMin,
+    this.stages,
+    this.awakeCount,
+    this.deepUsual,
+    this.remUsual,
+    this.lightUsual,
   });
 
   factory SleepNight.fromJson(
@@ -9303,6 +9436,25 @@ class SleepNight {
     utcOffsetMin: json['utc_offset_min'] == null
         ? null
         : _as<int>(json['utc_offset_min'], '$where.utc_offset_min'),
+    stages: json['stages'] == null
+        ? null
+        : _list(
+            json['stages'],
+            '$where.stages',
+            (v, w) => SleepSpan.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
+    awakeCount: json['awake_count'] == null
+        ? null
+        : _as<int>(json['awake_count'], '$where.awake_count'),
+    deepUsual: json['deep_usual'] == null
+        ? null
+        : StageUsual.fromJson(json['deep_usual'], '$where.deep_usual'),
+    remUsual: json['rem_usual'] == null
+        ? null
+        : StageUsual.fromJson(json['rem_usual'], '$where.rem_usual'),
+    lightUsual: json['light_usual'] == null
+        ? null
+        : StageUsual.fromJson(json['light_usual'], '$where.light_usual'),
   );
 
   final double asleepS;
@@ -9326,6 +9478,19 @@ class SleepNight {
 
   final int? utcOffsetMin;
 
+  /// The night's stages over time, oldest first, from the same source as its totals (Garmin's timeline, else the
+  /// phone's sleep session). Left out when the source has no timeline.
+  final List<SleepSpan>? stages;
+
+  /// How many times sleep was woken (Garmin's count, else the stretches awake within the timeline).
+  final int? awakeCount;
+
+  final StageUsual? deepUsual;
+
+  final StageUsual? remUsual;
+
+  final StageUsual? lightUsual;
+
   Map<String, dynamic> toJson() => {
     'asleep_s': asleepS,
     'in_bed_s': ?inBedS,
@@ -9337,6 +9502,11 @@ class SleepNight {
     if (bedAt case final value?) 'bed_at': value.toUtc().toIso8601String(),
     if (wakeAt case final value?) 'wake_at': value.toUtc().toIso8601String(),
     'utc_offset_min': ?utcOffsetMin,
+    if (stages case final value?) 'stages': [for (final v in value) v.toJson()],
+    'awake_count': ?awakeCount,
+    if (deepUsual case final value?) 'deep_usual': value.value,
+    if (remUsual case final value?) 'rem_usual': value.value,
+    if (lightUsual case final value?) 'light_usual': value.value,
   };
 }
 
@@ -9527,6 +9697,9 @@ class SleepDay {
     this.consistencyNote,
     this.hrvMs,
     this.restingHr,
+    this.lowestHr,
+    this.lowestHrAt,
+    this.breathingRate,
     this.overnightNote,
   });
 
@@ -9586,6 +9759,15 @@ class SleepDay {
     restingHr: json['resting_hr'] == null
         ? null
         : _as<num>(json['resting_hr'], '$where.resting_hr').toDouble(),
+    lowestHr: json['lowest_hr'] == null
+        ? null
+        : _as<num>(json['lowest_hr'], '$where.lowest_hr').toDouble(),
+    lowestHrAt: json['lowest_hr_at'] == null
+        ? null
+        : _dateTime(json['lowest_hr_at'], '$where.lowest_hr_at'),
+    breathingRate: json['breathing_rate'] == null
+        ? null
+        : _as<num>(json['breathing_rate'], '$where.breathing_rate').toDouble(),
     overnightNote: json['overnight_note'] == null
         ? null
         : Insight.fromJson(
@@ -9627,6 +9809,15 @@ class SleepDay {
   /// The night's resting heart rate.
   final double? restingHr;
 
+  /// The lowest heart rate during the night's sleep (Garmin).
+  final double? lowestHr;
+
+  /// When the lowest heart rate was.
+  final DateTime? lowestHrAt;
+
+  /// The night's average breathing rate, in breaths a minute (Garmin).
+  final double? breathingRate;
+
   final Insight? overnightNote;
 
   Map<String, dynamic> toJson() => {
@@ -9643,6 +9834,10 @@ class SleepDay {
     if (consistencyNote case final value?) 'consistency_note': value.toJson(),
     'hrv_ms': ?hrvMs,
     'resting_hr': ?restingHr,
+    'lowest_hr': ?lowestHr,
+    if (lowestHrAt case final value?)
+      'lowest_hr_at': value.toUtc().toIso8601String(),
+    'breathing_rate': ?breathingRate,
     if (overnightNote case final value?) 'overnight_note': value.toJson(),
   };
 }

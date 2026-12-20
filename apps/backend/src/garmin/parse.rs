@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 /// The sports Pulse tells apart in an activity.
@@ -96,6 +97,16 @@ pub struct DailyMetrics {
     pub sleep_utc_offset_min: Option<i64>,
     /// Naps on the calendar date, in seconds.
     pub nap_seconds: Option<i64>,
+    /// The night's stages over time, oldest first, from Garmin's per-night sleep data.
+    pub sleep_stages: Option<Vec<SleepSpan>>,
+    /// The lowest heart rate during the night's sleep (bpm), and when it was (Unix milliseconds, UTC): the first
+    /// reading at that value.
+    pub sleep_lowest_hr: Option<i64>,
+    pub sleep_lowest_hr_at: Option<i64>,
+    /// The night's average breathing rate, in breaths a minute.
+    pub sleep_respiration_avg: Option<f64>,
+    /// How many times the night's sleep was woken.
+    pub sleep_awake_count: Option<i64>,
     pub resting_hr: Option<i64>,
     pub body_battery_high: Option<i64>,
     pub body_battery_low: Option<i64>,
@@ -126,6 +137,11 @@ impl DailyMetrics {
             sleep_end_at: None,
             sleep_utc_offset_min: None,
             nap_seconds: None,
+            sleep_stages: None,
+            sleep_lowest_hr: None,
+            sleep_lowest_hr_at: None,
+            sleep_respiration_avg: None,
+            sleep_awake_count: None,
             resting_hr: None,
             body_battery_high: None,
             body_battery_low: None,
@@ -155,6 +171,15 @@ impl DailyMetrics {
         take(&mut self.sleep_end_at, other.sleep_end_at);
         take(&mut self.sleep_utc_offset_min, other.sleep_utc_offset_min);
         take(&mut self.nap_seconds, other.nap_seconds);
+        if other.sleep_stages.is_some() {
+            self.sleep_stages.clone_from(&other.sleep_stages);
+        }
+        if other.sleep_lowest_hr.is_some() {
+            self.sleep_lowest_hr = other.sleep_lowest_hr;
+            self.sleep_lowest_hr_at = other.sleep_lowest_hr_at;
+        }
+        take(&mut self.sleep_respiration_avg, other.sleep_respiration_avg);
+        take(&mut self.sleep_awake_count, other.sleep_awake_count);
         take(&mut self.resting_hr, other.resting_hr);
         take(&mut self.body_battery_high, other.body_battery_high);
         take(&mut self.body_battery_low, other.body_battery_low);
@@ -359,22 +384,175 @@ pub fn sleep(payload: Option<&Value>) -> Vec<DailyMetrics> {
         .into_iter()
         .filter_map(|row| {
             let row = row.get("dailySleepDTO").and_then(Value::as_object).unwrap_or(row);
-            let mut m = DailyMetrics::empty(day(row)?);
-            m.sleep_seconds = int(row, &["sleepTimeSeconds", "sleepDurationInSeconds"]);
-            m.sleep_score = sleep_score(row);
-            m.sleep_deep_seconds = int(row, &["deepSleepSeconds", "deepSleepDurationInSeconds"]);
-            m.sleep_light_seconds = int(row, &["lightSleepSeconds", "lightSleepDurationInSeconds"]);
-            m.sleep_rem_seconds = int(row, &["remSleepSeconds", "remSleepInSeconds"]);
-            m.sleep_awake_seconds = int(row, &["awakeSleepSeconds", "awakeDurationInSeconds"]);
-            if let Some((start, end, offset)) = sleep_window(row) {
-                m.sleep_start_at = Some(start);
-                m.sleep_end_at = Some(end);
-                m.sleep_utc_offset_min = offset;
-            }
-            m.nap_seconds = int(row, &["napTimeSeconds", "napDurationInSeconds"]).filter(|v| *v >= 0);
-            Some(m)
+            Some(sleep_summary(day(row)?, row))
         })
         .collect()
+}
+
+/// One night's summary row, on `date`.
+fn sleep_summary(date: NaiveDate, row: &Map<String, Value>) -> DailyMetrics {
+    let mut m = DailyMetrics::empty(date);
+    m.sleep_seconds = int(row, &["sleepTimeSeconds", "sleepDurationInSeconds"]);
+    m.sleep_score = sleep_score(row);
+    m.sleep_deep_seconds = int(row, &["deepSleepSeconds", "deepSleepDurationInSeconds"]);
+    m.sleep_light_seconds = int(row, &["lightSleepSeconds", "lightSleepDurationInSeconds"]);
+    m.sleep_rem_seconds = int(row, &["remSleepSeconds", "remSleepInSeconds"]);
+    m.sleep_awake_seconds = int(row, &["awakeSleepSeconds", "awakeDurationInSeconds"]);
+    if let Some((start, end, offset)) = sleep_window(row) {
+        m.sleep_start_at = Some(start);
+        m.sleep_end_at = Some(end);
+        m.sleep_utc_offset_min = offset;
+    }
+    m.nap_seconds = int(row, &["napTimeSeconds", "napDurationInSeconds"]).filter(|v| *v >= 0);
+    m.sleep_respiration_avg = respiration(row);
+    m.sleep_awake_count = int(row, &["awakeCount"]).filter(|v| *v >= 0);
+    m
+}
+
+/// A stage of sleep in Garmin's timeline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SleepLevel {
+    Deep,
+    Light,
+    Rem,
+    Awake,
+}
+
+impl SleepLevel {
+    /// Garmin Connect's `activityLevel`: 0 deep, 1 light, 2 REM, 3 awake.
+    fn of_activity_level(level: f64) -> Option<SleepLevel> {
+        match level.round_ties_even() as i64 {
+            0 => Some(SleepLevel::Deep),
+            1 => Some(SleepLevel::Light),
+            2 => Some(SleepLevel::Rem),
+            3 => Some(SleepLevel::Awake),
+            _ => None,
+        }
+    }
+}
+
+/// One stretch of one stage, Unix milliseconds (UTC).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SleepSpan {
+    pub stage: SleepLevel,
+    pub start_at: i64,
+    pub end_at: i64,
+}
+
+/// Spans kept for one night at most; a longer timeline is cut at this many.
+pub const MAX_SLEEP_SPANS: usize = 500;
+
+/// `get_sleep_data` for one night (`/sleep-service/sleep/dailySleepData?date=`): its summary (as [`sleep`] reads a
+/// row of the summaries), the stage timeline, the lowest heart rate during sleep and when, the average breathing rate
+/// and the wake count. The date is the summary's, else `date`. `None` when nothing came.
+pub fn sleep_night(date: NaiveDate, payload: Option<&Value>) -> Option<DailyMetrics> {
+    let payload = payload?.as_object()?;
+    let summary = payload.get("dailySleepDTO").and_then(Value::as_object).unwrap_or(payload);
+    let mut m = sleep_summary(day(summary).unwrap_or(date), summary);
+    m.sleep_stages = sleep_stages(payload).or_else(|| sleep_stages(summary));
+    if let Some((hr, at)) = lowest_heart_rate(payload) {
+        m.sleep_lowest_hr = Some(hr);
+        m.sleep_lowest_hr_at = Some(at);
+    }
+    if m.sleep_respiration_avg.is_none() {
+        m.sleep_respiration_avg = respiration(payload).or_else(|| respiration_readings(payload));
+    }
+    (m != DailyMetrics::empty(m.date)).then_some(m)
+}
+
+/// The timeline: Garmin Connect's `sleepLevels` (`startGMT`, `endGMT`, `activityLevel`), or the Personal API's
+/// `sleepLevelsMap` (`deep`, `light`, `rem`, `awake`, each with `startTimeInSeconds` and `endTimeInSeconds`). Spans
+/// that end before they start are left out; the rest sorted by start, at most [`MAX_SLEEP_SPANS`]. `None` when
+/// neither came.
+fn sleep_stages(row: &Map<String, Value>) -> Option<Vec<SleepSpan>> {
+    let instant = |row: &Map<String, Value>, name: &str| -> Option<i64> {
+        match row.get(name)? {
+            Value::Number(n) => n.as_f64().filter(|v| v.is_finite()).map(|v| v as i64),
+            Value::String(s) => match parse_time(s)? {
+                Time::Zoned(ms) => Some(ms),
+                Time::Naive(t) => Some(t.and_utc().timestamp_millis()),
+            },
+            _ => None,
+        }
+    };
+    let mut spans = Vec::new();
+    if let Some(levels) = row.get("sleepLevels").and_then(Value::as_array) {
+        for level in levels.iter().filter_map(Value::as_object) {
+            let Some(stage) = num(level, &["activityLevel"]).and_then(SleepLevel::of_activity_level) else { continue };
+            let (Some(start_at), Some(end_at)) = (instant(level, "startGMT"), instant(level, "endGMT")) else {
+                continue;
+            };
+            spans.push(SleepSpan { stage, start_at, end_at });
+        }
+    } else {
+        let map = row.get("sleepLevelsMap").and_then(Value::as_object)?;
+        for (name, stage) in [
+            ("deep", SleepLevel::Deep),
+            ("light", SleepLevel::Light),
+            ("rem", SleepLevel::Rem),
+            ("awake", SleepLevel::Awake),
+        ] {
+            for level in map.get(name).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_object) {
+                let (Some(start), Some(end)) = (num(level, &["startTimeInSeconds"]), num(level, &["endTimeInSeconds"]))
+                else {
+                    continue;
+                };
+                spans.push(SleepSpan { stage, start_at: (start * 1000.0) as i64, end_at: (end * 1000.0) as i64 });
+            }
+        }
+    }
+    spans.retain(|s| s.end_at > s.start_at);
+    spans.sort_by_key(|s| (s.start_at, s.end_at));
+    spans.truncate(MAX_SLEEP_SPANS);
+    Some(spans)
+}
+
+/// The lowest of `sleepHeartRate` (`value`, `startGMT` in Unix milliseconds), the first reading at that value. Only
+/// readings from 20 to 250 bpm count.
+fn lowest_heart_rate(row: &Map<String, Value>) -> Option<(i64, i64)> {
+    let mut lowest: Option<(f64, i64)> = None;
+    for reading in
+        row.get("sleepHeartRate").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_object)
+    {
+        let Some(value) = num(reading, &["value"]).filter(|v| (20.0..=250.0).contains(v)) else { continue };
+        let Some(at) = num(reading, &["startGMT"]).map(|v| v as i64) else { continue };
+        if lowest.is_none_or(|(v, t)| value < v || (value == v && at < t)) {
+            lowest = Some((value, at));
+        }
+    }
+    lowest.map(|(v, t)| (v.round_ties_even() as i64, t))
+}
+
+/// The night's average breathing rate from the summary, in breaths a minute (1 to 60).
+fn respiration(row: &Map<String, Value>) -> Option<f64> {
+    num(row, &["averageRespirationValue", "avgSleepRespirationValue"]).filter(|v| (1.0..=60.0).contains(v))
+}
+
+/// The mean of the night's breathing readings when the summary has none: Garmin Connect's
+/// `wellnessEpochRespirationDataDTOList` (`respirationValue`) or the Personal API's `timeOffsetSleepRespiration`.
+fn respiration_readings(row: &Map<String, Value>) -> Option<f64> {
+    let ok = |v: &f64| (1.0..=60.0).contains(v);
+    let mut readings: Vec<f64> = row
+        .get("wellnessEpochRespirationDataDTOList")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object)
+        .filter_map(|r| num(r, &["respirationValue"]))
+        .filter(ok)
+        .collect();
+    if readings.is_empty() {
+        readings = row
+            .get("timeOffsetSleepRespiration")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(|m| m.values())
+            .filter_map(Value::as_f64)
+            .filter(ok)
+            .collect();
+    }
+    (!readings.is_empty()).then(|| readings.iter().sum::<f64>() / readings.len() as f64)
 }
 
 /// The sleep window, `(start, end, offset)`: Garmin Connect's `sleepStartTimestampGMT` and `sleepEndTimestampGMT`

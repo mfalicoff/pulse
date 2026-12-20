@@ -102,6 +102,9 @@ async fn the_first_sync_goes_back_eight_weeks_and_stores_activities_files_and_da
         let days = store::days(pool, &alice(), "2000-01-01", "2100-01-01").await.unwrap();
         assert_eq!(days.len(), 1, "{kind}: {days:?}");
         assert_eq!((days[0].hrv_ms, days[0].sleep_seconds), (Some(61.5), Some(27_000)), "{kind}");
+        // The night's detail, asked for once the summary showed a night.
+        assert_eq!(days[0].sleep_spans().map(|s| s.len()), Some(4), "{kind}");
+        assert_eq!((days[0].sleep_lowest_hr, days[0].sleep_respiration_avg), (Some(49), Some(15.0)), "{kind}");
 
         let progress = store::state(pool, &alice()).await.unwrap();
         assert_eq!(progress.history_from.as_deref(), Some("2027-01-13"), "{kind}");

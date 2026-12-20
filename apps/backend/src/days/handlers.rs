@@ -908,6 +908,12 @@ pub struct SleepDay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub lowest_hr: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lowest_hr_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub breathing_rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub overnight_note: Option<Note>,
 }
 
@@ -945,6 +951,16 @@ pub struct SleepNight {
     pub wake_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub utc_offset_min: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stages: Option<Vec<sleep::SpanView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub awake_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deep_usual: Option<sleep::Usual>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rem_usual: Option<sleep::Usual>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub light_usual: Option<sleep::Usual>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1014,17 +1030,23 @@ fn sleep_day(m: &Model) -> SleepDay {
     let score = m.sleep(date);
     let ds = date.format("%Y-%m-%d").to_string();
     let garmin = i.garmin.iter().find(|g| g.local_date == ds);
+    let stage_usual = sleep::stage_usual(date, &m.history, &m.sleep_settings);
     let night = score.night.map(|n| SleepNight {
         asleep_s: n.asleep_s,
         in_bed_s: n.in_bed_s,
         deep_s: n.deep_s,
         rem_s: n.rem_s,
-        light_s: garmin.and_then(|g| g.sleep_light_seconds).map(|v| v as f64),
-        awake_s: garmin.and_then(|g| g.sleep_awake_seconds).map(|v| v as f64),
+        light_s: n.light_s,
+        awake_s: n.awake_s,
         efficiency: n.in_bed_s.filter(|b| *b > 0.0).map(|b| (n.asleep_s / b).min(1.0)),
         bed_at: n.bed_at.map(rfc3339),
         wake_at: n.wake_at.map(rfc3339),
         utc_offset_min: n.utc_offset_min,
+        stages: m.history.stages.get(&date).map(|spans| spans.iter().map(sleep::SpanView::of).collect()),
+        awake_count: n.awake_count,
+        deep_usual: stage_usual.deep,
+        rem_usual: stage_usual.rem,
+        light_usual: stage_usual.light,
     });
     let strain_before = |d: NaiveDate| m.history.strain.get(&(d - TimeDelta::days(1))).copied();
 
@@ -1121,6 +1143,9 @@ fn sleep_day(m: &Model) -> SleepDay {
         consistency_note: insights::sleep_consistency(date, &nights),
         hrv_ms: garmin.and_then(|g| g.hrv_ms),
         resting_hr: garmin.and_then(|g| g.resting_hr).map(|v| v as f64),
+        lowest_hr: garmin.and_then(|g| g.sleep_lowest_hr).map(|v| v as f64),
+        lowest_hr_at: garmin.and_then(|g| g.sleep_lowest_hr.and(g.sleep_lowest_hr_at)).map(rfc3339),
+        breathing_rate: garmin.and_then(|g| g.sleep_respiration_avg),
         overnight_note: insights::overnight(against(SignalName::RestingHr), against(SignalName::Hrv)),
     }
 }

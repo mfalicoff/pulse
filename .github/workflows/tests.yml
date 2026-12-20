@@ -272,9 +272,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      # The pulse_health plugin's pure Swift logic (grouping uncorrelated nutrient samples into foods, their record ids
-      # and the food index) is its own package, PulseHealthCore, with no HealthKit or Flutter in it, so its tests run on
-      # the runner itself without a simulator.
+      # The pulse_health plugin's Swift logic that needs no Flutter is its own package, PulseHealthCore: grouping
+      # uncorrelated nutrient samples into foods (no HealthKit either), and HealthKit's samples mapped to the contract
+      # with the channel's anchor (PulseHealthSamples). Its tests run here on macOS first, the quick check, and again on
+      # the iPhone simulator below.
       - name: Swift tests of the pulse_health plugin
         run: swift test --package-path packages/pulse_health/ios/pulse_health/PulseHealthCore
 
@@ -313,6 +314,15 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      # The same Swift tests on iOS's HealthKit: the sample mapping and the anchors, on invented samples that are
+      # never saved to a health store.
+      - name: Swift tests of the pulse_health plugin on the simulator
+        timeout-minutes: 10
+        working-directory: apps/mobile/packages/pulse_health/ios/pulse_health/PulseHealthCore
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+        run: xcodebuild test -scheme PulseHealthCore-Package -destination "platform=iOS Simulator,id=$SIMULATOR"
 
       # The app built for the simulator and run there: integration_test/ checks it starts, loads its bundled assets and
       # draws in the generated theme, and storage_test.dart round-trips the session through the Keychain. Each file

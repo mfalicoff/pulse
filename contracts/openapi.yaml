@@ -2120,6 +2120,52 @@ components:
         unit_settings:
           $ref: "#/components/schemas/ExportedUnitSettings"
           description: Absent when the account never changed them.
+        solved_weeks:
+          type: array
+          description: The planner's answers for the account's weeks, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedSolvedWeek"
+    ExportedSolvedWeek:
+      type: object
+      description: |
+        A solved week: the planner's answer and what the week was solved with, as the internal planner contract's JSON
+        (`contracts/planner.yaml`).
+      required: [week_start, plans, pins, solution, solved_today, solved_now, solved_at]
+      properties:
+        week_start:
+          type: string
+          description: The week's Monday, a local date.
+        plans:
+          type: array
+          description: The active plans' weeks it was solved with (`WeekPlan`).
+          items:
+            type: object
+            additionalProperties: true
+        edits:
+          type: object
+          additionalProperties: true
+          description: The week's edits (`WeekEdits`). Absent without any.
+        pins:
+          type: array
+          description: Where the user put sessions (`Pin`).
+          items:
+            type: object
+            additionalProperties: true
+        solution:
+          type: object
+          additionalProperties: true
+          description: |
+            The planner's answer (`SolveWeekResponse`): the placements with their workouts, and why the week is as it
+            is (the dropped sessions, the trade-offs, the decisions to ask and the pins not kept).
+        solved_today:
+          type: string
+          description: The user's local date when it was solved.
+        solved_now:
+          type: string
+          description: The user's local time when it was solved, `HH:MM`.
+        solved_at:
+          type: string
+          format: date-time
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]

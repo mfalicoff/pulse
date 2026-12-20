@@ -27,6 +27,7 @@ use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
 use crate::macrofactor::handlers as macrofactor;
 use crate::notifications::handlers as notifications;
+use crate::planner::Planner;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
@@ -39,7 +40,8 @@ use crate::zones::handlers as zones;
 pub struct AppState {
     pub db: AnyPool,
     pub http: reqwest::Client,
-    pub planner_url: String,
+    /// The `pulse-planner` client (`PULSE_PLANNER_URL`).
+    pub planner: Planner,
     pub ready_timeout: Duration,
     /// The files folder (`PULSE_FILES_DIR`): raw FIT files and imports, one folder per user.
     pub files_dir: PathBuf,
@@ -60,7 +62,7 @@ impl AppState {
         Ok(AppState {
             db,
             http,
-            planner_url: config.planner_url.clone(),
+            planner: Planner::new(&config.planner_url).map_err(|_| StateError::Http)?,
             ready_timeout: config.ready_timeout,
             files_dir: config.files_dir.clone(),
             secret_key: config.secret_key.clone(),

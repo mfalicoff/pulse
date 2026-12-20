@@ -42,7 +42,7 @@ pub async fn readyz(State(state): State<AppState>) -> (StatusCode, Json<Readines
     let timeout = state.ready_timeout;
     let (database, planner) = tokio::join!(
         check("database", timeout, database_answers(&state)),
-        check("planner", timeout, planner_answers(&state)),
+        check("planner", timeout, state.planner.healthz(timeout)),
     );
     let ready = database == CheckStatus::Ok && planner == CheckStatus::Ok;
     let status = if ready { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
@@ -68,12 +68,4 @@ async fn check(name: &'static str, timeout: Duration, fut: impl Future<Output = 
 
 async fn database_answers(state: &AppState) -> bool {
     sqlx::query("SELECT 1").execute(&state.db).await.is_ok()
-}
-
-async fn planner_answers(state: &AppState) -> bool {
-    let url = format!("{}/healthz", state.planner_url);
-    match state.http.get(url).send().await {
-        Ok(res) => res.status().is_success(),
-        Err(_) => false,
-    }
 }

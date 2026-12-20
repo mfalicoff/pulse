@@ -1628,6 +1628,76 @@ class ExportedUnitSettings {
   };
 }
 
+/// A solved week: the planner's answer and what the week was solved with, as the internal planner contract's JSON
+/// (`contracts/planner.yaml`).
+class ExportedSolvedWeek {
+  const ExportedSolvedWeek({
+    required this.weekStart,
+    required this.plans,
+    this.edits,
+    required this.pins,
+    required this.solution,
+    required this.solvedToday,
+    required this.solvedNow,
+    required this.solvedAt,
+  });
+
+  factory ExportedSolvedWeek.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ExportedSolvedWeek',
+  ]) => ExportedSolvedWeek(
+    weekStart: _as<String>(json['week_start'], '$where.week_start'),
+    plans: _list(
+      json['plans'],
+      '$where.plans',
+      (v, w) => _map(v, w, (v, w) => v),
+    ),
+    edits: json['edits'] == null
+        ? null
+        : _map(json['edits'], '$where.edits', (v, w) => v),
+    pins: _list(json['pins'], '$where.pins', (v, w) => _map(v, w, (v, w) => v)),
+    solution: _map(json['solution'], '$where.solution', (v, w) => v),
+    solvedToday: _as<String>(json['solved_today'], '$where.solved_today'),
+    solvedNow: _as<String>(json['solved_now'], '$where.solved_now'),
+    solvedAt: _dateTime(json['solved_at'], '$where.solved_at'),
+  );
+
+  /// The week's Monday, a local date.
+  final String weekStart;
+
+  /// The active plans' weeks it was solved with (`WeekPlan`).
+  final List<Map<String, Object?>> plans;
+
+  /// The week's edits (`WeekEdits`). Absent without any.
+  final Map<String, Object?>? edits;
+
+  /// Where the user put sessions (`Pin`).
+  final List<Map<String, Object?>> pins;
+
+  /// The planner's answer (`SolveWeekResponse`): the placements with their workouts, and why the week is as it
+  /// is (the dropped sessions, the trade-offs, the decisions to ask and the pins not kept).
+  final Map<String, Object?> solution;
+
+  /// The user's local date when it was solved.
+  final String solvedToday;
+
+  /// The user's local time when it was solved, `HH:MM`.
+  final String solvedNow;
+
+  final DateTime solvedAt;
+
+  Map<String, dynamic> toJson() => {
+    'week_start': weekStart,
+    'plans': plans,
+    'edits': ?edits,
+    'pins': pins,
+    'solution': solution,
+    'solved_today': solvedToday,
+    'solved_now': solvedNow,
+    'solved_at': solvedAt.toUtc().toIso8601String(),
+  };
+}
+
 /// `pulse-export.json`, inside the archive of `GET /api/v1/me/export`. Instants are RFC 3339 UTC, as in the API.
 /// New fields may be added; `version` goes up only when a field changes meaning or goes away.
 class AccountExport {
@@ -1652,6 +1722,7 @@ class AccountExport {
     required this.strengthLinks,
     this.notificationSettings,
     this.unitSettings,
+    this.solvedWeeks,
   });
 
   factory AccountExport.fromJson(
@@ -1777,6 +1848,14 @@ class AccountExport {
             ),
             '$where.unit_settings',
           ),
+    solvedWeeks: json['solved_weeks'] == null
+        ? null
+        : _list(
+            json['solved_weeks'],
+            '$where.solved_weeks',
+            (v, w) =>
+                ExportedSolvedWeek.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
   );
 
   final String format;
@@ -1834,6 +1913,9 @@ class AccountExport {
   /// Absent when the account never changed them.
   final ExportedUnitSettings? unitSettings;
 
+  /// The planner's answers for the account's weeks, oldest first.
+  final List<ExportedSolvedWeek>? solvedWeeks;
+
   Map<String, dynamic> toJson() => {
     'format': format,
     'version': version,
@@ -1858,6 +1940,8 @@ class AccountExport {
     if (notificationSettings case final value?)
       'notification_settings': value.toJson(),
     if (unitSettings case final value?) 'unit_settings': value.toJson(),
+    if (solvedWeeks case final value?)
+      'solved_weeks': [for (final v in value) v.toJson()],
   };
 }
 

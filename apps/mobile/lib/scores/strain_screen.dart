@@ -14,24 +14,37 @@ import '../workouts/workout_routes.dart';
 import 'score_data.dart';
 import 'score_widgets.dart';
 
-/// The Strain detail for [date] (today when null), loaded from the server.
-class StrainRoute extends ConsumerWidget {
+/// The Strain detail for [date] (today when null), loaded from the server, over the day or the range picked.
+class StrainRoute extends ConsumerStatefulWidget {
   const StrainRoute({super.key, this.date});
 
   final String? date;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(strainProvider(date));
+  ConsumerState<StrainRoute> createState() => _StrainRouteState();
+}
+
+class _StrainRouteState extends ConsumerState<StrainRoute> {
+  /// The range picked: 0 for the day, then Week, Month and 6M ([scoreRanges]).
+  var _range = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = widget.date;
+    final range = scoreRanges[_range];
+    final provider = range == null
+        ? strainProvider(date)
+        : strainRangeProvider((date: date, range: range));
+    final value = ref.watch(provider);
     return StrainScreen(
       view: value.value,
       error: value.hasError && !value.isLoading ? value.error : null,
-      onRetry: () => ref.invalidate(strainProvider(date)),
+      range: _range,
+      onRange: (i) => setState(() => _range = i),
+      onRetry: () => ref.invalidate(provider),
       onRefresh: () async {
-        ref.invalidate(strainProvider(date));
-        await ref
-            .read(strainProvider(date).future)
-            .then((_) {}, onError: (_) {});
+        ref.invalidate(provider);
+        await ref.read(provider.future).then((_) {}, onError: (_) {});
       },
       onActivity: (id) => context.push(WorkoutRoutes.detail(id, date)),
     );
@@ -45,12 +58,18 @@ class StrainScreen extends StatelessWidget {
     super.key,
     required this.view,
     this.error,
+    this.range = 0,
+    this.onRange,
     this.onRetry,
     this.onRefresh,
     this.onActivity,
   });
 
   final StrainView? view;
+
+  /// The range shown, and how to pick another ([ScorePage]).
+  final int range;
+  final ValueChanged<int>? onRange;
   final Object? error;
   final VoidCallback? onRetry;
   final Future<void> Function()? onRefresh;
@@ -65,6 +84,8 @@ class StrainScreen extends StatelessWidget {
       title: 'Strain',
       tab: PulseTab.today,
       firstRange: 'Day',
+      range: range,
+      onRange: onRange,
       onBack: () => goBack(context, '/'),
       loading: view == null,
       error: error,
@@ -78,6 +99,7 @@ class StrainScreen extends StatelessWidget {
   List<Widget> _content(BuildContext context, StrainView view) {
     final colors = context.pulseColors;
     final target = view.target;
+    final throughDay = view.throughDay;
     return [
       ScoreCard(
         hero: true,
@@ -92,23 +114,24 @@ class StrainScreen extends StatelessWidget {
           ),
         ],
       ),
-      ScoreCard(
-        children: [
-          CardHeader(
-            'Through the day',
-            trailing: view.planned
-                ? const HeaderNote('dashed = with planned session')
-                : null,
-          ),
-          ScoreLineChart(
-            chart: view.throughDay,
-            height: 120,
-            color: colors.strain,
-            band: colors.strainSoft,
-            semanticLabel: 'Strain through the day',
-          ),
-        ],
-      ),
+      if (throughDay != null)
+        ScoreCard(
+          children: [
+            CardHeader(
+              'Through the day',
+              trailing: view.planned
+                  ? const HeaderNote('dashed = with planned session')
+                  : null,
+            ),
+            ScoreLineChart(
+              chart: throughDay,
+              height: 120,
+              color: colors.strain,
+              band: colors.strainSoft,
+              semanticLabel: 'Strain through the day',
+            ),
+          ],
+        ),
       if (view.activities.isNotEmpty) ...[
         const SectionTitle('Activities'),
         IconRowList(
@@ -119,7 +142,7 @@ class StrainScreen extends StatelessWidget {
                   title: a.title,
                   note: a.note,
                   value: a.strain,
-                  unit: a.strain == null ? null : 'strain',
+                  unit: a.unit ?? (a.strain == null ? null : 'strain'),
                   onTap: switch ((a.id, onActivity)) {
                     (final id?, final open?) => () => open(id),
                     _ => null,
@@ -131,12 +154,17 @@ class StrainScreen extends StatelessWidget {
           ],
         ),
       ],
-      if (view.zones.isNotEmpty) _Zones(minutes: view.zones),
+      if (view.zones.isNotEmpty)
+        _Zones(
+          title: view.zonesTitle,
+          minutes: view.zones,
+          labels: view.zoneLabels,
+        ),
       _Load(load: view.load),
       if (view.week.isNotEmpty)
         ScoreCard(
           children: [
-            const CardHeader('Last 7 days'),
+            CardHeader(view.weekTitle),
             WeekBars(
               days: view.week,
               max: 21,
@@ -294,9 +322,13 @@ class _GaugePainter extends CustomPainter {
 
 /// Time in each heart rate zone: a row per zone, the longest at 80% of the track.
 class _Zones extends StatelessWidget {
-  const _Zones({required this.minutes});
+  const _Zones({required this.title, required this.minutes, this.labels});
 
+  final String title;
   final List<int> minutes;
+
+  /// Each zone's time as written; "N min" without them.
+  final List<String>? labels;
 
   @override
   Widget build(BuildContext context) {
@@ -311,10 +343,10 @@ class _Zones extends StatelessWidget {
     final most = minutes.reduce(math.max);
     return ScoreCard(
       children: [
-        const CardHeader('Heart-rate zones today'),
+        CardHeader(title),
         for (final (i, m) in minutes.indexed)
           Semantics(
-            label: 'Zone ${i + 1}, $m minutes',
+            label: 'Zone ${i + 1}, ${labels?[i] ?? '$m minutes'}',
             excludeSemantics: true,
             child: Row(
               children: [
@@ -349,7 +381,7 @@ class _Zones extends StatelessWidget {
                 SizedBox(
                   width: 52,
                   child: Text(
-                    '$m min',
+                    labels?[i] ?? '$m min',
                     textAlign: TextAlign.right,
                     maxLines: 1,
                     style: numStyle(colors.ink, size: 13, semibold: true),

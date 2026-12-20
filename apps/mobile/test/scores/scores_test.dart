@@ -207,7 +207,155 @@ SleepDay sleepDay() => SleepDay(
   restingHr: 46,
 );
 
-/// An in-memory pulse-api serving the three day details, or failing with [status].
+List<RangeValue> _points(List<double?> values, ScoreRange range) {
+  final step = range == ScoreRange.sixMonths ? 7 : 1;
+  final last = DateTime(2026, 12, 18);
+  final n = values.length;
+  return [
+    for (final (i, v) in values.indexed)
+      RangeValue(
+        from: _iso(
+          last.subtract(Duration(days: (n - 1 - i) * step + step - 1)),
+        ),
+        to: _iso(last.subtract(Duration(days: (n - 1 - i) * step))),
+        value: v,
+      ),
+  ];
+}
+
+int _count(ScoreRange range) => switch (range) {
+  ScoreRange.week => 7,
+  ScoreRange.month => 30,
+  ScoreRange.sixMonths => 26,
+};
+
+RecoveryRange recoveryRange([ScoreRange range = ScoreRange.week]) {
+  final n = _count(range);
+  return RecoveryRange(
+    date: '2026-12-18',
+    range: range,
+    from: '2026-12-12',
+    to: '2026-12-18',
+    scored: 7,
+    score: 65,
+    level: RecoveryLevel.yellow,
+    levels: const LevelCounts(green: 4, yellow: 2, red: 1),
+    components: const [
+      RecoveryComponent(
+        input: RecoveryInput.hrv,
+        z: 0.3,
+        weight: 0.5,
+        value: 55.4,
+      ),
+      RecoveryComponent(
+        input: RecoveryInput.restingHr,
+        z: -0.2,
+        weight: 0.2,
+        value: 51,
+      ),
+    ],
+    hrv: RangeSeries(
+      points: _points([for (var i = 0; i < n; i++) 50.0 + i % 5], range),
+      mean: 52.6,
+      low: 47,
+      high: 56,
+      baseline: 50,
+    ),
+    restingHr: RangeSeries(
+      points: _points([for (var i = 0; i < n; i++) 52.0 - i % 3], range),
+      mean: 51.2,
+      low: 50,
+      high: 53,
+      baseline: 52,
+    ),
+    history: _points([
+      for (var i = 0; i < n; i++) i == 0 ? null : 60.0 + i % 20,
+    ], range),
+  );
+}
+
+StrainRange strainRange([ScoreRange range = ScoreRange.week]) => StrainRange(
+  date: '2026-12-18',
+  range: range,
+  from: '2026-12-12',
+  to: '2026-12-18',
+  strain: 9.43,
+  tss: 640,
+  steps: 7210,
+  missing: const [],
+  activities: const [
+    ActivityTotal(
+      sport: ActivityTotalSport.run,
+      typeKey: 'trail_running',
+      count: 3,
+      durationS: 3 * 3600 + 600,
+      distanceM: 31400,
+      tss: 260,
+      strain: 11.24,
+    ),
+    ActivityTotal(
+      sport: ActivityTotalSport.other,
+      typeKey: 'walking',
+      count: 1,
+      durationS: 1800,
+      tss: 20,
+      strain: 3.1,
+    ),
+  ],
+  heartRateZones: const [
+    ZoneSeconds(zone: 1, seconds: 9000),
+    ZoneSeconds(zone: 2, seconds: 3000),
+    ZoneSeconds(zone: 3, seconds: 600),
+  ],
+  load: const TrainingLoad(
+    fitness: 64,
+    fatigue: 60,
+    form: 4,
+    acuteChronic: 0.94,
+    state: TrainingLoadState.building,
+  ),
+  history: _points([
+    for (var i = 0; i < _count(range); i++) 5.0 + i % 9,
+  ], range),
+);
+
+SleepRange sleepRange([ScoreRange range = ScoreRange.week]) {
+  final n = _count(range);
+  final points = _points(List.filled(n, null), range);
+  return SleepRange(
+    date: '2026-12-18',
+    range: range,
+    from: points.first.from,
+    to: '2026-12-18',
+    nights: 6,
+    scored: 6,
+    score: 81,
+    asleepS: 7 * 3600 + 32 * 60,
+    needS: 8 * 3600 + 5 * 60,
+    inBedS: 8 * 3600,
+    efficiency: 0.92,
+    deepS: 5100,
+    remS: 6000,
+    lightS: 15000,
+    awakeS: 900,
+    bed: '23:10',
+    wake: '06:55',
+    consistency: [
+      for (final (i, p) in points.indexed)
+        RangeTimes(
+          from: p.from,
+          to: p.to,
+          bed: i == 0 ? null : '23:${(i % 6).toString().padLeft(2, '0')}',
+          wake: i == 0 ? null : '06:5${i % 10}',
+        ),
+    ],
+    driftMin: 17.6,
+    hrvMs: 57.4,
+    restingHr: 47.2,
+  );
+}
+
+/// An in-memory pulse-api serving the three day details and their ranges, or failing with [status].
 class FakeScoresTransport implements ApiTransport {
   FakeScoresTransport({this.status = 200});
 
@@ -224,7 +372,18 @@ class FakeScoresTransport implements ApiTransport {
       );
     }
     final path = request.path;
-    final body = switch (path.split('/').last) {
+    final segments = path.split('/');
+    if (segments.last == 'range') {
+      final range = ScoreRange.fromJson(request.query['range']);
+      final body = switch (segments[segments.length - 2]) {
+        'recovery' => recoveryRange(range).toJson(),
+        'strain' => strainRange(range).toJson(),
+        'sleep' => sleepRange(range).toJson(),
+        _ => null,
+      };
+      return ApiResponse(200, jsonEncode(body));
+    }
+    final body = switch (segments.last) {
       'recovery' => recoveryDay().toJson(),
       'strain' => strainDay().toJson(),
       'sleep' => sleepDay().toJson(),
@@ -436,8 +595,8 @@ void main() {
       ]) {
         expect(strainView(strainDay(state: state), _now).load.state, label);
       }
-      expect(view.throughDay.labels.first.text, '6 am');
-      expect(view.throughDay.labels.last.text, '10 pm');
+      expect(view.throughDay!.labels.first.text, '6 am');
+      expect(view.throughDay!.labels.last.text, '10 pm');
       expect(strainView(strainDay(steps: null), _now).activities, hasLength(1));
     });
 
@@ -506,6 +665,149 @@ void main() {
       expect(view.consistency.bedBy, closeTo(-1.25, 1e-9));
       expect(view.overnight.map((s) => s.value), ['46 bpm', '58 ms']);
     });
+
+    test('ranges: labels for a week, a month and 6 months', () {
+      final week = _points(List.filled(7, null), ScoreRange.week);
+      expect(rangeLabels([for (final p in week) p.to], ScoreRange.week), [
+        'Sat',
+        'Sun',
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+      ]);
+      final month = rangeLabels([
+        for (final p in _points(List.filled(30, null), ScoreRange.month)) p.to,
+      ], ScoreRange.month);
+      expect(month.last, '18');
+      expect(month[22], '11');
+      expect(month.where((l) => l.isNotEmpty), ['20', '27', '4', '11', '18']);
+      final six = rangeLabels([
+        for (final p in _points(List.filled(26, null), ScoreRange.sixMonths))
+          p.to,
+      ], ScoreRange.sixMonths);
+      expect(six, hasLength(26));
+      expect(six.where((l) => l.isNotEmpty), [
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ]);
+    });
+
+    test('recovery over a range: the mean, its levels and the points', () {
+      final view = recoveryRangeView(recoveryRange(), _now);
+      expect(view.score, 65);
+      expect(view.level, RecoveryLevel.yellow);
+      expect(view.badge, '7-day average');
+      expect(
+        view.reason,
+        '4 green, 2 yellow and 1 red mornings in these 7 days.',
+      );
+      expect(view.target, isNull);
+      expect(view.componentsTitle, 'What made these scores');
+      expect(view.baselineNote, 'mean of the mornings');
+      expect(view.components.first.note, '55 ms · 50% weight');
+      expect(view.components.first.value, '+0.3 SD');
+      expect(view.hrvTitle, 'HRV · 7 days');
+      expect(view.hrv!.value, '53');
+      expect(view.hrv!.change, '+5%');
+      expect(view.restingHr!.change, '−1 bpm');
+      expect(view.restingHr!.better, isTrue);
+      expect(view.weekTitle, 'Last 7 days');
+      expect(view.week, hasLength(7));
+      expect(view.week.first.value, isNull);
+      expect(view.moved, isEmpty);
+      expect(view.weekCaption, isNull);
+      final six = recoveryRangeView(recoveryRange(ScoreRange.sixMonths), _now);
+      expect(six.badge, '6-month average');
+      expect(six.weekTitle, 'Last 26 weeks');
+      expect(six.week, hasLength(26));
+      expect(six.hrv!.chart.labels.map((l) => l.text), ['26 Jun', 'Today']);
+      expect(
+        levelWords(const LevelCounts(green: 1, yellow: 0, red: 0)),
+        '1 green morning',
+      );
+    });
+
+    test('strain over a range: the mean day and the activities by type', () {
+      final view = strainRangeView(strainRange(ScoreRange.month));
+      expect(view.strain, 9.43);
+      expect(view.target, isNull);
+      expect(view.throughDay, isNull);
+      expect(
+        view.summary,
+        'Your average day over these 30 days, from 4 activities and 7,210 steps a day.',
+      );
+      final run = view.activities.first;
+      expect(run.title, 'Trail running');
+      expect(run.kind, ActivityKind.run);
+      expect(run.note, '3 h 10 min · 31.4 km · avg strain 11.2');
+      expect((run.strain, run.unit), ('3', 'sessions'));
+      expect(view.activities[1].kind, ActivityKind.walk);
+      expect(view.activities[1].unit, 'session');
+      expect(view.activities.last.note, '7,210 steps a day');
+      expect(view.zones, [150, 50, 10, 0, 0]);
+      expect(view.zoneLabels, ['3 h', '50 min', '10 min', '0 min', '0 min']);
+      expect(view.zonesTitle, 'Heart-rate zones · 30 days');
+      expect(view.weekTitle, 'Last 30 days');
+      expect(view.week, hasLength(30));
+      expect(view.load.state, 'Building');
+      final none = strainRangeView(
+        StrainRange.fromJson({
+          ...strainRange().toJson(),
+          'activities': <Object>[],
+          'steps': null,
+        }),
+      );
+      expect(
+        none.summary,
+        'Your average day over these 7 days. No steps, so this is your activities alone.',
+      );
+    });
+
+    test('sleep over a range: the mean night and each point\'s times', () {
+      final view = sleepRangeView(sleepRange());
+      expect(view.score, 81);
+      expect(view.asleep, '7:32');
+      expect(view.lines, [
+        'Need 8:05 · 93% met',
+        'Usually in bed 11:10 pm – 6:55 am',
+        'Efficiency 92%',
+      ]);
+      expect(view.stagesTitle, 'Average night');
+      expect(
+        [for (final t in view.totals) '${t.label} ${t.duration} ${t.note}'],
+        ['Deep 1:25 19%', 'REM 1:40 22%', 'Light 4:10 55%', 'Awake 0:15 null'],
+      );
+      expect(view.tonight, isNull);
+      expect(view.needRows, isEmpty);
+      expect(view.drift, '±18 min');
+      expect(view.consistency.nights, hasLength(7));
+      expect(view.consistency.nights.first.bed, isNull);
+      expect(view.consistency.nights[1].bed, closeTo(-1 + 1 / 60, 1e-9));
+      expect(view.consistency.nights[1].wake, closeTo(6 + 51 / 60, 1e-9));
+      expect(view.consistency.bedBy, isNull);
+      expect(view.overnight.map((s) => s.value), ['47 bpm', '57 ms']);
+      final empty = sleepRangeView(
+        SleepRange.fromJson({
+          'date': '2026-12-18',
+          'range': 'month',
+          'from': '2026-11-19',
+          'to': '2026-12-18',
+          'nights': 0,
+          'scored': 0,
+          'consistency': <Object>[],
+        }),
+      );
+      expect(empty.asleep, isNull);
+      expect(empty.lines, ['No nights recorded in these 30 days.']);
+      expect(empty.consistency.nights, isEmpty);
+      expect(empty.totals, isEmpty);
+    });
   });
 
   group('the screens', () {
@@ -540,6 +842,53 @@ void main() {
       await tester.tap(find.text('Today').first);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/');
+    });
+
+    testWidgets('Recovery switches to a range and back', (tester) async {
+      final server = FakeScoresTransport();
+      await pumpScores(tester, server, ScoreRoutes.recovery);
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      final request = server.requests.last;
+      expect(request.path, '/api/v1/days/2026-12-18/recovery/range');
+      expect(request.query['range'], 'week');
+      expect(find.text('7-day average'), findsOneWidget);
+      expect(find.text('HRV · 7 days'.toUpperCase()), findsOneWidget);
+      expect(find.text('Things that moved it'), findsNothing);
+      await tester.tap(find.text('6M'));
+      await tester.pumpAndSettle();
+      expect(server.requests.last.query['range'], 'six_months');
+      expect(find.text('Last 26 weeks'.toUpperCase()), findsOneWidget);
+      await tester.tap(find.text('Day'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ready to push'), findsOneWidget);
+    });
+
+    testWidgets('Strain over a month lists the activities by type', (
+      tester,
+    ) async {
+      final server = FakeScoresTransport();
+      await pumpScores(tester, server, ScoreRoutes.strain);
+      await tester.tap(find.text('Month'));
+      await tester.pumpAndSettle();
+      expect(server.requests.last.query['range'], 'month');
+      expect(find.text('Trail running'), findsOneWidget);
+      expect(find.text('sessions'), findsOneWidget);
+      expect(find.text('3 h'), findsOneWidget);
+      expect(find.text('Through the day'.toUpperCase()), findsNothing);
+      expect(find.text('Last 30 days'.toUpperCase()), findsOneWidget);
+    });
+
+    testWidgets('Sleep over a range has no tonight', (tester) async {
+      final server = FakeScoresTransport();
+      await pumpScores(tester, server, ScoreRoutes.sleep);
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(server.requests.last.path, '/api/v1/days/2026-12-18/sleep/range');
+      expect(find.text('7:32 asleep', findRichText: true), findsOneWidget);
+      expect(find.text('Average night'.toUpperCase()), findsOneWidget);
+      expect(find.text('Tonight you need'.toUpperCase()), findsNothing);
+      expect(find.text('±18 min'), findsOneWidget);
     });
 
     testWidgets('a failure says so and tries again', (tester) async {

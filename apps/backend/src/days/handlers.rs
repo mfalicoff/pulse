@@ -120,7 +120,7 @@ impl DayActivity {
     }
 }
 
-fn level_name(l: Level) -> &'static str {
+pub(super) fn level_name(l: Level) -> &'static str {
     match l {
         Level::Green => "green",
         Level::Yellow => "yellow",
@@ -136,7 +136,7 @@ fn recovery_status(r: &Recovery) -> &'static str {
     }
 }
 
-fn input_name(i: Input) -> &'static str {
+pub(super) fn input_name(i: Input) -> &'static str {
     match i {
         Input::Hrv => "hrv",
         Input::RestingHr => "resting_hr",
@@ -162,7 +162,7 @@ fn band_name(b: Band) -> &'static str {
     }
 }
 
-fn round1(x: f64) -> f64 {
+pub(super) fn round1(x: f64) -> f64 {
     (x * 10.0).round() / 10.0
 }
 
@@ -821,6 +821,20 @@ pub struct TrainingLoad {
     pub state: Option<load_state::State>,
 }
 
+/// Fitness, fatigue and form at the end of the date, with the ratio, the ramp and the state.
+pub(super) fn training_load(m: &Model) -> TrainingLoad {
+    let series = m.load_series();
+    let last = series.last().copied();
+    TrainingLoad {
+        fitness: last.map_or(0.0, |l| l.fitness),
+        fatigue: last.map_or(0.0, |l| l.fatigue),
+        form: last.map_or(0.0, |l| l.form()),
+        acute_chronic: last.and_then(|l| l.acute_chronic()),
+        ramp: load::ramp(&series),
+        state: load_state::state(&series, &m.load_state_settings),
+    }
+}
+
 fn strain_day(m: &Model) -> StrainDay {
     let i = m.inputs;
     let date = i.date;
@@ -850,8 +864,6 @@ fn strain_day(m: &Model) -> StrainDay {
         }
     }
 
-    let series = m.load_series();
-    let last = series.last().copied();
     StrainDay {
         date: date.format("%Y-%m-%d").to_string(),
         strain: s.strain,
@@ -864,14 +876,7 @@ fn strain_day(m: &Model) -> StrainDay {
         activities: today.iter().map(|a| DayActivity::of(a, &m.strain_settings)).collect(),
         through_day,
         heart_rate_zones: zones.into_iter().map(|(zone, seconds)| ZoneSeconds { zone, seconds }).collect(),
-        load: TrainingLoad {
-            fitness: last.map_or(0.0, |l| l.fitness),
-            fatigue: last.map_or(0.0, |l| l.fatigue),
-            form: last.map_or(0.0, |l| l.form()),
-            acute_chronic: last.and_then(|l| l.acute_chronic()),
-            ramp: load::ramp(&series),
-            state: load_state::state(&series, &m.load_state_settings),
-        },
+        load: training_load(m),
         history: days_ending(date, 7)
             .into_iter()
             .map(|d| DayValue { date: d.format("%Y-%m-%d").to_string(), value: Some(m.strain(d).strain) })
@@ -998,7 +1003,7 @@ fn need_view(n: Need, strain: Option<f64>) -> SleepNeed {
 }
 
 /// Minutes past midnight as `HH:MM`.
-fn clock_text(minutes: f64) -> String {
+pub(super) fn clock_text(minutes: f64) -> String {
     let m = (minutes.round() as i64).rem_euclid(1440);
     format!("{:02}:{:02}", m / 60, m % 60)
 }
@@ -1323,7 +1328,7 @@ fn train_day(m: &Model) -> TrainDay {
 // The handlers
 
 /// A real date written `YYYY-MM-DD`, from [`FIRST_DATE`].
-fn check_date(date: &str) -> Result<NaiveDate, FieldError> {
+pub(super) fn check_date(date: &str) -> Result<NaiveDate, FieldError> {
     let parsed = (date.len() == 10).then(|| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()).flatten();
     match parsed {
         Some(d) if (FIRST_DATE..="9999-12-30").contains(&date) => Ok(d),
@@ -1331,7 +1336,7 @@ fn check_date(date: &str) -> Result<NaiveDate, FieldError> {
     }
 }
 
-fn zone_of(name: Option<&str>) -> Result<Zone, FieldError> {
+pub(super) fn zone_of(name: Option<&str>) -> Result<Zone, FieldError> {
     match name {
         None => Ok(Zone::utc()),
         Some(name) => Zone::get(name)
@@ -1367,7 +1372,19 @@ async fn inputs(
     zone: Zone,
     id: &RequestId,
 ) -> Result<Inputs, ApiError> {
-    super::load(&state.db, &auth.scope, date, zone, db::now_ms()).await.map_err(|e| {
+    inputs_span(state, auth, date, zone, 1, id).await
+}
+
+/// The inputs of the `days` days ending on `date`, or the internal error, logged by kind alone.
+pub(super) async fn inputs_span(
+    state: &AppState,
+    auth: &AuthUser,
+    date: NaiveDate,
+    zone: Zone,
+    days: i64,
+    id: &RequestId,
+) -> Result<Inputs, ApiError> {
+    super::load_span(&state.db, &auth.scope, date, zone, db::now_ms(), days).await.map_err(|e| {
         let kind = match e {
             DaysError::Database => "database",
             DaysError::Corrupt => "corrupt",

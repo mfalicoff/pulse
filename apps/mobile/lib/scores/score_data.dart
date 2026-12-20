@@ -277,6 +277,10 @@ class RecoveryView {
     this.restingHr,
     this.weekCaption,
     this.moved = const [],
+    this.componentsTitle = 'What made today’s score',
+    this.hrvTitle = 'HRV · 14 days',
+    this.restingHrTitle = 'Resting HR · 14 days',
+    this.weekTitle = 'Last 7 days',
   });
 
   final RecoveryLevel? level;
@@ -296,6 +300,12 @@ class RecoveryView {
   final List<DayBar> week;
   final String? weekCaption;
   final List<MovedView> moved;
+
+  /// The cards' titles: the Day tab's, or the range's.
+  final String componentsTitle;
+  final String hrvTitle;
+  final String restingHrTitle;
+  final String weekTitle;
 }
 
 /// A row of "Things that moved it" from the server's [factor]: the drinks for alcohol, else how it moved the morning.
@@ -477,12 +487,18 @@ class ActivityView {
     required this.note,
     required this.strain,
     this.id,
+    this.unit,
   });
 
   final ActivityKind kind;
   final String title;
   final String note;
+
+  /// The value at the right: the activity's strain, or a range's session count.
   final String? strain;
+
+  /// The value's unit: "strain" unless given.
+  final String? unit;
 
   /// The activity's id, to open its workout view; null for steps.
   final String? id;
@@ -523,6 +539,9 @@ class StrainView {
     required this.week,
     this.target,
     this.planned = false,
+    this.zoneLabels,
+    this.zonesTitle = 'Heart-rate zones today',
+    this.weekTitle = 'Last 7 days',
   });
 
   final double strain;
@@ -530,7 +549,9 @@ class StrainView {
 
   /// The sentence under the gauge.
   final String summary;
-  final LineChartView throughDay;
+
+  /// Strain through the day; null for a range, which has no day to draw.
+  final LineChartView? throughDay;
 
   /// Whether [throughDay] has the planned session's dashed projection.
   final bool planned;
@@ -539,14 +560,24 @@ class StrainView {
 
   /// Minutes in zones 1 to 5; empty without heart rate and zones.
   final List<int> zones;
+
+  /// Each zone's time as written beside it: "48 min" unless given ("12 h" over a range).
+  final List<String>? zoneLabels;
   final LoadView load;
   final List<DayBar> week;
+
+  /// The cards' titles: the Day tab's, or the range's.
+  final String zonesTitle;
+  final String weekTitle;
 }
 
-ActivityKind activityKind(DayActivity a) {
-  final type = a.typeKey.toLowerCase();
+ActivityKind activityKind(DayActivity a) => kindOf(a.sport, a.typeKey);
+
+/// What an activity of [sport] and [typeKey] shows as its icon: a walk or hike by its type, else its sport.
+ActivityKind kindOf(String sport, String typeKey) {
+  final type = typeKey.toLowerCase();
   if (type.contains('walk') || type.contains('hik')) return ActivityKind.walk;
-  return switch (a.sport) {
+  return switch (sport) {
     'run' => ActivityKind.run,
     'bike' => ActivityKind.ride,
     'swim' => ActivityKind.swim,
@@ -558,7 +589,12 @@ ActivityKind activityKind(DayActivity a) {
 String _activityTitle(DayActivity a) {
   final name = a.name;
   if (name != null && name.trim().isNotEmpty) return name.trim();
-  final words = a.typeKey.replaceAll('_', ' ').trim();
+  return _typeTitle(a.typeKey);
+}
+
+/// An activity type as a title: "trail_running" as "Trail running".
+String _typeTitle(String typeKey) {
+  final words = typeKey.replaceAll('_', ' ').trim();
   if (words.isEmpty) return 'Activity';
   return words[0].toUpperCase() + words.substring(1);
 }
@@ -779,8 +815,8 @@ class SleepView {
     required this.score,
     required this.lines,
     required this.totals,
-    required this.tonight,
-    required this.needRows,
+    this.tonight,
+    this.needRows = const [],
     required this.consistency,
     required this.overnight,
     this.asleep,
@@ -792,6 +828,7 @@ class SleepView {
     this.drift,
     this.consistencyCaption,
     this.overnightCaption,
+    this.stagesTitle = 'Sleep stages',
   });
 
   final int? score;
@@ -809,8 +846,8 @@ class SleepView {
   final List<AxisLabel> stageLabels;
   final List<StageTotal> totals;
 
-  /// Tonight's need, "8:10", and what makes it.
-  final String tonight;
+  /// Tonight's need, "8:10", and what makes it; null for a range, which has no tonight.
+  final String? tonight;
   final List<NeedRow> needRows;
   final String? bedBy;
   final String? wake;
@@ -823,6 +860,9 @@ class SleepView {
 
   final List<OvernightStat> overnight;
   final String? overnightCaption;
+
+  /// The stages card's title: the night's, or the range's average night.
+  final String stagesTitle;
 }
 
 String _partName(SleepMissingPart part) => switch (part) {
@@ -885,19 +925,21 @@ double _clockHours(DateTime at, int? offset, DateTime wakeDate) {
   return asUtc.difference(midnight).inMinutes / 60;
 }
 
-ConsistencyView consistencyView(List<SleepTimes> nights, String? bedBy) {
-  final bars = <NightBar>[
-    for (final n in nights)
-      (
-        label: _weekdays[_date(n.date).weekday - 1],
-        bed: n.bedAt == null
-            ? null
-            : _clockHours(n.bedAt!, n.utcOffsetMin, _date(n.date)),
-        wake: n.wakeAt == null
-            ? null
-            : _clockHours(n.wakeAt!, n.utcOffsetMin, _date(n.date)),
-      ),
-  ];
+ConsistencyView consistencyView(List<SleepTimes> nights, String? bedBy) =>
+    _consistency([
+      for (final n in nights)
+        (
+          label: _weekdays[_date(n.date).weekday - 1],
+          bed: n.bedAt == null
+              ? null
+              : _clockHours(n.bedAt!, n.utcOffsetMin, _date(n.date)),
+          wake: n.wakeAt == null
+              ? null
+              : _clockHours(n.wakeAt!, n.utcOffsetMin, _date(n.date)),
+        ),
+    ], bedBy);
+
+ConsistencyView _consistency(List<NightBar> bars, String? bedBy) {
   double? bed;
   if (_hhmm(bedBy) != null) {
     final parts = bedBy!.split(':');
@@ -1015,3 +1057,372 @@ final sleepProvider = FutureProvider.autoDispose.family<SleepView, String?>((
   );
   return sleepView(day);
 });
+
+// --- Ranges ---------------------------------------------------------------------------------------------------
+
+/// The ranges the detail screens' control offers, in its order: the day (or night), then Week, Month and 6M.
+const scoreRanges = <ScoreRange?>[
+  null,
+  ScoreRange.week,
+  ScoreRange.month,
+  ScoreRange.sixMonths,
+];
+
+/// A range of the detail screens on [date] (today when null).
+typedef RangeKey = ({String? date, ScoreRange range});
+
+/// The range's length as the cards' titles write it: "7 days", "30 days", "6 months".
+String rangeLength(ScoreRange range) => switch (range) {
+  ScoreRange.week => '7 days',
+  ScoreRange.month => '30 days',
+  ScoreRange.sixMonths => '6 months',
+};
+
+/// The bars' card title: "Last 7 days", "Last 30 days", "Last 26 weeks".
+String rangeLast(ScoreRange range) => switch (range) {
+  ScoreRange.week => 'Last 7 days',
+  ScoreRange.month => 'Last 30 days',
+  ScoreRange.sixMonths => 'Last 26 weeks',
+};
+
+/// The label under each of a range's points: each weekday for a week; every 7th day back from the last for a month;
+/// the month where it changes for 6 months. Unlabelled points get an empty label.
+List<String> rangeLabels(List<String> ends, ScoreRange range) {
+  final dates = [for (final d in ends) _date(d)];
+  final n = dates.length;
+  return [
+    for (final (i, d) in dates.indexed)
+      switch (range) {
+        ScoreRange.week => _weekdays[d.weekday - 1],
+        ScoreRange.month => (n - 1 - i) % 7 == 0 ? '${d.day}' : '',
+        ScoreRange.sixMonths =>
+          i > 0 && dates[i - 1].month != d.month ? _months[d.month - 1] : '',
+      },
+  ];
+}
+
+List<DayBar> _rangeBars(List<RangeValue> points, ScoreRange range) {
+  final labels = rangeLabels([for (final p in points) p.to], range);
+  return [
+    for (final (i, p) in points.indexed) (value: p.value, label: labels[i]),
+  ];
+}
+
+/// A range's series as the Day tab's daily series, each point at its last day.
+DaySeries _asDaily(RangeSeries series) => DaySeries(
+  days: [for (final p in series.points) DayValue(date: p.to, value: p.value)],
+  low: series.low,
+  high: series.high,
+  baseline: series.baseline,
+);
+
+String _counted(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+
+/// "4 green, 2 yellow and 1 red morning" from [levels], leaving out the levels with none.
+String levelWords(LevelCounts levels) {
+  final parts = [
+    if (levels.green > 0) '${levels.green} green',
+    if (levels.yellow > 0) '${levels.yellow} yellow',
+    if (levels.red > 0) '${levels.red} red',
+  ];
+  final total = levels.green + levels.yellow + levels.red;
+  final words = parts.length == 1
+      ? parts.first
+      : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+  return '$words ${total == 1 ? 'morning' : 'mornings'}';
+}
+
+/// The Recovery screen's content over a range: the mean score, each input's mean part, HRV and resting heart rate
+/// over the range, and the score of each point. Nothing moved a whole range, so there is no "Things that moved it".
+RecoveryView recoveryRangeView(RecoveryRange r, DateTime now) {
+  final range = r.range;
+  final level = r.level;
+  final hrv = r.hrv;
+  final restingHr = r.restingHr;
+  final daily = range != ScoreRange.sixMonths;
+  return RecoveryView(
+    level: level,
+    score: r.score,
+    badge: switch (range) {
+      ScoreRange.week => '7-day average',
+      ScoreRange.month => '30-day average',
+      ScoreRange.sixMonths => '6-month average',
+    },
+    reason: r.scored == 0
+        ? 'No scored mornings in these ${rangeLength(range)}.'
+        : '${levelWords(r.levels)} in these ${rangeLength(range)}.',
+    components: [
+      for (final (i, c) in r.components.indexed)
+        ComponentView(
+          name: _inputName(c.input),
+          note: [
+            if (c.value case final v?) _inputValue(c.input, v),
+            '${(c.weight * 100).round()}%${i == 0 ? ' weight' : ''}',
+          ].join(' · '),
+          z: c.z,
+        ),
+    ],
+    baselineNote: r.components.isEmpty ? null : 'mean of the mornings',
+    componentsTitle: 'What made these scores',
+    hrv: _rangeSeriesView(
+      hrv,
+      now,
+      daily: daily,
+      unit: 'ms',
+      caption: hrv.low == null
+          ? 'ms average'
+          : 'ms average · band = your normal range',
+      percent: true,
+    ),
+    restingHr: _rangeSeriesView(
+      restingHr,
+      now,
+      daily: daily,
+      unit: 'bpm',
+      percent: false,
+    ),
+    hrvTitle: 'HRV · ${rangeLength(range)}',
+    restingHrTitle: 'Resting HR · ${rangeLength(range)}',
+    week: _rangeBars(r.history, range),
+    weekTitle: rangeLast(range),
+  );
+}
+
+/// A range's series card: its mean as the big number (HRV only), and the change of the mean against the baseline.
+SeriesView? _rangeSeriesView(
+  RangeSeries series,
+  DateTime now, {
+  required bool daily,
+  required String unit,
+  required bool percent,
+  String? caption,
+}) {
+  if (series.points.every((p) => p.value == null)) return null;
+  final mean = series.mean;
+  final baseline = series.baseline;
+  String? change;
+  var better = true;
+  if (mean != null && baseline != null && baseline > 0) {
+    if (percent) {
+      final share = mean / baseline - 1;
+      change = '${signed(share * 100)}%';
+      better = share >= 0;
+    } else {
+      final diff = mean - baseline;
+      change = '${signed(diff)} $unit';
+      better = diff.round() <= 0;
+    }
+  }
+  return SeriesView(
+    chart: dailyChart(_asDaily(series), now, middle: daily),
+    value: caption == null ? null : mean?.round().toString(),
+    caption: caption,
+    change: change,
+    better: better,
+  );
+}
+
+/// Time in a zone over a range: minutes under 100, else whole hours.
+String zoneTime(int minutes) =>
+    minutes < 100 ? '$minutes min' : '${(minutes / 60).round()} h';
+
+/// "1 h 05 min" or "34 min".
+String _duration(double seconds) {
+  final minutes = (seconds / 60).round();
+  return minutes >= 60
+      ? '${minutes ~/ 60} h ${minutes % 60} min'
+      : '$minutes min';
+}
+
+/// The Strain screen's content over a range: the mean day against no target, the activities by type, time in zones,
+/// training load on the date and each point's mean day.
+StrainView strainRangeView(StrainRange r) {
+  final range = r.range;
+  final load = r.load;
+  final sessions = r.activities.fold(0, (n, a) => n + a.count);
+  final minutes = r.heartRateZones.isEmpty
+      ? const <int>[]
+      : [
+          for (var z = 1; z <= 5; z++)
+            (r.heartRateZones
+                        .where((s) => s.zone == z)
+                        .fold(0, (sum, s) => sum + s.seconds) /
+                    60)
+                .round(),
+        ];
+  return StrainView(
+    strain: r.strain,
+    summary: [
+      'Your average day over these ${rangeLength(range)}',
+      if (sessions > 0)
+        ', from ${_counted(sessions, 'activity', 'activities')}',
+      if (r.steps case final steps?)
+        '${sessions > 0 ? ' and' : ', from'} ${thousands(steps)} steps a day',
+      '.',
+      if (r.steps == null) ' No steps, so this is your activities alone.',
+    ].join(),
+    throughDay: null,
+    activities: [
+      for (final a in r.activities)
+        ActivityView(
+          kind: kindOf(a.sport.value, a.typeKey),
+          title: _typeTitle(a.typeKey),
+          note: [
+            _duration(a.durationS),
+            if (a.distanceM case final m? when m > 0)
+              '${(m / 1000).toStringAsFixed(1)} km',
+            'avg strain ${oneDecimal(a.strain)}',
+          ].join(' · '),
+          strain: '${a.count}',
+          unit: a.count == 1 ? 'session' : 'sessions',
+        ),
+      if (r.steps case final steps?)
+        ActivityView(
+          kind: ActivityKind.steps,
+          title: 'Steps and daily movement',
+          note: '${thousands(steps)} steps a day',
+          strain: null,
+        ),
+    ],
+    zones: minutes,
+    zoneLabels: [for (final m in minutes) zoneTime(m)],
+    zonesTitle: 'Heart-rate zones · ${rangeLength(range)}',
+    load: LoadView(
+      fitness: load.fitness.round().toString(),
+      fatigue: load.fatigue.round().toString(),
+      form: signed(load.form),
+      formPositive: load.form.round() >= 0,
+      state: switch (load.state) {
+        TrainingLoadState.building => 'Building',
+        TrainingLoadState.maintaining => 'Maintaining',
+        TrainingLoadState.detraining => 'Detraining',
+        TrainingLoadState.overreaching => 'Overreaching',
+        null => null,
+      },
+      ratio: load.acuteChronic,
+    ),
+    week: _rangeBars(r.history, range),
+    weekTitle: rangeLast(range),
+  );
+}
+
+/// "23:05" as hours from midnight, before midnight negative: -0.92.
+double? _hoursOf(String? hhmm, {required bool bed}) {
+  if (hhmm == null) return null;
+  final parts = hhmm.split(':');
+  if (parts.length != 2) return null;
+  final h = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  if (h == null || m == null) return null;
+  final hours = h + m / 60;
+  return bed && hours >= 12 ? hours - 24 : hours;
+}
+
+/// The Sleep screen's content over a range: the mean night and its score, the average stages, each point's usual
+/// bed and wake times and the mean overnight figures. A range has no tonight, so no need card.
+SleepView sleepRangeView(SleepRange r) {
+  final range = r.range;
+  final asleep = r.asleepS;
+  final need = r.needS;
+  final lines = <String>[];
+  if (asleep == null) {
+    lines.add('No nights recorded in these ${rangeLength(range)}.');
+  } else {
+    if (need != null) {
+      lines.add(
+        'Need ${hoursMinutes(need)} · ${percent(need > 0 ? math.min(asleep / need, 9.99) : 1)} met',
+      );
+    }
+    if ((_hhmm(r.bed), _hhmm(r.wake)) case (final bed?, final wake?)) {
+      lines.add('Usually in bed $bed – $wake');
+    }
+    if (r.efficiency case final e?) lines.add('Efficiency ${percent(e)}');
+  }
+  StageTotal? total(
+    StageKind stage,
+    String label,
+    double? seconds, {
+    bool share = true,
+  }) => seconds == null
+      ? null
+      : StageTotal(
+          stage,
+          label,
+          hoursMinutes(seconds),
+          share && asleep != null && asleep > 0
+              ? percent(seconds / asleep)
+              : null,
+        );
+  final labels = rangeLabels([for (final p in r.consistency) p.to], range);
+  return SleepView(
+    score: r.score,
+    asleep: asleep == null ? null : hoursMinutes(asleep),
+    lines: lines,
+    missing: asleep != null && r.scored == 0
+        ? 'Sleep is scored after 14 days of sleep data.'
+        : null,
+    stagesTitle: 'Average night',
+    totals: [
+      ?total(StageKind.deep, 'Deep', r.deepS),
+      ?total(StageKind.rem, 'REM', r.remS),
+      ?total(StageKind.light, 'Light', r.lightS),
+      ?total(StageKind.awake, 'Awake', r.awakeS, share: false),
+    ],
+    consistency: r.nights == 0
+        ? _consistency(const [], null)
+        : _consistency([
+            for (final (i, p) in r.consistency.indexed)
+              (
+                label: labels[i],
+                bed: _hoursOf(p.bed, bed: true),
+                wake: _hoursOf(p.wake, bed: false),
+              ),
+          ], null),
+    drift: switch (r.driftMin) {
+      final d? => '±${d.round()} min',
+      null => null,
+    },
+    overnight: [
+      if (r.restingHr case final hr?)
+        (value: '${hr.round()} bpm', label: 'Resting HR'),
+      if (r.hrvMs case final hrv?)
+        (value: '${hrv.round()} ms', label: 'HRV average'),
+    ],
+  );
+}
+
+final recoveryRangeProvider = FutureProvider.autoDispose
+    .family<RecoveryView, RangeKey>((ref, key) async {
+      final api = ref.watch(apiProvider);
+      final now = ref.watch(clockProvider)();
+      final r = await api.getRecoveryRange(
+        key.date ?? isoDate(now),
+        range: key.range,
+        timeZone: await ref.watch(timeZoneProvider).at(now),
+      );
+      return recoveryRangeView(r, now);
+    });
+
+final strainRangeProvider = FutureProvider.autoDispose
+    .family<StrainView, RangeKey>((ref, key) async {
+      final api = ref.watch(apiProvider);
+      final now = ref.watch(clockProvider)();
+      final r = await api.getStrainRange(
+        key.date ?? isoDate(now),
+        range: key.range,
+        timeZone: await ref.watch(timeZoneProvider).at(now),
+      );
+      return strainRangeView(r);
+    });
+
+final sleepRangeProvider = FutureProvider.autoDispose
+    .family<SleepView, RangeKey>((ref, key) async {
+      final api = ref.watch(apiProvider);
+      final now = ref.watch(clockProvider)();
+      final r = await api.getSleepRange(
+        key.date ?? isoDate(now),
+        range: key.range,
+        timeZone: await ref.watch(timeZoneProvider).at(now),
+      );
+      return sleepRangeView(r);
+    });

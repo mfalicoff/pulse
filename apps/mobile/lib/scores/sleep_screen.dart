@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,24 +11,38 @@ import '../widgets/pulse_tab_bar.dart';
 import 'score_data.dart';
 import 'score_widgets.dart';
 
-/// The Sleep detail for the night ending on [date] (today when null), loaded from the server.
-class SleepRoute extends ConsumerWidget {
+/// The Sleep detail for the night ending on [date] (today when null), loaded from the server, over the night or the
+/// range picked.
+class SleepRoute extends ConsumerStatefulWidget {
   const SleepRoute({super.key, this.date});
 
   final String? date;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(sleepProvider(date));
+  ConsumerState<SleepRoute> createState() => _SleepRouteState();
+}
+
+class _SleepRouteState extends ConsumerState<SleepRoute> {
+  /// The range picked: 0 for the day, then Week, Month and 6M ([scoreRanges]).
+  var _range = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = widget.date;
+    final range = scoreRanges[_range];
+    final provider = range == null
+        ? sleepProvider(date)
+        : sleepRangeProvider((date: date, range: range));
+    final value = ref.watch(provider);
     return SleepScreen(
       view: value.value,
       error: value.hasError && !value.isLoading ? value.error : null,
-      onRetry: () => ref.invalidate(sleepProvider(date)),
+      range: _range,
+      onRange: (i) => setState(() => _range = i),
+      onRetry: () => ref.invalidate(provider),
       onRefresh: () async {
-        ref.invalidate(sleepProvider(date));
-        await ref
-            .read(sleepProvider(date).future)
-            .then((_) {}, onError: (_) {});
+        ref.invalidate(provider);
+        await ref.read(provider.future).then((_) {}, onError: (_) {});
       },
     );
   }
@@ -47,11 +63,17 @@ class SleepScreen extends StatelessWidget {
     super.key,
     required this.view,
     this.error,
+    this.range = 0,
+    this.onRange,
     this.onRetry,
     this.onRefresh,
   });
 
   final SleepView? view;
+
+  /// The range shown, and how to pick another ([ScorePage]).
+  final int range;
+  final ValueChanged<int>? onRange;
   final Object? error;
   final VoidCallback? onRetry;
   final Future<void> Function()? onRefresh;
@@ -63,6 +85,8 @@ class SleepScreen extends StatelessWidget {
       title: 'Sleep',
       tab: PulseTab.sleep,
       firstRange: 'Night',
+      range: range,
+      onRange: onRange,
       onBack: () => goBack(context, '/'),
       loading: view == null,
       error: error,
@@ -81,7 +105,7 @@ class SleepScreen extends StatelessWidget {
       if (view.totals.isNotEmpty)
         ScoreCard(
           children: [
-            const CardHeader('Sleep stages'),
+            CardHeader(view.stagesTitle),
             if (view.stages.isNotEmpty)
               _Hypnogram(spans: view.stages, labels: view.stageLabels),
             Row(
@@ -99,7 +123,7 @@ class SleepScreen extends StatelessWidget {
             ),
           ],
         ),
-      _Need(view: view),
+      if (view.tonight != null) _Need(view: view),
       if (view.consistency.nights.isNotEmpty)
         ScoreCard(
           children: [
@@ -333,7 +357,7 @@ class _Need extends StatelessWidget {
         CardHeader(
           'Tonight you need',
           trailing: Text(
-            view.tonight,
+            view.tonight ?? '',
             style: numStyle(colors.sleep, size: 17, semibold: true),
           ),
         ),
@@ -464,23 +488,28 @@ class _ConsistencyPainter extends CustomPainter {
         _left + (h - view.start) / span * (size.width - _left);
     final paint = Paint();
     final rows = view.nights.length;
+    // The card's week is a row every 20 points; a month's or 6 months' rows share the same 140.
+    final pitch = rows <= 7 ? 20.0 : 140.0 / rows;
+    final radius = Radius.circular(math.min(6, pitch * 0.3));
     if (view.bedBy case final bed?) {
       paint.color = colors.sleepSoft;
       canvas.drawRect(
-        Rect.fromLTRB(x(bed), 0, x(bed + 0.5), 20.0 * rows + 2),
+        Rect.fromLTRB(x(bed), 0, x(bed + 0.5), pitch * rows + 2),
         paint,
       );
     }
     for (final (i, night) in view.nights.indexed) {
       final last = i == rows - 1;
-      paintText(
-        canvas,
-        night.label,
-        sansStyle(last ? colors.ink : colors.inkFaint, size: 11, height: 11),
-        Offset(0, 14 + 20.0 * i),
-        0,
-        textScaler,
-      );
+      if (night.label.isNotEmpty) {
+        paintText(
+          canvas,
+          night.label,
+          sansStyle(last ? colors.ink : colors.inkFaint, size: 11, height: 11),
+          Offset(0, pitch * (i + 0.7)),
+          0,
+          textScaler,
+        );
+      }
       if ((night.bed, night.wake) case (final bed?, final wake?)) {
         paint.color = last
             ? colors.sleep
@@ -488,10 +517,10 @@ class _ConsistencyPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromLTRBR(
             x(bed),
-            4 + 20.0 * i,
+            pitch * (i + 0.2),
             x(wake),
-            16 + 20.0 * i,
-            const Radius.circular(6),
+            pitch * (i + 0.8),
+            radius,
           ),
           paint,
         );

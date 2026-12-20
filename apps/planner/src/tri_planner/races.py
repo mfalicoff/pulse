@@ -881,7 +881,12 @@ REGISTRY: dict[str, RaceType] = {r.key: r for r in TRIATHLONS}
 
 
 def race_type(settings: Settings) -> RaceType:
-    """The race type the settings describe."""
+    """The race type the settings describe: a running plan's (`running.race_type`), a custom triathlon or one of
+    `REGISTRY`."""
+    if settings.run_plan is not None:
+        from .running import race_type as running_race
+
+        return running_race(settings)
     if settings.race_type == CUSTOM:
         legs = settings.custom_legs_km
         return custom_triathlon(legs.get("swim", 1.9), legs.get("bike", 90.0), legs.get("run", 21.1))
@@ -1088,6 +1093,33 @@ class GoalCheck:
     def out_of_reach(self) -> list[LegGoal]:
         """Legs with a threshold whose goal the weeks left can't reasonably reach."""
         return [g for g in self.legs if g.from_threshold and not g.reachable]
+
+    @property
+    def goal_seconds(self) -> int:
+        return sum(g.goal_seconds for g in self.legs)
+
+    @property
+    def now_seconds(self) -> int:
+        """The whole race's estimate from today's thresholds (the typical pace for a leg without one)."""
+        return sum(g.now_seconds for g in self.legs)
+
+    @property
+    def reachable_seconds(self) -> int:
+        """The whole race's estimate from the thresholds improved over the weeks left."""
+        return sum(g.reachable_seconds for g in self.legs)
+
+    @property
+    def verdict(self) -> str:
+        """The realism check in one word: `unknown` with no threshold to judge a leg by, `out_of_reach` when a leg's
+        goal needs more than the weeks left can reasonably bring, `ahead` when today's estimate already makes the goal,
+        and `realistic` otherwise."""
+        if not any(g.from_threshold for g in self.legs):
+            return "unknown"
+        if self.out_of_reach():
+            return "out_of_reach"
+        if self.now_seconds <= self.goal_seconds:
+            return "ahead"
+        return "realistic"
 
     @property
     def realistic_seconds(self) -> int:

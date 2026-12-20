@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM watch_workouts WHERE user_id = $1 AND workout_key = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1da67403b1a94361be747873291868ee67e9690356283e8a960eb54b673c6117"
+}

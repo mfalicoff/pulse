@@ -1,6 +1,11 @@
 {
   "description": "A race-pace run with a goal time for a half-distance race in June: the goal's race effort for that day.",
   "input": {
+    "effort": {
+      "bike_ftp": 0.824,
+      "run_threshold": 0.95,
+      "swim_css_plus_s": 5.5
+    },
     "hot": false,
     "placement": {
       "day": 3,

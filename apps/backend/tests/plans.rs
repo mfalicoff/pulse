@@ -39,15 +39,21 @@ fn fixture(function: &str, name: &str) -> Value {
         .output
 }
 
-/// A planner that builds every plan as the Olympic fixture's weeks and solves every week as an unstarted week.
+/// A planner that builds every plan as the Olympic fixture's weeks with a realistic goal time and solves every week as an unstarted week.
 async fn fake(State(seen): State<Seen>, uri: Uri, body: Bytes) -> (StatusCode, String) {
     let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     seen.lock().unwrap().push((uri.path().to_owned(), body.clone()));
     match uri.path() {
-        "/build-plan" => (StatusCode::OK, fixture("build-plan", "olympic_from_february").to_string()),
+        "/build-plan" => (StatusCode::OK, fixture("build-plan", "goal_time_realistic").to_string()),
         "/solve-week" => {
             let mut out = fixture("solve-week", "week_not_started");
             out["week_start"] = body["week_start"].clone();
+            // The placements are the first plan's sent, if any.
+            if let Some(plan_id) = body["plans"].get(0).map(|p| p["plan_id"].clone()) {
+                for p in out["placements"].as_array_mut().unwrap() {
+                    p["plan_id"] = plan_id.clone();
+                }
+            }
             (StatusCode::OK, out.to_string())
         }
         "/adapt" => {
@@ -84,6 +90,7 @@ async fn state(pool: &sqlx::AnyPool) -> (AppState, Seen) {
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        intervals_url: "http://127.0.0.1:9".into(),
         auth_limiter: pulse_api::auth::limits::AuthLimiter::new(Default::default()),
     };
     (state, seen)
@@ -206,6 +213,10 @@ async fn the_week_solve_builds_the_plans_weeks_and_solves_the_weeks_ahead() {
         }
         let stored = plans::get(pool, &a, &tri.id).await.unwrap().unwrap();
         assert_eq!(stored.weeks.as_ref().map(Vec::len), Some(20), "{kind}");
+        let check = stored.goal_check.as_ref().expect("the goal check is stored with the weeks");
+        assert_eq!(check.verdict, pulse_api::planner::Verdict::Realistic, "{kind}");
+        // The thresholds in force go to the build, as to a solve: none set up here.
+        assert!(seen.lock().unwrap()[0].1["settings"].get("ftp_w").is_none(), "{kind}");
         let weeks = solved_weeks::list(pool, &a, "2027-01-01", "2027-12-31").await.unwrap();
         assert_eq!(weeks.len(), 2, "{kind}");
         assert_eq!(weeks[1].plans[0]["week"]["start"], "2027-02-08", "{kind}");
@@ -339,6 +350,107 @@ async fn the_adaptation_rules_add_their_changes_to_the_weeks_and_ask_for_a_solve
             pulse_api::jobs::repo::states(pool, &b, wednesday).await.unwrap().iter().all(|s| s.kind != job::KIND),
             "{kind}"
         );
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn a_plans_weeks_read_as_phases_targets_and_progress() {
+    for test_db in common::databases_with_users(&["user-a"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let a = UserScope::system("user-a");
+        let (state, _) = state(pool).await;
+        let (tri, _) = plans::create(pool, &a, olympic(), false, date("2027-02-03")).await.unwrap();
+        let view = plans::handlers::view(tri.clone(), date("2027-02-03"));
+        assert!(view.progress.is_none() && view.phases.is_none() && view.goal_check.is_none(), "{kind}: not built");
+
+        job::run_at(&state, &a, ms("2027-02-03T12:00:00Z")).await.unwrap();
+        let tri = plans::get(pool, &a, &tri.id).await.unwrap().unwrap();
+        // Week 3 of the fixture's 20, in Base.
+        let view = serde_json::to_value(plans::handlers::view(tri, date("2027-02-17"))).unwrap();
+        assert_eq!(
+            view["progress"],
+            json!({"stage": "in_progress", "week": 3, "weeks": 20, "phase": "base", "weeks_left": 17})
+        );
+        let phases = view["phases"].as_array().unwrap();
+        assert_eq!(phases[0]["first_week"], 1, "{kind}");
+        assert_eq!(phases.last().unwrap()["last_week"], 20, "{kind}");
+        let weeks = view["weeks"].as_array().unwrap();
+        assert_eq!(weeks.len(), 20, "{kind}");
+        let when: Vec<&str> = weeks[..4].iter().map(|w| w["when"].as_str().unwrap()).collect();
+        assert_eq!(when, ["past", "past", "current", "ahead"], "{kind}");
+        assert!(weeks[2]["sessions"].as_u64().unwrap() > 0 && weeks[2]["tss"].as_u64().unwrap() > 0, "{kind}");
+        assert_eq!(view["goal_check"]["verdict"], "realistic", "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn a_preview_builds_and_solves_without_storing_anything() {
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let (a, b) = (UserScope::system("user-a"), UserScope::system("user-b"));
+        let (state, seen) = state(pool).await;
+        let zone = pulse_api::macrofactor::Zone::get("Europe/Lisbon").unwrap();
+        let wednesday = ms("2027-02-03T12:00:00Z");
+
+        // A's running plan is there; B's triathlon doesn't count against A's preview.
+        let (b_tri, _) = plans::create(pool, &b, olympic(), false, date("2027-02-03")).await.unwrap();
+        let (run, _) = plans::create(pool, &a, run_habit("Invented runs"), false, date("2027-02-03")).await.unwrap();
+        let refused = plans::preview::preview(&state, &a, olympic(), false, &zone, wednesday).await;
+        assert!(
+            matches!(refused, Err(plans::preview::PreviewError::Plan(plans::PlanError::Rule(_)))),
+            "{kind}: a plan of the same sport is refused"
+        );
+        assert!(paths(&seen).is_empty(), "{kind}");
+
+        let preview = plans::preview::preview(&state, &a, olympic(), true, &zone, wednesday).await.unwrap();
+        assert!(!preview.merged, "{kind}: a triathlon takes the running plan in, as a new plan");
+        assert_eq!(preview.plan.priority, Priority::Primary, "{kind}");
+        assert_eq!(paths(&seen), ["/build-plan", "/solve-week"], "{kind}");
+        let overview = preview.overview.as_ref().unwrap();
+        assert_eq!(overview.weeks.len(), 20, "{kind}");
+        assert_eq!(overview.progress.week, Some(1), "{kind}");
+        assert_eq!(preview.goal_check.as_ref().unwrap().verdict, pulse_api::planner::Verdict::Realistic, "{kind}");
+        {
+            let seen = seen.lock().unwrap();
+            let solve = &seen[1].1;
+            assert_eq!(solve["week_start"], "2027-02-01", "{kind}: the first week that isn't over");
+            assert_eq!(solve["plans"].as_array().unwrap().len(), 1, "{kind}");
+            assert_eq!(solve["plans"][0]["plan_id"], plans::preview::PREVIEW_ID, "{kind}");
+        }
+        // The week's sessions are the preview's placements, by day and time, with their minutes and stress.
+        let first = preview.first_week.as_ref().unwrap();
+        assert_eq!(first.start_date, date("2027-02-01"), "{kind}");
+        assert!(!first.sessions.is_empty(), "{kind}");
+        let days: Vec<_> = first.sessions.iter().map(|s| s.day).collect();
+        assert!(days.windows(2).all(|w| w[0] <= w[1]) && days.iter().all(Option::is_some), "{kind}");
+        assert_eq!(first.minutes, first.sessions.iter().map(|s| s.minutes).sum::<u32>(), "{kind}");
+        assert!(first.tss > 0, "{kind}");
+
+        // Nothing stored: A's plans and weeks as they were, no job asked for; B's untouched.
+        let mine = plans::list(pool, &a).await.unwrap();
+        assert_eq!((mine.len(), mine[0].id.as_str(), mine[0].status), (1, run.id.as_str(), Status::Active), "{kind}");
+        assert!(solved_weeks::list(pool, &a, "2027-01-01", "2027-12-31").await.unwrap().is_empty(), "{kind}");
+        let states = pulse_api::jobs::repo::states(pool, &a, wednesday).await.unwrap();
+        assert!(states.iter().all(|s| s.kind != job::KIND), "{kind}");
+        assert_eq!(plans::list(pool, &b).await.unwrap()[0].weeks, None, "{kind}");
+
+        // A cycling plan isn't built yet: no planner call, no weeks.
+        seen.lock().unwrap().clear();
+        let mut ride = run_habit("Invented rides");
+        ride.sport = PlanSport::Bike;
+        let preview = plans::preview::preview(&state, &a, ride, false, &zone, wednesday).await.unwrap();
+        assert_eq!(preview.plan.priority, Priority::Secondary, "{kind}");
+        assert!(!preview.merged && preview.overview.is_none() && preview.first_week.is_none(), "{kind}");
+        assert!(paths(&seen).is_empty(), "{kind}");
+
+        // Merged into B's triathlon, the preview is that plan's.
+        let preview = plans::preview::preview(&state, &b, run_habit("Invented B runs"), true, &zone, wednesday).await;
+        let preview = preview.unwrap();
+        assert!(preview.merged, "{kind}");
+        assert_eq!(preview.plan.id, b_tri.id, "{kind}");
+        assert_eq!(preview.plan.targets.len(), 1, "{kind}");
         test_db.close().await;
     }
 }

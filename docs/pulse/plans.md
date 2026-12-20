@@ -47,13 +47,15 @@ How `pulse-api` stores and changes plans (`apps/backend/src/plans.rs`, `/api/v1/
 - **One plan per sport.** A plan whose sport overlaps a plan that is active or paused is refused, naming the reason, unless the user chooses to merge it: two plans of one sport become one, with the earlier goal as the plan's goal and the other as a secondary target (the plan's weeks are built again when its goal changes); a running or cycling plan alongside a triathlon becomes a secondary target inside the triathlon; a new triathlon plan takes in the running and cycling plans already there, which end as merged into it. Secondary targets are stored with the plan for the shared solve (V2-3) to read.
 - **Ending is final.** An ended plan keeps its history and can only be renamed. A paused plan can be resumed.
 - **Planning settings.** Each user's planning settings are tri-planner's settings (training windows, commute, facilities and their hours, other activities, strength routines, the soft-rule choices), stored per user. The fields Pulse holds itself (time zone, units, thresholds and the race) are not part of them: each solve writes them from the user's settings, zones and plans. The app's time zone, sent with each plan request, is kept as the clock the week solves run on.
-- **Weeks.** A triathlon plan's weeks are built by the planner (`/build-plan`) and stored with the plan; running and cycling plans have none until their catalogues (V2-4, V2-5). New planning settings build the weeks again from the current week on, keeping the weeks before as they were planned.
+- **Weeks.** A triathlon plan's weeks are built by the planner (`/build-plan`) and stored with the plan. The planner builds running plans' weeks from a `run` goal ("How the catalogue plans" below), but `pulse-api` doesn't store a plan's template and inputs or send that goal yet, so its running plans still have no weeks; cycling plans have none until their catalogue (V2-5). New planning settings build the weeks again from the current week on, keeping the weeks before as they were planned. The build reads the thresholds in force, as a solve does, and answers with the goal time's realism check (training-science.md, "Goal time"), stored with the weeks.
+- **What the screens read.** Each plan is served with its phases (runs of weeks in one phase), each week's targets (hours, sessions, the longest, projected TSS) as past, this week or ahead, its progress on the user's date ("week 4 of 17", the phase, the weeks left) and its goal check. The setup flow previews a plan before it starts (`POST /api/v1/plans/preview`): the rules applied to a copy of the user's plans, the weeks built and the first week solved with the other active plans, as the week solve would, with nothing stored.
 
 ### When the weeks are solved
 
 The `week_solve` job (`apps/backend/src/plans/job.rs`) solves the current week, the next one and any later week already solved, each with the active plans' weeks, the week's edits and pins as last solved, and the user's own data (readiness, what was done, recent load). Past weeks are never solved again. It runs:
 
 - **at once after a change that moves the weeks ahead:** a plan started, merged, paused, resumed or ended, a priority changed, or the planning settings saved;
+- **at once after a change of units or zones** (the units saved, a zone set-up saved or a suggested threshold accepted), as the workouts' targets are written in them;
 - **once a day for each user**, staggered like every job, so each day's solve carries what was done and the day's readiness into the week, and the next week appears.
 
 After a sync, the adaptation rules add their changes to the week's edits and ask for the same job; a sync alone doesn't re-solve. They run as the `plan_adapt` job (`apps/backend/src/plans/adapt.rs`), at once after each Garmin sync, each phone upload with a workout (or a deleted record) and each MacroFactor import with workouts, and once a day for each user. It sends `/adapt` this week and the next as last solved (the next only when solved with the same plan) with the morning's signals: readiness over the 7 days to today, and form and the ramp to yesterday once there are 42 days of training. Each change goes into its week's edits, and the week solve is asked for at once when there was any. Two signals aren't sent yet: what happened to each placed session (Pulse doesn't match activities to planned sessions, so the missed-session rule doesn't act) and under-fuelling (its reading of intake isn't ported). The rules read the edits, so each acts at most once per week and session however often the job runs. With several active plans, `/adapt` is sent the week's first plan (the primary's) with every plan's placements. Each week is solved once over every active plan that has a week then (see "How the one solve shares the week"). A week with no plan's week is solved with none only when it was solved before, so a plan paused or ended leaves the weeks ahead.
@@ -77,6 +79,17 @@ Like the plan choice in running apps such as Runna: the user picks a goal, the p
 - **Progression:** long run +10% a week at most, a lighter week every 3rd or 4th week, intensity share around 80/20.
 - **Treadmill and terrain** versions of each session (tri-planner's workout variants).
 
+### How the catalogue plans
+
+The planner builds a running plan from a `run` goal (`/build-plan`, `RunGoal` in `contracts/planner.yaml`; `apps/planner/src/tri_planner/running.py`, the science and figures in [training-science.md, "Running plans"](../training-science.md#running-plans)):
+
+- **A template and its inputs.** The goal names its template (`start-running`, `5k-10k`, `personal-best`, `half-marathon`, `marathon`, `base-building`, `return-to-running`), its start, and how it ends: a race date (an event), an end date (a performance's date or a habit's end), or neither (the template's usual length from the inputs, or 52 weeks ahead for open-ended base building). The inputs are runs a week, the long-run day, the distance (5 or 10 km), the weekly distance (the marathon's peak, base building's target), the minutes the runner can run now (start running), weeks off (return to running) and a recent race or time trial. A date outside the template's length, a race for a template without one, or a half marathon or marathon without its race is refused, naming the rule.
+- **Weeks in minutes.** A running plan's weeks hold its runs (and strength from the planning settings); their length comes from the runner's recent running and the inputs, not the triathlon hours range. The week and the long run grow 10% a week at most, every 4th week of Base and Build is lighter, and at most two hard sessions a week keep the running about 80/20.
+- **The end.** An event's race week holds the race (as a triathlon's does) after a short race-pace session and a shakeout the day before; a first 5K or 10K or a personal best without a race ends with a time trial over its distance; start running ends with 5 km without stopping.
+- **The long-run day** is a soft rule: the long run goes there when it has room, and Trade-offs says when it doesn't.
+- **Goal time.** `/build-plan` answers with the goal time's realism check (`goal_check`, the same as a triathlon's, with the run as its one leg) for any plan with a goal time: today's estimate, the best the weeks left can reach and a goal they can.
+- **In the shared solve** a running plan is one more plan's week: its runs count in the load budget, hard days, long sessions and shared legs like any other.
+
 ## Cycling plans (catalogue)
 
 | Plan | Goal type | Length | Inputs |
@@ -91,6 +104,17 @@ Like the plan choice in running apps such as Runna: the user picks a goal, the p
 - Indoor sessions are structured workouts sent to the watch or the trainer through intervals.icu.
 
 ## Triathlon plans
+
+### The week as the app reads it
+
+`GET /api/v1/plan-weeks/{week_start}` (`apps/backend/src/plans/week.rs`) serves a week's last solve, for the week view, the planned session, the conflict sheet, plans home's load split and the session of the day on Today and Train. It turns the planner's answer into the API's own shape, so the app never reads the internal planner contract:
+
+- **Sessions** on their dates, by day then start, each tagged with its plan (`plan_id`), with its window and start, its minutes (commute legs included), whether it is key, long, a test, indoor, on a commute or away, what moved or shortened it, and its workout. The workout's targets are the planner's, in the user's units and the zones in force when the week was solved; a change of units or zones solves the weeks ahead again, so they follow.
+- **Load.** Each session's projected TSS from its minutes and intensity (hours × IF² × 100, as in [scoring.md, "Training load"](scoring.md#training-load-from-tri-planner); `load::placement_tss`), rounded; each plan's share and the week's total are the sums of their sessions'.
+- **Plans** the week was solved with, the primary first: the plan's name and sport as the user's plans hold them now, its priority then, its phase, the week's number in the plan and how many weeks it has.
+- **Drops and trade-offs.** Each dropped session with the plan that gave it up and why, the Trade-offs lines, and the pins the solve couldn't keep.
+
+A week never solved is not found; the app shows it as a week with no plan.
 
 tri-planner's existing plans, unchanged: sprint to full distance, counted back from race day, with its phases, session library, race week and goal time.
 

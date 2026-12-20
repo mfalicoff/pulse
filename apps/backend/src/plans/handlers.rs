@@ -10,9 +10,11 @@ use chrono::{DateTime, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::preview::{FirstWeek, PreviewError};
+use super::progress::{self, PhaseSpan, Progress, WeekTarget};
 use super::{
-    Change, Goal, GoalType, Metric, NewPlan, OWNED_FIELDS, Plan, PlanError, PlanSport, PlanningSettings, Priority,
-    RACE_WEEKS, RaceType, RuleError, Status, Target,
+    Change, Goal, GoalCheck, GoalType, Metric, NewPlan, OWNED_FIELDS, Plan, PlanError, PlanSport, PlanningSettings,
+    Priority, RACE_WEEKS, RaceType, RuleError, Status, Target,
 };
 use crate::app::AppState;
 use crate::auth::AuthUser;
@@ -22,6 +24,8 @@ use crate::instant::rfc3339;
 use crate::jobs;
 use crate::json::ApiJson;
 use crate::macrofactor::Zone;
+use crate::planner::PlannerError;
+use crate::planner::solve::SolveError;
 use crate::request_id::RequestId;
 use crate::scope::UserScope;
 use crate::strength::handlers::zone_of;
@@ -86,8 +90,38 @@ pub struct PlanView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub merged_into: Option<String>,
     pub weeks_built: bool,
+    /// How far the plan has come on the user's date, once its weeks are built.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<Progress>,
+    /// Its phases in order, once its weeks are built.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phases: Option<Vec<PhaseSpan>>,
+    /// Each week's targets, past, this week and ahead, once its weeks are built.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weeks: Option<Vec<WeekTarget>>,
+    /// The goal time's realism check as of when the weeks were built.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goal_check: Option<GoalCheck>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// `POST /api/v1/plans/preview`'s answer (`PlanPreview`).
+#[derive(Debug, Serialize)]
+pub struct PreviewView {
+    /// Whether Pulse builds this plan's weeks yet (a triathlon, until the running and cycling catalogues come).
+    pub buildable: bool,
+    /// The plan it would be merged into.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged_into: Option<String>,
+    /// Its priority as it would start (or stay, merged).
+    pub priority: Priority,
+    pub phases: Vec<PhaseSpan>,
+    pub weeks: Vec<WeekTarget>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goal_check: Option<GoalCheck>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_week: Option<FirstWeek>,
 }
 
 #[derive(Debug, Serialize)]
@@ -102,8 +136,18 @@ pub struct PlanningSettingsView {
     pub updated_at: Option<String>,
 }
 
-pub fn view(plan: Plan) -> PlanView {
+/// `plan` as the API shows it on the user's date `today`.
+pub fn view(plan: Plan, today: NaiveDate) -> PlanView {
+    let overview = plan.weeks.as_deref().and_then(|w| progress::overview(w, today));
+    let (progress, phases, weeks) = match overview {
+        Some(o) => (Some(o.progress), Some(o.phases), Some(o.weeks)),
+        None => (None, None, None),
+    };
     PlanView {
+        progress,
+        phases,
+        weeks,
+        goal_check: plan.goal_check,
         sports: plan.sport.sports().to_vec(),
         weeks_built: plan.weeks.is_some(),
         id: plan.id,
@@ -167,6 +211,29 @@ async fn today_in(
         super::set_time_zone(&state.db, user, zone.name(), now).await.map_err(failed(id))?;
     }
     Ok(zone.local(DateTime::from_timestamp_millis(now).unwrap_or_default()).date())
+}
+
+/// The user's date now for a read: in the request's time zone, else the one the week solves run on, else UTC. Nothing
+/// is recorded.
+async fn today_for_read(
+    state: &AppState,
+    user: &UserScope,
+    params: Result<Query<ZoneParams>, QueryRejection>,
+    id: &RequestId,
+) -> Result<NaiveDate, ApiError> {
+    let zone = match params {
+        Ok(Query(ZoneParams { time_zone: Some(name) })) => {
+            zone_of(Some(&name)).map_err(|f| ApiError::invalid_request(vec![f], id))?
+        }
+        Ok(_) => {
+            let planning = super::planning_settings(&state.db, user).await.map_err(failed(id))?;
+            planning.time_zone.as_deref().and_then(Zone::get).unwrap_or_else(Zone::utc)
+        }
+        Err(_) => {
+            return Err(ApiError::invalid_request(vec![FieldError::new("time_zone", "Give an IANA time zone.")], id));
+        }
+    };
+    Ok(zone.local(DateTime::from_timestamp_millis(db::now_ms()).unwrap_or_default()).date())
 }
 
 /// Asks for the week solve now: the weeks ahead are solved again with the plans as they are.
@@ -361,14 +428,17 @@ pub fn check_request(req: PlanRequest, today: NaiveDate) -> Result<(NewPlan, boo
     }
 }
 
-/// `GET /api/v1/plans`: every plan of the user, the oldest first, ended ones included.
+/// `GET /api/v1/plans?time_zone=`: every plan of the user, the oldest first, ended ones included, with their progress
+/// on the user's date.
 pub async fn list_plans(
     State(state): State<AppState>,
     Extension(id): Extension<RequestId>,
     auth: AuthUser,
+    params: Result<Query<ZoneParams>, QueryRejection>,
 ) -> Result<Json<PlanList>, ApiError> {
+    let today = today_for_read(&state, &auth.scope, params, &id).await?;
     let plans = super::list(&state.db, &auth.scope).await.map_err(failed(&id))?;
-    Ok(Json(PlanList { plans: plans.into_iter().map(view).collect() }))
+    Ok(Json(PlanList { plans: plans.into_iter().map(|p| view(p, today)).collect() }))
 }
 
 /// `POST /api/v1/plans?time_zone=`: a new plan (`201`), or, with `merge`, the plan of its sport it was merged into
@@ -389,18 +459,75 @@ pub async fn create_plan(
     resolve_weeks(&state, &auth.scope, &id).await?;
     tracing::info!(created, "plan saved");
     let status = if created { StatusCode::CREATED } else { StatusCode::OK };
-    Ok((status, Json(view(plan))))
+    Ok((status, Json(view(plan, today))))
 }
 
-/// `GET /api/v1/plans/{id}`.
+/// `POST /api/v1/plans/preview?time_zone=`: the plan the request would start (or the plan it would be merged into),
+/// with its phases, weekly targets, goal check and first week, without storing anything.
+pub async fn preview_plan(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+    auth: AuthUser,
+    params: Result<Query<ZoneParams>, QueryRejection>,
+    ApiJson(req): ApiJson<PlanRequest>,
+) -> Result<Json<PreviewView>, ApiError> {
+    let Ok(Query(params)) = params else {
+        return Err(ApiError::invalid_request(vec![FieldError::new("time_zone", "Give an IANA time zone.")], &id));
+    };
+    let zone: Zone = zone_of(params.time_zone.as_deref()).map_err(|f| ApiError::invalid_request(vec![f], &id))?;
+    let now = db::now_ms();
+    let today = zone.local(DateTime::from_timestamp_millis(now).unwrap_or_default()).date();
+    let (new, merge) = check_request(req, today).map_err(|f| ApiError::invalid_request(f, &id))?;
+    let preview = super::preview::preview(&state, &auth.scope, new, merge, &zone, now).await.map_err(|e| match e {
+        PreviewError::Plan(e) => failed(&id)(e),
+        PreviewError::Solve(e) => preview_failed(e, &id),
+    })?;
+    let (phases, weeks) = preview.overview.map(|o| (o.phases, o.weeks)).unwrap_or_default();
+    Ok(Json(PreviewView {
+        buildable: preview.plan.buildable(),
+        merged_into: preview.merged.then(|| preview.plan.id.clone()),
+        priority: preview.plan.priority,
+        phases,
+        weeks,
+        goal_check: preview.goal_check,
+        first_week: preview.first_week,
+    }))
+}
+
+fn preview_failed(e: SolveError, id: &RequestId) -> ApiError {
+    match e {
+        SolveError::Planner(PlannerError::InvalidGoal) => ApiError::invalid_request(
+            vec![FieldError::new("end_date", "This race date leaves no plan from the start date.")],
+            id,
+        ),
+        SolveError::Planner(p) => {
+            tracing::warn!(code = p.code(), "a plan could not be previewed");
+            ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "planner_unavailable",
+                "The planner can't preview plans right now: try again soon.",
+                id,
+            )
+        }
+        SolveError::NotMonday | SolveError::Database | SolveError::Corrupt => {
+            tracing::error!(code = e.code(), "a plan could not be previewed");
+            ApiError::internal(id)
+        }
+    }
+}
+
+/// `GET /api/v1/plans/{id}?time_zone=`.
 pub async fn get_plan(
     State(state): State<AppState>,
     Extension(id): Extension<RequestId>,
     auth: AuthUser,
     Path(plan_id): Path<String>,
+    params: Result<Query<ZoneParams>, QueryRejection>,
 ) -> Result<Json<PlanView>, ApiError> {
     let plan = super::get(&state.db, &auth.scope, &plan_id).await.map_err(failed(&id))?;
-    plan.map(|p| Json(view(p))).ok_or_else(|| ApiError::not_found(&id))
+    let Some(plan) = plan else { return Err(ApiError::not_found(&id)) };
+    let today = today_for_read(&state, &auth.scope, params, &id).await?;
+    Ok(Json(view(plan, today)))
 }
 
 /// `PATCH /api/v1/plans/{id}?time_zone=`: renames a plan, changes its priority, pauses, resumes or ends it. A change
@@ -435,7 +562,7 @@ pub async fn change_plan(
         resolve_weeks(&state, &auth.scope, &id).await?;
     }
     tracing::info!("plan changed");
-    Ok(Json(view(plan)))
+    Ok(Json(view(plan, today)))
 }
 
 /// `GET /api/v1/planning-settings`.

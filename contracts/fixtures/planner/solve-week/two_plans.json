@@ -351,6 +351,7 @@
         "key_after_strength": 4,
         "long_after_strength": 3,
         "long_late": 2,
+        "long_off_day": 10,
         "long_on_weekday": 10,
         "long_run_indoor": 2,
         "moved": 1,
@@ -415,6 +416,7 @@
         ]
       },
       "run_limit": null,
+      "run_plan": null,
       "run_threshold_s_per_km": null,
       "same_building": [],
       "show_planner_details": false,
@@ -1013,6 +1015,7 @@
         "reason": "Harbour Sprint gave this up. Mon, Thu, Fri, Sat and Sun: that day already has a run; Tue: the rest of the week couldn't be planned around it without breaking a rule; Wed: that day already has 3 sessions, the most in a day.",
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/run-1",
           "intensity": "easy",
@@ -1037,6 +1040,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/swim-1",
           "intensity": "easy",
@@ -1061,6 +1065,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "plan-2/bike-3",
           "intensity": "easy",
@@ -1085,6 +1090,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "plan-2/bike-4",
           "intensity": "easy",
@@ -1109,6 +1115,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "plan-2/run-3",
           "intensity": "easy",
@@ -1133,6 +1140,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "plan-2/run-4",
           "intensity": "easy",
@@ -1157,6 +1165,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "plan-2/run-5",
           "intensity": "easy",
@@ -1181,6 +1190,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/swim-2",
           "intensity": "easy",
@@ -1205,6 +1215,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/swim-3",
           "intensity": "easy",
@@ -1229,6 +1240,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/strength-1",
           "intensity": "easy",
@@ -1253,6 +1265,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/strength-2",
           "intensity": "easy",
@@ -1277,6 +1290,7 @@
         "reason": "Harbour Sprint gave this up. The week's load budget was short, and Lakeside Olympic's sessions go first.",
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/strength-3",
           "intensity": "easy",
@@ -1314,9 +1328,15 @@
         "minutes": 60,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "run-2",
           "intensity": "hard",
@@ -1393,9 +1413,15 @@
         "minutes": 60,
         "place": "gym",
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "strength-1",
           "intensity": "easy",
@@ -1472,9 +1498,15 @@
         "minutes": 60,
         "place": "pool",
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "swim-2",
           "intensity": "easy",
@@ -1551,9 +1583,15 @@
         "minutes": 90,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "bike-2",
           "intensity": "hard",
@@ -1630,9 +1668,15 @@
         "minutes": 65,
         "place": "pool",
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "swim-3",
           "intensity": "hard",
@@ -1709,9 +1753,15 @@
         "minutes": 60,
         "place": "gym",
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "strength-2",
           "intensity": "easy",
@@ -1788,9 +1838,15 @@
         "minutes": 55,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "bike-3",
           "intensity": "easy",
@@ -1867,9 +1923,15 @@
         "minutes": 45,
         "place": "pool",
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "swim-1",
           "intensity": "easy",
@@ -1954,9 +2016,15 @@
         "minutes": 55,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "run-3",
           "intensity": "easy",
@@ -2033,9 +2101,15 @@
         "minutes": 85,
         "place": null,
         "plan_id": "plan-2",
+        "race_effort": {
+          "bike_ftp": 0.92,
+          "run_threshold": 1.0,
+          "swim_css_plus_s": 2
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/bike-2",
           "intensity": "hard",
@@ -2112,9 +2186,15 @@
         "minutes": 65,
         "place": "pool",
         "plan_id": "plan-2",
+        "race_effort": {
+          "bike_ftp": 0.92,
+          "run_threshold": 1.0,
+          "swim_css_plus_s": 2
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/swim-4",
           "intensity": "hard",
@@ -2191,9 +2271,15 @@
         "minutes": 55,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "run-4",
           "intensity": "easy",
@@ -2270,9 +2356,15 @@
         "minutes": 90,
         "place": null,
         "plan_id": "plan-2",
+        "race_effort": {
+          "bike_ftp": 0.92,
+          "run_threshold": 1.0,
+          "swim_css_plus_s": 2
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/bike-1",
           "intensity": "easy",
@@ -2349,9 +2441,15 @@
         "minutes": 90,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "run-1",
           "intensity": "easy",
@@ -2428,9 +2526,15 @@
         "minutes": 55,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": true,
+          "day": null,
           "eve": false,
           "id": "bike-4",
           "intensity": "easy",
@@ -2507,9 +2611,15 @@
         "minutes": 150,
         "place": null,
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "bike-1",
           "intensity": "easy",
@@ -2586,9 +2696,15 @@
         "minutes": 60,
         "place": null,
         "plan_id": "plan-2",
+        "race_effort": {
+          "bike_ftp": 0.92,
+          "run_threshold": 1.0,
+          "swim_css_plus_s": 2
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "plan-2/run-2",
           "intensity": "hard",
@@ -2665,9 +2781,15 @@
         "minutes": 60,
         "place": "gym",
         "plan_id": "plan-1",
+        "race_effort": {
+          "bike_ftp": 0.85,
+          "run_threshold": 0.95,
+          "swim_css_plus_s": 5
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
+          "day": null,
           "eve": false,
           "id": "strength-3",
           "intensity": "easy",

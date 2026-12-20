@@ -1239,7 +1239,11 @@ def _options(settings: Settings, req: ScheduleRequest) -> list[_Option]:
                     if shortened:
                         cost += p.shortened
                         parts.append(("shortened", p.shortened))
-                    if s.long and day < 5:
+                    if s.long and s.day is not None:
+                        if day != s.day:
+                            cost += p.long_off_day
+                            parts.append(("long_off_day", p.long_off_day))
+                    elif s.long and day < 5:
                         cost += p.long_on_weekday
                         parts.append(("long_on_weekday", p.long_on_weekday))
                     cost += race_week_cost(s, day, race_days)
@@ -2640,6 +2644,8 @@ def blocked_words(f: FixedEvent) -> str:
 def race_eve_events(settings: Settings, schedule: Schedule) -> list[FixedEvent]:
     """Other activities the day before the race that are hard or tire the legs (MAZ-433): the week says so and
     offers to skip them, so the race starts on fresh legs (docs/training-science.md, "Taper")."""
+    if settings.race_date is None:  # a running plan without a race
+        return []
     eve = (settings.race_date - timedelta(days=1) - schedule.week_start).days
     if not 0 <= eve < 7:
         return []
@@ -2717,7 +2723,10 @@ def explain(
         day = DAY_NAMES[p.day]
         if p.shortened:
             notes.append(f"Shortened: {p.session.name} on {day} to {p.minutes} min to fit the window.")
-        if p.session.long and p.day < 5:
+        if p.session.long and p.session.day is not None:
+            if p.day != p.session.day:
+                notes.append(f"{p.session.name} is on {day}, not your long-run day ({DAY_NAMES[p.session.day]}).")
+        elif p.session.long and p.day < 5:
             notes.append(f"{p.session.name} is on a weekday ({day}).")
         if p.weather_penalty and p.run_outdoors:
             notes.append(

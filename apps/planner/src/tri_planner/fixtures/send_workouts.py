@@ -4,13 +4,14 @@ creates, updates and removes after a re-plan (and what switching to FIT files on
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from unittest import mock
 
 import requests
 
 from .. import send_workouts as sw
+from ..races import race_pace
 from ..scheduler import Placement
 from ..secret_box import SecretBox
 from ..settings import Settings
@@ -30,7 +31,9 @@ Every athlete, session, key and event id here is invented.
 
 - `planned` takes `settings` (only the fields it reads), `week_start` (the week's Monday), `placement` (a
   `scheduler.Placement`: `session`, `day` 0 to 6 from Monday, `window`, `start` as `HH:MM`, `minutes`, `indoor`,
-  `shortened` and `legs`, each `direction`, `start` and `minutes`), `weight_kg` (or `null`) and `hot`. It gives each
+  `shortened` and `legs`, each `direction`, `start` and `minutes`), `weight_kg` (or `null`), `hot` and `effort`, the
+  race effort for the session's day (`races.race_pace`, as `pulse-planner`'s solve gives each placement in its
+  `race_effort`: `swim_css_plus_s`, `bike_ftp`, `run_threshold`). It gives each
   workout's `key` (`<week_start>/<session_id>`, then `/<part>` for a brick's `bike` and `run` or a commute's
   `to_work`, `home` and `window`), `week_start`, `session_id`, `part`, `day` and `event`, the intervals.icu event:
   `category`, `start_date_local` (the day at the start of the session or its part), `type` (`Swim`, `Ride`, `Run`),
@@ -260,12 +263,16 @@ def _p(sport: str, name: str, minutes: int, day: int, start: str, indoor: bool, 
 
 
 def _pl(description: str, placement: dict, settings: dict = ALL, **kw: object) -> Case:
+    week_start = str(kw.pop("week_start", MONDAY))
+    day = date.fromisoformat(week_start) + timedelta(days=int(placement["day"]))
     return description, {  # type: ignore[return-value]
         "settings": settings,
-        "week_start": kw.pop("week_start", MONDAY),
+        "week_start": week_start,
         "placement": placement,
         "weight_kg": kw.pop("weight_kg", None),
         "hot": kw.pop("hot", False),
+        # What the planner's solve gives the placement as its `race_effort`: `planned` works it out the same way.
+        "effort": to_json(race_pace(Settings(**settings), day)),
     }
 
 

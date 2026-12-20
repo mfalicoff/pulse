@@ -238,7 +238,7 @@ pub struct SolveWeekResponse {
 pub struct BuildPlanRequest {
     pub today: String,
     pub settings: Map<String, Value>,
-    /// The plan's `Goal`.
+    /// The plan's `Goal`: a triathlon's race or a running plan (`RaceGoal`, `RunGoal`).
     pub goal: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_weeks: Option<Vec<Value>>,
@@ -252,6 +252,52 @@ pub struct BuildPlanResponse {
     /// The plan's weeks (`PlanWeek`) with their sessions.
     pub weeks: Vec<Value>,
     pub phase_notes: Vec<String>,
+    /// The goal time's realism check; none without a goal time.
+    #[serde(default)]
+    pub goal_check: Option<GoalCheck>,
+}
+
+/// The goal time's realism check (`GoalCheck`): the goal against today's estimate and the best the weeks left can
+/// reasonably reach.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GoalCheck {
+    pub verdict: Verdict,
+    pub goal_seconds: i64,
+    pub estimate_seconds: i64,
+    pub reachable_seconds: i64,
+    pub realistic_seconds: i64,
+    pub weeks_left: i64,
+    /// The sports estimated at the typical pace, for want of a threshold.
+    pub missing: Vec<String>,
+    pub legs: Vec<GoalLeg>,
+}
+
+/// The realism check in one word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// Today's estimate already makes the goal.
+    Ahead,
+    /// The weeks left can reasonably bring it.
+    Realistic,
+    /// A leg's goal needs more than the weeks left can bring.
+    OutOfReach,
+    /// No threshold to judge any leg by.
+    Unknown,
+}
+
+/// One leg's (or transition's) share of the goal against its estimates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GoalLeg {
+    pub name: String,
+    /// None for a transition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sport: Option<String>,
+    pub goal_seconds: i64,
+    pub estimate_seconds: i64,
+    pub reachable_seconds: i64,
+    pub from_threshold: bool,
+    pub out_of_reach: bool,
 }
 
 /// `POST /adapt`'s body (`AdaptRequest`).

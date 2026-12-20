@@ -23,16 +23,19 @@ pub async fn get_settings(
     Ok(Json(settings))
 }
 
-/// `PUT /api/v1/settings/units`: replaces the units, and only them.
+/// `PUT /api/v1/settings/units`: replaces the units, and only them, and asks for the week solve.
 pub async fn put_units(
     State(state): State<AppState>,
     Extension(id): Extension<RequestId>,
     auth: AuthUser,
     ApiJson(units): ApiJson<Units>,
 ) -> Result<Json<Units>, ApiError> {
-    super::set_units(&state.db, &auth.scope, &units, db::now_ms())
+    let now = db::now_ms();
+    super::set_units(&state.db, &auth.scope, &units, now)
         .await
         .map_err(|e| failed(e, "saving unit settings failed", &id))?;
+    // The planned workouts' targets are written in the units: the weeks ahead are solved again.
+    crate::plans::job::request(&state.db, &auth.scope, now).await;
     tracing::info!("unit settings saved");
     Ok(Json(units))
 }

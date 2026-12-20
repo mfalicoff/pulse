@@ -1,0 +1,146 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT workout_key, week_start, session_id, part, day, event_id, fingerprint, sent_at, updated_at, error,\n                failed_at\n         FROM watch_workouts WHERE user_id = $1 ORDER BY workout_key",
+  "describe": {
+    "columns": [
+      {
+        "name": "workout_key",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "workout_key"
+          }
+        }
+      },
+      {
+        "name": "week_start",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "week_start"
+          }
+        }
+      },
+      {
+        "name": "session_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "name": "part",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "part"
+          }
+        }
+      },
+      {
+        "name": "day",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "day"
+          }
+        }
+      },
+      {
+        "name": "event_id",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "event_id"
+          }
+        }
+      },
+      {
+        "name": "fingerprint",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "fingerprint"
+          }
+        }
+      },
+      {
+        "name": "sent_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "sent_at"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "name": "error",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "error"
+          }
+        }
+      },
+      {
+        "name": "failed_at",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "watch_workouts",
+            "name": "failed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "fce3e57c992ef8a7806c24bbccae2d2e79c1ca3fd244f1f918a4f1c02d61eee9"
+}

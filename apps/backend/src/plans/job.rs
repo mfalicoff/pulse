@@ -16,16 +16,17 @@
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, TimeDelta};
-use serde_json::{Value, json};
+use serde_json::{Map, Value};
 
 use super::{Plan, Priority, Status};
 use crate::app::AppState;
 use crate::jobs::{Job, JobError, JobFuture, Outcome};
 use crate::macrofactor::Zone;
-use crate::planner::solve::{self, WeekInput};
-use crate::planner::{BuildPlanRequest, PlannerError};
+use crate::planner::solve::{self, SolveError, WeekInput};
+use crate::planner::{BuildPlanRequest, BuildPlanResponse, PlannerError};
 use crate::scope::UserScope;
 use crate::solved_weeks;
+use crate::zones::repo::{self as zones_repo, ZonesError};
 
 /// The job's kind, on the status endpoints.
 pub const KIND: &str = "week_solve";
@@ -46,6 +47,15 @@ impl Job for WeekSolve {
 
     fn run<'a>(&'a self, state: &'a AppState, user: &'a UserScope) -> JobFuture<'a> {
         Box::pin(async move { run_at(state, user, crate::db::now_ms()).await.map(|r| r.outcome) })
+    }
+}
+
+/// Asks for the week solve for `user` now, after a change that rewrites the workouts' targets (the units, the zones).
+/// A request that can't be stored is logged, not returned: the daily run still comes, and what asked for it has done
+/// its own work.
+pub async fn request(pool: &sqlx::AnyPool, user: &UserScope, now: i64) {
+    if crate::jobs::repo::request_run(pool, user, KIND, now).await.is_err() {
+        tracing::warn!(job = KIND, "the week solve could not be requested");
     }
 }
 
@@ -91,8 +101,30 @@ fn finished_weeks(plan: &Plan, monday: NaiveDate) -> Option<Vec<Value>> {
     (!finished.is_empty()).then_some(finished)
 }
 
+/// Asks the planner for `plan`'s weeks on `today` (`/build-plan`), with the planning settings and the time zone, units
+/// and thresholds in force written over them as in a solve (`solve::planner_settings`), so the goal check reads the
+/// user's thresholds. `None` for a plan the planner doesn't build. Stores nothing.
+pub async fn build(
+    state: &AppState,
+    user: &UserScope,
+    plan: &Plan,
+    planning: &Map<String, Value>,
+    zone: &Zone,
+    today: NaiveDate,
+    finished_weeks: Option<Vec<Value>>,
+) -> Result<Option<BuildPlanResponse>, SolveError> {
+    let Some(goal) = plan.planner_goal() else { return Ok(None) };
+    let zones = zones_repo::list(&state.db, user).await.map_err(|e| match e {
+        ZonesError::Corrupt => SolveError::Corrupt,
+        _ => SolveError::Database,
+    })?;
+    let settings = solve::planner_settings(&state.db, user, planning, zone, &zones, today).await?;
+    let request = BuildPlanRequest { today: ymd(today), settings, goal, finished_weeks, starting_volume: None };
+    Ok(Some(state.planner.build_plan(&request).await?))
+}
+
 /// The order plans' weeks are sent in: the primary first, then by whose goal comes first.
-fn pick_order(p: &Plan) -> (bool, bool, Option<NaiveDate>, i64) {
+pub fn pick_order(p: &Plan) -> (bool, bool, Option<NaiveDate>, i64) {
     (p.priority != Priority::Primary, p.end_date.is_none(), p.end_date, p.created_at)
 }
 
@@ -118,25 +150,19 @@ pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Repo
     let mut failure: Option<JobError> = None;
     let mut built = Vec::new();
     for plan in plans.iter_mut().filter(|p| p.buildable() && (p.weeks.is_none() || p.weeks_stale)) {
-        let Some(goal) = plan.planner_goal() else { continue };
-        let mut settings = planning.settings.clone();
-        settings.insert("timezone".into(), json!(zone.name()));
-        settings.entry("activities").or_insert_with(|| json!([]));
-        let request = BuildPlanRequest {
-            today: ymd(today),
-            settings,
-            goal,
-            finished_weeks: if plan.weeks_stale { finished_weeks(plan, monday) } else { None },
-            starting_volume: None,
-        };
-        match state.planner.build_plan(&request).await {
-            Ok(answer) => {
-                super::set_weeks(pool, user, &plan.id, &answer.weeks).await.map_err(plan_error)?;
+        let finished = if plan.weeks_stale { finished_weeks(plan, monday) } else { None };
+        match build(state, user, plan, &planning.settings, &zone, today, finished).await {
+            Ok(None) => {}
+            Ok(Some(answer)) => {
+                super::set_weeks(pool, user, &plan.id, &answer.weeks, answer.goal_check.as_ref())
+                    .await
+                    .map_err(plan_error)?;
                 plan.weeks = Some(answer.weeks);
                 plan.weeks_stale = false;
+                plan.goal_check = answer.goal_check;
                 built.push(plan.id.clone());
             }
-            Err(PlannerError::InvalidGoal) => {
+            Err(SolveError::Planner(PlannerError::InvalidGoal)) => {
                 tracing::warn!(code = PlannerError::InvalidGoal.code(), "a plan's weeks could not be built");
                 failure.get_or_insert(JobError::new(PlannerError::InvalidGoal.code()));
             }
@@ -185,6 +211,12 @@ pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Repo
         }
     }
     tracing::info!(built = built.len(), solved = solved.len(), "weeks solved");
+    // The watch follows the solved weeks: the send runs next (it has nothing to do without intervals.icu).
+    if !solved.is_empty() {
+        crate::jobs::repo::request_run(pool, user, crate::send_workouts::job::KIND, now)
+            .await
+            .map_err(|_| JobError::DATABASE)?;
+    }
     match failure {
         Some(e) => Err(e),
         None => Ok(Report { outcome: Outcome::Done, built, solved }),

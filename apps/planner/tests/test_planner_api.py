@@ -94,6 +94,37 @@ def test_build_plan_weeks_from_the_goal(plan):
     assert not weeks[0]["past"]
 
 
+def test_build_plan_without_a_goal_time_has_no_goal_check(plan):
+    assert plan["goal_check"] is None
+
+
+@pytest.mark.parametrize(
+    ("goal_seconds", "thresholds", "verdict"),
+    [
+        (9600, True, "ahead"),
+        (9400, True, "realistic"),
+        (8400, True, "out_of_reach"),
+        (9400, False, "unknown"),
+    ],
+)
+def test_build_plan_checks_the_goal_time(goal_seconds, thresholds, verdict):
+    """The realism check of `races.goal_check`, in one word, with the whole race's estimates and each leg's."""
+    extra = {"ftp_w": 230, "run_threshold_s_per_km": 290, "swim_css_s_per_100m": 115} if thresholds else {}
+    status, out = post(
+        "/build-plan",
+        {"today": "2027-02-01", "settings": settings(**extra), "goal": {**GOAL, "goal_seconds": goal_seconds}},
+    )
+    assert status == 200
+    check = out["goal_check"]
+    assert check["verdict"] == verdict
+    assert check["goal_seconds"] == goal_seconds == sum(leg["goal_seconds"] for leg in check["legs"])
+    assert check["estimate_seconds"] == sum(leg["estimate_seconds"] for leg in check["legs"])
+    assert check["reachable_seconds"] <= check["estimate_seconds"]
+    assert check["weeks_left"] == sum(1 for w in out["weeks"] if w["start"] > "2027-02-01" and not w["race_week"])
+    assert check["missing"] == ([] if thresholds else ["bike", "run", "swim"])
+    assert (verdict == "out_of_reach") == any(leg["out_of_reach"] for leg in check["legs"])
+
+
 def test_build_plan_goal_too_soon():
     status, out = post(
         "/build-plan", {"today": "2027-02-01", "settings": settings(), "goal": {**GOAL, "race_date": "2027-02-14"}}

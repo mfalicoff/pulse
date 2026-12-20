@@ -707,6 +707,9 @@ class Penalties(BaseModel):
     # activity, so a crowded week (a hard activity, the race rehearsal) moves a hard session next to another rather
     # than the long run to a weekday morning (MAZ-468).
     long_on_weekday: int = 10
+    # A running plan's long run off the athlete's long-run day (`RunPlan.long_run_day`, `Session.day`), in place of
+    # `long_on_weekday`: the day they chose holds it whenever it has room.
+    long_off_day: int = 10
     third_session: int = 2
     shortened: int = 3
     indoor: int = 1
@@ -776,7 +779,7 @@ ASK_RULES: dict[str, tuple[str, ...]] = {
     "hard_back_to_back": ("hard_back_to_back",),
     "hard_activity": ("key_after_game", "hard_on_activity_day"),
     "hard_with_long": ("hard_with_long",),
-    "long_on_weekday": ("long_on_weekday",),
+    "long_on_weekday": ("long_on_weekday", "long_off_day"),
     "test": ("test_not_fresh", "test_day_full"),
     "tired_legs": ("tired_legs",),
     "dark": ("fast_run_after_dark", "outdoors_after_dark"),
@@ -794,7 +797,7 @@ ASK_LABELS: dict[str, tuple[str, str]] = {
     "hard_back_to_back": ("Hard days back to back", "A hard other activity, like a game, counts as a hard day."),
     "hard_activity": ("A hard or key session on or after a hard activity's day", ""),
     "hard_with_long": ("A hard and a long session the same day", ""),
-    "long_on_weekday": ("A long session on a weekday", ""),
+    "long_on_weekday": ("A long session on a weekday, or a long run off its day", ""),
     "test": ("A threshold test not on fresh legs, or on a full day", ""),
     "tired_legs": (
         "Leg strength before a long session or a test",
@@ -995,6 +998,38 @@ class PostRace(BaseModel):
     weeks: int = Field(default=1, ge=0, le=2)
 
 
+class RecentRace(BaseModel):
+    """A recent race or time trial: its distance and finish time. A running plan reads its paces from it when no
+    threshold pace is set (`running.threshold_from`)."""
+
+    distance_km: float = Field(gt=0, le=100)
+    seconds: int = Field(ge=60, le=24 * 3600)
+
+
+class RunPlan(BaseModel):
+    """A running plan's template and inputs (docs/pulse/plans.md, "Running plans"; `running.py`). Set from a plan's
+    `run` goal for each solve; its end is `Settings.race_date` when it ends with a race, else `end`."""
+
+    # A key of `running.TEMPLATES`.
+    template: str
+    # Runs a week, or None: the template's usual (`running.Template.days`).
+    days: int | None = Field(default=None, ge=2, le=7)
+    # The day the long run goes on (0 Monday to 6 Sunday), or None: a weekend day.
+    long_run_day: int | None = Field(default=None, ge=0, le=6)
+    # The race or time trial distance of a 5 km / 10 km or personal best plan.
+    distance_km: float | None = Field(default=None, gt=0, le=100)
+    # The plan's last day without a race (a performance's date, a habit's end), or None: open-ended.
+    end: date | None = None
+    # Marathon: the most weekly distance to build to. Base building: the weekly distance to reach.
+    weekly_km: float | None = Field(default=None, gt=0, le=250)
+    # Start running: how many minutes the athlete can run without stopping now (0: none yet).
+    run_minutes: int | None = Field(default=None, ge=0, le=60)
+    # Return to running: weeks without running.
+    weeks_off: int | None = Field(default=None, ge=0, le=104)
+    # A recent race or time trial.
+    recent_race: RecentRace | None = None
+
+
 class StartingVolume(BaseModel):
     """The athlete's recent training when the plan was made or its dates last changed: average weekly swim, bike and
     run hours over the last weeks of synced activities, plus other cardio at a reduced weight (`service.recent_volume`).
@@ -1095,6 +1130,8 @@ class Settings(BaseModel):
     same_building: list[tuple[Facility, Facility]] = Field(default_factory=list)
     # Running limited after an injury, or None (`RunLimit`).
     run_limit: RunLimit | None = None
+    # A running plan's template and inputs, or None for a triathlon (`RunPlan`).
+    run_plan: RunPlan | None = None
     # Running or riding to work, or None (`Commute`).
     commute: Commute | None = None
     # Other activities count.
@@ -1326,10 +1363,25 @@ class Settings(BaseModel):
     @classmethod
     def _known_race_type(cls, value: str) -> str:
         from .races import CUSTOM, REGISTRY
+        from .running import TEMPLATES
 
-        if value != CUSTOM and value not in REGISTRY:
+        if value != CUSTOM and value not in REGISTRY and value not in TEMPLATES:
             raise ValueError(f"Unknown race distance: {value}")
         return value
+
+    @model_validator(mode="after")
+    def _running_plan(self) -> Settings:
+        """A running template is the race type of a running plan, and a running plan's race type is its template."""
+        from .running import TEMPLATES
+
+        if self.run_plan is None and self.race_type in TEMPLATES:
+            raise ValueError(f"Unknown race distance: {self.race_type}")
+        if self.run_plan is not None:
+            if self.run_plan.template not in TEMPLATES:
+                raise ValueError("Unknown running plan.")
+            if self.race_type != self.run_plan.template:
+                raise ValueError("A running plan's race type is its template.")
+        return self
 
     @field_validator("custom_legs_km")
     @classmethod

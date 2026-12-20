@@ -1,6 +1,6 @@
 //! Each user's settings through the router and the repository, on SQLite and Postgres: the defaults, the units saved
 //! and read back, refused bodies, a section saved without touching the others, and a workout's splits in the user's
-//! distance unit when the request names none. Every user and workout is invented.
+//! distance unit when the request names none. Saving the units asks for the week solve. Every user and workout is invented.
 
 mod common;
 
@@ -38,8 +38,12 @@ async fn units_are_the_defaults_until_saved_then_what_was_saved() {
             "{kind}"
         );
 
+        let scope = UserScope::system(text(&session["account"], "id"));
+        assert!(!common::week_solve_due(&db.pool, &scope).await, "{kind}");
         let (status, saved) = call(&app, "PUT", "/api/v1/settings/units", Some(&token), Some(imperial())).await;
         assert_eq!((status, &saved), (StatusCode::OK, &imperial()), "{kind}");
+        // The planned workouts' targets are in the units: the weeks ahead are solved again.
+        assert!(common::week_solve_due(&db.pool, &scope).await, "{kind}");
         let (_, settings) = call(&app, "GET", "/api/v1/settings", Some(&token), None).await;
         assert_eq!(settings["units"], imperial(), "{kind}");
 
@@ -52,7 +56,6 @@ async fn units_are_the_defaults_until_saved_then_what_was_saved() {
         assert_eq!(settings["units"], mixed, "{kind}");
 
         // The repository reads what the router saved.
-        let scope = UserScope::system(text(&session["account"], "id"));
         let stored = user_settings::settings(&db.pool, &scope).await.unwrap();
         assert_eq!(
             stored,

@@ -87,6 +87,8 @@ class Combined:
     given_up: list[Session] = field(default_factory=list)
     reasons: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    # The week's load budget, when the weeks before set one.
+    budget: Budget | None = None
 
     def part(self, s: Session) -> PlanPart:
         return self.parts.get(s.plan, self.primary)
@@ -265,6 +267,7 @@ def combine(parts: list[PlanPart], edits: WeekEdits | None, recent: dict[date, f
         taken |= {e.day for e in races}
         combined.fixed += races
     found = budget(recent or {}, primary.week)
+    combined.budget = found
     if found is not None:
         fixed = sum(fixed_tss(e) for e in [*fixed_events(primary.settings, primary.week, edits), *combined.fixed])
         fit_budget(combined, found, fixed)

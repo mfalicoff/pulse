@@ -20,6 +20,7 @@ use crate::macrofactor::Zone;
 use crate::muscle_readiness as mr;
 use crate::scope::UserScope;
 use crate::strain;
+use crate::user_settings::{self, SettingsError, SexForCalculations};
 use crate::workout_effect::{self, Fuel, FuelInputs, MuscleHit, PerformanceCondition, Trimp};
 use crate::workout_metrics::{self, WorkoutMetrics};
 use crate::workout_streams::{self, WorkoutStreams};
@@ -50,6 +51,15 @@ impl From<ActivitiesError> for WorkoutsError {
         match e {
             ActivitiesError::Database(_) => WorkoutsError::Database,
             ActivitiesError::Corrupt => WorkoutsError::Corrupt,
+        }
+    }
+}
+
+impl From<SettingsError> for WorkoutsError {
+    fn from(e: SettingsError) -> Self {
+        match e {
+            SettingsError::Database(_) => WorkoutsError::Database,
+            SettingsError::Corrupt => WorkoutsError::Corrupt,
         }
     }
 }
@@ -215,8 +225,9 @@ pub async fn detail(
     };
     let inputs = days::load(pool, user, activity.local_date, zone.clone(), now_ms).await?;
     let model = Model::new(&inputs);
+    let sex = user_settings::settings(pool, user).await?.calculations.sex;
     let Some(stored) = stored else {
-        let effect = effect(&model, &activity, None, None, None);
+        let effect = effect(&model, &activity, None, None, None, sex);
         return Ok(Detail { activity, metrics: None, usual_recovery: None, recorded: None, effect });
     };
     let metrics = workout_metrics::for_fit(pool, user, &stored.parsed, unit).await?;
@@ -225,7 +236,7 @@ pub async fn detail(
         None => None,
     };
     let recorded = Recorded::of(&stored.parsed);
-    let effect = effect(&model, &activity, Some(&stored.parsed), Some(&metrics), Some(&recorded));
+    let effect = effect(&model, &activity, Some(&stored.parsed), Some(&metrics), Some(&recorded), sex);
     Ok(Detail { activity, metrics: Some(metrics), usual_recovery, recorded: Some(recorded), effect })
 }
 
@@ -241,13 +252,14 @@ fn heart_rate_kind(activity: &Activity, metrics: Option<&WorkoutMetrics>) -> Zon
     }
 }
 
-/// What `activity` did, from its day's scores and, when it has one, its recording.
+/// What `activity` did, from its day's scores and, when it has one, its recording; its TRIMP weighted for `sex`.
 fn effect(
     model: &Model,
     activity: &Activity,
     fit: Option<&ParsedFit>,
     metrics: Option<&WorkoutMetrics>,
     recorded: Option<&Recorded>,
+    sex: SexForCalculations,
 ) -> Effect {
     let settings = workout_effect::Settings::default();
     let inputs = model.inputs;
@@ -275,7 +287,7 @@ fn effect(
     let hr_threshold =
         |name| hr_setup.and_then(|s| s.thresholds.get(name)).map(|t| t.value as f64).filter(|v| *v > 0.0);
     let (resting, max) = (hr_threshold(ThresholdName::RestingHrBpm), hr_threshold(ThresholdName::MaxHrBpm));
-    let trimp = workout_effect::trimp(fit, resting, max, &settings);
+    let trimp = workout_effect::trimp(fit, resting, max, sex, &settings);
 
     // Muscle readiness just before it started and at its end.
     let start = activity.start_at.value;

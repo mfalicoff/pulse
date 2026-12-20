@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/api.g.dart' show SexForCalculations;
 import '../auth/auth.dart';
 import '../connect/connect_data.dart';
 import '../connect/routes.dart';
@@ -32,6 +33,7 @@ class SettingsSummary {
     this.routines,
     this.units = UnitSystem.metric,
     this.cycleTracking = false,
+    this.sex = SexForCalculations.notSet,
     this.notificationsOn,
     this.devices,
     this.users,
@@ -51,6 +53,9 @@ class SettingsSummary {
   final int? routines;
   final UnitSystem units;
   final bool cycleTracking;
+
+  /// The sex the calculations use (the workout detail's TRIMP).
+  final SexForCalculations sex;
   final int? notificationsOn;
   final int? devices;
   final int? users;
@@ -80,6 +85,7 @@ final settingsSummaryProvider = FutureProvider.autoDispose<SettingsSummary?>((
   final connect = maybe(() => ref.watch(connectProvider.future));
   final units = await ref.watch(unitSettingsProvider.future);
   final notifications = await ref.watch(notificationSettingsProvider.future);
+  final sex = await ref.watch(sexForCalculationsProvider.future);
   return SettingsSummary(
     name: account.name,
     email: account.email,
@@ -89,6 +95,7 @@ final settingsSummaryProvider = FutureProvider.autoDispose<SettingsSummary?>((
     connected: (await connect)?.connectedCount,
     routines: (await routines)?.routines.length,
     units: units.system,
+    sex: sex,
     notificationsOn: notifications.enabledCount,
     devices: (await devices)?.devices.length,
     users: (await jobs)?.users.length,
@@ -106,6 +113,7 @@ class SettingsRoute extends ConsumerWidget {
     return SettingsScreen(
       summary: summary,
       onOpen: (route) => context.push(route),
+      onSex: (sex) => ref.read(sexForCalculationsProvider.notifier).set(sex),
       onSignOut: () => ref.read(authProvider.notifier).signOut(),
     );
   }
@@ -117,6 +125,7 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.summary,
     this.onOpen,
+    this.onSex,
     this.onSignOut,
   });
 
@@ -124,6 +133,9 @@ class SettingsScreen extends StatelessWidget {
 
   /// Opens one of [SettingsRoutes].
   final ValueChanged<String>? onOpen;
+
+  /// Picks the sex for calculations, in place.
+  final ValueChanged<SexForCalculations>? onSex;
   final VoidCallback? onSignOut;
 
   @override
@@ -183,6 +195,19 @@ class SettingsScreen extends StatelessWidget {
                 chevron: true,
               ),
               SettingsRow(
+                // The design system has no upload icon yet: download, turned upside down.
+                leading: tile(
+                  Transform.flip(
+                    flipY: true,
+                    child: const PulseIconView(PulseIcon.download),
+                  ),
+                ),
+                title: 'Import from MacroFactor',
+                subtitle: 'Food history and real sets',
+                onTap: open(SettingsRoutes.import),
+                chevron: true,
+              ),
+              SettingsRow(
                 leading: tile(const PulseIconView(PulseIcon.units)),
                 title: 'Units',
                 value: s.units.label,
@@ -195,6 +220,26 @@ class SettingsScreen extends StatelessWidget {
                 value: s.cycleTracking ? 'On' : 'Off',
                 onTap: open(SettingsRoutes.cycle),
                 chevron: true,
+              ),
+              SettingsRow(
+                leading: tile(const PulseIconView(PulseIcon.heart)),
+                title: 'Sex for calculations',
+                subtitle: 'Weights heart rate load (TRIMP). Not set uses the average.',
+                extra: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: PulseSegmented<SexForCalculations>(
+                    options: [
+                      for (final sex in const [
+                        SexForCalculations.male,
+                        SexForCalculations.female,
+                        SexForCalculations.notSet,
+                      ])
+                        (sex, sex.label),
+                    ],
+                    selected: s.sex,
+                    onSelected: onSex,
+                  ),
+                ),
               ),
             ],
           ),

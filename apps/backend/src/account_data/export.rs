@@ -433,6 +433,8 @@ pub struct ZoneSuggestion {
     pub source: String,
     pub detected_on: String,
     pub basis: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub derived: Option<String>,
     pub status: String,
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -474,6 +476,9 @@ pub struct UnitSettings {
     pub pool: String,
     pub week_start: String,
     pub clock: String,
+    /// `male` or `female`; absent when not set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sex_for_calculations: Option<String>,
     pub updated_at: String,
 }
 
@@ -790,6 +795,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 source: s.source.clone(),
                 detected_on: s.detected_on.clone(),
                 basis: stored_json(&s.basis, Value::is_object),
+                derived: s.derived.clone(),
                 status: s.status.clone(),
                 created_at: rfc3339(s.created_at),
                 decided_at: s.decided_at.map(rfc3339),
@@ -827,6 +833,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             pool: u.pool_unit.clone(),
             week_start: u.week_start.clone(),
             clock: u.clock.clone(),
+            sex_for_calculations: u.sex_for_calculations.clone(),
             updated_at: rfc3339(u.updated_at),
         }),
         solved_weeks: data

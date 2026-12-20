@@ -49,7 +49,7 @@ fn with_oval(mut fit: ParsedFit, lap_s: f64) -> ParsedFit {
 fn setups() -> BTreeMap<ZoneKind, Setup> {
     let setup = |kind, name, value| {
         let mut s = Setup::new(kind);
-        s.thresholds.set(name, Some(Threshold { value, source: ThresholdSource::Manual, measured_on: None }));
+        s.thresholds.set(name, Some(Threshold::new(value, ThresholdSource::Manual, None)));
         (kind, s)
     };
     [

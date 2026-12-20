@@ -606,7 +606,8 @@ components:
             Each day's load before the week (`pulse-api` sends the last 42 days). With several plans it sets the week's
             load budget (`multi_plan.budget`): fitness from it, and the most the week may add up to with acute:chronic
             at most 1.3 and fitness rising at most 7 a week. A secondary plan's easy sessions are shortened, then left
-            out, to fit. Too little load (fitness under 10) sets no budget. A single plan's solve doesn't read it.
+            out, to fit. Too little load (fitness under 10) sets no budget. A single plan's solve isn't fitted to it, but
+            reports it (`budget` in the answer).
           items:
             $ref: "#/components/schemas/DayLoad"
         readiness:
@@ -837,6 +838,28 @@ components:
             - $ref: "#/components/schemas/DayBefore"
             - type: "null"
           description: This week's Sunday, for the next week's `day_before`.
+        budget:
+          oneOf:
+            - $ref: "#/components/schemas/LoadBudget"
+            - type: "null"
+          description: |
+            The week's load budget from `recent_load` (`multi_plan.budget`), with one plan or several. Null when the
+            load before the week sets none (fitness under 10, or no `recent_load`). Absent from an older planner.
+    LoadBudget:
+      type: object
+      description: |
+        The most the week's training may add up to with acute:chronic at most 1.3 and fitness rising at most 7 a week,
+        over the week's days in the primary plan, and the fitness going into the week it comes from.
+      required: [fitness, tss]
+      properties:
+        fitness:
+          type: number
+          minimum: 0
+          description: Fitness (42-day load) going into the week, to one decimal.
+        tss:
+          type: number
+          minimum: 0
+          description: The week's load budget, TSS to one decimal.
     BuildPlanRequest:
       type: object
       required: [today, settings, goal]

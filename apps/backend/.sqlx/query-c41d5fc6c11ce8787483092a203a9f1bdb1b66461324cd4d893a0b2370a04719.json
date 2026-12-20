@@ -1,99 +1,99 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, kind, threshold, value, source, detected_on, basis, created_at\n         FROM zone_suggestions WHERE user_id = $1 AND status = $2 ORDER BY created_at, id",
+  "query": "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, sex_for_calculations,\n                updated_at\n         FROM user_settings WHERE user_id = $1",
   "describe": {
     "columns": [
       {
-        "name": "id",
+        "name": "distance_unit",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "id"
+            "table": "user_settings",
+            "name": "distance_unit"
           }
         }
       },
       {
-        "name": "kind",
+        "name": "weight_unit",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "kind"
+            "table": "user_settings",
+            "name": "weight_unit"
           }
         }
       },
       {
-        "name": "threshold",
+        "name": "temperature_unit",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "threshold"
+            "table": "user_settings",
+            "name": "temperature_unit"
           }
         }
       },
       {
-        "name": "value",
+        "name": "pool_unit",
         "ordinal": 3,
-        "type_info": "Integer",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "value"
+            "table": "user_settings",
+            "name": "pool_unit"
           }
         }
       },
       {
-        "name": "source",
+        "name": "week_start",
         "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "source"
+            "table": "user_settings",
+            "name": "week_start"
           }
         }
       },
       {
-        "name": "detected_on",
+        "name": "clock",
         "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "detected_on"
+            "table": "user_settings",
+            "name": "clock"
           }
         }
       },
       {
-        "name": "basis",
+        "name": "sex_for_calculations",
         "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "basis"
+            "table": "user_settings",
+            "name": "sex_for_calculations"
           }
         }
       },
       {
-        "name": "created_at",
+        "name": "updated_at",
         "ordinal": 7,
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "zone_suggestions",
-            "name": "created_at"
+            "table": "user_settings",
+            "name": "updated_at"
           }
         }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
       false,
@@ -102,9 +102,9 @@
       false,
       false,
       false,
-      false,
+      true,
       false
     ]
   },
-  "hash": "c245cc3cb078c12a211b9cbfb1d530700c21d4471f0c16059ba6bcddaf4d37ed"
+  "hash": "c41d5fc6c11ce8787483092a203a9f1bdb1b66461324cd4d893a0b2370a04719"
 }

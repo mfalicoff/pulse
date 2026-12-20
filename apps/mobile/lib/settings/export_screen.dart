@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth.dart';
+import '../auth/authorized_send.dart';
 import '../notifications/server_notifications.dart';
 import '../onboarding/onboarding_layout.dart';
 import '../theme/motion.dart';
@@ -144,27 +145,13 @@ class ExportController extends Notifier<ExportState> {
     final dir = await ref.read(exportDirectoryProvider);
     final partial = File('${dir.path}/download.part');
     try {
-      final auth = ref.read(authProvider.notifier);
-      final server = (await auth.current()).server;
-      if (server == null) throw const NotSignedInException();
-      var token = await auth.accessToken();
-      var response = await _send(server, token);
-      if (response.statusCode == 401) {
-        await response.stream.drain<void>();
-        token = await auth.renewAfterRejected(token);
-        response = await _send(server, token);
-        if (response.statusCode == 401) {
-          await response.stream.drain<void>();
-          await auth.expire();
-          throw const SessionExpiredException();
-        }
-      }
-      if (response.statusCode != 200) {
-        final body = await response.stream.bytesToString();
-        throw ApiException.fromResponse(
-          ApiResponse(response.statusCode, body, headers: response.headers),
-        );
-      }
+      final response = await sendAuthorized(
+        ref,
+        '/api/v1/me/export',
+        (url) =>
+            http.Request('GET', url)..headers['accept'] = 'application/zip',
+      );
+      if (response.statusCode != 200) throw await apiExceptionOf(response);
 
       await dir.create(recursive: true);
       final total = response.contentLength;
@@ -228,23 +215,6 @@ class ExportController extends Notifier<ExportState> {
           );
     } on Object {
       // The export is ready all the same; the screen shows it.
-    }
-  }
-
-  Future<http.StreamedResponse> _send(Uri server, String token) async {
-    final base = server.path.endsWith('/')
-        ? server.path.substring(0, server.path.length - 1)
-        : server.path;
-    final request =
-        http.Request('GET', server.replace(path: '$base/api/v1/me/export'))
-          ..headers['authorization'] = 'Bearer $token'
-          ..headers['accept'] = 'application/zip';
-    try {
-      return await ref.read(httpClientProvider).send(request);
-    } on http.ClientException {
-      throw const NetworkException('connection');
-    } on SocketException {
-      throw const NetworkException('connection');
     }
   }
 

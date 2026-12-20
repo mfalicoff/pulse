@@ -160,6 +160,7 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
         source: pulse_api::zones::ThresholdSource::Workout,
         detected_on: "2026-03-02".to_owned(),
         basis: [("best_20min_w".to_owned(), 263.0)].into(),
+        derived: None,
     };
     pulse_api::zones::repo::suggest(pool, &scope, &suggestion, 2_000).await.unwrap();
     let (status, saved) =
@@ -177,6 +178,9 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
         "distance": "mi", "weight": "kg", "temperature": "f", "pool": "m", "week_start": "sunday", "clock": "24h",
     });
     let (status, saved) = call(app, "PUT", "/api/v1/settings/units", token, Some(units)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let calculations = json!({ "sex": "female" });
+    let (status, saved) = call(app, "PUT", "/api/v1/settings/calculations", token, Some(calculations)).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
     let raise = pulse_api::notifications::Raise {
         kind: pulse_api::notifications::Kind::Garmin,
@@ -482,8 +486,12 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{kind}");
         assert_eq!(json["notification_settings"]["morning_recovery"], json!(false), "{kind}");
         assert_eq!(
-            (&json["unit_settings"]["distance"], &json["unit_settings"]["week_start"]),
-            (&json!("mi"), &json!("sunday")),
+            (
+                &json["unit_settings"]["distance"],
+                &json["unit_settings"]["week_start"],
+                &json["unit_settings"]["sex_for_calculations"]
+            ),
+            (&json!("mi"), &json!("sunday"), &json!("female")),
             "{kind}"
         );
         let weeks = json["solved_weeks"].as_array().unwrap();

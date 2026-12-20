@@ -456,6 +456,10 @@
     "week_start": "2027-02-15"
   },
   "output": {
+    "budget": {
+      "fitness": 45.0,
+      "tss": 409.5
+    },
     "cost": 1148,
     "day_after": {
       "busy_until": 0,

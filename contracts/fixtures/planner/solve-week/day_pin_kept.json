@@ -1473,6 +1473,7 @@
     "week_start": "2027-02-15"
   },
   "output": {
+    "budget": null,
     "cost": 28,
     "day_after": {
       "busy_until": 0,

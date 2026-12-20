@@ -9,7 +9,9 @@
 //! and written again at the next solve, which a change of units or zones asks for.
 //!
 //! A session's load is its projected TSS from its minutes and intensity ([`load::placement_tss`]), rounded as the
-//! screens show it; a plan's and the week's load are the sums of their sessions'. Nothing of a week is logged.
+//! screens show it; a plan's and the week's load are the sums of their sessions'. The week's load budget is the
+//! planner's (`multi_plan.budget`), rounded, and the week is within it when its planned load is at most the rounded
+//! budget. Nothing of a week is logged.
 
 use axum::Json;
 use axum::extract::{Extension, Path, State};
@@ -34,12 +36,26 @@ pub struct PlanWeekView {
     pub solved_at: String,
     /// The week's planned load, TSS: the sum of its sessions'.
     pub tss: i64,
+    /// The week's load budget; `None` when the load before it set none, or the solve didn't report it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub budget: Option<WeekBudgetView>,
     pub plans: Vec<WeekPlanView>,
     /// By day, then start.
     pub sessions: Vec<PlannedSessionView>,
     pub dropped: Vec<DroppedSessionView>,
     pub trade_offs: Vec<String>,
     pub not_kept: Vec<NotKeptView>,
+}
+
+/// The week's load budget (`PlanWeekBudget`), as the screens show it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct WeekBudgetView {
+    /// TSS, rounded.
+    pub tss: i64,
+    /// Fitness going into the week, rounded.
+    pub fitness: i64,
+    /// Whether the week's planned load is at most the budget.
+    pub within: bool,
 }
 
 /// One plan the week was solved with.
@@ -333,10 +349,17 @@ pub fn view(week: &SolvedWeek, plans: &[Plan]) -> Result<PlanWeekView, Corrupt> 
         });
     }
 
+    let week_tss = sessions.iter().map(|s| s.tss).sum();
+    let budget = week.solution.budget.map(|b| {
+        let budget_tss = b.tss.max(0.0).round() as i64;
+        WeekBudgetView { tss: budget_tss, fitness: b.fitness.max(0.0).round() as i64, within: week_tss <= budget_tss }
+    });
+
     Ok(PlanWeekView {
         week_start: monday,
         solved_at: rfc3339(week.solved_at),
-        tss: sessions.iter().map(|s| s.tss).sum(),
+        tss: week_tss,
+        budget,
         plans: week_plans,
         sessions,
         dropped,
@@ -394,7 +417,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::planner::SolveWeekResponse;
+    use crate::planner::{LoadBudget, SolveWeekResponse};
 
     fn two_plans() -> SolvedWeek {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/fixtures/planner/solve-week/two_plans.json");
@@ -450,6 +473,28 @@ mod tests {
         }
         assert!(view.dropped[0].reason.starts_with("Harbour Sprint gave this up."));
         assert_eq!(view.trade_offs, week.solution.trade_offs);
+
+        // The load budget the planner set from the weeks before, rounded, with the week's load against it.
+        let budget = view.budget.unwrap();
+        assert_eq!((budget.tss, budget.fitness), (410, 45));
+        assert_eq!(budget.within, view.tss <= 410);
+    }
+
+    #[test]
+    fn the_load_budget_is_rounded_and_says_whether_the_week_is_within_it() {
+        let mut week = two_plans();
+        let planned = view(&week, &[]).unwrap().tss;
+        week.solution.budget = Some(LoadBudget { fitness: 38.4, tss: planned as f64 - 0.6 });
+        let budget = view(&week, &[]).unwrap().budget.unwrap();
+        assert_eq!((budget.tss, budget.fitness, budget.within), (planned - 1, 38, false));
+        week.solution.budget = Some(LoadBudget { fitness: 38.6, tss: planned as f64 - 0.4 });
+        let budget = view(&week, &[]).unwrap().budget.unwrap();
+        assert_eq!((budget.tss, budget.fitness, budget.within), (planned, 39, true));
+        // A week solved before the planner reported a budget, or with too little load before it: none, and absent.
+        week.solution.budget = None;
+        let view = view(&week, &[]).unwrap();
+        assert_eq!(view.budget, None);
+        assert!(serde_json::to_value(&view).unwrap().get("budget").is_none());
     }
 
     #[test]

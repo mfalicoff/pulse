@@ -2,7 +2,8 @@
 /// such as a workout's splits), and which notifications Pulse raises and when. Notifications are raised on the phone
 /// ([notifications.md](../../../../docs/pulse/notifications.md)), but the server holds their settings (it raises no
 /// notification of a type turned off, and holds them back during the quiet hours). The server holds both; the phone
-/// keeps a copy of each ([ServerCopyController]) and sends each change.
+/// keeps a copy of each ([ServerCopyController]) and sends each change. The sex for calculations, which weights the
+/// workout detail's TRIMP, is held the same way.
 library;
 
 import 'dart:async';
@@ -188,6 +189,54 @@ class UnitSettingsController extends ServerCopyController<UnitSettings> {
   /// Units were the phone's alone before the server held them: a copy from then is the user's choice, sent once.
   @override
   bool get legacyCopyIsUnsent => true;
+}
+
+/// The sex the score calculations use (the workout detail's TRIMP), as the settings index words it.
+extension SexForCalculationsLabel on api.SexForCalculations {
+  String get label => switch (this) {
+    api.SexForCalculations.male => 'Male',
+    api.SexForCalculations.female => 'Female',
+    api.SexForCalculations.notSet => 'Not set',
+  };
+}
+
+/// The account's sex for calculations: the copy kept in the [JsonStore], refreshed from the server whenever it is
+/// read, and each change sent to the server ([ServerCopyController]). Not set until the user picks one, and from a
+/// server too old to hold it. Health-adjacent: never logged.
+final sexForCalculationsProvider =
+    AsyncNotifierProvider<SexForCalculationsController, api.SexForCalculations>(
+      SexForCalculationsController.new,
+    );
+
+class SexForCalculationsController
+    extends ServerCopyController<api.SexForCalculations> {
+  static const key = 'calculations';
+
+  @override
+  String get storeKey => key;
+
+  @override
+  api.SexForCalculations fromJson(Object? json) {
+    final sex = json is Map ? json['sex'] : null;
+    return api.SexForCalculations.values.firstWhere(
+      (v) => v.value == sex,
+      orElse: () => api.SexForCalculations.notSet,
+    );
+  }
+
+  @override
+  Map<String, Object?> toJson(api.SexForCalculations value) => {
+    'sex': value.value,
+  };
+
+  @override
+  Future<api.SexForCalculations> fetch(api.PulseApi client) async =>
+      (await client.getSettings()).calculations?.sex ??
+      api.SexForCalculations.notSet;
+
+  @override
+  Future<void> send(api.PulseApi client, api.SexForCalculations value) =>
+      client.putCalculationSettings(api.CalculationSettings(sex: value));
 }
 
 /// Which notifications the phone raises, and its quiet hours.

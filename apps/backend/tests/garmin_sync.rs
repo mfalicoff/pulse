@@ -327,6 +327,7 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
             pulse_api::plans::adapt::KIND,
             pulse_api::muscle_calibration::KIND,
             pulse_api::send_workouts::job::KIND,
+            pulse_api::zones::derive::KIND,
         ];
         assert_eq!(registered, expected, "{kind}");
         test_db.close().await;
@@ -469,8 +470,7 @@ async fn the_watch_zones_fill_kinds_never_set_up_and_suggest_new_thresholds_for_
             ],
             "{kind}"
         );
-        let garmin_on =
-            |value| Threshold { value, source: ThresholdSource::Garmin, measured_on: Some("2027-03-10".to_owned()) };
+        let garmin_on = |value| Threshold::new(value, ThresholdSource::Garmin, Some("2027-03-10".to_owned()));
         let run = &versions[2].setup.thresholds;
         assert_eq!(
             (&run.lthr_bpm, &run.max_hr_bpm, &run.resting_hr_bpm),
@@ -483,10 +483,7 @@ async fn the_watch_zones_fill_kinds_never_set_up_and_suggest_new_thresholds_for_
 
         // Alice sets cycling up herself; then the watch's default LTHR and running floors change.
         let mut own = Thresholds::default();
-        own.set(
-            ThresholdName::LthrBpm,
-            Some(Threshold { value: 150, source: ThresholdSource::Manual, measured_on: None }),
-        );
+        own.set(ThresholdName::LthrBpm, Some(Threshold::new(150, ThresholdSource::Manual, None)));
         let own = Setup { method: Method::Lthr, thresholds: own, bounds: None };
         zones::put(pool, &alice(), ZoneKind::HeartRateCycling, "2027-03-10", &own, now()).await.unwrap();
         fake(&garmin).heart_rate_zones = Some(watch_zones(162, [121, 143, 156, 169]));
@@ -533,6 +530,7 @@ async fn the_watch_zones_fill_kinds_never_set_up_and_suggest_new_thresholds_for_
             source: ThresholdSource::Garmin,
             detected_on: "2027-03-12".to_owned(),
             basis: Default::default(),
+            derived: None,
         };
         assert_eq!(zones::suggest(pool, &alice(), &same, tomorrow).await.unwrap(), Suggested::AlreadySuggested);
         test_db.close().await;

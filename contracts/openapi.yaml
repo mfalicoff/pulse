@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.22.0
+  version: 0.24.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -86,8 +86,9 @@ tags:
       Training zones per sport: heart rate for running, cycling and other sports, run pace, power and swim pace, each
       worked out by a method from the user's thresholds. Versioned by date: saving a kind's zones starts a new version
       from a date, so earlier days (and the workouts recorded on them) keep the zones they had. A new threshold that
-      Garmin, a test, a race or a workout implies is a suggestion the user accepts or dismisses; nothing changes the
-      zones without the user. See `docs/pulse/scoring.md`, "Zones".
+      Garmin, a test, a race or a workout implies, and the max and resting heart rate Pulse works out each day from the
+      user's activities and nights, are suggestions the user accepts or dismisses; nothing changes the zones without the
+      user. See `docs/pulse/scoring.md`, "Zones".
   - name: notifications
     description: |
       Notifications are raised on the phone; there is no push service (`docs/pulse/notifications.md`). Server events
@@ -1987,6 +1988,33 @@ paths:
                 $ref: "#/components/schemas/UnitSettings"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/settings/calculations:
+    put:
+      operationId: putCalculationSettings
+      summary: Save what the score calculations need to know about the account.
+      description: |
+        Replaces the calculation settings, and leaves every other section as it is. The sex for calculations weights
+        Banister's TRIMP on the workout detail (`docs/pulse/scoring.md`, "What a workout did"). Health-adjacent profile
+        data: never logged, and included in the export.
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalculationSettings"
+      responses:
+        "200":
+          description: The calculation settings as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalculationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/days/{date}:
     get:
       operationId: getDay
@@ -3517,6 +3545,11 @@ components:
           type: integer
           minimum: 0
           description: The week's planned load, the sum of its sessions' TSS.
+        budget:
+          $ref: "#/components/schemas/PlanWeekBudget"
+          description: |
+            The week's load budget (plans.md, "Several plans at once"), for "243 of 462 TSS". Absent when the load
+            before the week set none (too little of it), or the week was solved before the planner reported it.
         plans:
           type: array
           description: The plans the week was solved with, the primary first.
@@ -3542,6 +3575,24 @@ components:
           description: The sessions the user put somewhere that the solve couldn't keep there.
           items:
             $ref: "#/components/schemas/NotKeptPin"
+    PlanWeekBudget:
+      type: object
+      description: |
+        The most the week's training may add up to, from the last 42 days' load: acute:chronic at most 1.3 and fitness
+        rising at most 7 a week, over the week's days in the primary plan.
+      required: [tss, fitness, within]
+      properties:
+        tss:
+          type: integer
+          minimum: 0
+          description: The budget, TSS, rounded.
+        fitness:
+          type: integer
+          minimum: 0
+          description: Fitness (42-day load) going into the week, rounded.
+        within:
+          type: boolean
+          description: Whether the week's planned load (`tss`) is at most the budget ("within your ramp").
     PlanWeekPlan:
       type: object
       description: One plan the week was solved with, and its share of the week.
@@ -5914,7 +5965,9 @@ components:
     ThresholdSource:
       type: string
       enum: [manual, garmin, test, race, workout]
-      description: Where a threshold came from. `workout` is a value a workout implied (a 5-minute power best).
+      description: |
+        Where a threshold came from. `workout` is a value Pulse worked out from the user's own data: one a workout
+        implied (a 5-minute power best), or, with `derived`, a max HR or resting HR (see `Threshold.derived`).
     Threshold:
       type: object
       required: [value, source]
@@ -5926,6 +5979,25 @@ components:
           $ref: "#/components/schemas/ThresholdSource"
         measured_on:
           $ref: "#/components/schemas/LocalDate"
+        protocol:
+          type: string
+          description: |
+            With source `test` or `race`, which test or race distance, when the user said. Tests: `ramp` and `20_min`
+            (FTP), `20_min` and `30_min` (LTHR), `30_min` (threshold pace), `400_200` (CSS, a 400 m and a 200 m swim).
+            Races, for LTHR and threshold pace: `5k`, `10k`, `half_marathon`, `marathon`. Any other pairing is refused.
+            Values may be added; show an unknown one as its source alone.
+        derived:
+          type: string
+          description: |
+            With source `workout`, how Pulse worked the value out from the user's data (`docs/pulse/scoring.md`,
+            "Zones", Derived thresholds): `highest_seen` (max HR, the highest heart rate in the kind's sport over
+            `days` days) or `sleep_average` (resting HR, the average nightly resting heart rate over `days` nights).
+            Refused on any other threshold or source. Values may be added; show an unknown one as its source alone.
+        days:
+          type: integer
+          minimum: 1
+          maximum: 3660
+          description: With `derived`, how many days of data it read. Refused without `derived`.
     ZoneThresholds:
       type: object
       description: |
@@ -6020,7 +6092,14 @@ components:
           type: object
           additionalProperties:
             type: number
-          description: The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`).
+          description: |
+            The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`; for a derived one
+            `days` and `activities` or `nights`, how many it read).
+        derived:
+          type: string
+          description: |
+            How Pulse worked the value out, as in `Threshold.derived`; accepting the suggestion keeps it, with `days`
+            from `basis`, on the threshold. Absent for a suggestion from Garmin, a test, a race or a workout's best.
         created_at:
           type: string
           format: date-time
@@ -6194,6 +6273,8 @@ components:
         basis:
           type: object
           additionalProperties: true
+        derived:
+          type: string
         status:
           type: string
           enum: [pending, accepted, dismissed]
@@ -6347,6 +6428,22 @@ components:
       properties:
         units:
           $ref: "#/components/schemas/UnitSettings"
+        calculations:
+          $ref: "#/components/schemas/CalculationSettings"
+          description: Always sent by this server; absent from older ones, which means nothing is set.
+    CalculationSettings:
+      type: object
+      description: What the score calculations need to know about the account. The default is nothing set.
+      required: [sex]
+      properties:
+        sex:
+          $ref: "#/components/schemas/SexForCalculations"
+    SexForCalculations:
+      type: string
+      description: |
+        The sex the calculations use: Banister's TRIMP weighting for men (`male`) or women (`female`). `not_set`, the
+        default, uses the average of the two.
+      enum: [male, female, not_set]
     UnitSettings:
       type: object
       description: The units values are shown in. The defaults are metric, weeks from Monday and the 24-hour clock.
@@ -6398,6 +6495,9 @@ components:
           type: string
         clock:
           type: string
+        sex_for_calculations:
+          type: string
+          description: "`male` or `female`; absent when not set."
         updated_at:
           type: string
           format: date-time

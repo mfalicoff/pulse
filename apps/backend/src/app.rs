@@ -160,6 +160,7 @@ pub fn routes() -> Routes {
         .put("/api/v1/notification-settings", notifications::put_settings)
         .get("/api/v1/settings", user_settings::get_settings)
         .put("/api/v1/settings/units", user_settings::put_units)
+        .put("/api/v1/settings/calculations", user_settings::put_calculations)
         .get("/api/v1/plans", plans::list_plans)
         .post("/api/v1/plans", plans::create_plan)
         .post("/api/v1/plans/preview", plans::preview_plan)

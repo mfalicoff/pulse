@@ -35,7 +35,7 @@ from . import scheduler
 from .adaptation import Signals, evaluate
 from .logs import describe_failure
 from .matching import Result, Status, WeekActuals
-from .multi_plan import Combined, PlanPart, combine, plan_name, report
+from .multi_plan import Budget, Combined, PlanPart, budget, combine, plan_name, report
 from .nutrition import LowIntake
 from .plan import Session, Sport, Week, is_past, phase_notes, season
 from .planner import WeekEdits, day_before, plan_week, week_sessions, week_windows
@@ -513,10 +513,22 @@ def _effort(settings: Settings) -> Callable[[date], Any]:
     return effort
 
 
-def schedule_json(settings: Settings, schedule: Schedule, plans: Combined | PlanPart | None = None) -> dict:
+def budget_json(found: Budget | None) -> dict | None:
+    """The week's load budget as `/solve-week` answers it: fitness and TSS to one decimal, or None."""
+    if found is None:
+        return None
+    return {"fitness": round(found.fitness, 1), "tss": round(found.tss, 1)}
+
+
+def schedule_json(
+    settings: Settings,
+    schedule: Schedule,
+    plans: Combined | PlanPart | None = None,
+    load_budget: Budget | None = None,
+) -> dict:
     """The solved week as `/solve-week` answers it. With ``plans`` (the one plan, or every plan combined), each
     placement and drop names its plan, and reads its plan's settings for its workout; a secondary plan's drop says
-    the plan gave it up."""
+    the plan gave it up. ``load_budget`` is the week's load budget (`multi_plan.budget`), None when none was set."""
     if isinstance(plans, PlanPart):
         plans = Combined(primary=plans, parts={"": plans}, sessions=[])
     efforts: dict[str, Callable[[date], Any]] = {}
@@ -549,6 +561,7 @@ def schedule_json(settings: Settings, schedule: Schedule, plans: Combined | Plan
         "cost": schedule.cost,
         "optimal": schedule.optimal,
         "day_after": to_json(day_before(schedule, settings.changeover_minutes)),
+        "budget": budget_json(load_budget),
     }
 
 
@@ -673,9 +686,12 @@ def solve_week(body: Any) -> dict:
     primary = parts[0]
     settings = primary.settings
     edits = _edits(req.edits, "edits")
+    recent = {d.date: d.tss for d in req.recent_load}
     combined = None
     if len(parts) > 1:
-        combined = combine(parts, edits, {d.date: d.tss for d in req.recent_load})
+        combined = combine(parts, edits, recent)
+    # A single plan's solve doesn't fit a budget, but reports it, for the week's load against it.
+    found = combined.budget if combined is not None else budget(recent, primary.week)
     now = datetime.combine(req.today, req.now)
     readiness = _readiness(req.readiness)
     weather = hour_weather(
@@ -708,7 +724,7 @@ def solve_week(body: Any) -> dict:
     schedule = _day_pins(req, windows, solve)
     if combined is not None:
         report(schedule, combined)
-    return schedule_json(settings, schedule, combined or primary)
+    return schedule_json(settings, schedule, combined or primary, found)
 
 
 def build_plan(body: Any) -> dict:

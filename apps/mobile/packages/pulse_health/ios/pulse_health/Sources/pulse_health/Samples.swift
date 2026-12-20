@@ -3,19 +3,48 @@ import HealthKit
 
 /// What HealthKit reads for one `HealthSampleKind` of the API contract.
 struct HealthKind {
-  /// The type the anchored query runs on.
-  let queryType: HKSampleType
+  /// The types the anchored query runs on, each with its own condition, if any, besides the read window.
+  let queryTypes: [(type: HKSampleType, predicate: NSPredicate?)]
   /// The types the user is asked to allow reading. A food correlation can't be asked for itself: its nutrients are.
   let readTypes: Set<HKObjectType>
+  /// Whether the query also reads nutrient samples outside any food correlation, to group them into foods
+  /// (`FoodGroups.swift`).
+  let groupsNutrients: Bool
+
+  init(queryType: HKSampleType, readTypes: Set<HKObjectType>) {
+    self.init(queryTypes: [(queryType, nil)], readTypes: readTypes, groupsNutrients: false)
+  }
+
+  init(
+    queryTypes: [(type: HKSampleType, predicate: NSPredicate?)], readTypes: Set<HKObjectType>, groupsNutrients: Bool
+  ) {
+    self.queryTypes = queryTypes
+    self.readTypes = readTypes
+    self.groupsNutrients = groupsNutrients
+  }
+
+  /// The anchored query's descriptors, within `window` when there is one.
+  func descriptors(within window: NSPredicate?) -> [HKQueryDescriptor] {
+    queryTypes.map { type, predicate in
+      let parts = [predicate, window].compactMap { $0 }
+      return HKQueryDescriptor(
+        sampleType: type,
+        predicate: parts.count > 1 ? NSCompoundPredicate(andPredicateWithSubpredicates: parts) : parts.first)
+    }
+  }
 }
 
 /// The HealthKit type behind each `HealthSampleKind`. `menstruation_period` has no HealthKit counterpart (HealthKit
 /// records the flow per day, which is `menstruation_flow`), so it is never offered here.
 let healthKinds: [String: HealthKind] = {
   var kinds: [String: HealthKind] = [:]
+  // A food is a food correlation, or nutrient samples some app wrote with no correlation around them
+  // (`FoodGroups.swift`). A nutrient sample inside a correlation is read with its correlation.
   kinds["nutrition"] = HealthKind(
-    queryType: HKCorrelationType(.food),
-    readTypes: Set(nutrients.map { HKQuantityType($0.type) })
+    queryTypes: [(HKCorrelationType(.food), nil)]
+      + nutrients.map { (HKQuantityType($0.type), HKQuery.predicateForObjectsWithNoCorrelation()) },
+    readTypes: Set(nutrients.map { HKQuantityType($0.type) }),
+    groupsNutrients: true
   )
   for (name, id) in [
     ("weight", HKQuantityTypeIdentifier.bodyMass),
@@ -38,7 +67,7 @@ let healthKinds: [String: HealthKind] = {
 }()
 
 /// A food's nutrients, as the contract's `NutritionValues` fields.
-private let nutrients: [(type: HKQuantityTypeIdentifier, field: String, unit: HKUnit)] = [
+let nutrients: [(type: HKQuantityTypeIdentifier, field: String, unit: HKUnit)] = [
   (.dietaryEnergyConsumed, "energy_kcal", .kilocalorie()),
   (.dietaryProtein, "protein_g", .gram()),
   (.dietaryCarbohydrates, "carbohydrate_g", .gram()),
@@ -120,6 +149,21 @@ func toSample(_ sample: HKSample) -> [String: Any]? {
     return nil
   }
   return out
+}
+
+/// A nutrient sample as a part of a food, or nil when Pulse doesn't read its nutrient. Only for a sample outside any
+/// food correlation (`FoodGroups.swift`).
+func nutrientPart(_ sample: HKSample) -> NutrientPart? {
+  guard let quantity = sample as? HKQuantitySample,
+    let nutrient = nutrients.first(where: { HKQuantityType($0.type) == quantity.quantityType })
+  else { return nil }
+  return NutrientPart(
+    id: sample.uuid.uuidString,
+    key: FoodKey(origin: sample.sourceRevision.source.bundleIdentifier, start: sample.startDate),
+    utcOffsetMin: offsetMinutes(sample),
+    field: nutrient.field,
+    value: quantity.quantity.doubleValue(for: nutrient.unit)
+  )
 }
 
 /// The sample's UTC offset in minutes: from its time zone metadata when the writing app set one, else the phone's

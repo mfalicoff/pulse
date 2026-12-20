@@ -3856,6 +3856,87 @@ components:
         update_from_garmin:
           type: boolean
           description: Whether a new max HR, LTHR or FTP the watch detects is suggested.
+        estimates:
+          $ref: "#/components/schemas/ZoneEstimates"
+          description: |
+            The body weight, W/kg and critical speed on the date asked for (without one, up to today). Always sent;
+            optional for responses of earlier servers.
+    ZoneEstimates:
+      type: object
+      required: [missing]
+      description: |
+        What the Training zones screen shows beside the thresholds. See `docs/pulse/scoring.md`, "Zones", Estimates.
+        Each value is left out when its data is missing, and `missing` says what it lacks.
+      properties:
+        weight:
+          $ref: "#/components/schemas/ZoneBodyWeight"
+        w_per_kg:
+          type: number
+          description: The FTP in effect on the date over `weight`, two decimals.
+        critical_speed:
+          $ref: "#/components/schemas/CriticalSpeed"
+        missing:
+          type: array
+          description: |
+            What the estimates lack: `weight` (no weigh-in in the 14 days up to the date: no weight or W/kg), `ftp_w`
+            (no FTP on the date: no W/kg), `run_bests` (fewer than three of the 400 m, 1 km, mile and 5 km bests in the
+            last 90 days' runs, or bests that don't fit the model: no critical speed). Values may be added.
+          items:
+            type: string
+    ZoneBodyWeight:
+      type: object
+      required: [kg, measured_on, source]
+      description: The trend weight in use on the date, as the fuel targets use it.
+      properties:
+        kg:
+          type: number
+          description: One decimal.
+        measured_on:
+          $ref: "#/components/schemas/LocalDate"
+          description: The latest weigh-in the trend reads.
+        source:
+          type: string
+          description: |
+            Where that weigh-in comes from: `macrofactor` (its trend weight or weight), `health_connect` or
+            `healthkit`. Values may be added.
+        origin:
+          type: string
+          description: The app that wrote a phone weigh-in, as the platform names it (an Android package, an iOS bundle id).
+    CriticalSpeed:
+      type: object
+      required: [m_per_s, pace_s_per_km, d_prime_m, days, efforts]
+      description: |
+        Critical speed and D′ fitted to the user's best efforts from 400 m to 5 km in the runs of the last `days` days
+        (`distance = CS × time + D′`).
+      properties:
+        m_per_s:
+          type: number
+          description: Two decimals.
+        pace_s_per_km:
+          type: integer
+          description: The same speed as a pace per km, whole seconds.
+        d_prime_m:
+          type: integer
+          description: The distance that can be run above critical speed, in metres.
+        days:
+          type: integer
+          description: How many days of runs were read, up to the date.
+        efforts:
+          type: array
+          description: The bests it was fitted to, shortest first.
+          items:
+            $ref: "#/components/schemas/CriticalSpeedEffort"
+    CriticalSpeedEffort:
+      type: object
+      required: [distance_m, time_s, local_date]
+      properties:
+        distance_m:
+          type: number
+        time_s:
+          type: number
+          description: Seconds of training.
+        local_date:
+          $ref: "#/components/schemas/LocalDate"
     ZoneSetupRequest:
       type: object
       required: [effective_from, method]

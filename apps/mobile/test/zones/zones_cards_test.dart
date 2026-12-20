@@ -101,23 +101,25 @@ KindView power(int ftp, {required bool suggested}) {
     ],
     const PaceUnits(),
     today,
+    estimates: api.ZoneEstimates(
+      weight: const api.ZoneBodyWeight(
+        kg: 78.4,
+        measuredOn: '2026-12-15',
+        source: 'health_connect',
+      ),
+      wPerKg: double.parse((ftp / 78.4).toStringAsFixed(2)),
+      missing: const ['run_bests'],
+    ),
   );
+  final [ftpRow, weight, wPerKg] = view.thresholds;
+  // The card's source lines, which the API doesn't give the words for.
   return view.copyWith(
     thresholds: [
-      view.thresholds.single.withSource(
+      ftpRow.withSource(
         ftp == 285 ? 'Ramp test on 3 Oct' : 'Suggested from your power curve',
       ),
-      // The API has no body weight yet; the card's rows, as sample data.
-      const ThresholdRow(
-        title: 'Weight',
-        value: '78.4 kg',
-        source: 'From Garmin Index scale',
-      ),
-      ThresholdRow(
-        title: 'W/kg',
-        value: (ftp / 78.4).toStringAsFixed(2),
-        source: 'FTP per kg',
-      ),
+      weight.withSource('From Garmin Index scale'),
+      wPerKg,
     ],
   );
 }
@@ -186,16 +188,22 @@ ZonesScreen screen(String state) => switch (state) {
         const [],
         const PaceUnits(),
         today,
+        estimates: const api.ZoneEstimates(
+          criticalSpeed: api.CriticalSpeed(
+            mPerS: 3.92,
+            paceSPerKm: 255,
+            dPrimeM: 180,
+            days: 90,
+            efforts: [],
+          ),
+          missing: ['weight', 'ftp_w'],
+        ),
       );
+      final [pace, criticalSpeed] = view.thresholds;
       return view.copyWith(
         thresholds: [
-          view.thresholds.single.withSource('From your 10 km race on 8 Nov'),
-          // The API has no critical speed yet; the card's row, as sample data.
-          const ThresholdRow(
-            title: 'Critical speed',
-            value: '3.9 m/s',
-            source: 'Estimated from runs, 90 days',
-          ),
+          pace.withSource('From your 10 km race on 8 Nov'),
+          criticalSpeed,
         ],
       );
     }(),

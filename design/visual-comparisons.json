@@ -593,7 +593,7 @@
       ],
       "deviations": [
         {
-          "description": "The app's real data (states default, hr-cycling, hr-reserve, pace, power, power-accepted, swim, auto-off): the API serves no body weight or critical speed, and gives each threshold only its source and date, so Power has no Weight and W/kg rows, Run pace no Critical speed row, and the threshold sources read generically (\"From a test on 3 Oct\", \"Set by you\") instead of the card's (\"Highest seen in your runs, 12 months\"). The screen draws the card's rows when given them; the goldens pass with the card's data.",
+          "description": "The app's real data (states default, hr-cycling, hr-reserve, pace, power, power-accepted, swim, auto-off): the API gives each threshold only its source and date, and a weigh-in only its store (Health Connect, HealthKit, MacroFactor) and the writing app's package id, so the threshold and weight sources read generically (\"From a test on 3 Oct\", \"Set by you\", \"From Health Connect\") instead of the card's (\"Highest seen in your runs, 12 months\", \"From Garmin Index scale\"). The Weight, W/kg and Critical speed rows come from the API's estimates; the goldens pass with the card's source lines.",
           "platforms": [
             "android",
             "ios"

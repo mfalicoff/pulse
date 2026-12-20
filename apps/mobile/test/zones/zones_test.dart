@@ -197,6 +197,67 @@ void main() {
       expect(roundHalfEven(121.5), 122);
       expect(roundHalfEven(139.32), 139);
     });
+
+    test('adds weight and W/kg under FTP, critical speed under pace', () {
+      const estimates = api.ZoneEstimates(
+        weight: api.ZoneBodyWeight(
+          kg: 78.4,
+          measuredOn: '2026-12-15',
+          source: 'healthkit',
+        ),
+        wPerKg: 3.64,
+        criticalSpeed: api.CriticalSpeed(
+          mPerS: 3.92,
+          paceSPerKm: 255,
+          dPrimeM: 180,
+          days: 90,
+          efforts: [],
+        ),
+        missing: [],
+      );
+      List<(String, String, String)> rows(
+        api.ZoneKind k,
+        api.ZoneEstimates? e, [
+        PaceUnits units = const PaceUnits(),
+      ]) => [
+        for (final r in estimateRows(k, e, units)) (r.title, r.value, r.source),
+      ];
+      expect(rows(api.ZoneKind.power, estimates), [
+        ('Weight', '78.4 kg', 'From Apple Health'),
+        ('W/kg', '3.64', 'FTP per kg'),
+      ]);
+      expect(
+        rows(api.ZoneKind.power, estimates, const PaceUnits(pounds: true))[0],
+        ('Weight', '172.8 lb', 'From Apple Health'),
+      );
+      expect(rows(api.ZoneKind.runPace, estimates), [
+        ('Critical speed', '3.9 m/s', 'Estimated from runs, 90 days'),
+      ]);
+      expect(rows(api.ZoneKind.swimPace, estimates), isEmpty);
+      // An earlier server sends none.
+      expect(rows(api.ZoneKind.power, null), isEmpty);
+
+      // Each says what it lacks.
+      const none = api.ZoneEstimates(missing: ['weight', 'ftp_w', 'run_bests']);
+      expect(rows(api.ZoneKind.power, none), [
+        ('Weight', 'Not set', 'Weigh in to see your W/kg'),
+        ('W/kg', 'Not set', 'Needs your FTP'),
+      ]);
+      expect(
+        rows(api.ZoneKind.power, const api.ZoneEstimates(missing: ['weight'])),
+        [
+          ('Weight', 'Not set', 'Weigh in to see your W/kg'),
+          ('W/kg', 'Not set', 'Needs your weight'),
+        ],
+      );
+      expect(rows(api.ZoneKind.runPace, none), [
+        (
+          'Critical speed',
+          'Not enough runs',
+          'Needs 400 m to 5 km bests from the last 90 days',
+        ),
+      ]);
+    });
   });
 
   group('the screen', () {

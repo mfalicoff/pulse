@@ -133,6 +133,12 @@ Per sport and per user, versioned by date so past workouts keep the zones they w
 
 Thresholds come from Garmin detections, tests (`threshold_tests.py`), races or manual entry; a new value implied by a workout (a 5-minute power best, a faster LTHR) is suggested, never applied without the user. An accepted suggestion starts a new version with the new threshold, keeping the kind's method and its other thresholds. A newer suggestion for the same threshold replaces a pending one, and a value already in use isn't suggested. With "Update from Garmin" off, values from Garmin aren't suggested and pending ones from Garmin are dismissed.
 
+**Estimates.** The zones screen also shows, on the date asked for (without one, up to today), what it doesn't set zones from (`apps/backend/src/zones/estimates.rs`); each is left out, saying what it lacks, without its data:
+
+- **Weight:** the trend weight the fuel targets use: the latest believable (20–300 kg) trend in the 14 days up to the date, MacroFactor's trend where it sent one, else the average of the week's weigh-ins (MacroFactor's weight of a day before the phone's, outliers left out). Its source is the latest weigh-in the trend reads: MacroFactor, Health Connect or HealthKit, with the app that wrote a phone weigh-in.
+- **W/kg:** the FTP in effect on the date over that weight, two decimals.
+- **Critical speed:** `d = CS × t + D′`, fitted by least squares to the best 400 m, 1 km, mile and 5 km (as the pace curve counts them) in the runs of the 90 days up to the date. It needs at least three of those distances, and a CS of 1.5–7 m/s with a D′ of 10–1000 m; otherwise it is missing. See [training-science.md](../training-science.md), "Zones and tests".
+
 tri-planner's five-zone table (`zones.py`: bike power at 55, 75, 90 and 105% of FTP, or bike heart rate at 68, 83, 94 and 105% of threshold heart rate) is ported as it is, for parity with its fixtures; Pulse's zones above replace it in the app.
 
 ## Workout metrics

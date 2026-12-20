@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT activity_id, file_size, parser_version, parsed, created_at, updated_at\n         FROM activity_fit_files\n         WHERE user_id = $1 AND sport = $2 AND local_date >= $3 AND local_date <= $4\n         ORDER BY start_at, activity_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "activity_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "activity_id"
+          }
+        }
+      },
+      {
+        "name": "file_size",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "file_size"
+          }
+        }
+      },
+      {
+        "name": "parser_version",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "parser_version"
+          }
+        }
+      },
+      {
+        "name": "parsed",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "parsed"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "activity_fit_files",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0aacc4d0aed958ad2f6d4b94982f8106b21143ba89b5ec13720261896fce817a"
+}

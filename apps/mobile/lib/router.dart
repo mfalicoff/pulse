@@ -11,6 +11,7 @@ import 'onboarding/server_screen.dart';
 import 'onboarding/sign_in_screen.dart';
 import 'onboarding/welcome_screen.dart';
 import 'routines/routes.dart';
+import 'scores/score_routes.dart';
 import 'settings/account_screen.dart';
 import 'settings/admin_screen.dart';
 import 'settings/cycle_screen.dart';
@@ -67,6 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       routinesRoute(),
       trainRoute(),
+      ...scoreRoutes(),
       for (final (path, screen) in const [
         (SettingsRoutes.settings, SettingsRoute()),
         (SettingsRoutes.account, AccountRoute()),

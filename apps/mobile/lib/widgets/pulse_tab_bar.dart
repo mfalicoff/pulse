@@ -10,7 +10,7 @@ enum PulseTab {
   today('Today', PulseIcon.today, '/'),
   train('Train', PulseIcon.train, '/train'),
   fuel('Fuel', PulseIcon.fuel, null),
-  sleep('Sleep', PulseIcon.sleep, null),
+  sleep('Sleep', PulseIcon.sleep, '/sleep'),
   trends('Trends', PulseIcon.trends, null);
 
   const PulseTab(this.label, this.icon, this.location);

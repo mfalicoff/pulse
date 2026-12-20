@@ -10,6 +10,7 @@ import 'package:pulse/api/api_client.dart';
 import 'package:pulse/auth/auth.dart';
 import 'package:pulse/offline/write_queue.dart';
 import 'package:pulse/routines/routes.dart';
+import 'package:pulse/storage/json_store.dart';
 import 'package:pulse/theme/pulse_theme.dart';
 import 'package:pulse/time_zone.dart';
 import 'package:pulse/train/train_data.dart';
@@ -131,9 +132,13 @@ class FakeTrainTransport implements ApiTransport {
   List<StrengthSession> sessions;
   final requests = <ApiRequest>[];
 
+  /// Answers nothing, as when the phone is offline.
+  bool offline = false;
+
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     requests.add(request);
+    if (offline) throw const NetworkException('connection');
     final path = request.path;
     if (path.startsWith('/api/v1/days/') && path.endsWith('/train')) {
       return _json(day.toJson());
@@ -176,11 +181,32 @@ class RecordingQueue implements WriteQueue {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The invented account the screens are signed in as.
+final _session = StoredSession(
+  server: Uri.parse('https://pulse.example.com'),
+  session: Session(
+    tokenType: 'Bearer',
+    accessToken: 'access-1',
+    accessExpiresAt: DateTime.utc(2026, 12, 18, 18),
+    refreshToken: 'refresh-1',
+    refreshExpiresAt: DateTime.utc(2027, 2, 1),
+    deviceId: 'dev-1',
+    account: Account(
+      id: 'acct-1',
+      email: 'lifter@example.com',
+      isAdmin: false,
+      createdAt: DateTime.utc(2026, 1, 5),
+    ),
+  ),
+);
+
 Future<GoRouter> pumpTrain(
   WidgetTester tester,
   FakeTrainTransport server, {
   String location = TrainRoutes.train,
   RecordingQueue? queue,
+  MemoryJsonStore? store,
+  DateTime? now,
 }) async {
   tester.view
     ..physicalSize = const Size(390, 2400)
@@ -209,7 +235,9 @@ Future<GoRouter> pumpTrain(
     ProviderScope(
       overrides: [
         apiProvider.overrideWithValue(PulseApi(server)),
-        clockProvider.overrideWithValue(() => _now),
+        clockProvider.overrideWithValue(() => now ?? _now),
+        sessionStoreProvider.overrideWithValue(MemorySessionStore(_session)),
+        jsonStoreProvider.overrideWithValue(store ?? MemoryJsonStore()),
         writeQueueProvider.overrideWithValue(queue ?? RecordingQueue()),
         timeZoneProvider.overrideWithValue(const FixedTimeZone(_zone)),
       ],
@@ -271,6 +299,18 @@ void main() {
       expect(notReadyTag([Muscle.quads, Muscle.glutes]), 'Legs not ready');
       expect(notReadyTag([Muscle.chest]), 'Chest not ready');
       expect(notReadyTag([Muscle.chest, Muscle.quads]), 'Muscles not ready');
+    });
+  });
+
+  group('offline', () {
+    test('says when the cached day was fetched, with the day once past', () {
+      final fetched = DateTime(2026, 12, 18, 6, 58);
+      expect(offlineLabel(fetched, _now, clock12h: true), 'Offline · 6:58 am');
+      expect(offlineLabel(fetched, _now, clock12h: false), 'Offline · 06:58');
+      expect(
+        offlineLabel(fetched, DateTime(2026, 12, 20, 9), clock12h: true),
+        'Offline · Fri 6:58 am',
+      );
     });
   });
 
@@ -441,6 +481,45 @@ void main() {
       await tester.tap(find.text('Routines'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, RoutineRoutes.list);
+    });
+
+    testWidgets('offline, Train shows the last readiness and when it is from', (
+      tester,
+    ) async {
+      final store = MemoryJsonStore();
+      final server = FakeTrainTransport(
+        day: trainDay(
+          next: const NextRoutine(routineId: 'r-pull-b', name: 'Pull B'),
+        ),
+        routines: sampleRoutines,
+      );
+      await pumpTrain(tester, server, store: store);
+      expect(find.textContaining('Offline'), findsNothing);
+
+      // Later that evening, with no connection.
+      server.offline = true;
+      await tester.pumpWidget(const SizedBox());
+      await pumpTrain(
+        tester,
+        server,
+        store: store,
+        now: _now.add(const Duration(hours: 2)),
+      );
+      expect(find.text("Couldn't load your muscle readiness"), findsNothing);
+      expect(find.text('Pull B'), findsOneWidget);
+      expect(find.text('Wed · 9 sets · ready Sun'), findsOneWidget);
+      expect(find.text('Offline · 17:30'), findsOneWidget);
+    });
+
+    testWidgets('offline with nothing cached, Train says it could not load', (
+      tester,
+    ) async {
+      final server = FakeTrainTransport(
+        day: trainDay(),
+        routines: sampleRoutines,
+      )..offline = true;
+      await pumpTrain(tester, server);
+      expect(find.text("Couldn't load your muscle readiness"), findsOneWidget);
     });
 
     testWidgets('Log a routine queues the pick and confirms it', (

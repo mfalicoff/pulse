@@ -394,6 +394,7 @@ void main() {
         await container
             .read(dayCacheProvider)
             .fetch(
+              view: CachedView.today,
               accountId: 'acct-1',
               day: '2026-03-02',
               load: () async => {'recovery': 71},
@@ -414,7 +415,7 @@ void main() {
         expect(current.sessionExpired, isFalse);
         expect(current.server, Uri.parse('https://pulse.example.com'));
         expect(sessions.session, isNull);
-        expect(store.values[DayCache.key], isNull);
+        expect(store.values[CachedView.today.storeKey], isNull);
       },
     );
 

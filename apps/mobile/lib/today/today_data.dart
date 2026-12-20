@@ -493,7 +493,12 @@ final todayProvider = FutureProvider.autoDispose<TodayView>((ref) async {
   if (account == null) return Completer<TodayView>().future;
   final cached = await ref
       .watch(dayCacheProvider)
-      .fetch(accountId: account.id, day: date, load: load);
+      .fetch(
+        view: CachedView.today,
+        accountId: account.id,
+        day: date,
+        load: load,
+      );
   return todayView(
     Day.fromJson(cached.data),
     offline: cached.fromCache,

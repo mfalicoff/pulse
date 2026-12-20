@@ -176,6 +176,14 @@ async fn today_assembles_every_score() {
         assert_eq!(kinds, ["sleep", "meals", "activity", "activity"], "{kind}: by start: {}", day["timeline"]);
         let meals = &day["timeline"][1];
         assert_eq!(meals["meals"], json!(2), "{kind}: lunch's two entries are one meal");
+        assert_eq!(
+            meals["meal_details"],
+            json!([
+                { "start_at": "2026-03-04T07:30:00Z", "meal_type": "breakfast" },
+                { "start_at": "2026-03-04T12:30:00Z", "meal_type": "lunch" },
+            ]),
+            "{kind}: each meal's start and type"
+        );
         assert_eq!(day["timeline"][0]["sources"], json!(["garmin"]), "{kind}");
         assert_eq!(day["timeline"][0]["score"], sleep["score"], "{kind}");
 

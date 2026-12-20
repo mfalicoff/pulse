@@ -21,6 +21,7 @@ use crate::db;
 use crate::error::{ApiError, FieldError};
 use crate::exercises::Muscle;
 use crate::fuel;
+use crate::health_samples::{MealType, Values};
 use crate::insights::{self, Factor, Insight, MuscleNow, Note};
 use crate::instant::rfc3339;
 use crate::load::{self, Intensity, Method};
@@ -288,11 +289,51 @@ pub struct TimelineItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meals: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub meal_details: Option<Vec<TimelineMeal>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub energy_kcal: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub activity: Option<DayActivity>,
     #[serde(skip)]
     order: i64,
+}
+
+/// One meal of the day's timeline: when it started and, when its entries name one, its meal type.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct TimelineMeal {
+    pub start_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meal_type: Option<MealType>,
+}
+
+/// The day's meals from its food entries whose time is known, `(start, meal type)` with each entry's
+/// `(time, meal type)`: entries no more than [`fuel::MEAL_GAP_MINUTES`] apart are one meal (as Fuel's timing counts
+/// them). A meal's type is the one most of its entries name, the earliest of a tie; `None` when none names one.
+fn meal_groups(mut entries: Vec<(i64, Option<MealType>)>) -> Vec<(i64, Option<MealType>)> {
+    entries.sort_by_key(|(at, _)| *at);
+    let mut groups: Vec<(i64, Vec<MealType>)> = Vec::new();
+    let mut last: Option<i64> = None;
+    for (at, meal_type) in entries {
+        if last.is_none_or(|l| at - l > fuel::MEAL_GAP_MINUTES * 60_000) {
+            groups.push((at, Vec::new()));
+        }
+        let group = groups.last_mut().expect("a meal");
+        group.1.extend(meal_type.filter(|t| *t != MealType::Unknown));
+        last = Some(at);
+    }
+    groups
+        .into_iter()
+        .map(|(start, types)| {
+            let mut best: Option<(MealType, usize)> = None;
+            for t in &types {
+                let n = types.iter().filter(|u| *u == t).count();
+                if best.is_none_or(|(_, b)| n > b) {
+                    best = Some((*t, n));
+                }
+            }
+            (start, best.map(|(t, _)| t))
+        })
+        .collect()
 }
 
 fn recovery_summary(m: &Model) -> RecoverySummary {
@@ -372,6 +413,7 @@ fn timeline(m: &Model) -> Vec<TimelineItem> {
         sources: Vec::new(),
         score: None,
         meals: None,
+        meal_details: None,
         energy_kcal: None,
         activity: None,
         order: i64::MAX,
@@ -408,21 +450,26 @@ fn timeline(m: &Model) -> Vec<TimelineItem> {
 
     let food = m.food_on(date);
     if !food.is_empty() {
-        let mut timed: Vec<i64> = food.iter().filter(|(e, _)| !e.time_unknown).map(|(e, _)| e.at).collect();
-        timed.sort_unstable();
-        let mut meals = 0;
-        let mut last: Option<i64> = None;
-        for at in &timed {
-            if last.is_none_or(|l| at - l > fuel::MEAL_GAP_MINUTES * 60_000) {
-                meals += 1;
-            }
-            last = Some(*at);
-        }
+        let meals = meal_groups(
+            food.iter()
+                .filter(|(e, _)| !e.time_unknown)
+                .map(|(e, s)| {
+                    let meal_type = match &s.values {
+                        Values::Nutrition(n) => n.meal_type,
+                        _ => None,
+                    };
+                    (e.at, meal_type)
+                })
+                .collect(),
+        );
         let mut item = empty("meals");
-        item.start_at = timed.first().map(|t| rfc3339(*t));
-        item.order = timed.first().copied().unwrap_or(i64::MAX);
+        item.start_at = meals.first().map(|(t, _)| rfc3339(*t));
+        item.order = meals.first().map_or(i64::MAX, |(t, _)| *t);
         item.sources = sources_of(&food.iter().map(|(_, s)| *s).collect::<Vec<_>>());
-        item.meals = (!timed.is_empty()).then_some(meals);
+        item.meals = (!meals.is_empty()).then_some(meals.len() as i64);
+        item.meal_details = (!meals.is_empty()).then(|| {
+            meals.iter().map(|(t, meal_type)| TimelineMeal { start_at: rfc3339(*t), meal_type: *meal_type }).collect()
+        });
         item.energy_kcal = fuel::Intake::of(&food.iter().map(|(e, _)| *e).collect::<Vec<_>>()).energy_kcal;
         items.push(item);
     } else if let Some(row) = m
@@ -1535,6 +1582,27 @@ pub async fn get_train_day(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn meals_are_grouped_and_typed_by_most_of_their_entries() {
+        const M: i64 = 60_000;
+        let groups = meal_groups(vec![
+            (600 * M, Some(MealType::Snack)),
+            (0, Some(MealType::Unknown)),
+            (10 * M, None),
+            (300 * M, Some(MealType::Snack)),
+            (320 * M, Some(MealType::Lunch)),
+            (340 * M, Some(MealType::Lunch)),
+            (370 * M, Some(MealType::Breakfast)),
+            (601 * M, Some(MealType::Dinner)),
+        ]);
+        assert_eq!(
+            groups,
+            [(0, None), (300 * M, Some(MealType::Lunch)), (600 * M, Some(MealType::Snack))],
+            "30 minutes apart joins; the type most entries name, the earliest of a tie; unknown names none"
+        );
+        assert!(meal_groups(Vec::new()).is_empty());
+    }
 
     #[test]
     fn clock_text_wraps_round_midnight() {

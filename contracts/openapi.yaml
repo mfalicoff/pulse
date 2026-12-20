@@ -5606,11 +5606,33 @@ components:
           type: integer
           minimum: 0
           description: For `meals`, the food entries within 30 minutes of each other counted as one; left out for daily totals.
+        meal_details:
+          type: array
+          description: |
+            For `meals`, each meal in `meals` by start, from the food entries whose time is known. Left out for daily
+            totals and when no entry's time is known; optional so a day cached by an earlier app version still reads.
+          items:
+            $ref: "#/components/schemas/TimelineMeal"
         energy_kcal:
           type: number
           description: For `meals`.
         activity:
           $ref: "#/components/schemas/DayActivity"
+    TimelineMeal:
+      type: object
+      description: One meal of the day's timeline.
+      required: [start_at]
+      properties:
+        start_at:
+          type: string
+          format: date-time
+          description: Its first food entry's time.
+        meal_type:
+          type: string
+          description: |
+            The meal type most of its entries name (`breakfast`, `lunch`, `dinner` or `snack`), when the source gives
+            one; left out otherwise. A plain string, so a type added later doesn't break released apps: the app names
+            a meal it doesn't know from its time of day.
     Day:
       type: object
       required: [date, recovery, strain, sleep, fuel, muscles, timeline]

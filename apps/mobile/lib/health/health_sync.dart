@@ -14,6 +14,7 @@ import 'package:pulse_health/pulse_health.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth.dart';
+import '../notifications/routine_prompts.dart';
 import '../storage/isolate_lock.dart';
 import '../storage/json_store.dart';
 
@@ -40,6 +41,7 @@ final healthSyncProvider = Provider<HealthSync>((ref) {
     lock: ref.watch(healthSyncLockProvider),
     now: ref.watch(clockProvider),
     accountId: () async => (await auth.current()).account?.id,
+    onSent: ref.watch(routinePromptsProvider).noteUploaded,
   );
 });
 
@@ -67,6 +69,7 @@ class HealthSync {
     required this._lock,
     required this._now,
     required this._accountId,
+    this._onSent,
   });
 
   /// The [JsonStore] key: the signed-in account and, per type, the anchor the next read starts from. Anchors only;
@@ -91,6 +94,10 @@ class HealthSync {
   final IsolateLock _lock;
   final DateTime Function() _now;
   final Future<String?> Function() _accountId;
+
+  /// Told about each page once it is on the server: the "which routine?" prompt looks for new workouts in it.
+  final Future<void> Function(HealthSource, List<Map<String, dynamic>>)?
+  _onSent;
 
   Future<HealthSyncOutcome>? _running;
 
@@ -150,6 +157,7 @@ class HealthSync {
         if (await _accountId() != account) return HealthSyncOutcome.idle;
         state.anchors[type.wireName] = page.anchor;
         await _store.write(stateKey, state.toJson());
+        await _onSent?.call(_source, page.samples);
         if (!page.hasMore) break;
       }
     }

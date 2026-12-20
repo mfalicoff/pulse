@@ -19,16 +19,32 @@ import '../api/api_client.dart';
 import '../auth/auth.dart';
 import '../storage/isolate_lock.dart';
 import '../storage/json_store.dart';
+import 'routine_prompts.dart';
+
+/// A button on a notification. Tapping it runs in the background, without opening the app.
+@immutable
+class NotificationAction {
+  const NotificationAction({required this.id, required this.label});
+
+  /// What the tap reports back: never a health value.
+  final String id;
+  final String label;
+}
 
 /// Raises notifications on this phone, and reports the ones the user taps.
 abstract interface class LocalNotifier {
-  /// Shows a notification. [id] replaces an earlier one with the same id.
+  /// Shows a notification. [id] replaces an earlier one with the same id. [actions] are shown only where
+  /// [supportsActions]; a tap on one goes to [routineActionHandler].
   Future<void> show({
     required int id,
     required String title,
     required String body,
     required String payload,
+    List<NotificationAction> actions = const [],
   });
+
+  /// Whether a tap on a notification's action is answered without opening the app.
+  bool get supportsActions;
 
   /// The payloads of notifications the user taps while the app runs.
   Stream<String> get taps;
@@ -49,13 +65,20 @@ class PluginLocalNotifier implements LocalNotifier {
   final _taps = StreamController<String>.broadcast();
   Future<bool>? _ready;
 
-  static const _channel = AndroidNotificationDetails(
+  static AndroidNotificationDetails _channel(
+    List<NotificationAction> actions,
+  ) => AndroidNotificationDetails(
     'pulse.updates',
     'Pulse updates',
     channelDescription:
         'Morning recovery, Garmin problems and questions about your training',
     importance: Importance.defaultImportance,
     priority: Priority.defaultPriority,
+    actions: [
+      for (final a in actions)
+        // Answered in the background (routineActionHandler); the notification goes once tapped.
+        AndroidNotificationAction(a.id, a.label),
+    ],
   );
 
   /// Initialises the plugin once. Permission is asked separately ([requestPermission]), never on start.
@@ -73,6 +96,7 @@ class PluginLocalNotifier implements LocalNotifier {
           final payload = response.payload;
           if (payload != null) _taps.add(payload);
         },
+        onDidReceiveBackgroundNotificationResponse: routineActionHandler,
       )
       .then((ok) => ok ?? false)
       .onError<Object>((_, _) => false);
@@ -83,19 +107,23 @@ class PluginLocalNotifier implements LocalNotifier {
     required String title,
     required String body,
     required String payload,
+    List<NotificationAction> actions = const [],
   }) async {
     if (!await _init()) return;
     await _plugin.show(
       id: id,
       title: title,
       body: body,
-      notificationDetails: const NotificationDetails(
-        android: _channel,
-        iOS: DarwinNotificationDetails(),
+      notificationDetails: NotificationDetails(
+        android: _channel(supportsActions ? actions : const []),
+        iOS: const DarwinNotificationDetails(),
       ),
       payload: payload,
     );
   }
+
+  @override
+  bool get supportsActions => routineActionsSupported;
 
   @override
   Stream<String> get taps {
@@ -163,29 +191,34 @@ final serverNotificationsProvider = Provider<ServerNotifications>(
   ),
 );
 
-/// What a tapped notification carries: its id on the server and the route it opens.
+/// What a tapped notification carries: its id on the server, if it came from there, and the route it opens.
 @immutable
 class NotificationPayload {
-  const NotificationPayload(this.id, this.target);
+  const NotificationPayload(String this.id, this.target);
 
-  final String id;
+  /// A notification the phone raised itself, which only opens [target].
+  const NotificationPayload.route(this.target) : id = null;
+
+  final String? id;
 
   /// The app route a tap opens, `/` when the notification names none.
   final String target;
 
-  String encode() => jsonEncode({'id': id, 'target': target});
+  String encode() => jsonEncode({'id': ?id, 'target': target});
 
   /// The payload of a notification Pulse raised, or null for anything else.
   static NotificationPayload? decode(String payload) {
     try {
       final json = jsonDecode(payload);
-      if (json is Map && json['id'] is String && json['target'] is String) {
-        final target = json['target'] as String;
+      if (json is Map && json['target'] is String) {
+        final id = json['id'];
+        if (id != null && id is! String) return null;
+        final raw = json['target'] as String;
         // Only the app's own routes.
-        return NotificationPayload(
-          json['id'] as String,
-          target.startsWith('/') && !target.startsWith('//') ? target : '/',
-        );
+        final target = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+        return id is String
+            ? NotificationPayload(id, target)
+            : NotificationPayload.route(target);
       }
     } on FormatException {
       // Not one of Pulse's.
@@ -268,10 +301,12 @@ class ServerNotifications {
   Future<String?> open(String payload) async {
     final decoded = NotificationPayload.decode(payload);
     if (decoded == null) return null;
-    try {
-      await _api.markNotificationOpened(decoded.id);
-    } on Object {
-      // Opened offline: it stays pending on the other devices, which is harmless.
+    if (decoded.id case final id?) {
+      try {
+        await _api.markNotificationOpened(id);
+      } on Object {
+        // Opened offline: it stays pending on the other devices, which is harmless.
+      }
     }
     return decoded.target;
   }

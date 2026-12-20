@@ -6,12 +6,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pulse/auth/auth.dart';
+import 'package:pulse/notifications/server_notifications.dart';
 import 'package:pulse/settings/export_screen.dart';
 import 'package:pulse/storage/json_store.dart';
 
 import '../support/fake_server.dart';
 
+class _Notifier implements LocalNotifier {
+  final shown = <({int id, String title, String payload})>[];
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required String payload,
+    List<NotificationAction> actions = const [],
+  }) async => shown.add((id: id, title: title, payload: payload));
+
+  @override
+  bool get supportsActions => false;
+
+  @override
+  Stream<String> get taps => const Stream.empty();
+
+  @override
+  Future<String?> launchPayload() async => null;
+
+  @override
+  Future<bool> requestPermission() async => true;
+}
+
 void main() {
+  late _Notifier notifier;
+  late bool foreground;
   late TestClock clock;
   late FakePulseServer server;
   late ProviderContainer container;
@@ -19,6 +47,8 @@ void main() {
 
   setUp(() async {
     clock = TestClock();
+    notifier = _Notifier();
+    foreground = true;
     server = FakePulseServer(now: clock.call);
     dir = await Directory.systemTemp.createTemp('pulse-export-test');
     container = ProviderContainer(
@@ -28,6 +58,8 @@ void main() {
         jsonStoreProvider.overrideWithValue(MemoryJsonStore()),
         clockProvider.overrideWithValue(clock.call),
         deviceNameProvider.overrideWithValue(const AsyncData('Test phone')),
+        localNotifierProvider.overrideWithValue(notifier),
+        appInForegroundProvider.overrideWithValue(() => foreground),
         exportDirectoryProvider.overrideWithValue(
           Future.value(Directory('${dir.path}/export')),
         ),
@@ -84,6 +116,41 @@ void main() {
       ['pulse-export-2026-03-02.zip'],
     );
   });
+
+  test(
+    'tells the user it is ready unless the export screen is in front of them',
+    () async {
+      server.route = (request, account) =>
+          request.url.path == '/api/v1/me/export'
+          ? http.Response.bytes([1, 2, 3], 200)
+          : null;
+
+      // Left the screen while it downloaded.
+      await export().prepare();
+      final n = notifier.shown.single;
+      expect(n.title, 'Your export is ready');
+      expect(n.id, ExportController.readyNotificationId);
+      final payload = NotificationPayload.decode(n.payload)!;
+      expect(payload.id, isNull);
+      expect(payload.target, '/settings/export');
+
+      // On the screen, in the foreground: it shows there.
+      export().screenShown(true);
+      await export().prepare();
+      expect(notifier.shown, hasLength(1));
+
+      // On the screen, with the app in the background.
+      foreground = false;
+      await export().prepare();
+      expect(notifier.shown, hasLength(2));
+
+      // A failed export says nothing.
+      export().screenShown(false);
+      server.route = (request, account) => http.Response('', 500);
+      await export().prepare();
+      expect(notifier.shown, hasLength(2));
+    },
+  );
 
   test('says why when the server refuses, and keeps nothing', () async {
     server.route = (request, account) => request.url.path == '/api/v1/me/export'

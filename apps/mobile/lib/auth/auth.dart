@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../api/api_client.dart';
 import '../health/health_sync.dart';
+import '../notifications/routine_prompts.dart';
 import '../offline/day_cache.dart';
 import '../offline/write_queue.dart';
 import '../storage/isolate_lock.dart';
@@ -287,6 +288,7 @@ class AuthController extends AsyncNotifier<AuthState> {
     await ref.read(dayCacheProvider).retainOnly(null);
     await queue.retainOnly(null);
     await ref.read(healthSyncProvider).forget();
+    await ref.read(routinePromptsProvider).forget();
     state = AsyncData(AuthState(server: stored.server));
   }
 

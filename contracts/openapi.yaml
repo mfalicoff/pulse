@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.21.0
+  version: 0.22.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -2469,6 +2469,201 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/moves:
+    get:
+      operationId: getSessionMoves
+      summary: Where a planned session could move, and what skipping it does.
+      description: |
+        The move or skip sheet (plans.md, "Moving or skipping a session"). For each day of the session's week that
+        isn't over, other than its own: whether the week's solve keeps the session there, why not in plain words, and
+        what the rest of the week does about it (each other session moved, shortened, lengthened, dropped or placed).
+        Then what skipping it this week does. Each is a dry run of the week's solve against the week as last solved;
+        nothing is stored. It waits for the planner: about a second. Days run on the clock of the week solves (the
+        planning settings' time zone). A week never solved, another user's, or a session not placed in it is not
+        found.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "200":
+          description: The days and the skip.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionMoves"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/SessionOver"
+        "503":
+          description: The planner couldn't be reached or failed (`planner_unavailable`). Try again later.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/move:
+    post:
+      operationId: moveSession
+      summary: Move a planned session to another day of its week.
+      description: |
+        Pins the session to the day (replacing an earlier move of it) and asks for the week solve, which re-plans the
+        rest of the week around it (`week_solve` in `GET /api/v1/jobs`; the week's `solved_at` changes when it lands).
+        The solve puts it in the day's first window that keeps it; if none can, the week's `not_kept` says why and the
+        session goes where the solve can put it.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveSessionRequest"
+      responses:
+        "202":
+          description: The move is stored and the week solve is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/SessionOver"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/skip:
+    post:
+      operationId: skipSession
+      summary: Skip a planned session this week.
+      description: |
+        Skips the session this week (its move, if any, comes off) and asks for the week solve, which re-plans the rest
+        of the week without it. The session leaves the week's sessions; it isn't listed as dropped.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "202":
+          description: The skip is stored and the week solve is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/SessionOver"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/send:
+    post:
+      operationId: sendPlannedSession
+      summary: Send one planned session to the watch now.
+      description: |
+        Sends that session's workouts to intervals.icu (and so the watch) at once, whatever its day ahead, as the
+        daily send would: created, or updated when it was sent before. The daily send keeps it up to date afterwards.
+        A sync or send already running for the user is waited for, up to 30 seconds. A refused key or an unreachable
+        intervals.icu doesn't fail the call: the answer's `error` says why, and `sent` counts what made it.
+      tags: [intervals]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "200":
+          description: What intervals.icu holds of the session now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannedSessionWatch"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            No intervals.icu key is saved (`intervals_not_connected`), the session has nothing for the watch
+            (`session_not_sendable`: strength), its day has passed (`session_past`), or a sync or send still runs
+            (`send_running`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "The server has no key to read the saved intervals.icu key with (`server_key_missing`)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/plan-weeks/{week_start}/sessions/{session_id}/fit:
+    get:
+      operationId: getPlannedSessionFit
+      summary: A planned session's workout as a FIT file.
+      description: |
+        The session's workout as a FIT workout file, to copy to a Garmin watch over USB (into `/GARMIN/NewFiles`),
+        for users without intervals.icu. Built as the send builds it: the thresholds, units and body weight of today.
+        A session with several workouts (a brick's ride and run, a session on the commute) is a zip of one FIT file
+        each. Either is `application/octet-stream`; the name in `Content-Disposition` says which:
+        `YYYY-MM-DD-<name>.fit`, or `.zip`.
+      tags: [intervals]
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "200":
+          description: The FIT file, or a zip of them.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Content-Disposition:
+              description: '`attachment; filename="2027-02-17-sweet-spot-intervals.fit"`'
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The session has nothing for the watch (`session_not_sendable`: strength)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/planning-settings:
     get:
       operationId: getPlanningSettings
@@ -2494,8 +2689,8 @@ paths:
       operationId: putPlanningSettings
       summary: Save the account's planning settings.
       description: |
-        Replaces them. The fields Pulse holds itself are refused (`timezone`, the units, the thresholds and the race
-        fields, which come from the user's settings, zones and plans); the planner checks the rest when it next builds
+        Replaces them. The fields Pulse holds itself are refused (`timezone`, the units, the thresholds, the race
+        fields and `run_plan`, which come from the user's settings, zones and plans); the planner checks the rest when it next builds
         or solves, and a field it refuses fails that run of `week_solve`. The plans' weeks are built again from this
         week on, and the weeks ahead solved again.
       tags: [plans]
@@ -2808,7 +3003,31 @@ components:
         `distance_km` and `target_seconds` for a race time, `target_watts` for FTP (cycling), `target_pace_s_per_km`
         for threshold pace (running). A habit takes any of `sessions_per_week`, `weekly_distance_km` and
         `weekly_hours`. Values are metric.
+
+        A running plan with a `template` from the planner's catalogue has its weeks built by the planner, and the
+        template, not the goal type, says which fields it takes (docs/pulse/plans.md, "Running plans (catalogue)").
+        Every template takes `sessions_per_week` (runs a week, 2 to 7), `long_run_day` and `recent_race`, and an
+        event's `event_name`; besides those:
+
+        | Template | Goal types | Weeks with an end date | Also takes |
+        | --- | --- | --- | --- |
+        | `start-running` | habit | 8–10 | `run_minutes` |
+        | `5k-10k` | event, habit | 6–10 | `distance_km` (the nearest of 5 and 10), `target_seconds` |
+        | `personal-best` | performance, event | 8–12 | `distance_km` (the nearest of 5 and 10), `target_seconds` |
+        | `half-marathon` | event | 10–16 | `target_seconds` |
+        | `marathon` | event | 14–20 | `target_seconds`, `weekly_distance_km` (the peak week) |
+        | `base-building` | habit | 4–52 | `weekly_distance_km` (to build to) |
+        | `return-to-running` | habit | 4–8 | `weeks_off` |
+
+        An event ends on its race (`end_date`); a habit or performance on `end_date`, or without one after the
+        template's usual length (open-ended for base building). With a template, `distance_km` is at most 100,
+        `target_seconds` at most 24 hours and `weekly_distance_km` at most 250; `metric` is not taken. A plan without
+        a template refuses `long_run_day`, `run_minutes`, `weeks_off` and `recent_race`.
       properties:
+        template:
+          type: string
+          enum: [start-running, 5k-10k, personal-best, half-marathon, marathon, base-building, return-to-running]
+          description: A running plan's template from the catalogue.
         event_name:
           type: string
           minLength: 1
@@ -2861,6 +3080,36 @@ components:
           type: number
           exclusiveMinimum: 0
           maximum: 40
+        long_run_day:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: |
+            The day the long run goes on when it has room, 0 for Monday to 6 for Sunday. Absent, a weekend day.
+        run_minutes:
+          type: integer
+          minimum: 0
+          maximum: 60
+          description: Start running's current ability, the minutes the user can run without stopping (0 for none).
+        weeks_off:
+          type: integer
+          minimum: 0
+          maximum: 104
+          description: Return to running's weeks without running.
+        recent_race:
+          type: object
+          required: [distance_km, seconds]
+          additionalProperties: false
+          description: A recent race or time trial; the paces come from it while there is no threshold pace.
+          properties:
+            distance_km:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 100
+            seconds:
+              type: integer
+              minimum: 60
+              maximum: 86400
     PlanTarget:
       type: object
       description: The goal of a plan merged into this one, a secondary target.
@@ -2969,8 +3218,8 @@ components:
         weeks_built:
           type: boolean
           description: |
-            Whether the planner has built its weeks. A triathlon plan's are built by the next `week_solve`; running
-            and cycling plans have none until their catalogues come.
+            Whether the planner has built its weeks. A triathlon plan's, and a running plan's with a template, are
+            built by the next `week_solve`; other running plans and cycling plans have none.
         progress:
           $ref: "#/components/schemas/PlanProgress"
           description: How far the plan has come on the user's date. Absent until its weeks are built.
@@ -3165,7 +3414,8 @@ components:
         buildable:
           type: boolean
           description: |
-            Whether the planner builds this plan's weeks: a triathlon, until the running and cycling catalogues come.
+            Whether the planner builds this plan's weeks: a triathlon, or a running plan with a template (cycling plans
+            until their catalogue comes have none).
         merged_into:
           type: string
           description: The plan it would be merged into, with `merge`; what follows is that plan's.
@@ -3410,6 +3660,31 @@ components:
           description: A version for a day away from home, and what it was instead.
         workout:
           $ref: "#/components/schemas/PlannedWorkout"
+        watch:
+          $ref: "#/components/schemas/PlannedSessionWatch"
+          description: What intervals.icu holds of it. Absent when nothing of it was sent or tried.
+    PlannedSessionWatch:
+      type: object
+      description: |
+        What intervals.icu (and so the watch) holds of one planned session's workouts. Fields may be added; the app
+        ignores what it doesn't know.
+      required: [workouts, sent]
+      properties:
+        workouts:
+          type: integer
+          minimum: 0
+          description: The session's watch workouts (a brick has two).
+        sent:
+          type: integer
+          minimum: 0
+          description: How many of them are on the intervals.icu calendar as planned.
+        sent_at:
+          type: string
+          format: date-time
+          description: When one was last sent or updated. Absent when none is on the calendar.
+        error:
+          type: string
+          description: Why the last send of one failed, in plain words.
     PlannedWorkout:
       type: object
       description: |
@@ -3486,6 +3761,102 @@ components:
           type: string
         reason:
           type: string
+    SessionMoves:
+      type: object
+      description: |
+        Where a planned session could move this week and what skipping it does (`GET …/sessions/{session_id}/moves`).
+        Fields may be added; the app ignores what it doesn't know.
+      required: [session_id, name, date, weekday, days, skip]
+      properties:
+        session_id:
+          type: string
+        plan_id:
+          type: string
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+          description: The session's day now.
+        weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        days:
+          type: array
+          description: Every day of the week that isn't over, other than the session's own, in order. Empty when none.
+          items:
+            $ref: "#/components/schemas/SessionMoveDay"
+        skip:
+          $ref: "#/components/schemas/SessionSkip"
+    SessionMoveDay:
+      type: object
+      description: Moving the session to one day.
+      required: [date, weekday, fits, changes]
+      properties:
+        date:
+          type: string
+          format: date
+        weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        fits:
+          type: boolean
+          description: Whether the week's solve keeps the session on that day.
+        reason:
+          type: string
+          description: Why it doesn't fit there, in plain words, starting lower case. Only when it doesn't fit.
+        changes:
+          type: array
+          description: What the rest of the week does about the move, by session id. Empty when it doesn't fit.
+          items:
+            $ref: "#/components/schemas/SessionChange"
+    SessionSkip:
+      type: object
+      description: Skipping the session this week.
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          description: What the rest of the week does about the skip, by session id.
+          items:
+            $ref: "#/components/schemas/SessionChange"
+    SessionChange:
+      type: object
+      description: |
+        Another session of the week a move or a skip changes: on another day (`moved`), shorter or longer on its day
+        (`shortened`, `lengthened`), left out of the week (`dropped`), or placed when the week had left it out
+        (`placed`). A new start on the same day is no change. Minutes count commute legs.
+      required: [session_id, name, change]
+      properties:
+        session_id:
+          type: string
+        plan_id:
+          type: string
+        name:
+          type: string
+        change:
+          type: string
+          enum: [moved, shortened, lengthened, dropped, placed]
+        from_weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        from_minutes:
+          type: integer
+          minimum: 0
+        to_weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+        to_minutes:
+          type: integer
+          minimum: 0
+    MoveSessionRequest:
+      type: object
+      required: [weekday]
+      additionalProperties: false
+      properties:
+        weekday:
+          $ref: "#/components/schemas/PlanWeekday"
+    PlanWeekday:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: A day of the week, 0 (Monday) to 6 (Sunday).
     PlanningSettings:
       type: object
       required: [settings]
@@ -7550,6 +7921,20 @@ components:
         message:
           type: string
   parameters:
+    WeekStart:
+      name: week_start
+      in: path
+      required: true
+      description: The week's Monday, a local date.
+      schema:
+        $ref: "#/components/schemas/LocalDate"
+    PlannedSessionId:
+      name: session_id
+      in: path
+      required: true
+      description: A placed session's id in that week (`PlannedSession.id`), percent-encoded (`plan-2%2Fbike-1`).
+      schema:
+        type: string
     DayDate:
       name: date
       in: path
@@ -7615,6 +8000,15 @@ components:
         type: integer
         minimum: 1
   responses:
+    SessionOver:
+      description: The session's day is over, so it stays where it was (`session_over`).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     TooManyAttempts:
       description: |
         Too many attempts (`too_many_attempts`): from this client's address on sign-up, sign-in and refresh together,

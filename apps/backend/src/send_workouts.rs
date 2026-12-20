@@ -20,6 +20,7 @@
 pub mod handlers;
 pub mod job;
 pub mod repo;
+pub mod session;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;

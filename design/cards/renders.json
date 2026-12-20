@@ -310,7 +310,7 @@
       }
     },
     "settings-import": {
-      "source": "3313d29cbd3abc70047117b6a2933b68761fcc2c3a0115503fe450c469023c3a",
+      "source": "de822858e777c4dc69a9f462bbae396b92da7e224c26624a92e7890d26c7015d",
       "renders": {
         "default.dark.png": "8d61939da9100155cf609211622544a8a45426ab9fa52b299c2367e67825e7af",
         "default.light.png": "b3b3965c3396fe9292c658e5990d553fb1b1402f8b9638b302a366394760ea48",

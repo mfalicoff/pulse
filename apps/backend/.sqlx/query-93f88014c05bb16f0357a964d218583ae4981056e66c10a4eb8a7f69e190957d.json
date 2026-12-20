@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE solved_weeks SET edits = $1, pins = $2 WHERE user_id = $3 AND week_start = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "93f88014c05bb16f0357a964d218583ae4981056e66c10a4eb8a7f69e190957d"
+}

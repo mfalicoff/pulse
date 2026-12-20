@@ -1,0 +1,15 @@
+{
+  "description": "Runs of anything but letters and digits become one dash, none at the ends.",
+  "input": {
+    "day": "2027-03-01",
+    "workout": {
+      "name": "  Run-walk: 4 min run, 1 min walk!",
+      "notes": "",
+      "part": "",
+      "seconds": 0,
+      "sport": "run",
+      "steps": []
+    }
+  },
+  "output": "2027-03-01-run-walk-4-min-run-1-min-walk.fit"
+}

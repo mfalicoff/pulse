@@ -1,0 +1,76 @@
+{
+  "description": "Strides: repeats with a walk or jog, and step notes.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "run_threshold_s_per_km": 290
+    },
+    "workout": {
+      "name": "Run with strides",
+      "notes": "",
+      "part": "",
+      "seconds": 3000,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 374,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2280
+        },
+        {
+          "count": 6,
+          "steps": [
+            {
+              "goal": {
+                "easier": 287,
+                "harder": 261,
+                "kind": "pace",
+                "rpe": "RPE 9–10"
+              },
+              "kind": "active",
+              "label": "strides",
+              "metres": null,
+              "note": "",
+              "seconds": 20
+            },
+            {
+              "goal": {
+                "easier": 420,
+                "harder": 375,
+                "kind": "pace",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "walk",
+              "metres": null,
+              "note": "",
+              "seconds": 60
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 240
+        }
+      ]
+    }
+  },
+  "output": "DiBUCFUBAAAuRklUbBJAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECBEHBAEACwEABgKEAFJ1biB3aXRoIHN0cmlkZXMAAQAFAEAAABsACf4ChAAFBwEBAAIEhgMBAAQEhgUEhgYEhgcBAAAAAEVhc3kAAEDKIgAAAAAAAHIKAADECwAAAEAAABsACf4ChAAIBwEBAAIEhgMBAAQEhgUEhgYEhgcBAAABAFN0cmlkZXMAACBOAAAAAAAAAJwNAAD3DgAAAEAAABsACf4ChAAFBwEBAAIEhgMBAAQEhgUEhgYEhgcBAAACAFdhbGsAAGDqAAAAAAAAAE0JAABrCgAAAUAAABsABP4ChAEBAAIEhgQEhgADAAYBAAAABgAAAEAAABsACf4ChAAFBwEBAAIEhgMBAAQEhgUEhgYEhgcBAAAEAEVhc3kAAICpAwAAAAAAAE0JAABrCgAAA6cI"
+}

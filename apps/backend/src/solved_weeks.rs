@@ -73,7 +73,9 @@ fn to_json<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned())
 }
 
-/// Saves `user`'s solved week, replacing an earlier solve of the same week.
+/// Saves `user`'s solved week, replacing an earlier solve of the same week. A week already stored keeps its edits and
+/// pins: the user and the adaptation rules change them ([`set_edits`], [`set_edits_and_pins`]) while a solve may be
+/// running with the ones before, and asking for the week solve after each change brings the solve up to them.
 pub async fn save(pool: &AnyPool, user: &UserScope, week: &SolvedWeek) -> Result<(), SolvedWeekError> {
     let plans = to_json(&week.plans);
     let edits = week.edits.as_ref().filter(|e| !e.is_null()).map(to_json);
@@ -84,7 +86,7 @@ pub async fn save(pool: &AnyPool, user: &UserScope, week: &SolvedWeek) -> Result
             (user_id, week_start, plans, edits, pins, solution, solved_today, solved_now, solved_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (user_id, week_start) DO UPDATE SET
-            plans = excluded.plans, edits = excluded.edits, pins = excluded.pins, solution = excluded.solution,
+            plans = excluded.plans, solution = excluded.solution,
             solved_today = excluded.solved_today, solved_now = excluded.solved_now, solved_at = excluded.solved_at",
         user.user_id(),
         &week.week_start,
@@ -143,6 +145,29 @@ pub async fn set_edits(
     let done = crate::query!(
         "UPDATE solved_weeks SET edits = $1 WHERE user_id = $2 AND week_start = $3",
         edits,
+        user.user_id(),
+        week_start
+    )
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// Replaces the edits and the pins of `user`'s solved week starting `week_start` (`YYYY-MM-DD`): a session the user
+/// moved or skipped ([`crate::plans::moves`]). Whether there was such a week. The next solve of the week reads them.
+pub async fn set_edits_and_pins(
+    pool: &AnyPool,
+    user: &UserScope,
+    week_start: &str,
+    edits: Option<&Value>,
+    pins: &[Value],
+) -> Result<bool, SolvedWeekError> {
+    let edits = edits.filter(|e| !e.is_null()).map(to_json);
+    let pins = to_json(&pins);
+    let done = crate::query!(
+        "UPDATE solved_weeks SET edits = $1, pins = $2 WHERE user_id = $3 AND week_start = $4",
+        edits,
+        pins,
         user.user_id(),
         week_start
     )

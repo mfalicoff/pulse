@@ -1,0 +1,48 @@
+{
+  "description": "A brick's ride and run, each its own file.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "workout": {
+      "name": "Brick: long ride then run (run)",
+      "notes": "",
+      "part": "run",
+      "seconds": 1800,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 374,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "run off the bike",
+          "metres": null,
+          "note": "Change quickly, as in transition.",
+          "seconds": 1500
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "walk or jog",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  },
+  "output": "DiBUCAMBAAAuRklU6QRAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECCAHBAEACwEABgKEAEJyaWNrOiBsb25nIHJpZGUgdGhlbiBydW4gKHJ1bikAAQACAEAAABsACv4ChAARBwEBAAIEhgMBAAQEhgUEhgYEhgcBAAgiBwAAAFJ1biBvZmYgdGhlIGJpa2UAAGDjFgAAAAAAAHIKAADECwAAAENoYW5nZSBxdWlja2x5LCBhcyBpbiB0cmFuc2l0aW9uLgBAAAAbAAn+AoQADAcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAQBXYWxrIG9yIGpvZwAA4JMEAAAAAAAATQkAAGsKAAADlJQ="
+}

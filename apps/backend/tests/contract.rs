@@ -927,14 +927,17 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "get", "/api/v1/settings", None).await);
     }
 
-    // Plans: a running plan started (201), a second refused (409) then merged (200), a bad one (400); the list and one
+    // Plans: a running plan from a template started (201), a second refused (409) then merged (200), a bad one (400); the list and one
     // plan (and an unknown one); a pause, a refused priority (409) and a bad name (400); the planning settings saved,
     // refused and read; no token.
     {
         let plan = json!({
             "name": "Invented 10K", "sport": "run", "goal_type": "event", "start_date": "2030-01-07",
-            "end_date": "2030-03-31", "goal": { "event_name": "Invented 10K", "distance_km": 10, "target_seconds": 2700 },
-            "priority": "primary",
+            "end_date": "2030-03-10", "priority": "primary",
+            "goal": {
+                "template": "5k-10k", "event_name": "Invented 10K", "distance_km": 10, "target_seconds": 2700,
+                "sessions_per_week": 3, "long_run_day": 5, "recent_race": { "distance_km": 5, "seconds": 1500 },
+            },
         });
         let started = send_as(&up, admin_auth, "post", "/api/v1/plans?time_zone=Europe/Paris", Some(plan)).await;
         let id = started.body.as_ref().unwrap()["id"].as_str().unwrap().to_owned();
@@ -1030,6 +1033,67 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2027-02-16", None).await);
         all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2030-01-07", None).await);
         all.push(send(&up, "get", &solved, None).await);
+
+        // A session of a week ahead: its moves; moved (and refused days), skipped; a session not in the week, a week
+        // over, not a Monday, no token; the moves with the planner down.
+        let ahead = pulse_api::solved_weeks::SolvedWeek { week_start: "2031-03-03".into(), ..week.clone() };
+        pulse_api::solved_weeks::save(&up_db, &scope, &ahead).await.unwrap();
+        let over = pulse_api::solved_weeks::SolvedWeek { week_start: "2020-01-06".into(), ..week.clone() };
+        pulse_api::solved_weeks::save(&up_db, &scope, &over).await.unwrap();
+        let placed = &week.solution.placements[0];
+        let (sid, day) = (placed["session"]["id"].as_str().unwrap(), placed["day"].as_u64().unwrap());
+        let to = json!({ "weekday": (day + 1) % 7 });
+        let session = format!("/api/v1/plan-weeks/2031-03-03/sessions/{sid}");
+        let over_session = format!("/api/v1/plan-weeks/2020-01-06/sessions/{sid}");
+        all.push(send_as(&up, admin_auth, "get", &format!("{session}/moves"), None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2031-03-04/sessions/x/moves", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2031-03-03/sessions/x/moves", None).await);
+        all.push(send_as(&up, admin_auth, "get", &format!("{over_session}/moves"), None).await);
+        all.push(send(&up, "get", &format!("{session}/moves"), None).await);
+        all.push(send_as(&up, admin_auth, "post", &format!("{session}/move"), Some(to.clone())).await);
+        all.push(send_as(&up, admin_auth, "post", &format!("{session}/move"), Some(json!({ "weekday": day }))).await);
+        all.push(
+            send_as(&up, admin_auth, "post", "/api/v1/plan-weeks/2031-03-03/sessions/x/move", Some(to.clone())).await,
+        );
+        all.push(send_as(&up, admin_auth, "post", &format!("{over_session}/move"), Some(to.clone())).await);
+        all.push(send(&up, "post", &format!("{session}/move"), Some(to)).await);
+        all.push(send_as(&up, admin_auth, "post", &format!("{session}/skip"), None).await);
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plan-weeks/2031-03-04/sessions/x/skip", None).await);
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plan-weeks/2031-03-03/sessions/x/skip", None).await);
+        all.push(send_as(&up, admin_auth, "post", &format!("{over_session}/skip"), None).await);
+        all.push(send(&up, "post", &format!("{session}/skip"), None).await);
+
+        let (down, down_db, _down_db_dir) = app_with_db(&closed_port().await).await;
+        let down_signup =
+            json!({ "email": "down@example.com", "password": "invented-pass-3", "device_name": "Phone C" });
+        let down_account = send(&down, "post", "/api/v1/auth/register", Some(down_signup)).await;
+        let down_token = field(&down_account, "/access_token");
+        let down_scope = pulse_api::scope::UserScope::system(field(&down_account, "/account/id"));
+        pulse_api::solved_weeks::save(&down_db, &down_scope, &ahead).await.unwrap();
+        all.push(send_as(&down, Some(&down_token), "get", &format!("{session}/moves"), None).await);
+        // One session to the watch: a ride (intervals.icu can't be reached, so the answer says why, and the week then
+        // shows it), strength (nothing for the watch), one the week doesn't place, a day that isn't a Monday, no
+        // token; then the server without a server key. Its FIT file, and the same refusals.
+        let session = |id: &str, what: &str| format!("/api/v1/plan-weeks/{}/sessions/{id}/{what}", week.week_start);
+        {
+            let files = tempfile::tempdir().unwrap();
+            let i = common::fake_garmin::app(&up_db, files.path(), "http://127.0.0.1:9");
+            let key = json!({ "key": "inventedIntervalsKey42" });
+            all.push(send_as(&i, admin_auth, "put", "/api/v1/intervals/key", Some(key)).await);
+            all.push(send_as(&i, admin_auth, "post", &session("bike-2", "send"), None).await);
+            all.push(send_as(&i, admin_auth, "get", &solved, None).await);
+            all.push(send_as(&i, admin_auth, "post", &session("strength-1", "send"), None).await);
+            all.push(send_as(&i, admin_auth, "post", &session("invented-missing", "send"), None).await);
+            let tuesday = "/api/v1/plan-weeks/2027-02-16/sessions/bike-2/send";
+            all.push(send_as(&i, admin_auth, "post", tuesday, None).await);
+            all.push(send(&i, "post", &session("bike-2", "send"), None).await);
+        }
+        all.push(send_as(&up, admin_auth, "post", &session("bike-2", "send"), None).await);
+        all.push(send_as(&up, admin_auth, "get", &session("bike-2", "fit"), None).await);
+        all.push(send_as(&up, admin_auth, "get", &session("strength-1", "fit"), None).await);
+        all.push(send_as(&up, admin_auth, "get", &session("invented-missing", "fit"), None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2027-02-16/sessions/bike-2/fit", None).await);
+        all.push(send(&up, "get", &session("bike-2", "fit"), None).await);
     }
 
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused

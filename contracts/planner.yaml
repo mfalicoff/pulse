@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse planner (internal)
-  version: 0.6.0
+  version: 0.7.0
   summary: The internal contract between pulse-api and pulse-planner.
   description: |
     `pulse-api` (`apps/backend`) calls `pulse-planner` (`apps/planner`) with JSON over HTTP, on localhost or the
@@ -545,8 +545,12 @@ components:
       additionalProperties: true
     Pin:
       type: object
-      description: Where the user put a session in a draft week (`scheduler.Pin`).
-      required: [session_id, day, window, start]
+      description: |
+        Where the user put a session (`scheduler.Pin`): a window and a start on a day, or only the day (a move to
+        that day, `window` and `start` both absent). A pin to a day goes in the first of the day's windows this week
+        that keeps it, those not over yet first; a day with no window keeps it nowhere, and `not_kept` says so. A pin
+        has both `window` and `start` or neither, and a pin to a day has no `exact` time and no `legs` (else 422).
+      required: [session_id, day]
       properties:
         session_id:
           type: string

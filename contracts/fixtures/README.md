@@ -45,7 +45,7 @@ dates, `HH:MM` clock times, minutes, metric units.
 
 Fixtures are generated from `apps/planner`, never written or edited by hand. Each module's generator lives in
 `apps/planner` and its command is in the module's `README.md`. Today that is `tri_planner.fixtures`, for `zones`,
-`load`, `readiness`, `nutrition`, `macrofactor`, `watch_workouts`, `send_workouts` and `matching`: `uv run python -m
+`load`, `readiness`, `nutrition`, `macrofactor`, `watch_workouts`, `send_workouts`, `fit_workout` and `matching`: `uv run python -m
 tri_planner.fixtures` in `apps/planner` writes them, and the planner's tests fail when the committed files no longer
 match the Python. Generators are deterministic, so running one twice gives the same files:
 

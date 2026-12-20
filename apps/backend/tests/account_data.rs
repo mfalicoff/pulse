@@ -38,7 +38,7 @@ fn app(pool: &AnyPool, files: &Path) -> Router {
     router(AppState {
         db: pool.clone(),
         http: reqwest::Client::new(),
-        planner_url: "http://127.0.0.1:9".to_owned(),
+        planner: pulse_api::planner::Planner::new("http://127.0.0.1:9").unwrap(),
         ready_timeout: Duration::from_millis(500),
         files_dir: files.to_path_buf(),
         secret_key: Some(key()),
@@ -174,6 +174,23 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     };
     let id = pulse_api::notifications::raise(pool, &scope, &raise, 3_000).await.unwrap().unwrap();
     pulse_api::notifications::delivered(pool, &scope, &user.device_id, &[id], 3_000).await.unwrap();
+
+    // A solved week, as the planner answered it (an invented, empty week).
+    let week = pulse_api::solved_weeks::SolvedWeek {
+        week_start: "2026-03-02".into(),
+        plans: vec![],
+        edits: Some(json!({ "keeps": [format!("invented-session-{n}")] })),
+        pins: vec![],
+        solution: serde_json::from_value(json!({
+            "week_start": "2026-03-02", "placements": [], "dropped": [], "fixed": [], "trade_offs": [],
+            "decisions": [], "not_kept": {}, "cost": n, "optimal": true, "day_after": null,
+        }))
+        .unwrap(),
+        solved_today: "2026-03-02".into(),
+        solved_now: "07:00".into(),
+        solved_at: 4_000,
+    };
+    pulse_api::solved_weeks::save(pool, &scope, &week).await.unwrap();
     Seeded { fit, record_id }
 }
 
@@ -399,6 +416,14 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
             (&json!("mi"), &json!("sunday")),
             "{kind}"
         );
+        let weeks = json["solved_weeks"].as_array().unwrap();
+        assert_eq!(weeks.len(), 1, "{kind}");
+        assert_eq!(
+            (&weeks[0]["week_start"], &weeks[0]["edits"]["keeps"][0], &weeks[0]["solution"]["cost"]),
+            (&json!("2026-03-02"), &json!("invented-session-2"), &json!(2)),
+            "{kind}"
+        );
+        assert_eq!(weeks[0]["solved_at"], json!("1970-01-01T00:00:04Z"), "{kind}");
         assert_eq!(json.get("notifications"), None, "{kind}");
         let links = json["strength_links"].as_array().unwrap();
         assert_eq!(links.len(), 1, "{kind}");

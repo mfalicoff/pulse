@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT week_start, plans, edits, pins, solution, solved_today, solved_now, solved_at\n         FROM solved_weeks WHERE user_id = $1 AND week_start = $2",
+  "describe": {
+    "columns": [
+      {
+        "name": "week_start",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "week_start"
+          }
+        }
+      },
+      {
+        "name": "plans",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "plans"
+          }
+        }
+      },
+      {
+        "name": "edits",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "edits"
+          }
+        }
+      },
+      {
+        "name": "pins",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "pins"
+          }
+        }
+      },
+      {
+        "name": "solution",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "solution"
+          }
+        }
+      },
+      {
+        "name": "solved_today",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "solved_today"
+          }
+        }
+      },
+      {
+        "name": "solved_now",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "solved_now"
+          }
+        }
+      },
+      {
+        "name": "solved_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "solved_weeks",
+            "name": "solved_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f843b64e5072ff1a589343d8dffcb60052d3aede63411dea530be98bbfac9dd1"
+}

@@ -43,6 +43,7 @@ const REPOSITORIES: &[&str] = &[
     "zones/repo.rs",
     "notifications.rs",
     "user_settings.rs",
+    "solved_weeks.rs",
 ];
 
 /// Where `UserScope::authenticated` may be called: where authentication proves who the user is.

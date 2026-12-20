@@ -50,6 +50,7 @@ pub struct ExportJson {
     pub notification_settings: Option<NotificationSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_settings: Option<UnitSettings>,
+    pub solved_weeks: Vec<SolvedWeek>,
 }
 
 #[derive(Debug, Serialize)]
@@ -456,6 +457,20 @@ pub struct UnitSettings {
     pub updated_at: String,
 }
 
+/// A solved week: the planner's answer and what it was solved with, as the planner contract's JSON.
+#[derive(Debug, Serialize)]
+pub struct SolvedWeek {
+    pub week_start: String,
+    pub plans: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edits: Option<Value>,
+    pub pins: Value,
+    pub solution: Value,
+    pub solved_today: String,
+    pub solved_now: String,
+    pub solved_at: String,
+}
+
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
 pub fn file_name(now: i64) -> String {
     format!("pulse-export-{}.zip", &rfc3339(now)[..10])
@@ -741,6 +756,20 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             clock: u.clock.clone(),
             updated_at: rfc3339(u.updated_at),
         }),
+        solved_weeks: data
+            .solved_weeks
+            .iter()
+            .map(|w| SolvedWeek {
+                week_start: w.week_start.clone(),
+                plans: stored_json(&w.plans, Value::is_array),
+                edits: w.edits.as_deref().map(|e| stored_json(e, Value::is_object)),
+                pins: stored_json(&w.pins, Value::is_array),
+                solution: stored_json(&w.solution, Value::is_object),
+                solved_today: w.solved_today.clone(),
+                solved_now: w.solved_now.clone(),
+                solved_at: rfc3339(w.solved_at),
+            })
+            .collect(),
     }
 }
 

@@ -171,7 +171,7 @@ pub fn state(pool: &AnyPool, files: &Path, garmin_url: &str) -> AppState {
     AppState {
         db: pool.clone(),
         http: reqwest::Client::new(),
-        planner_url: "http://127.0.0.1:9".to_owned(),
+        planner: pulse_api::planner::Planner::new("http://127.0.0.1:9").unwrap(),
         ready_timeout: Duration::from_millis(500),
         files_dir: files.to_path_buf(),
         secret_key: Some(server_key()),

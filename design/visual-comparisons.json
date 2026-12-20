@@ -3,7 +3,7 @@
   "cards": {
     "today": {
       "verdict": {
-        "android": "deviates",
+        "android": "matches",
         "ios": "not-built"
       },
       "comparisons": [
@@ -24,17 +24,7 @@
           "date": "2026-12-20"
         }
       ],
-      "deviations": [
-        {
-          "description": "The inbox bell button between sync and the settings gear, with its unread dot, isn't built: it comes with the notification inbox screen it opens.",
-          "platforms": [
-            "android",
-            "ios"
-          ],
-          "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-574/add-the-inbox-bell-to-todays-header#comment-d357f1b6"
-        }
-      ]
+      "deviations": []
     },
     "recovery": {
       "verdict": {
@@ -1646,10 +1636,59 @@
     },
     "inbox": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/default.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/default.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "answered",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/answered.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "answered",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/answered.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "empty",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/empty.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "empty",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/empty.light.png",
+          "date": "2026-12-20"
+        }
+      ],
       "deviations": []
     }
   }

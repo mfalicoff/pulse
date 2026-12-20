@@ -8,6 +8,7 @@ import 'samples.dart';
 void main() {
   testDesignCard(
     'today',
-    (state) => ProviderScope(child: TodayScreen(view: sampleToday())),
+    (state) =>
+        ProviderScope(child: TodayScreen(view: sampleToday(), unread: true)),
   );
 }

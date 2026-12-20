@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'auth/auth.dart';
 import 'connect/connect_screen.dart';
 import 'connect/routes.dart';
+import 'notifications/inbox_screen.dart';
 import 'onboarding/create_account_screen.dart';
 import 'onboarding/routes.dart';
 import 'onboarding/server_screen.dart';
@@ -44,6 +45,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         adminRedirect(auth.value, state.uri.path),
     routes: [
       GoRoute(path: '/', builder: (context, state) => const TodayRoute()),
+      GoRoute(
+        path: InboxRoutes.inbox,
+        builder: (context, state) => const InboxRoute(),
+      ),
       GoRoute(
         path: OnboardingRoutes.welcome,
         builder: (context, state) => const WelcomeScreen(),

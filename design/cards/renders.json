@@ -16,10 +16,10 @@
       }
     },
     "strain": {
-      "source": "fd55ec9822999212e25b5886469e37a317749ead928a99353de6340346053ec9",
+      "source": "6c8578ae5bd38418e4e7e6d5a5ea45dd51460332593173215c2de0239199056c",
       "renders": {
-        "default.dark.png": "8f325380a46772094cba89199a2121bb1367a5685743bdbe41048eb5651063e5",
-        "default.light.png": "abcaead22d2bedfd58e8c994d048689609f10b273eff636ffe3553e5142cae42"
+        "default.dark.png": "5fef9f1245f653ff52ad5359729deeffc8090d2fb9a1c2212531f0f90bde84cd",
+        "default.light.png": "98fee5168be9e75a87af8f39fb625008db0653a4ef533cb68a8d30535e69f3f2"
       }
     },
     "sleep": {

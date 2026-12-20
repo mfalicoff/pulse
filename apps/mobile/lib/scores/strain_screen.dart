@@ -156,11 +156,6 @@ class StrainScreen extends StatelessWidget {
   static Widget _activityIcon(PulseColors colors, ActivityView a) {
     final (icon, ink, fill) = switch (a.kind) {
       ActivityKind.steps => (PulseIcon.flame, colors.inkMuted, colors.surface2),
-      ActivityKind.stress => (
-        PulseIcon.heart,
-        colors.inkMuted,
-        colors.surface2,
-      ),
       ActivityKind.strength => (
         PulseIcon.train,
         colors.muscle,

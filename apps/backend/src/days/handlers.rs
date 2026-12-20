@@ -24,6 +24,7 @@ use crate::fuel;
 use crate::insights::{self, Factor, Insight, MuscleNow, Note};
 use crate::instant::rfc3339;
 use crate::load::{self, Intensity, Method};
+use crate::load_state;
 use crate::macrofactor::Zone;
 use crate::muscle_readiness::{self as mr, Band, MuscleReadiness};
 use crate::readiness::{Level, SignalName};
@@ -816,6 +817,8 @@ pub struct TrainingLoad {
     pub acute_chronic: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ramp: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<load_state::State>,
 }
 
 fn strain_day(m: &Model) -> StrainDay {
@@ -867,6 +870,7 @@ fn strain_day(m: &Model) -> StrainDay {
             form: last.map_or(0.0, |l| l.form()),
             acute_chronic: last.and_then(|l| l.acute_chronic()),
             ramp: load::ramp(&series),
+            state: load_state::state(&series, &m.load_state_settings),
         },
         history: days_ending(date, 7)
             .into_iter()

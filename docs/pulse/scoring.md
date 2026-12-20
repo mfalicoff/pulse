@@ -15,6 +15,8 @@ Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9,
 
 Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0–10, by the band the recovery score falls in (so a score capped by illness or an energy deficit gets the lower target), then narrowed by the plan's session for the day when there is one (v2). While recovery has no score (calibrating) there is no target.
 
+Garmin's all-day stress doesn't count toward strain: strain is training load (TSS) and steps only, and the Strain screen has no day-stress row.
+
 Every constant (the 21, k, steps per TSS, each target) is a setting with a default.
 
 ## Recovery (0–100, each morning)
@@ -102,7 +104,16 @@ The sentences the day screens show are worded on the server by a fixed set of v1
 
 ## Fitness trend
 
-Fitness, fatigue and form with VO2max and aerobic efficiency; the state is Building, Maintaining, Detraining or Overreaching (model doc, "Score definitions").
+Fitness, fatigue and form with VO2max and aerobic efficiency (model doc, "Score definitions").
+
+The **training-load state** (`TrainingLoad.state`, the badge on Strain's training load card) comes from the weekly ramp (fitness on the date minus 7 days before) and the date's form, checked in this order:
+
+- **Overreaching:** form below −30, or fitness rising more than 8 a week.
+- **Building:** fitness rising 2 to 8 a week.
+- **Maintaining:** fitness changing by less than 2 a week either way (−2 itself counts here).
+- **Detraining:** fitness falling more than 2 a week.
+
+No state while fitness is 0, and none with under 8 days of history unless form alone says Overreaching. Every threshold (−30, 8, 2, −2) is a setting with a default. Computed in `apps/backend/src/load_state.rs`. Why these thresholds: [training-science.md, Training load](../training-science.md#training-load).
 
 ## Zones
 

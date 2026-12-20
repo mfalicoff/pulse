@@ -19,6 +19,7 @@ pub mod garmin;
 pub mod health;
 pub mod health_samples;
 pub mod idempotency;
+pub mod insights;
 pub mod instant;
 pub mod jobs;
 pub mod json;

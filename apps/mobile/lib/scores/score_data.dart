@@ -297,6 +297,37 @@ class RecoveryView {
   final List<MovedView> moved;
 }
 
+/// A row of "Things that moved it" from the server's [factor]: the drinks for alcohol, else how it moved the morning.
+MovedView movedView(RecoveryFactor factor) {
+  final kind = switch (factor.kind) {
+    RecoveryFactorKind.alcohol => MovedKind.alcohol,
+    RecoveryFactorKind.meal => MovedKind.meal,
+    RecoveryFactorKind.training => MovedKind.training,
+  };
+  final tone = switch (factor.effect) {
+    RecoveryFactorEffect.helped => MovedTone.helped,
+    RecoveryFactorEffect.hurt => MovedTone.hurt,
+    RecoveryFactorEffect.neutral => MovedTone.neutral,
+  };
+  final (value, unit) = switch ((factor.drinks, tone)) {
+    (final drinks?, _) => ('$drinks', drinks == 1 ? 'drink' : 'drinks'),
+    (null, MovedTone.helped) => ('+', 'helped'),
+    (null, MovedTone.hurt) => (
+      '\u2212',
+      kind == MovedKind.training ? 'still felt' : 'hurt',
+    ),
+    (null, MovedTone.neutral) => ('·', 'noted'),
+  };
+  return MovedView(
+    kind: kind,
+    title: factor.title,
+    note: factor.text,
+    value: value,
+    unit: unit,
+    tone: tone,
+  );
+}
+
 String _inputName(RecoveryInput input) => switch (input) {
   RecoveryInput.hrv => 'HRV',
   RecoveryInput.restingHr => 'Resting HR',
@@ -370,6 +401,10 @@ RecoveryView recoveryView(RecoveryDay day, DateTime now) {
           value: d.score?.toDouble(),
           label: _weekdayLabels([for (final h in day.history) h.date])[i],
         ),
+    ],
+    weekCaption: day.historyNote?.text,
+    moved: [
+      for (final f in day.factors ?? const <RecoveryFactor>[]) movedView(f),
     ],
   );
 }
@@ -538,15 +573,17 @@ String activityNote(DayActivity a) {
   ].join(' · ');
 }
 
-/// The sentence under the strain gauge.
+/// The sentence under the strain gauge: the server's [note] on the target when it sends one, with a word on missing steps.
 String strainSummary(
   double strain,
   StrainTarget? target, {
   required bool steps,
+  String? note,
 }) {
   final noSteps = steps
       ? ''
       : ' No steps today, so this is your activities alone.';
+  if (note != null) return '$note$noSteps';
   if (target == null) {
     return 'Strain builds through the day from your activities and steps.$noSteps';
   }
@@ -610,7 +647,12 @@ StrainView strainView(StrainDay day, DateTime now) {
   return StrainView(
     strain: day.strain,
     target: day.target,
-    summary: strainSummary(day.strain, day.target, steps: day.steps != null),
+    summary: strainSummary(
+      day.strain,
+      day.target,
+      steps: day.steps != null,
+      note: day.targetNote?.text,
+    ),
     throughDay: throughDayChart(day.throughDay, day.target, date),
     activities: [
       for (final a in day.activities)
@@ -942,6 +984,8 @@ SleepView sleepView(SleepDay day) {
       final d? => '±${d.round()} min',
       null => null,
     },
+    consistencyCaption: day.consistencyNote?.text,
+    overnightCaption: day.overnightNote?.text,
     overnight: [
       if (day.restingHr case final hr?)
         (value: '${hr.round()} bpm', label: 'Resting HR'),

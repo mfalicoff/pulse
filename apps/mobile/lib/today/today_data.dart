@@ -10,9 +10,11 @@ import '../api/api.g.dart';
 import '../auth/auth.dart';
 import '../offline/day_cache.dart';
 import '../routines/muscles.dart';
+import '../scores/score_routes.dart';
 import '../settings/preferences.dart';
 import '../theme/tokens.g.dart';
 import '../train/train_data.dart' show isoDate, timeZoneOf;
+import '../train/train_routes.dart';
 
 const _weekdays = [
   'Monday',
@@ -121,7 +123,7 @@ class ScoreTile {
   final String? caption;
 }
 
-/// One card under "For you". The server doesn't send insights yet, so only the design-card samples have them.
+/// One card under "For you", from the server's insights (`Day.insights`).
 class InsightView {
   const InsightView({
     required this.domain,
@@ -428,6 +430,46 @@ TodayView todayView(
     timeline: [
       for (final item in day.timeline) ?_entry(item, clock12h: clock12h),
     ],
+    insights: [
+      for (final insight in day.insights ?? const <DayInsight>[])
+        insightView(insight, day.date),
+    ],
+  );
+}
+
+/// A "For you" card from the server's [insight], its link opening the screen it names on [date]. Fuel has no screen of
+/// its own yet, so its card has no link.
+InsightView insightView(DayInsight insight, String date) {
+  final (domain, icon) = switch (insight.domain) {
+    DayInsightDomain.recovery => (TodayDomain.recovery, PulseIcon.flame),
+    DayInsightDomain.strain => (TodayDomain.strain, PulseIcon.heart),
+    DayInsightDomain.sleep => (TodayDomain.sleep, PulseIcon.sleep),
+    DayInsightDomain.fuel => (TodayDomain.fuel, PulseIcon.fuel),
+    DayInsightDomain.muscle => (TodayDomain.muscle, PulseIcon.body),
+  };
+  final (String?, String?) link = switch (insight.link) {
+    DayInsightLink.recovery => (
+      'See why',
+      ScoreRoutes.on(ScoreRoutes.recovery, date),
+    ),
+    DayInsightLink.strain => (
+      'See why',
+      ScoreRoutes.on(ScoreRoutes.strain, date),
+    ),
+    DayInsightLink.sleep => (
+      'See why',
+      ScoreRoutes.on(ScoreRoutes.sleep, date),
+    ),
+    DayInsightLink.train => ('Open muscle map', TrainRoutes.train),
+    DayInsightLink.fuel || null => (null, null),
+  };
+  return InsightView(
+    domain: domain,
+    icon: icon,
+    title: insight.title,
+    body: insight.text,
+    action: link.$1,
+    route: link.$2,
   );
 }
 

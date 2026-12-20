@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.10.0
+  version: 0.11.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -4407,6 +4407,80 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TimelineItem"
+        insights:
+          type: array
+          description: |
+            The "For you" cards, in order: recovery and the strain target, the muscles to rest, the fuel still to go.
+            Each appears only when its inputs are there, so the list can be empty. Always sent; optional so a day cached
+            by an earlier app version still reads.
+          items:
+            $ref: "#/components/schemas/DayInsight"
+    InsightBasis:
+      type: string
+      description: What a generated sentence is based on.
+      enum: [recovery, training_load, strain, sleep, hrv, resting_hr, check_in, food, muscle_readiness, routine, weekly_sets]
+    Insight:
+      type: object
+      description: |
+        A sentence the server words from the day's scores and inputs (the v1 rules in scoring.md, "Insights"), with
+        what it is based on. Left out when an input it needs is missing.
+      required: [text, based_on]
+      properties:
+        text:
+          type: string
+        based_on:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsightBasis"
+    DayInsight:
+      type: object
+      description: A card under Today's "For you".
+      required: [id, domain, title, text, based_on]
+      properties:
+        id:
+          type: string
+          description: Which rule made it.
+          enum: [recovery_target, muscle_rest, fuel_to_go]
+        domain:
+          type: string
+          description: The score it is about, for its icon and colour.
+          enum: [recovery, strain, sleep, fuel, muscle]
+        title:
+          type: string
+        text:
+          type: string
+        based_on:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsightBasis"
+        link:
+          type: string
+          description: The screen its link opens ("See why", "Open muscle map"). Left out without one.
+          enum: [recovery, strain, sleep, fuel, train]
+    RecoveryFactor:
+      type: object
+      description: A row of "Things that moved it".
+      required: [kind, title, text, effect, based_on]
+      properties:
+        kind:
+          type: string
+          enum: [alcohol, meal, training]
+        title:
+          type: string
+        text:
+          type: string
+        effect:
+          type: string
+          description: How it moved the morning.
+          enum: [helped, hurt, neutral]
+        drinks:
+          type: integer
+          minimum: 0
+          description: The drinks of the night before, for `alcohol`.
+        based_on:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsightBasis"
     RecoveryComponent:
       type: object
       description: One input's part in the score.
@@ -4544,6 +4618,15 @@ components:
           description: The 7 days ending on the date, oldest first.
           items:
             $ref: "#/components/schemas/RecoveryHistoryDay"
+        history_note:
+          $ref: "#/components/schemas/Insight"
+        factors:
+          type: array
+          description: |
+            "Things that moved it": last night's drinks, the last meal before bed and a hard day in the 3 before, each
+            only when its inputs are there. Always sent.
+          items:
+            $ref: "#/components/schemas/RecoveryFactor"
     StrainPoint:
       type: object
       required: [at, strain]
@@ -4592,6 +4675,8 @@ components:
           maximum: 21
         target:
           $ref: "#/components/schemas/StrainTarget"
+        target_note:
+          $ref: "#/components/schemas/Insight"
         tss:
           type: number
           description: The day's training stress, the activities' and the steps'.
@@ -4764,12 +4849,16 @@ components:
         drift_min:
           type: number
           description: The night's bed and wake drift from the 7 nights before, in minutes. Left out with under 3 of them.
+        consistency_note:
+          $ref: "#/components/schemas/Insight"
         hrv_ms:
           type: number
           description: The night's HRV.
         resting_hr:
           type: number
           description: The night's resting heart rate.
+        overnight_note:
+          $ref: "#/components/schemas/Insight"
     MuscleReadinessEntry:
       type: object
       required: [muscle, readiness, band, estimated]
@@ -4814,6 +4903,8 @@ components:
         est_strain:
           type: number
           description: Its strain at the usual length and a moderate effort. Left out without a usual length.
+        advice:
+          $ref: "#/components/schemas/Insight"
     MuscleGroup:
       type: string
       enum: [chest, back, shoulders, arms, quads, hamstrings, glutes]
@@ -4843,6 +4934,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GroupSets"
+        note:
+          $ref: "#/components/schemas/Insight"
     MuscleAfter:
       type: object
       required: [muscle, readiness]

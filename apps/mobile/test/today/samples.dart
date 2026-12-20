@@ -86,7 +86,7 @@ Day sampleDay() => Day(
   ],
 );
 
-/// The card's insights. The server doesn't send insights yet.
+/// The card's insights, as the design card words them (the server's v1 rules word them from the day's data).
 const sampleInsights = [
   InsightView(
     domain: TodayDomain.recovery,

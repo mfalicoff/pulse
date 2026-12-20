@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Every build talks to the user's Pulse server. Flutter's template declares this only in the debug and profile
+         manifests, so without it here a release build can't open any connection. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Pulse"
         android:name="${applicationName}"

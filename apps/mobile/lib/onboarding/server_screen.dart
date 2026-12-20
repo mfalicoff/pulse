@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api.g.dart' show ServerStatus;
+import '../api/api_client.dart' show NetworkException;
 import '../auth/auth.dart';
 import '../theme/pulse_theme.dart';
 import '../widgets/pulse_controls.dart';
@@ -24,6 +25,10 @@ enum ServerProblem {
     "Can't reach this address. Check how it's typed, and that this phone is on the same network or VPN as the "
     'server.',
   ),
+  untrusted(
+    "This server's certificate isn't trusted. Check the address, or ask whoever hosts Pulse to fix its "
+    'certificate.',
+  ),
   notPulse(
     "Something answers at this address, but it isn't a Pulse server. Check the address with whoever hosts it.",
   );
@@ -32,8 +37,8 @@ enum ServerProblem {
 
   final String message;
 
-  /// The problem behind [error], thrown by [AuthController.checkServer]. Anything else is taken as a server that
-  /// couldn't be reached.
+  /// The problem behind [error], thrown by [AuthController.checkServer]. A failed TLS handshake is an untrusted
+  /// certificate; anything else is taken as a server that couldn't be reached.
   static ServerProblem of(Object error) => switch (error) {
     ServerAddressException(problem: ServerAddressProblem.empty) => empty,
     ServerAddressException(problem: ServerAddressProblem.invalid) => invalid,
@@ -42,6 +47,7 @@ enum ServerProblem {
     ServerAddressException(problem: ServerAddressProblem.extraParts) =>
       extraParts,
     NotPulseServerException() => notPulse,
+    NetworkException(reason: 'tls') => untrusted,
     _ => unreachable,
   };
 }

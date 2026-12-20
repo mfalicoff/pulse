@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -30,6 +31,9 @@ class FakePulseServer {
 
   /// When set, every request fails as if the network were down.
   bool offline = false;
+
+  /// When set, every request fails its TLS handshake, as a server with a certificate the phone doesn't trust would.
+  bool untrustedCertificate = false;
 
   /// When set, every request answers 200 with a web page, as a server that isn't Pulse would.
   bool notPulse = false;
@@ -65,6 +69,7 @@ class FakePulseServer {
 
   late final client = MockClient((request) async {
     if (offline) throw http.ClientException('offline');
+    if (untrustedCertificate) throw const HandshakeException('untrusted');
     requests.add(request);
     if (notPulse) return http.Response('<html>Welcome</html>', 200);
     if (unavailable) {

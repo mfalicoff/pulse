@@ -106,6 +106,8 @@ class ThresholdRow {
     this.min = 0,
     this.max = 0,
     this.current,
+    this.origins = const [],
+    this.origin,
   });
 
   final String title;
@@ -130,6 +132,12 @@ class ThresholdRow {
   /// The value now, in the unit typed in, to start the edit from.
   final int? current;
 
+  /// How a value typed in may have been found (`Set by you`, a test, a race), offered when there are several.
+  final List<ThresholdOrigin> origins;
+
+  /// Which of [origins] the value now came from, to start the edit from.
+  final ThresholdOrigin? origin;
+
   ThresholdRow withSource(String source) => ThresholdRow(
     title: title,
     value: value,
@@ -140,6 +148,8 @@ class ThresholdRow {
     min: min,
     max: max,
     current: current,
+    origins: origins,
+    origin: origin,
   );
 }
 
@@ -428,10 +438,50 @@ String formatThreshold(api.ThresholdName name, int value, PaceUnits units) =>
       _ => '$value ${thresholdWords(name).unit}',
     };
 
-/// Where a threshold came from: `Detected by Garmin on 12 Nov`, `From a test on 3 Oct`, `Set by you`.
-String thresholdSource(api.Threshold t, DateTime today) {
+/// How long a derived threshold looked back: `12 months` for a year, else `90 days`.
+String _window(int days) =>
+    days % 365 == 0 ? '${days ~/ 365 * 12} months' : '$days days';
+
+/// Where a [kind]'s activities happened, as in `Highest seen in your runs`.
+String _sportPlace(api.ZoneKind? kind) => switch (kind) {
+  api.ZoneKind.heartRateRunning => 'in your runs',
+  api.ZoneKind.heartRateCycling => 'on the bike',
+  _ => 'in your workouts',
+};
+
+/// A test or race [protocol], as in `From a 20-min test` or `From your 10 km race`; null for one this app doesn't know.
+String? _protocolWords(String? protocol) => switch (protocol) {
+  'ramp' => 'Ramp test',
+  '20_min' => 'From a 20-min test',
+  '30_min' => 'From a 30-min test',
+  '400_200' => 'From a 400 m + 200 m test',
+  '5k' => 'From your 5 km race',
+  '10k' => 'From your 10 km race',
+  'half_marathon' => 'From your half marathon',
+  'marathon' => 'From your marathon',
+  _ => null,
+};
+
+/// Where a threshold of [kind] came from: `Detected by Garmin on 12 Nov`, `Ramp test on 3 Oct`,
+/// `Highest seen in your runs, 12 months`, `7-day average from sleep`, `Set by you`.
+String thresholdSource(api.Threshold t, DateTime today, {api.ZoneKind? kind}) {
   final date = _parseDate(t.measuredOn);
   final on = date == null ? '' : ' on ${shortDate(date, today)}';
+  final days = t.days;
+  if (t.source == api.ThresholdSource.workout && days != null) {
+    switch (t.derived) {
+      case 'highest_seen':
+        return 'Highest seen ${_sportPlace(kind)}, ${_window(days)}';
+      case 'sleep_average':
+        return '$days-day average from sleep';
+    }
+  }
+  final protocol = _protocolWords(t.protocol);
+  if (protocol != null &&
+      (t.source == api.ThresholdSource.test ||
+          t.source == api.ThresholdSource.race)) {
+    return '$protocol$on';
+  }
   return switch (t.source) {
     api.ThresholdSource.garmin => 'Detected by Garmin$on',
     api.ThresholdSource.test => 'From a test$on',
@@ -439,6 +489,73 @@ String thresholdSource(api.Threshold t, DateTime today) {
     api.ThresholdSource.workout => 'From a workout$on',
     api.ThresholdSource.manual => 'Set by you$on',
   };
+}
+
+/// How a typed threshold was found, as the editor offers it: by the user, or a test or race of [protocol].
+class ThresholdOrigin {
+  const ThresholdOrigin(this.label, this.source, [this.protocol]);
+
+  final String label;
+  final api.ThresholdSource source;
+
+  /// The test or race distance, as `Threshold.protocol`; null when typed in.
+  final String? protocol;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ThresholdOrigin &&
+      other.source == source &&
+      other.protocol == protocol;
+
+  @override
+  int get hashCode => Object.hash(source, protocol);
+}
+
+const _typedIn = ThresholdOrigin('Set by you', api.ThresholdSource.manual);
+const _races = [
+  ThresholdOrigin('5 km race', api.ThresholdSource.race, '5k'),
+  ThresholdOrigin('10 km race', api.ThresholdSource.race, '10k'),
+  ThresholdOrigin('Half marathon', api.ThresholdSource.race, 'half_marathon'),
+  ThresholdOrigin('Marathon', api.ThresholdSource.race, 'marathon'),
+];
+const _min20 = ThresholdOrigin(
+  '20-min test',
+  api.ThresholdSource.test,
+  '20_min',
+);
+const _min30 = ThresholdOrigin(
+  '30-min test',
+  api.ThresholdSource.test,
+  '30_min',
+);
+
+/// The short list the editor offers for [name]: typed in first, then the tests and races the server takes for it
+/// (`contracts/openapi.yaml`, `Threshold.protocol`). Only `Set by you` for max and resting heart rate.
+List<ThresholdOrigin> thresholdOrigins(
+  api.ThresholdName name,
+) => switch (name) {
+  api.ThresholdName.lthrBpm => const [_typedIn, _min20, _min30, ..._races],
+  api.ThresholdName.ftpW => const [
+    _typedIn,
+    ThresholdOrigin('Ramp test', api.ThresholdSource.test, 'ramp'),
+    _min20,
+  ],
+  api.ThresholdName.thresholdPaceSPerKm => const [_typedIn, _min30, ..._races],
+  api.ThresholdName.cssSPer100m => const [
+    _typedIn,
+    ThresholdOrigin('400 m + 200 m test', api.ThresholdSource.test, '400_200'),
+  ],
+  api.ThresholdName.maxHrBpm ||
+  api.ThresholdName.restingHrBpm => const [_typedIn],
+};
+
+/// Which of [origins] [t] came from, to start the editor on; typed in when none.
+ThresholdOrigin originOf(api.Threshold? t, List<ThresholdOrigin> origins) {
+  if (t == null) return origins.first;
+  return origins.firstWhere(
+    (o) => o.source == t.source && o.protocol == t.protocol,
+    orElse: () => origins.first,
+  );
 }
 
 /// The thresholds each kind keeps, in the order the card lists them.
@@ -616,6 +733,15 @@ SuggestionView suggestionView(
     body =
         'From $whose 5-minute best of ${best5.round()} W$when and your '
         '20-minute best of ${best20.round()} W in the last ${days.round()} days.';
+  } else if (s.derived == 'highest_seen' && days != null) {
+    final on = detected == null ? '' : ', on ${shortDate(detected, today)}';
+    body =
+        'The highest heart rate ${_sportPlace(s.kind)} in the last '
+        '${_window(days.round())}$on.';
+  } else if (s.derived == 'sleep_average' && days != null) {
+    body =
+        'The average of your resting heart rate over the last '
+        '${days.round()} nights.';
   } else {
     final on = detected == null ? '' : ' on ${shortDate(detected, today)}';
     body = switch (s.source) {
@@ -641,13 +767,29 @@ SuggestionView suggestionView(
 
 const _kgPerLb = 0.45359237;
 
-/// Where a weight comes from: `From MacroFactor`, `From Health Connect`.
-String weightSource(api.ZoneBodyWeight w) => switch (w.source) {
-  'macrofactor' => 'From MacroFactor',
-  'health_connect' => 'From Health Connect',
-  'healthkit' => 'From Apple Health',
-  _ => 'From your weigh-ins',
+/// The apps that write weigh-ins, by the package or bundle id the platform names them with.
+const _weighInApps = {
+  'com.garmin.android.apps.connectmobile': 'Garmin Connect',
+  'com.garmin.connect.mobile': 'Garmin Connect',
+  'com.withings.wiscale2': 'Withings',
+  'com.withings.wiScaleNG': 'Withings',
+  'com.fitbit.FitbitMobile': 'Fitbit',
+  'com.sec.android.app.shealth': 'Samsung Health',
+  'com.google.android.apps.fitness': 'Google Fit',
 };
+
+/// Where a weight comes from: `From MacroFactor`, `From Garmin Connect` for a known app, else `From Health Connect`
+/// or `From Apple Health`.
+String weightSource(api.ZoneBodyWeight w) {
+  if (w.source == 'macrofactor') return 'From MacroFactor';
+  final app = _weighInApps[w.origin];
+  if (app != null) return 'From $app';
+  return switch (w.source) {
+    'health_connect' => 'From Health Connect',
+    'healthkit' => 'From Apple Health',
+    _ => 'From your weigh-ins',
+  };
+}
 
 /// The rows the thresholds card adds for [kind] from [e]: weight and W/kg under FTP, critical speed under threshold
 /// pace. None without estimates (an earlier server) or for other kinds.
@@ -732,7 +874,11 @@ KindView kindView(
       ThresholdRow(
         title: thresholdWords(name).title,
         value: t == null ? 'Not set' : formatThreshold(name, t.value, units),
-        source: t == null ? 'Tap to add it' : thresholdSource(t, today),
+        source: t == null
+            ? 'Tap to add it'
+            : thresholdSource(t, today, kind: k.kind),
+        origins: thresholdOrigins(name),
+        origin: originOf(t, thresholdOrigins(name)),
         field: ThresholdField(name),
         input: input,
         unit: unit,
@@ -858,9 +1004,14 @@ class ZonesController extends AsyncNotifier<api.Zones> {
     await _put(kind, method, k.thresholds, k.bounds);
   }
 
-  /// Sets [field] of [kind] to [value], typed by the user today, in the field's own unit (seconds per km or per
-  /// 100 m for paces).
-  Future<void> setField(api.ZoneKind kind, ZoneField field, int value) async {
+  /// Sets [field] of [kind] to [value], entered by the user today, in the field's own unit (seconds per km or per
+  /// 100 m for paces); a threshold as found by [origin] (typed in when null).
+  Future<void> setField(
+    api.ZoneKind kind,
+    ZoneField field,
+    int value, {
+    ThresholdOrigin? origin,
+  }) async {
     final k = _kind(kind);
     if (k == null) return;
     switch (field) {
@@ -873,8 +1024,9 @@ class ZonesController extends AsyncNotifier<api.Zones> {
             name,
             api.Threshold(
               value: value,
-              source: api.ThresholdSource.manual,
+              source: origin?.source ?? api.ThresholdSource.manual,
               measuredOn: _today,
+              protocol: origin?.protocol,
             ),
           ),
           k.bounds,

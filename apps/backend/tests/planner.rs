@@ -307,7 +307,7 @@ async fn seed_a(pool: &sqlx::AnyPool, a: &UserScope) {
     seed_garmin_days(pool, a, date("2031-03-05")).await;
     let units = Units { distance: DistanceUnit::Miles, ..Units::default() };
     user_settings::set_units(pool, a, &units, 1).await.unwrap();
-    let threshold = |value| Some(Threshold { value, source: ThresholdSource::Manual, measured_on: None });
+    let threshold = |value| Some(Threshold::new(value, ThresholdSource::Manual, None));
     let mut power = Setup::new(ZoneKind::Power);
     power.thresholds.set(ThresholdName::FtpW, threshold(250));
     zones_repo::put(pool, a, ZoneKind::Power, "2031-01-01", &power, 1).await.unwrap();

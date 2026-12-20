@@ -46,6 +46,7 @@ fn suggestion(kind: ZoneKind, threshold: ThresholdName, value: i64, source: Thre
         source,
         detected_on: "2026-03-10".to_owned(),
         basis: [("best_5min_w".to_owned(), 331.0)].into(),
+        derived: None,
     }
 }
 
@@ -224,5 +225,156 @@ async fn suggestions_change_the_zones_only_when_accepted() {
         let test = suggest(pool, &a, suggestion(cycling, ThresholdName::LthrBpm, 171, ThresholdSource::Test)).await;
         assert!(matches!(test, Suggested::Stored(_)), "{kind}");
         test_db.close().await;
+    }
+}
+
+/// An invented Garmin activity of `sport` on `date` (UTC), reaching `max_hr`.
+fn ride_or_run(id: i64, sport: &str, date: &str, max_hr: f64) -> pulse_api::garmin::store::GarminActivity {
+    let start = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
+        .unwrap()
+        .and_hms_opt(7, 0, 0)
+        .unwrap()
+        .and_utc()
+        .timestamp_millis();
+    pulse_api::garmin::store::GarminActivity {
+        garmin_id: id,
+        type_key: if sport == "run" { "running" } else { "cycling" }.to_owned(),
+        sport: sport.to_owned(),
+        name: None,
+        start_at: start,
+        utc_offset_min: Some(0),
+        local_date: date.to_owned(),
+        duration_s: 3_600.0,
+        distance_m: None,
+        avg_hr: Some(max_hr - 30.0),
+        max_hr: Some(max_hr),
+        avg_power: None,
+        max_power: None,
+        calories: None,
+        fit_file: "none".to_owned(),
+    }
+}
+
+#[tokio::test]
+async fn max_and_resting_hr_are_derived_as_suggestions() {
+    use pulse_api::garmin::parse::DailyMetrics;
+    use pulse_api::garmin::store as garmin_store;
+    use pulse_api::macrofactor::Zone;
+    use pulse_api::zones::derive;
+
+    for test_db in common::databases().await {
+        let kind = test_db.kind;
+        let pool = &test_db.pool;
+        let app = common::app(pool);
+        let TwoUsers { a, b } = common::two_users(&app).await;
+        let today = chrono::NaiveDate::from_ymd_opt(2027, 3, 10).unwrap();
+        let now = 1_805_000_000_000;
+
+        // Three runs in the year, the highest 189; two rides, too few; an old run outside the 12 months.
+        for (id, sport, date, hr) in [
+            (1, "run", "2026-06-01", 183.0),
+            (2, "run", "2026-11-20", 189.0),
+            (3, "run", "2027-03-01", 186.0),
+            (4, "bike", "2027-02-01", 181.0),
+            (5, "bike", "2027-02-02", 182.0),
+            (6, "run", "2025-12-01", 199.0),
+        ] {
+            garmin_store::save_activity(pool, &a.scope(), &ride_or_run(id, sport, date, hr), 1).await.unwrap();
+        }
+        for (day, rest) in [(2, 40), (4, 49), (8, 51), (9, 52), (10, 53)] {
+            let mut m = DailyMetrics::empty(chrono::NaiveDate::from_ymd_opt(2027, 3, day).unwrap());
+            m.resting_hr = Some(rest);
+            garmin_store::save_day(pool, &a.scope(), &m, 1).await.unwrap();
+        }
+
+        let report = derive::derive(pool, &a.scope(), today, &Zone::utc(), now).await.unwrap();
+        // Max HR for running; resting HR (51, the four nights from the 4th) for each heart rate kind.
+        assert_eq!(report.suggested, 4, "{kind}");
+        let (_, zones) = call(&app, "GET", "/api/v1/zones", token(&a), None).await;
+        let suggestions = zones["suggestions"].as_array().unwrap();
+        let max = suggestions.iter().find(|s| s["threshold"] == "max_hr_bpm").unwrap();
+        assert_eq!(
+            (&max["kind"], &max["value"], &max["source"], &max["derived"], &max["detected_on"]),
+            (
+                &json!("heart_rate_running"),
+                &json!(189),
+                &json!("workout"),
+                &json!("highest_seen"),
+                &json!("2026-11-20")
+            ),
+            "{kind}: {max}"
+        );
+        assert_eq!(max["basis"], json!({ "days": 365.0, "activities": 3.0 }), "{kind}");
+        let rest: Vec<&Value> = suggestions.iter().filter(|s| s["threshold"] == "resting_hr_bpm").collect();
+        assert_eq!(rest.len(), 3, "{kind}");
+        assert!(rest.iter().all(|s| s["value"] == 51 && s["derived"] == "sleep_average"), "{kind}: {rest:?}");
+
+        // Accepting keeps how it was worked out on the threshold.
+        let id = max["id"].as_str().unwrap();
+        let (status, accepted) = call(
+            &app,
+            "POST",
+            &format!("/api/v1/zone-suggestions/{id}/accept"),
+            token(&a),
+            Some(json!({ "effective_from": "2026-12-01" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {accepted}");
+        assert_eq!(
+            accepted["thresholds"]["max_hr_bpm"],
+            json!({ "value": 189, "source": "workout", "measured_on": "2026-11-20", "derived": "highest_seen", "days": 365 }),
+            "{kind}"
+        );
+
+        // The next day's run suggests nothing new: the same values, already suggested or in use.
+        let again = derive::derive(pool, &a.scope(), today, &Zone::utc(), now + 1).await.unwrap();
+        assert_eq!(again.suggested, 0, "{kind}");
+
+        // The other user has no data: nothing to do, nothing suggested.
+        let none = derive::derive(pool, &b.scope(), today, &Zone::utc(), now).await.unwrap();
+        assert_eq!((none.had_data, none.suggested), (false, 0), "{kind}");
+        let (_, theirs) = call(&app, "GET", "/api/v1/zones", token(&b), None).await;
+        assert_eq!(theirs["suggestions"], json!([]), "{kind}");
+    }
+}
+
+#[tokio::test]
+async fn a_test_or_race_names_its_protocol() {
+    for test_db in common::databases().await {
+        let kind = test_db.kind;
+        let app = common::app(&test_db.pool);
+        let TwoUsers { a, .. } = common::two_users(&app).await;
+
+        let ftp = |source: &str, protocol: &str| {
+            json!({
+                "effective_from": "2026-03-01", "method": "coggan",
+                "thresholds": { "ftp_w": { "value": 285, "source": source, "measured_on": "2026-02-03", "protocol": protocol } },
+            })
+        };
+        let (status, saved) = put(&app, &a, "power", ftp("test", "ramp")).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {saved}");
+        assert_eq!(saved["thresholds"]["ftp_w"]["protocol"], "ramp", "{kind}");
+        let pace = json!({
+            "effective_from": "2026-03-01", "method": "threshold_pace",
+            "thresholds": { "threshold_pace_s_per_km": { "value": 260, "source": "race", "protocol": "10k" } },
+        });
+        let (status, saved) = put(&app, &a, "run_pace", pace).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {saved}");
+        assert_eq!(saved["thresholds"]["threshold_pace_s_per_km"]["protocol"], "10k", "{kind}");
+
+        // A race distance on a test, a protocol on a manual value, and a test FTP doesn't take.
+        for (source, protocol) in [("test", "10k"), ("manual", "ramp"), ("test", "30_min")] {
+            let (status, refused) = put(&app, &a, "power", ftp(source, protocol)).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: {source} {protocol}");
+            assert_eq!(refused["fields"][0]["field"], "thresholds.ftp_w.protocol", "{kind}: {refused}");
+        }
+        // Derived only on the threshold it gives, from Pulse.
+        let derived = json!({
+            "effective_from": "2026-03-01", "method": "lthr",
+            "thresholds": { "lthr_bpm": { "value": 170, "source": "workout", "derived": "highest_seen", "days": 365 } },
+        });
+        let (status, refused) = put(&app, &a, "heart_rate_running", derived).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}");
+        assert_eq!(refused["fields"][0]["field"], "thresholds.lthr_bpm.derived", "{kind}: {refused}");
     }
 }

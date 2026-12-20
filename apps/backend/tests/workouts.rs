@@ -99,9 +99,7 @@ fn weigh_in(id: &str, start_s: i64, kg: f64) -> NewSample {
 async fn hr_zones(pool: &sqlx::AnyPool, user: &UserScope, set: &[(ThresholdName, i64)]) {
     let mut setup = Setup::new(ZoneKind::HeartRateRunning);
     for (name, value) in set {
-        setup
-            .thresholds
-            .set(*name, Some(Threshold { value: *value, source: ThresholdSource::Manual, measured_on: None }));
+        setup.thresholds.set(*name, Some(Threshold::new(*value, ThresholdSource::Manual, None)));
     }
     zones_repo::put(pool, user, ZoneKind::HeartRateRunning, "2030-01-01", &setup, 1).await.unwrap();
 }

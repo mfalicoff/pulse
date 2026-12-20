@@ -56,7 +56,7 @@ fn channel(values: impl IntoIterator<Item = f64>) -> Option<Vec<Option<f64>>> {
 }
 
 fn threshold(value: i64) -> Option<Threshold> {
-    Some(Threshold { value, source: ThresholdSource::Manual, measured_on: None })
+    Some(Threshold::new(value, ThresholdSource::Manual, None))
 }
 
 fn setup(kind: ZoneKind, set: &[(ThresholdName, i64)]) -> Setup {

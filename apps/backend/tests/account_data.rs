@@ -160,6 +160,7 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
         source: pulse_api::zones::ThresholdSource::Workout,
         detected_on: "2026-03-02".to_owned(),
         basis: [("best_20min_w".to_owned(), 263.0)].into(),
+        derived: None,
     };
     pulse_api::zones::repo::suggest(pool, &scope, &suggestion, 2_000).await.unwrap();
     let (status, saved) =

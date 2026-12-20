@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, kind, threshold, value, source, detected_on, basis, created_at\n         FROM zone_suggestions WHERE user_id = $1 AND status = $2 ORDER BY created_at, id",
+  "query": "SELECT id, kind, threshold, value, source, detected_on, basis, derived, created_at\n         FROM zone_suggestions WHERE user_id = $1 AND id = $2 AND status = $3",
   "describe": {
     "columns": [
       {
@@ -81,8 +81,19 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "derived",
         "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "derived"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 8,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +104,7 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false,
@@ -103,8 +114,9 @@
       false,
       false,
       false,
+      true,
       false
     ]
   },
-  "hash": "c245cc3cb078c12a211b9cbfb1d530700c21d4471f0c16059ba6bcddaf4d37ed"
+  "hash": "84a3f976a16a7a1556591d2f57379aab960fe70ac74bd602442f7d1fac95deac"
 }

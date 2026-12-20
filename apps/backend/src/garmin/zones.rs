@@ -70,11 +70,8 @@ fn watch_value(watch: &HeartRateZones, name: ThresholdName) -> Option<i64> {
 pub fn setup_from(kind: ZoneKind, watch: &HeartRateZones, on: &str) -> Option<Setup> {
     let mut thresholds = Thresholds::default();
     for name in kind.thresholds() {
-        let threshold = watch_value(watch, *name).map(|value| Threshold {
-            value,
-            source: ThresholdSource::Garmin,
-            measured_on: Some(on.to_owned()),
-        });
+        let threshold =
+            watch_value(watch, *name).map(|value| Threshold::new(value, ThresholdSource::Garmin, Some(on.to_owned())));
         thresholds.set(*name, threshold);
     }
     if let (Some(max), Some(rest)) = (&thresholds.max_hr_bpm, &thresholds.resting_hr_bpm)
@@ -134,6 +131,7 @@ pub async fn store(
                 source: ThresholdSource::Garmin,
                 detected_on: today.to_owned(),
                 basis: BTreeMap::new(),
+                derived: None,
             };
             match repo::suggest(pool, user, &new, at).await? {
                 Suggested::Stored(_) => report.suggestions += 1,
@@ -175,8 +173,7 @@ mod tests {
         .unwrap();
         assert_eq!(setup.method, Method::Garmin);
         assert_eq!(setup.bounds, Some(vec![131, 148, 160, 172]));
-        let garmin =
-            |value| Some(Threshold { value, source: ThresholdSource::Garmin, measured_on: Some("2027-03-10".into()) });
+        let garmin = |value| Some(Threshold::new(value, ThresholdSource::Garmin, Some("2027-03-10".into())));
         assert_eq!(setup.thresholds.lthr_bpm, garmin(165));
         // Half to even.
         assert_eq!(setup.thresholds.max_hr_bpm, garmin(190));

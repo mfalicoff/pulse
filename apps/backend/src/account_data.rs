@@ -194,6 +194,7 @@ pub struct ZoneSuggestionRow {
     pub source: String,
     pub detected_on: String,
     pub basis: String,
+    pub derived: Option<String>,
     pub status: String,
     pub created_at: i64,
     pub decided_at: Option<i64>,
@@ -437,7 +438,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     .await?;
     let zone_suggestions = crate::query_as!(
         ZoneSuggestionRow,
-        "SELECT id, kind, threshold, value, source, detected_on, basis, status, created_at, decided_at
+        "SELECT id, kind, threshold, value, source, detected_on, basis, derived, status, created_at, decided_at
          FROM zone_suggestions WHERE user_id = $1 ORDER BY created_at, id",
         user_id
     )

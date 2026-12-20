@@ -22,9 +22,12 @@ const healthSyncTask = 'com.mfalicoff.pulse.health-sync';
 /// How often the system is asked to run the upload. It may run it later; never earlier than every 15 minutes.
 const healthSyncFrequency = Duration(hours: 3);
 
-/// Whether this platform has the background upload wired. iOS joins once its BGTaskScheduler identifier and
-/// background mode are in the Xcode project; until then it only uploads when the app opens.
-bool get backgroundSyncSupported => !kIsWeb && Platform.isAndroid;
+/// Whether this platform has the background upload wired: Android, and iOS, where `AppDelegate.swift` registers the
+/// task's handler with BGTaskScheduler at launch and `Info.plist` permits [healthSyncTask] under the `fetch`
+/// background mode. iOS runs background tasks when it sees fit, sometimes rarely, which is why opening the app also
+/// uploads.
+bool get backgroundSyncSupported =>
+    !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
 /// Asks the system to run the upload every [healthSyncFrequency] when the network is up. Safe to call on every
 /// launch: the existing schedule is updated, not duplicated.

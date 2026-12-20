@@ -2368,8 +2368,9 @@ components:
           type: string
           description: |
             The platform's id for the record (Health Connect's record id, HealthKit's sample UUID), 1 to 256
-            characters. On HealthKit, one food entry is one sample: the app groups a food's nutrient samples and sends
-            the food correlation's id, or the first nutrient sample's.
+            characters. On HealthKit, one food entry is one sample: a food correlation is sent with its id and its
+            nutrients summed, and nutrient samples written with no correlation are grouped into one food per writing
+            app and instant, sent with an id derived from those two (`food-` and 32 hex digits).
         kind:
           $ref: "#/components/schemas/HealthSampleKind"
         start:

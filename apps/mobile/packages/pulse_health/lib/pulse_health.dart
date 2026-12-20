@@ -9,7 +9,9 @@
 ///
 /// - `status()` → `"available"`, `"update_required"` (the store exists but needs an update, as Health Connect can)
 ///   or `"unavailable"`.
-/// - `grantedTypes()` → the [HealthDataType.wireName]s the user allowed Pulse to read.
+/// - `grantedTypes()` → the [HealthDataType.wireName]s the user allowed Pulse to read. HealthKit never says whether
+///   reading was allowed, so on iOS these are the types the user has answered the permission sheet for; a type
+///   they turned down reads as empty. iOS never lists `menstruation_period`, which HealthKit doesn't have.
 /// - `requestPermissions({"types": [wireName…]})` → shows the platform's permission dialog for those types (and,
 ///   where the platform has one, the permission to read in the background), then returns `grantedTypes()`.
 /// - `read({"type": wireName, "anchor": String?, "since_ms": int})` → one page of changes:

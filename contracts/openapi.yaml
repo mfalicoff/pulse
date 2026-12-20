@@ -2109,8 +2109,11 @@ paths:
     get:
       operationId: listPlans
       summary: The account's training plans.
-      description: Every plan, the oldest first, paused and ended ones included.
+      description: |
+        Every plan, the oldest first, paused and ended ones included, each with its progress on the user's date.
       tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/PlanReadTimeZone"
       responses:
         "200":
           description: The plans.
@@ -2121,6 +2124,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlanList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
@@ -2177,10 +2182,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/plans/preview:
+    post:
+      operationId: previewPlan
+      summary: What a plan would be, before it is started.
+      description: |
+        The setup flow's goal and review steps. The request is checked as `POST /api/v1/plans` checks it and the plan
+        rules applied to a copy of the account's plans: the plan it would start (or, with `merge`, the plan of its
+        sport it would be merged into, `merged_into`), its priority, the phases and weekly targets the planner builds
+        for it, the goal time's realism check, and its first week that isn't over solved with the other active plans,
+        as the week solve would. A plan the planner doesn't build yet (running and cycling, until their catalogues
+        come) has no phases, weeks or first week. Nothing is stored, no job is asked for and the time zone isn't
+        kept. It waits for the planner: a few seconds.
+      tags: [plans]
+      parameters:
+        - name: time_zone
+          in: query
+          required: false
+          description: The user's IANA time zone, which gives today's date. UTC when left out. Not kept.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+      responses:
+        "200":
+          description: The plan as it would be.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: |
+            Another plan that is active or paused trains the same sport (`same_sport_plan`). Preview it again with
+            `merge`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The planner couldn't be reached or failed (`planner_unavailable`). Try again later.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/plans/{id}:
     get:
       operationId: getPlan
       summary: One of the account's plans.
+      description: The plan, with its progress on the user's date, its phases, weekly targets and goal check.
       tags: [plans]
       parameters:
         - name: id
@@ -2188,6 +2254,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/PlanReadTimeZone"
       responses:
         "200":
           description: The plan.
@@ -2198,6 +2265,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Plan"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -2788,12 +2857,275 @@ components:
           description: |
             Whether the planner has built its weeks. A triathlon plan's are built by the next `week_solve`; running
             and cycling plans have none until their catalogues come.
+        progress:
+          $ref: "#/components/schemas/PlanProgress"
+          description: How far the plan has come on the user's date. Absent until its weeks are built.
+        phases:
+          type: array
+          description: Its phases in order. Absent until its weeks are built.
+          items:
+            $ref: "#/components/schemas/PlanPhase"
+        weeks:
+          type: array
+          description: Each week's targets, past, this week and ahead. Absent until its weeks are built.
+          items:
+            $ref: "#/components/schemas/PlanWeekTarget"
+        goal_check:
+          $ref: "#/components/schemas/GoalCheck"
+          description: |
+            The goal time's realism check, from the thresholds in force when the weeks were last built (they are built
+            again after a change of planning settings). Absent without a goal time or before the weeks are built.
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
           format: date-time
+    PlanProgress:
+      type: object
+      description: How far a plan has come ("Week 4 of 17", "13 weeks to race day").
+      required: [stage, weeks, weeks_left]
+      properties:
+        stage:
+          type: string
+          enum: [not_started, in_progress, finished]
+        week:
+          type: integer
+          minimum: 1
+          description: This week's number (1 for the first). Only in progress.
+        weeks:
+          type: integer
+          minimum: 1
+          description: The plan's weeks, race week included.
+        phase:
+          $ref: "#/components/schemas/PlanPhaseName"
+          description: This week's phase. Only in progress.
+        weeks_left:
+          type: integer
+          minimum: 0
+          description: The weeks after this one (to race week, for an event plan); every week before the plan starts.
+    PlanPhaseName:
+      type: string
+      description: |
+        A training phase (docs/training-science.md): `prep`, `base`, `build`, `peak` or `taper`. An app shows a name
+        it doesn't know as it is.
+      examples: [base]
+    PlanPhase:
+      type: object
+      description: |
+        A run of consecutive weeks in one phase. A phase can come back after a change of race (build, base, build).
+      required: [phase, first_week, last_week, start_date, end_date]
+      properties:
+        phase:
+          $ref: "#/components/schemas/PlanPhaseName"
+        first_week:
+          type: integer
+          minimum: 1
+        last_week:
+          type: integer
+          minimum: 1
+        start_date:
+          type: string
+          format: date
+          description: Its first week's Monday.
+        end_date:
+          type: string
+          format: date
+          description: Its last week's Sunday.
+    PlanWeekTarget:
+      type: object
+      description: One week of a plan as the planner built it, before any edit or solve.
+      required: [number, start_date, phase, hours, recovery, race_week, test, days, sessions, tss, when]
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        start_date:
+          type: string
+          format: date
+          description: The week's Monday.
+        phase:
+          $ref: "#/components/schemas/PlanPhaseName"
+        hours:
+          type: number
+          minimum: 0
+          description: The week's training hours.
+        recovery:
+          type: boolean
+        race_week:
+          type: boolean
+        test:
+          type: boolean
+          description: A test week, whose threshold sessions are the tests.
+        days:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: The week's days in the plan; fewer than 7 in a first week that starts after its Monday.
+        sessions:
+          type: integer
+          minimum: 0
+        longest_minutes:
+          type: integer
+          minimum: 0
+          description: The week's longest session. Absent for a week without sessions.
+        tss:
+          type: integer
+          minimum: 0
+          description: The sessions' projected training stress (minutes × intensity factor², by intensity).
+        when:
+          type: string
+          enum: [past, current, ahead]
+          description: The week against the user's date.
+    GoalCheck:
+      type: object
+      description: |
+        A goal time against today's estimate and the best the weeks left can reasonably reach (docs/training-science.md,
+        "Goal time"), from the user's thresholds (FTP, run threshold pace, CSS).
+      required: [verdict, goal_seconds, estimate_seconds, reachable_seconds, realistic_seconds, weeks_left, missing, legs]
+      properties:
+        verdict:
+          type: string
+          description: |
+            `ahead` when today's estimate already makes the goal; `realistic` when the weeks left can reasonably bring
+            it; `out_of_reach` when a leg's goal needs more than they can bring; `unknown` with no threshold to judge
+            any leg by. An app shows a verdict it doesn't know as `unknown`.
+          examples: [realistic]
+        goal_seconds:
+          type: integer
+          minimum: 0
+        estimate_seconds:
+          type: integer
+          minimum: 0
+          description: The race from today's thresholds (the typical pace for a sport without one).
+        reachable_seconds:
+          type: integer
+          minimum: 0
+          description: The race from the thresholds improved over the weeks left. With `estimate_seconds`, the range predicted.
+        realistic_seconds:
+          type: integer
+          minimum: 0
+          description: A goal every leg can reach, to the minute, to suggest when the goal is out of reach.
+        weeks_left:
+          type: integer
+          minimum: 0
+          description: The weeks the improvement is counted over, race week left out.
+        missing:
+          type: array
+          description: The sports (`swim`, `bike`, `run`) without a threshold, estimated at the typical pace.
+          items:
+            type: string
+        legs:
+          type: array
+          description: Each leg and transition, in race order.
+          items:
+            $ref: "#/components/schemas/GoalCheckLeg"
+    GoalCheckLeg:
+      type: object
+      required: [name, goal_seconds, estimate_seconds, reachable_seconds, from_threshold, out_of_reach]
+      properties:
+        name:
+          type: string
+        sport:
+          type: string
+          description: "`swim`, `bike` or `run`. Absent for a transition."
+        goal_seconds:
+          type: integer
+          minimum: 0
+          description: The leg's share of the goal.
+        estimate_seconds:
+          type: integer
+          minimum: 0
+        reachable_seconds:
+          type: integer
+          minimum: 0
+        from_threshold:
+          type: boolean
+        out_of_reach:
+          type: boolean
+    PlanPreview:
+      type: object
+      description: A plan as it would be, before it is started (`POST /api/v1/plans/preview`).
+      required: [buildable, priority, phases, weeks]
+      properties:
+        buildable:
+          type: boolean
+          description: |
+            Whether the planner builds this plan's weeks: a triathlon, until the running and cycling catalogues come.
+        merged_into:
+          type: string
+          description: The plan it would be merged into, with `merge`; what follows is that plan's.
+        priority:
+          $ref: "#/components/schemas/PlanPriority"
+          description: Its priority as it would start.
+        phases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanPhase"
+        weeks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanWeekTarget"
+        goal_check:
+          $ref: "#/components/schemas/GoalCheck"
+          description: Absent without a goal time or weeks.
+        first_week:
+          $ref: "#/components/schemas/PlanPreviewWeek"
+    PlanPreviewWeek:
+      type: object
+      description: The plan's first week that isn't over, solved with the other active plans.
+      required: [start_date, sessions, minutes, tss]
+      properties:
+        start_date:
+          type: string
+          format: date
+        sessions:
+          type: array
+          description: The plan's sessions, the placed ones by day and time, then any the solve dropped.
+          items:
+            $ref: "#/components/schemas/PlanPreviewSession"
+        minutes:
+          type: integer
+          minimum: 0
+          description: The placed sessions' minutes.
+        tss:
+          type: integer
+          minimum: 0
+          description: The placed sessions' projected training stress.
+    PlanPreviewSession:
+      type: object
+      required: [sport, name, minutes, intensity, key, long, tss]
+      properties:
+        sport:
+          type: string
+          description: "`swim`, `bike`, `run`, `brick` or `strength`, as the planner names it."
+        name:
+          type: string
+        minutes:
+          type: integer
+          minimum: 0
+        intensity:
+          type: string
+          enum: [easy, moderate, hard]
+        key:
+          type: boolean
+        long:
+          type: boolean
+        day:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 (Monday) to 6 (Sunday). Absent for a dropped session.
+        start:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: The local start, `HH:MM`. Absent for a dropped session.
+        tss:
+          type: integer
+          minimum: 0
+        dropped:
+          type: string
+          description: Why the solve dropped it, in plain words. Absent for a placed session.
     PlanList:
       type: object
       required: [plans]
@@ -3098,6 +3430,10 @@ components:
           items:
             type: object
             additionalProperties: true
+        goal_check:
+          type: object
+          additionalProperties: true
+          description: The goal check the planner built the weeks with (`GoalCheck` in `contracts/planner.yaml`).
         created_at:
           type: string
           format: date-time
@@ -7055,6 +7391,15 @@ components:
       description: |
         The user's IANA time zone (`Europe/Paris`), which gives today's date for the plan's rules and is kept as the
         clock the week solves run on. UTC when left out (and the one kept stays).
+      schema:
+        type: string
+    PlanReadTimeZone:
+      name: time_zone
+      in: query
+      required: false
+      description: |
+        The user's IANA time zone (`Europe/Paris`), which gives today's date for the plans' progress. Left out, the
+        clock the week solves run on (the last one sent with a plan change), else UTC. Not kept.
       schema:
         type: string
     ScoreRangeParam:

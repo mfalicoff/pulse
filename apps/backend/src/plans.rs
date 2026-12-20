@@ -24,6 +24,8 @@
 pub mod adapt;
 pub mod handlers;
 pub mod job;
+pub mod preview;
+pub mod progress;
 pub mod week;
 
 use chrono::{Datelike, NaiveDate, TimeDelta};
@@ -32,6 +34,7 @@ use serde_json::{Map, Value, json};
 use sqlx::AnyPool;
 
 use crate::db;
+pub use crate::planner::GoalCheck;
 use crate::scope::UserScope;
 
 /// A plan's sport. A triathlon plan covers swimming, cycling and running; swimming plans on their own are out of scope.
@@ -192,6 +195,8 @@ pub struct Plan {
     pub weeks: Option<Vec<Value>>,
     /// The planning settings changed since the weeks were built: the weeks from this one on are built again.
     pub weeks_stale: bool,
+    /// The goal time's realism check `/build-plan` answered with the weeks, as of when they were built.
+    pub goal_check: Option<GoalCheck>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -380,6 +385,7 @@ pub fn add(
         merged_into: None,
         weeks: None,
         weeks_stale: false,
+        goal_check: None,
         created_at: now,
         updated_at: now,
     };
@@ -428,6 +434,7 @@ pub fn add(
         // Its goal changed: the weeks are built again.
         target.weeks = None;
         target.weeks_stale = false;
+        target.goal_check = None;
     } else {
         target.targets.push(plan.as_target());
     }
@@ -518,6 +525,7 @@ struct Row {
     merged_into: Option<String>,
     weeks: Option<String>,
     weeks_stale: i64,
+    goal_check: Option<String>,
     created_at: i64,
     updated_at: i64,
 }
@@ -564,6 +572,7 @@ impl Row {
             merged_into: self.merged_into,
             weeks: self.weeks.as_deref().map(parse_json).transpose()?,
             weeks_stale: self.weeks_stale != 0,
+            goal_check: self.goal_check.as_deref().map(parse_json).transpose()?,
             created_at: self.created_at,
             updated_at: self.updated_at,
         })
@@ -575,7 +584,7 @@ pub async fn list(pool: &AnyPool, user: &UserScope) -> Result<Vec<Plan>, PlanErr
     let rows = crate::query_as!(
         Row,
         "SELECT id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,
-                merged_into, weeks, weeks_stale, created_at, updated_at
+                merged_into, weeks, weeks_stale, goal_check, created_at, updated_at
          FROM plans WHERE user_id = $1 ORDER BY created_at, id",
         user.user_id()
     )
@@ -589,7 +598,7 @@ pub async fn get(pool: &AnyPool, user: &UserScope, id: &str) -> Result<Option<Pl
     let row = crate::query_as!(
         Row,
         "SELECT id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,
-                merged_into, weeks, weeks_stale, created_at, updated_at
+                merged_into, weeks, weeks_stale, goal_check, created_at, updated_at
          FROM plans WHERE user_id = $1 AND id = $2",
         user.user_id(),
         id
@@ -613,14 +622,14 @@ async fn save_changed(
         crate::query!(
             "INSERT INTO plans
                 (id, user_id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,
-                 merged_into, weeks, weeks_stale, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+                 merged_into, weeks, weeks_stale, goal_check, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
              ON CONFLICT (id) DO UPDATE SET
                 name = excluded.name, sport = excluded.sport, goal_type = excluded.goal_type, goal = excluded.goal,
                 targets = excluded.targets, start_date = excluded.start_date, end_date = excluded.end_date,
                 priority = excluded.priority, status = excluded.status, ended_on = excluded.ended_on,
                 merged_into = excluded.merged_into, weeks = excluded.weeks, weeks_stale = excluded.weeks_stale,
-                updated_at = excluded.updated_at
+                goal_check = excluded.goal_check, updated_at = excluded.updated_at
              WHERE plans.user_id = excluded.user_id",
             &plan.id,
             user.user_id(),
@@ -637,6 +646,7 @@ async fn save_changed(
             plan.merged_into.as_deref(),
             plan.weeks.as_ref().map(to_json),
             i64::from(plan.weeks_stale),
+            plan.goal_check.as_ref().map(to_json),
             plan.created_at,
             plan.updated_at
         )
@@ -650,7 +660,7 @@ async fn list_in(tx: &mut sqlx::Transaction<'_, sqlx::Any>, user: &UserScope) ->
     let rows = crate::query_as!(
         Row,
         "SELECT id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,
-                merged_into, weeks, weeks_stale, created_at, updated_at
+                merged_into, weeks, weeks_stale, goal_check, created_at, updated_at
          FROM plans WHERE user_id = $1 ORDER BY created_at, id",
         user.user_id()
     )
@@ -699,11 +709,18 @@ pub async fn update(
     Ok(plans.swap_remove(index))
 }
 
-/// Stores the weeks `/build-plan` answered for `user`'s plan `id`, fresh again.
-pub async fn set_weeks(pool: &AnyPool, user: &UserScope, id: &str, weeks: &[Value]) -> Result<(), PlanError> {
+/// Stores the weeks `/build-plan` answered for `user`'s plan `id`, fresh again, with its goal check.
+pub async fn set_weeks(
+    pool: &AnyPool,
+    user: &UserScope,
+    id: &str,
+    weeks: &[Value],
+    goal_check: Option<&GoalCheck>,
+) -> Result<(), PlanError> {
     crate::query!(
-        "UPDATE plans SET weeks = $1, weeks_stale = 0 WHERE user_id = $2 AND id = $3",
+        "UPDATE plans SET weeks = $1, weeks_stale = 0, goal_check = $2 WHERE user_id = $3 AND id = $4",
         to_json(&weeks),
+        goal_check.map(to_json),
         user.user_id(),
         id
     )

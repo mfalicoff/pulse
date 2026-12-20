@@ -155,6 +155,7 @@ fn cases() -> Vec<Case> {
         isolated!("put", "/api/v1/settings/units", units_saved_are_each_users_own),
         isolated!("get", "/api/v1/plans", plan_lists_show_only_the_users_own),
         isolated!("post", "/api/v1/plans", plans_of_one_sport_are_counted_per_user),
+        isolated!("post", "/api/v1/plans/preview", a_preview_reads_only_the_users_own_plans),
         isolated!("get", "/api/v1/plans/{id}", a_plan_is_read_only_by_its_user),
         isolated!("patch", "/api/v1/plans/{id}", a_user_cannot_change_another_users_plan),
         isolated_with_db!("get", "/api/v1/plan-weeks/{week_start}", a_solved_week_is_read_only_by_its_user),
@@ -1589,6 +1590,28 @@ async fn plans_of_one_sport_are_counted_per_user(app: Router, users: TwoUsers, k
     let (_, a_plan) =
         call(&app, "GET", &format!("/api/v1/plans/{}", first["id"].as_str().unwrap()), token(&a), None).await;
     assert_eq!(a_plan["targets"], json!([]), "{kind}");
+}
+
+async fn a_preview_reads_only_the_users_own_plans(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, a_plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let preview = |merge: bool| {
+        json!({
+            "name": "Invented runs", "sport": "run", "goal_type": "habit", "start_date": "2030-01-07",
+            "goal": { "sessions_per_week": 3 }, "merge": merge,
+        })
+    };
+    let uri = "/api/v1/plans/preview?time_zone=Europe/Paris";
+    // A's running plan doesn't clash with B's preview, nor take its merge; B's preview is B's primary.
+    let (status, body) = call(&app, "POST", uri, token(&b), Some(preview(false))).await;
+    assert_eq!((status, &body["priority"]), (StatusCode::OK, &json!("primary")), "{kind}: {body}");
+    let (status, body) = call(&app, "POST", uri, token(&b), Some(preview(true))).await;
+    assert_eq!((status, body.get("merged_into")), (StatusCode::OK, None), "{kind}: {body}");
+    // A's own merges into A's plan.
+    let (status, body) = call(&app, "POST", uri, token(&a), Some(preview(true))).await;
+    assert_eq!((status, &body["merged_into"]), (StatusCode::OK, &a_plan["id"]), "{kind}: {body}");
+    // Nothing stored for B.
+    assert!(plan_names(&app, &b).await.is_empty(), "{kind}");
 }
 
 async fn a_plan_is_read_only_by_its_user(app: Router, users: TwoUsers, kind: &'static str) {

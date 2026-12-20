@@ -72,7 +72,7 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 `pulse-api` → `pulse-planner`, JSON over HTTP on localhost or the compose network, never exposed.
 
 - `POST /solve-week`: settings (windows, facilities, other activities, strength routines with their muscles), the active plans (plans.md) and their phase for the week, recent load and readiness per day, done activities, week edits and pins, forecast. Returns sessions with day, time, place, workout version, targets, and the explanation (drops, trade-offs, decisions to ask).
-- `POST /build-plan`: a plan's goal and inputs → its phases and weekly targets.
+- `POST /build-plan`: a plan's goal and inputs → its phases and weekly targets, and the goal time's realism check.
 - `POST /adapt`: signals (missed key sessions, red days, ramp, under-fuelling) → week changes with their reasons.
 - Stateless and deterministic (fixed solver seed and worker count), so the same request gives the same answer and fixtures can capture it.
 

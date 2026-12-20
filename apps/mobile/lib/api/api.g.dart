@@ -1903,6 +1903,7 @@ class ExportedPlan {
     this.endedOn,
     this.mergedInto,
     this.weeks,
+    this.goalCheck,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1940,6 +1941,9 @@ class ExportedPlan {
             '$where.weeks',
             (v, w) => _map(v, w, (v, w) => v),
           ),
+    goalCheck: json['goal_check'] == null
+        ? null
+        : _map(json['goal_check'], '$where.goal_check', (v, w) => v),
     createdAt: _dateTime(json['created_at'], '$where.created_at'),
     updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
   );
@@ -1971,6 +1975,9 @@ class ExportedPlan {
   /// Its weeks as the planner built them (`PlanWeek` in `contracts/planner.yaml`).
   final List<Map<String, Object?>>? weeks;
 
+  /// The goal check the planner built the weeks with (`GoalCheck` in `contracts/planner.yaml`).
+  final Map<String, Object?>? goalCheck;
+
   final DateTime createdAt;
 
   final DateTime updatedAt;
@@ -1989,6 +1996,7 @@ class ExportedPlan {
     'ended_on': ?endedOn,
     'merged_into': ?mergedInto,
     'weeks': ?weeks,
+    'goal_check': ?goalCheck,
     'created_at': createdAt.toUtc().toIso8601String(),
     'updated_at': updatedAt.toUtc().toIso8601String(),
   };
@@ -2809,6 +2817,366 @@ class PlanChange {
   };
 }
 
+enum PlanProgressStage {
+  notStarted('not_started'),
+  inProgress('in_progress'),
+  finished('finished');
+
+  const PlanProgressStage(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static PlanProgressStage fromJson(
+    Object? json, [
+    String where = 'PlanProgressStage',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// How far a plan has come ("Week 4 of 17", "13 weeks to race day").
+class PlanProgress {
+  const PlanProgress({
+    required this.stage,
+    this.week,
+    required this.weeks,
+    this.phase,
+    required this.weeksLeft,
+  });
+
+  factory PlanProgress.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanProgress',
+  ]) => PlanProgress(
+    stage: PlanProgressStage.fromJson(json['stage'], '$where.stage'),
+    week: json['week'] == null ? null : _as<int>(json['week'], '$where.week'),
+    weeks: _as<int>(json['weeks'], '$where.weeks'),
+    phase: json['phase'] == null
+        ? null
+        : _as<String>(json['phase'], '$where.phase'),
+    weeksLeft: _as<int>(json['weeks_left'], '$where.weeks_left'),
+  );
+
+  final PlanProgressStage stage;
+
+  /// This week's number (1 for the first). Only in progress.
+  final int? week;
+
+  /// The plan's weeks, race week included.
+  final int weeks;
+
+  /// This week's phase. Only in progress.
+  final String? phase;
+
+  /// The weeks after this one (to race week, for an event plan); every week before the plan starts.
+  final int weeksLeft;
+
+  Map<String, dynamic> toJson() => {
+    'stage': stage.value,
+    'week': ?week,
+    'weeks': weeks,
+    'phase': ?phase,
+    'weeks_left': weeksLeft,
+  };
+}
+
+/// A run of consecutive weeks in one phase. A phase can come back after a change of race (build, base, build).
+class PlanPhase {
+  const PlanPhase({
+    required this.phase,
+    required this.firstWeek,
+    required this.lastWeek,
+    required this.startDate,
+    required this.endDate,
+  });
+
+  factory PlanPhase.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanPhase',
+  ]) => PlanPhase(
+    phase: _as<String>(json['phase'], '$where.phase'),
+    firstWeek: _as<int>(json['first_week'], '$where.first_week'),
+    lastWeek: _as<int>(json['last_week'], '$where.last_week'),
+    startDate: _as<String>(json['start_date'], '$where.start_date'),
+    endDate: _as<String>(json['end_date'], '$where.end_date'),
+  );
+
+  final String phase;
+
+  final int firstWeek;
+
+  final int lastWeek;
+
+  /// Its first week's Monday.
+  final String startDate;
+
+  /// Its last week's Sunday.
+  final String endDate;
+
+  Map<String, dynamic> toJson() => {
+    'phase': phase,
+    'first_week': firstWeek,
+    'last_week': lastWeek,
+    'start_date': startDate,
+    'end_date': endDate,
+  };
+}
+
+/// The week against the user's date.
+enum PlanWeekTargetWhen {
+  past('past'),
+  current('current'),
+  ahead('ahead');
+
+  const PlanWeekTargetWhen(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static PlanWeekTargetWhen fromJson(
+    Object? json, [
+    String where = 'PlanWeekTargetWhen',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// One week of a plan as the planner built it, before any edit or solve.
+class PlanWeekTarget {
+  const PlanWeekTarget({
+    required this.number,
+    required this.startDate,
+    required this.phase,
+    required this.hours,
+    required this.recovery,
+    required this.raceWeek,
+    required this.test,
+    required this.days,
+    required this.sessions,
+    this.longestMinutes,
+    required this.tss,
+    required this.when$,
+  });
+
+  factory PlanWeekTarget.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanWeekTarget',
+  ]) => PlanWeekTarget(
+    number: _as<int>(json['number'], '$where.number'),
+    startDate: _as<String>(json['start_date'], '$where.start_date'),
+    phase: _as<String>(json['phase'], '$where.phase'),
+    hours: _as<num>(json['hours'], '$where.hours').toDouble(),
+    recovery: _as<bool>(json['recovery'], '$where.recovery'),
+    raceWeek: _as<bool>(json['race_week'], '$where.race_week'),
+    test: _as<bool>(json['test'], '$where.test'),
+    days: _as<int>(json['days'], '$where.days'),
+    sessions: _as<int>(json['sessions'], '$where.sessions'),
+    longestMinutes: json['longest_minutes'] == null
+        ? null
+        : _as<int>(json['longest_minutes'], '$where.longest_minutes'),
+    tss: _as<int>(json['tss'], '$where.tss'),
+    when$: PlanWeekTargetWhen.fromJson(json['when'], '$where.when'),
+  );
+
+  final int number;
+
+  /// The week's Monday.
+  final String startDate;
+
+  final String phase;
+
+  /// The week's training hours.
+  final double hours;
+
+  final bool recovery;
+
+  final bool raceWeek;
+
+  /// A test week, whose threshold sessions are the tests.
+  final bool test;
+
+  /// The week's days in the plan; fewer than 7 in a first week that starts after its Monday.
+  final int days;
+
+  final int sessions;
+
+  /// The week's longest session. Absent for a week without sessions.
+  final int? longestMinutes;
+
+  /// The sessions' projected training stress (minutes × intensity factor², by intensity).
+  final int tss;
+
+  /// The week against the user's date.
+  final PlanWeekTargetWhen when$;
+
+  Map<String, dynamic> toJson() => {
+    'number': number,
+    'start_date': startDate,
+    'phase': phase,
+    'hours': hours,
+    'recovery': recovery,
+    'race_week': raceWeek,
+    'test': test,
+    'days': days,
+    'sessions': sessions,
+    'longest_minutes': ?longestMinutes,
+    'tss': tss,
+    'when': when$.value,
+  };
+}
+
+class GoalCheckLeg {
+  const GoalCheckLeg({
+    required this.name,
+    this.sport,
+    required this.goalSeconds,
+    required this.estimateSeconds,
+    required this.reachableSeconds,
+    required this.fromThreshold,
+    required this.outOfReach,
+  });
+
+  factory GoalCheckLeg.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'GoalCheckLeg',
+  ]) => GoalCheckLeg(
+    name: _as<String>(json['name'], '$where.name'),
+    sport: json['sport'] == null
+        ? null
+        : _as<String>(json['sport'], '$where.sport'),
+    goalSeconds: _as<int>(json['goal_seconds'], '$where.goal_seconds'),
+    estimateSeconds: _as<int>(
+      json['estimate_seconds'],
+      '$where.estimate_seconds',
+    ),
+    reachableSeconds: _as<int>(
+      json['reachable_seconds'],
+      '$where.reachable_seconds',
+    ),
+    fromThreshold: _as<bool>(json['from_threshold'], '$where.from_threshold'),
+    outOfReach: _as<bool>(json['out_of_reach'], '$where.out_of_reach'),
+  );
+
+  final String name;
+
+  /// `swim`, `bike` or `run`. Absent for a transition.
+  final String? sport;
+
+  /// The leg's share of the goal.
+  final int goalSeconds;
+
+  final int estimateSeconds;
+
+  final int reachableSeconds;
+
+  final bool fromThreshold;
+
+  final bool outOfReach;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'sport': ?sport,
+    'goal_seconds': goalSeconds,
+    'estimate_seconds': estimateSeconds,
+    'reachable_seconds': reachableSeconds,
+    'from_threshold': fromThreshold,
+    'out_of_reach': outOfReach,
+  };
+}
+
+/// A goal time against today's estimate and the best the weeks left can reasonably reach (docs/training-science.md,
+/// "Goal time"), from the user's thresholds (FTP, run threshold pace, CSS).
+class GoalCheck {
+  const GoalCheck({
+    required this.verdict,
+    required this.goalSeconds,
+    required this.estimateSeconds,
+    required this.reachableSeconds,
+    required this.realisticSeconds,
+    required this.weeksLeft,
+    required this.missing,
+    required this.legs,
+  });
+
+  factory GoalCheck.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'GoalCheck',
+  ]) => GoalCheck(
+    verdict: _as<String>(json['verdict'], '$where.verdict'),
+    goalSeconds: _as<int>(json['goal_seconds'], '$where.goal_seconds'),
+    estimateSeconds: _as<int>(
+      json['estimate_seconds'],
+      '$where.estimate_seconds',
+    ),
+    reachableSeconds: _as<int>(
+      json['reachable_seconds'],
+      '$where.reachable_seconds',
+    ),
+    realisticSeconds: _as<int>(
+      json['realistic_seconds'],
+      '$where.realistic_seconds',
+    ),
+    weeksLeft: _as<int>(json['weeks_left'], '$where.weeks_left'),
+    missing: _list(
+      json['missing'],
+      '$where.missing',
+      (v, w) => _as<String>(v, w),
+    ),
+    legs: _list(
+      json['legs'],
+      '$where.legs',
+      (v, w) => GoalCheckLeg.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  /// `ahead` when today's estimate already makes the goal; `realistic` when the weeks left can reasonably bring
+  /// it; `out_of_reach` when a leg's goal needs more than they can bring; `unknown` with no threshold to judge
+  /// any leg by. An app shows a verdict it doesn't know as `unknown`.
+  final String verdict;
+
+  final int goalSeconds;
+
+  /// The race from today's thresholds (the typical pace for a sport without one).
+  final int estimateSeconds;
+
+  /// The race from the thresholds improved over the weeks left. With `estimate_seconds`, the range predicted.
+  final int reachableSeconds;
+
+  /// A goal every leg can reach, to the minute, to suggest when the goal is out of reach.
+  final int realisticSeconds;
+
+  /// The weeks the improvement is counted over, race week left out.
+  final int weeksLeft;
+
+  /// The sports (`swim`, `bike`, `run`) without a threshold, estimated at the typical pace.
+  final List<String> missing;
+
+  /// Each leg and transition, in race order.
+  final List<GoalCheckLeg> legs;
+
+  Map<String, dynamic> toJson() => {
+    'verdict': verdict,
+    'goal_seconds': goalSeconds,
+    'estimate_seconds': estimateSeconds,
+    'reachable_seconds': reachableSeconds,
+    'realistic_seconds': realisticSeconds,
+    'weeks_left': weeksLeft,
+    'missing': missing,
+    'legs': [for (final v in legs) v.toJson()],
+  };
+}
+
 class Plan {
   const Plan({
     required this.id,
@@ -2825,46 +3193,75 @@ class Plan {
     this.endedOn,
     this.mergedInto,
     required this.weeksBuilt,
+    this.progress,
+    this.phases,
+    this.weeks,
+    this.goalCheck,
     required this.createdAt,
     required this.updatedAt,
   });
 
-  factory Plan.fromJson(Map<String, dynamic> json, [String where = 'Plan']) =>
-      Plan(
-        id: _as<String>(json['id'], '$where.id'),
-        name: _as<String>(json['name'], '$where.name'),
-        sport: PlanSport.fromJson(json['sport'], '$where.sport'),
-        sports: _list(
-          json['sports'],
-          '$where.sports',
-          (v, w) => _as<String>(v, w),
-        ),
-        goalType: PlanGoalType.fromJson(json['goal_type'], '$where.goal_type'),
-        goal: PlanGoal.fromJson(
-          _as<Map<String, dynamic>>(json['goal'], '$where.goal'),
-          '$where.goal',
-        ),
-        targets: _list(
-          json['targets'],
-          '$where.targets',
-          (v, w) => PlanTarget.fromJson(_as<Map<String, dynamic>>(v, w), w),
-        ),
-        startDate: _as<String>(json['start_date'], '$where.start_date'),
-        endDate: json['end_date'] == null
-            ? null
-            : _as<String>(json['end_date'], '$where.end_date'),
-        priority: PlanPriority.fromJson(json['priority'], '$where.priority'),
-        status: PlanStatus.fromJson(json['status'], '$where.status'),
-        endedOn: json['ended_on'] == null
-            ? null
-            : _as<String>(json['ended_on'], '$where.ended_on'),
-        mergedInto: json['merged_into'] == null
-            ? null
-            : _as<String>(json['merged_into'], '$where.merged_into'),
-        weeksBuilt: _as<bool>(json['weeks_built'], '$where.weeks_built'),
-        createdAt: _dateTime(json['created_at'], '$where.created_at'),
-        updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
-      );
+  factory Plan.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'Plan',
+  ]) => Plan(
+    id: _as<String>(json['id'], '$where.id'),
+    name: _as<String>(json['name'], '$where.name'),
+    sport: PlanSport.fromJson(json['sport'], '$where.sport'),
+    sports: _list(json['sports'], '$where.sports', (v, w) => _as<String>(v, w)),
+    goalType: PlanGoalType.fromJson(json['goal_type'], '$where.goal_type'),
+    goal: PlanGoal.fromJson(
+      _as<Map<String, dynamic>>(json['goal'], '$where.goal'),
+      '$where.goal',
+    ),
+    targets: _list(
+      json['targets'],
+      '$where.targets',
+      (v, w) => PlanTarget.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    startDate: _as<String>(json['start_date'], '$where.start_date'),
+    endDate: json['end_date'] == null
+        ? null
+        : _as<String>(json['end_date'], '$where.end_date'),
+    priority: PlanPriority.fromJson(json['priority'], '$where.priority'),
+    status: PlanStatus.fromJson(json['status'], '$where.status'),
+    endedOn: json['ended_on'] == null
+        ? null
+        : _as<String>(json['ended_on'], '$where.ended_on'),
+    mergedInto: json['merged_into'] == null
+        ? null
+        : _as<String>(json['merged_into'], '$where.merged_into'),
+    weeksBuilt: _as<bool>(json['weeks_built'], '$where.weeks_built'),
+    progress: json['progress'] == null
+        ? null
+        : PlanProgress.fromJson(
+            _as<Map<String, dynamic>>(json['progress'], '$where.progress'),
+            '$where.progress',
+          ),
+    phases: json['phases'] == null
+        ? null
+        : _list(
+            json['phases'],
+            '$where.phases',
+            (v, w) => PlanPhase.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
+    weeks: json['weeks'] == null
+        ? null
+        : _list(
+            json['weeks'],
+            '$where.weeks',
+            (v, w) =>
+                PlanWeekTarget.fromJson(_as<Map<String, dynamic>>(v, w), w),
+          ),
+    goalCheck: json['goal_check'] == null
+        ? null
+        : GoalCheck.fromJson(
+            _as<Map<String, dynamic>>(json['goal_check'], '$where.goal_check'),
+            '$where.goal_check',
+          ),
+    createdAt: _dateTime(json['created_at'], '$where.created_at'),
+    updatedAt: _dateTime(json['updated_at'], '$where.updated_at'),
+  );
 
   final String id;
 
@@ -2901,6 +3298,19 @@ class Plan {
   /// and cycling plans have none until their catalogues come.
   final bool weeksBuilt;
 
+  /// How far the plan has come on the user's date. Absent until its weeks are built.
+  final PlanProgress? progress;
+
+  /// Its phases in order. Absent until its weeks are built.
+  final List<PlanPhase>? phases;
+
+  /// Each week's targets, past, this week and ahead. Absent until its weeks are built.
+  final List<PlanWeekTarget>? weeks;
+
+  /// The goal time's realism check, from the thresholds in force when the weeks were last built (they are built
+  /// again after a change of planning settings). Absent without a goal time or before the weeks are built.
+  final GoalCheck? goalCheck;
+
   final DateTime createdAt;
 
   final DateTime updatedAt;
@@ -2920,8 +3330,226 @@ class Plan {
     'ended_on': ?endedOn,
     'merged_into': ?mergedInto,
     'weeks_built': weeksBuilt,
+    if (progress case final value?) 'progress': value.toJson(),
+    if (phases case final value?) 'phases': [for (final v in value) v.toJson()],
+    if (weeks case final value?) 'weeks': [for (final v in value) v.toJson()],
+    if (goalCheck case final value?) 'goal_check': value.toJson(),
     'created_at': createdAt.toUtc().toIso8601String(),
     'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+enum PlanPreviewSessionIntensity {
+  easy('easy'),
+  moderate('moderate'),
+  hard('hard');
+
+  const PlanPreviewSessionIntensity(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static PlanPreviewSessionIntensity fromJson(
+    Object? json, [
+    String where = 'PlanPreviewSessionIntensity',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+class PlanPreviewSession {
+  const PlanPreviewSession({
+    required this.sport,
+    required this.name,
+    required this.minutes,
+    required this.intensity,
+    required this.key,
+    required this.long,
+    this.day,
+    this.start,
+    required this.tss,
+    this.dropped,
+  });
+
+  factory PlanPreviewSession.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanPreviewSession',
+  ]) => PlanPreviewSession(
+    sport: _as<String>(json['sport'], '$where.sport'),
+    name: _as<String>(json['name'], '$where.name'),
+    minutes: _as<int>(json['minutes'], '$where.minutes'),
+    intensity: PlanPreviewSessionIntensity.fromJson(
+      json['intensity'],
+      '$where.intensity',
+    ),
+    key: _as<bool>(json['key'], '$where.key'),
+    long: _as<bool>(json['long'], '$where.long'),
+    day: json['day'] == null ? null : _as<int>(json['day'], '$where.day'),
+    start: json['start'] == null
+        ? null
+        : _as<String>(json['start'], '$where.start'),
+    tss: _as<int>(json['tss'], '$where.tss'),
+    dropped: json['dropped'] == null
+        ? null
+        : _as<String>(json['dropped'], '$where.dropped'),
+  );
+
+  /// `swim`, `bike`, `run`, `brick` or `strength`, as the planner names it.
+  final String sport;
+
+  final String name;
+
+  final int minutes;
+
+  final PlanPreviewSessionIntensity intensity;
+
+  final bool key;
+
+  final bool long;
+
+  /// 0 (Monday) to 6 (Sunday). Absent for a dropped session.
+  final int? day;
+
+  /// The local start, `HH:MM`. Absent for a dropped session.
+  final String? start;
+
+  final int tss;
+
+  /// Why the solve dropped it, in plain words. Absent for a placed session.
+  final String? dropped;
+
+  Map<String, dynamic> toJson() => {
+    'sport': sport,
+    'name': name,
+    'minutes': minutes,
+    'intensity': intensity.value,
+    'key': key,
+    'long': long,
+    'day': ?day,
+    'start': ?start,
+    'tss': tss,
+    'dropped': ?dropped,
+  };
+}
+
+/// The plan's first week that isn't over, solved with the other active plans.
+class PlanPreviewWeek {
+  const PlanPreviewWeek({
+    required this.startDate,
+    required this.sessions,
+    required this.minutes,
+    required this.tss,
+  });
+
+  factory PlanPreviewWeek.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanPreviewWeek',
+  ]) => PlanPreviewWeek(
+    startDate: _as<String>(json['start_date'], '$where.start_date'),
+    sessions: _list(
+      json['sessions'],
+      '$where.sessions',
+      (v, w) => PlanPreviewSession.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    minutes: _as<int>(json['minutes'], '$where.minutes'),
+    tss: _as<int>(json['tss'], '$where.tss'),
+  );
+
+  final String startDate;
+
+  /// The plan's sessions, the placed ones by day and time, then any the solve dropped.
+  final List<PlanPreviewSession> sessions;
+
+  /// The placed sessions' minutes.
+  final int minutes;
+
+  /// The placed sessions' projected training stress.
+  final int tss;
+
+  Map<String, dynamic> toJson() => {
+    'start_date': startDate,
+    'sessions': [for (final v in sessions) v.toJson()],
+    'minutes': minutes,
+    'tss': tss,
+  };
+}
+
+/// A plan as it would be, before it is started (`POST /api/v1/plans/preview`).
+class PlanPreview {
+  const PlanPreview({
+    required this.buildable,
+    this.mergedInto,
+    required this.priority,
+    required this.phases,
+    required this.weeks,
+    this.goalCheck,
+    this.firstWeek,
+  });
+
+  factory PlanPreview.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanPreview',
+  ]) => PlanPreview(
+    buildable: _as<bool>(json['buildable'], '$where.buildable'),
+    mergedInto: json['merged_into'] == null
+        ? null
+        : _as<String>(json['merged_into'], '$where.merged_into'),
+    priority: PlanPriority.fromJson(json['priority'], '$where.priority'),
+    phases: _list(
+      json['phases'],
+      '$where.phases',
+      (v, w) => PlanPhase.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    weeks: _list(
+      json['weeks'],
+      '$where.weeks',
+      (v, w) => PlanWeekTarget.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    goalCheck: json['goal_check'] == null
+        ? null
+        : GoalCheck.fromJson(
+            _as<Map<String, dynamic>>(json['goal_check'], '$where.goal_check'),
+            '$where.goal_check',
+          ),
+    firstWeek: json['first_week'] == null
+        ? null
+        : PlanPreviewWeek.fromJson(
+            _as<Map<String, dynamic>>(json['first_week'], '$where.first_week'),
+            '$where.first_week',
+          ),
+  );
+
+  /// Whether the planner builds this plan's weeks: a triathlon, until the running and cycling catalogues come.
+  final bool buildable;
+
+  /// The plan it would be merged into, with `merge`; what follows is that plan's.
+  final String? mergedInto;
+
+  /// Its priority as it would start.
+  final PlanPriority priority;
+
+  final List<PlanPhase> phases;
+
+  final List<PlanWeekTarget> weeks;
+
+  /// Absent without a goal time or weeks.
+  final GoalCheck? goalCheck;
+
+  final PlanPreviewWeek? firstWeek;
+
+  Map<String, dynamic> toJson() => {
+    'buildable': buildable,
+    'merged_into': ?mergedInto,
+    'priority': priority.value,
+    'phases': [for (final v in phases) v.toJson()],
+    'weeks': [for (final v in weeks) v.toJson()],
+    if (goalCheck case final value?) 'goal_check': value.toJson(),
+    if (firstWeek case final value?) 'first_week': value.toJson(),
   };
 }
 
@@ -14385,12 +15013,19 @@ class PulseApi {
 
   /// The account's training plans.
   ///
-  /// Every plan, the oldest first, paused and ended ones included.
+  /// Every plan, the oldest first, paused and ended ones included, each with its progress on the user's date.
+  /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which gives today's date for the plans' progress. Left out, the
+  /// clock the week solves run on (the last one sent with a plan change), else UTC. Not kept.
   ///
   /// `GET /api/v1/plans`.
-  Future<PlanList> listPlans() async {
+  Future<PlanList> listPlans({String? timeZone}) async {
     final response = await _transport.send(
-      ApiRequest('GET', '/api/v1/plans', authenticated: true),
+      ApiRequest(
+        'GET',
+        '/api/v1/plans',
+        query: {'time_zone': ?timeZone},
+        authenticated: true,
+      ),
     );
     if (response.statusCode != 200) {
       throw ApiException.fromResponse(response);
@@ -14433,14 +15068,50 @@ class PulseApi {
     );
   }
 
+  /// What a plan would be, before it is started.
+  ///
+  /// The setup flow's goal and review steps. The request is checked as `POST /api/v1/plans` checks it and the plan
+  /// rules applied to a copy of the account's plans: the plan it would start (or, with `merge`, the plan of its
+  /// sport it would be merged into, `merged_into`), its priority, the phases and weekly targets the planner builds
+  /// for it, the goal time's realism check, and its first week that isn't over solved with the other active plans,
+  /// as the week solve would. A plan the planner doesn't build yet (running and cycling, until their catalogues
+  /// come) has no phases, weeks or first week. Nothing is stored, no job is asked for and the time zone isn't
+  /// kept. It waits for the planner: a few seconds.
+  /// `timeZone`: The user's IANA time zone, which gives today's date. UTC when left out. Not kept.
+  ///
+  /// `POST /api/v1/plans/preview`.
+  Future<PlanPreview> previewPlan(PlanRequest body, {String? timeZone}) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'POST',
+        '/api/v1/plans/preview',
+        query: {'time_zone': ?timeZone},
+        body: body.toJson(),
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException.fromResponse(response);
+    }
+    return PlanPreview.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'previewPlan'),
+      'previewPlan',
+    );
+  }
+
   /// One of the account's plans.
   ///
+  /// The plan, with its progress on the user's date, its phases, weekly targets and goal check.
+  /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which gives today's date for the plans' progress. Left out, the
+  /// clock the week solves run on (the last one sent with a plan change), else UTC. Not kept.
+  ///
   /// `GET /api/v1/plans/{id}`.
-  Future<Plan> getPlan(String id) async {
+  Future<Plan> getPlan(String id, {String? timeZone}) async {
     final response = await _transport.send(
       ApiRequest(
         'GET',
         '/api/v1/plans/${Uri.encodeComponent(id)}',
+        query: {'time_zone': ?timeZone},
         authenticated: true,
       ),
     );

@@ -24,6 +24,7 @@ Android and iOS from day one, the same features on both. Designs live in the scr
 | Insight evidence sheet | Insight evidence sheet | [Card](../../design/cards/insight/README.md) |
 | Training zones | Training zones | [Card](../../design/cards/zones/README.md) |
 | Settings index, account, devices, notifications, units, cycle tracking, data export, delete account | Drafted | [Index](../../design/cards/settings/README.md), [account](../../design/cards/settings-account/README.md), [devices](../../design/cards/settings-devices/README.md), [notifications](../../design/cards/settings-notifications/README.md), [units](../../design/cards/settings-units/README.md), [cycle tracking](../../design/cards/settings-cycle/README.md), [data export](../../design/cards/settings-export/README.md), [delete account](../../design/cards/settings-delete/README.md) |
+| MacroFactor export and Workout Log import (history backfill, data-sources.md) | Drafted | [Card](../../design/cards/settings-import/README.md) |
 | Admin: users and invites | Drafted | [Card](../../design/cards/admin/README.md) |
 | Tab bar | TabBar | [Card](../../design/cards/tab-bar/README.md) |
 

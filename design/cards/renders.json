@@ -309,6 +309,19 @@
         "ready.light.png": "14e8e16da45387e0af3debabc1a5cb1bc56a2ab629eb5fb001ca40df5ce16989"
       }
     },
+    "settings-import": {
+      "source": "3313d29cbd3abc70047117b6a2933b68761fcc2c3a0115503fe450c469023c3a",
+      "renders": {
+        "default.dark.png": "8d61939da9100155cf609211622544a8a45426ab9fa52b299c2367e67825e7af",
+        "default.light.png": "b3b3965c3396fe9292c658e5990d553fb1b1402f8b9638b302a366394760ea48",
+        "importing.dark.png": "84a22193e7f7e453c86da70fc60064d04ffc785930165abc701e1af6812d3908",
+        "importing.light.png": "dcd414bed4212a8aac08da6409a69f0ca9790d7b751b6333e7ee7fadd45a96c3",
+        "imported.dark.png": "33e3338a75a4f9b9cf3185f65720cc59164f61d5d70df4171fbe20189717ca7d",
+        "imported.light.png": "e3f62b87b0a5d240341b9d46ec58cb747623cd84a5b9f21cb98eedaf21a3fd6c",
+        "rejected.dark.png": "183b3446c8aaae71fcc137428edecba7782a0a3e1d965d3ade3ae7e67cb9bd76",
+        "rejected.light.png": "d4908f95e8a7bf29fcf106c8c86c4dc22e55d3fee96b481fda2661643424237e"
+      }
+    },
     "settings-delete": {
       "source": "a34537226bbaa88ac57af900e197a5a0d41dce9a56e5dcd3541d74fc77e4d009",
       "renders": {

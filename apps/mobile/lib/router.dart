@@ -21,6 +21,8 @@ import 'settings/notifications_screen.dart';
 import 'settings/routes.dart';
 import 'settings/settings_screen.dart';
 import 'settings/units_screen.dart';
+import 'train/train_routes.dart';
+import 'widgets/pulse_tab_bar.dart';
 
 /// The app's routes. Screens are added by their own issues, each built from its design card in `design/cards`.
 ///
@@ -64,6 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       routinesRoute(),
+      trainRoute(),
       for (final (path, screen) in const [
         (SettingsRoutes.settings, SettingsRoute()),
         (SettingsRoutes.account, AccountRoute()),
@@ -109,11 +112,21 @@ String? adminRedirect(AsyncValue<AuthState> auth, String path) {
   return account != null && !account.isAdmin ? SettingsRoutes.settings : null;
 }
 
-/// The signed-in start route: the app background and nothing else, until the Today screen replaces it with the
-/// screen its design card describes.
+/// The signed-in start route: the app background and the tab bar, until the Today screen replaces it with the screen
+/// its design card describes.
 class StartPage extends StatelessWidget {
   const StartPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const Scaffold();
+  Widget build(BuildContext context) => Scaffold(
+    body: Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: const PulseTabBar(current: PulseTab.today),
+      ),
+    ),
+  );
 }

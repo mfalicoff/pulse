@@ -132,6 +132,18 @@ void main() {
       expect(find.byType(SignInScreen), findsOneWidget);
     });
 
+    testWidgets('says when the server\'s certificate isn\'t trusted', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      server.untrustedCertificate = true;
+      await chooseServer(tester);
+
+      expect(find.byType(ServerScreen), findsOneWidget);
+      expect(find.text(ServerProblem.untrusted.message), findsOneWidget);
+      expect(find.text(ServerProblem.unreachable.message), findsNothing);
+    });
+
     testWidgets('says when something else answers', (tester) async {
       await pumpApp(tester);
       server.notPulse = true;

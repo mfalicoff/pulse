@@ -12,10 +12,10 @@
 //!   the earlier goal as the plan's and the other as a secondary target; a running or cycling plan alongside a
 //!   triathlon becomes a secondary target inside it; a triathlon plan takes in the running and cycling plans already
 //!   there, which end.
-//! - **Weeks.** A triathlon plan's weeks are built by `pulse-planner` (`/build-plan`) and stored with it; running and
-//!   cycling plans have none until their catalogues come. Every change that moves the weeks ahead (a plan added,
-//!   merged, paused, resumed or ended, a priority, the planning settings) asks for the week solve ([`job`]); past weeks
-//!   keep what was planned.
+//! - **Weeks.** A triathlon plan's weeks, and a running plan's with a template ([`RunTemplate`]), are built by
+//!   `pulse-planner` (`/build-plan`) and stored with it; cycling plans have none until their catalogue comes. Every
+//!   change that moves the weeks ahead (a plan added, merged, paused, resumed or ended, a priority, the planning
+//!   settings) asks for the week solve ([`job`]); past weeks keep what was planned.
 //!
 //! The rules ([`add`], [`change`], [`normalize`]) are pure functions over the user's plans; the repository functions
 //! read the plans, apply them and write what changed in one transaction. Every public function that reaches the
@@ -128,10 +128,83 @@ pub struct Legs {
     pub run: f64,
 }
 
-/// A plan's goal: the fields its goal type uses, every other one absent. Stored as JSON (`PlanGoal`).
+/// A running plan's template from the planner's catalogue (`RunGoal.template` in `contracts/planner.yaml`; plans.md,
+/// "Running plans (catalogue)").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RunTemplate {
+    #[serde(rename = "start-running")]
+    StartRunning,
+    /// A first 5 km or 10 km.
+    #[serde(rename = "5k-10k")]
+    FirstRace,
+    /// A 5 km or 10 km personal best.
+    #[serde(rename = "personal-best")]
+    PersonalBest,
+    #[serde(rename = "half-marathon")]
+    HalfMarathon,
+    #[serde(rename = "marathon")]
+    Marathon,
+    #[serde(rename = "base-building")]
+    BaseBuilding,
+    #[serde(rename = "return-to-running")]
+    ReturnToRunning,
+}
+
+impl RunTemplate {
+    /// The goal types it takes (tri-planner's `running.Template.goals`).
+    pub fn goal_types(self) -> &'static [GoalType] {
+        match self {
+            RunTemplate::StartRunning | RunTemplate::BaseBuilding | RunTemplate::ReturnToRunning => &[GoalType::Habit],
+            RunTemplate::FirstRace => &[GoalType::Event, GoalType::Habit],
+            RunTemplate::PersonalBest => &[GoalType::Performance, GoalType::Event],
+            RunTemplate::HalfMarathon | RunTemplate::Marathon => &[GoalType::Event],
+        }
+    }
+
+    /// Its fewest and most weeks with an end date, the last week included (`running.Template.weeks`).
+    pub const fn weeks(self) -> (i64, i64) {
+        match self {
+            RunTemplate::StartRunning => (8, 10),
+            RunTemplate::FirstRace => (6, 10),
+            RunTemplate::PersonalBest => (8, 12),
+            RunTemplate::HalfMarathon => (10, 16),
+            RunTemplate::Marathon => (14, 20),
+            RunTemplate::BaseBuilding => (4, 52),
+            RunTemplate::ReturnToRunning => (4, 8),
+        }
+    }
+
+    /// The goal fields it reads besides the runs a week, the long-run day and a recent race, which every template reads
+    /// (the template table in `RunGoal`'s description). An event's name comes with an event goal.
+    pub fn reads(self) -> &'static [&'static str] {
+        match self {
+            RunTemplate::StartRunning => &["run_minutes"],
+            RunTemplate::FirstRace => &["distance_km", "target_seconds"],
+            RunTemplate::PersonalBest => &["distance_km", "target_seconds"],
+            RunTemplate::HalfMarathon => &["target_seconds"],
+            RunTemplate::Marathon => &["target_seconds", "weekly_distance_km"],
+            RunTemplate::BaseBuilding => &["weekly_distance_km"],
+            RunTemplate::ReturnToRunning => &["weeks_off"],
+        }
+    }
+}
+
+/// A recent race or time trial a running plan reads its paces from while there is no threshold pace.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecentRace {
+    pub distance_km: f64,
+    pub seconds: i64,
+}
+
+/// A plan's goal: the fields its goal type uses (or, for a running plan with a template, the template's), every other
+/// one absent. Stored as JSON (`PlanGoal`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Goal {
+    /// A running plan's template: the planner builds its weeks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<RunTemplate>,
     /// An event's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event_name: Option<String>,
@@ -152,13 +225,25 @@ pub struct Goal {
     pub target_watts: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_pace_s_per_km: Option<i64>,
-    /// A habit's sessions a week.
+    /// A habit's sessions a week; a running template's runs a week.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sessions_per_week: Option<i64>,
+    /// A habit's weekly distance; the marathon's peak or the distance base building builds to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weekly_distance_km: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weekly_hours: Option<f64>,
+    /// A running template's long-run day, 0 for Monday to 6 for Sunday.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_run_day: Option<i64>,
+    /// Start running's minutes the runner can run without stopping now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_minutes: Option<i64>,
+    /// Return to running's weeks without running.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weeks_off: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recent_race: Option<RecentRace>,
 }
 
 /// The goal of a plan merged into another one: a secondary target of that plan.
@@ -214,15 +299,24 @@ impl Plan {
         }
     }
 
-    /// Whether the planner can build its weeks: a triathlon race, until the running and cycling catalogues come.
+    /// Whether the planner can build its weeks: a triathlon race, or a running plan with a template (cycling plans
+    /// until their catalogue comes have none).
     pub fn buildable(&self) -> bool {
-        self.sport == PlanSport::Triathlon && self.goal_type == GoalType::Event
+        match self.sport {
+            PlanSport::Triathlon => self.goal_type == GoalType::Event,
+            PlanSport::Run => self.goal.template.is_some(),
+            PlanSport::Bike => false,
+        }
     }
 
-    /// Its goal as the planner contract's `Goal`, for a plan the planner builds.
+    /// Its goal as the planner contract's `Goal`, for a plan the planner builds: a triathlon's `race`, a running
+    /// plan's `run`.
     pub fn planner_goal(&self) -> Option<Value> {
         if !self.buildable() {
             return None;
+        }
+        if self.sport == PlanSport::Run {
+            return self.run_goal();
         }
         let race_type = serde_json::to_value(self.goal.race_type?).ok()?;
         let mut goal = Map::new();
@@ -237,6 +331,35 @@ impl Plan {
         if let Some(legs) = self.goal.custom_legs_km {
             goal.insert("custom_legs_km".into(), json!({ "swim": legs.swim, "bike": legs.bike, "run": legs.run }));
         }
+        Some(Value::Object(goal))
+    }
+
+    /// A running plan's `RunGoal`: its template and inputs, an event's date as the race's, any other end date as the
+    /// plan's last day.
+    fn run_goal(&self) -> Option<Value> {
+        let g = &self.goal;
+        let mut goal = Map::new();
+        goal.insert("kind".into(), json!("run"));
+        goal.insert("template".into(), serde_json::to_value(g.template?).ok()?);
+        goal.insert("plan_start".into(), json!(ymd(self.start_date)));
+        if let Some(end) = self.end_date {
+            let field = if self.goal_type == GoalType::Event { "race_date" } else { "end_date" };
+            goal.insert(field.into(), json!(ymd(end)));
+        }
+        let mut put = |field: &str, value: Option<Value>| {
+            if let Some(v) = value {
+                goal.insert(field.into(), v);
+            }
+        };
+        put("race_name", g.event_name.as_ref().filter(|_| self.goal_type == GoalType::Event).map(|n| json!(n)));
+        put("goal_seconds", g.target_seconds.map(|v| json!(v)));
+        put("distance_km", g.distance_km.map(|v| json!(v)));
+        put("days_per_week", g.sessions_per_week.map(|v| json!(v)));
+        put("long_run_day", g.long_run_day.map(|v| json!(v)));
+        put("weekly_km", g.weekly_distance_km.map(|v| json!(v)));
+        put("run_minutes", g.run_minutes.map(|v| json!(v)));
+        put("weeks_off", g.weeks_off.map(|v| json!(v)));
+        put("recent_race", g.recent_race.map(|r| json!({ "distance_km": r.distance_km, "seconds": r.seconds })));
         Some(Value::Object(goal))
     }
 
@@ -732,7 +855,8 @@ pub async fn set_weeks(
 // --- Planning settings ---------------------------------------------------------------------------------------------
 
 /// The fields of tri-planner's `Settings` that Pulse holds itself and writes over the planning settings in every
-/// solve: the time zone, the units, the thresholds and the race (a plan's goal). Refused in the planning settings.
+/// solve: the time zone, the units, the thresholds and the race or running plan (a plan's goal). Refused in the
+/// planning settings.
 pub const OWNED_FIELDS: &[&str] = &[
     "timezone",
     "distance_unit",
@@ -748,6 +872,7 @@ pub const OWNED_FIELDS: &[&str] = &[
     "plan_start",
     "goal_seconds",
     "custom_legs_km",
+    "run_plan",
 ];
 
 /// The largest planning settings accepted, as JSON, in bytes. A user's windows, facilities and activities are a few

@@ -927,14 +927,17 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "get", "/api/v1/settings", None).await);
     }
 
-    // Plans: a running plan started (201), a second refused (409) then merged (200), a bad one (400); the list and one
+    // Plans: a running plan from a template started (201), a second refused (409) then merged (200), a bad one (400); the list and one
     // plan (and an unknown one); a pause, a refused priority (409) and a bad name (400); the planning settings saved,
     // refused and read; no token.
     {
         let plan = json!({
             "name": "Invented 10K", "sport": "run", "goal_type": "event", "start_date": "2030-01-07",
-            "end_date": "2030-03-31", "goal": { "event_name": "Invented 10K", "distance_km": 10, "target_seconds": 2700 },
-            "priority": "primary",
+            "end_date": "2030-03-10", "priority": "primary",
+            "goal": {
+                "template": "5k-10k", "event_name": "Invented 10K", "distance_km": 10, "target_seconds": 2700,
+                "sessions_per_week": 3, "long_run_day": 5, "recent_race": { "distance_km": 5, "seconds": 1500 },
+            },
         });
         let started = send_as(&up, admin_auth, "post", "/api/v1/plans?time_zone=Europe/Paris", Some(plan)).await;
         let id = started.body.as_ref().unwrap()["id"].as_str().unwrap().to_owned();

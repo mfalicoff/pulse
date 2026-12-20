@@ -54,7 +54,7 @@
    "x": 0,
    "y": 2200,
    "w": 390,
-   "h": 2172,
+   "h": 2179,
    "title": "Train \u00b7 muscle readiness",
    "is_interactive": true
   },
@@ -62,7 +62,7 @@
    "x": 470,
    "y": 2200,
    "w": 390,
-   "h": 1380,
+   "h": 1387,
    "title": "Log a routine",
    "is_interactive": true
   },

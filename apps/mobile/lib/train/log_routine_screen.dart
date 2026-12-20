@@ -610,7 +610,7 @@ class _AfterRow extends StatelessWidget {
 }
 
 /// The main action: a pill in `muscle`, `state-high` once logged, with a 16-point semibold label. The card's artboard
-/// is 7 points shorter than its content, which squeezes this 52-point button to 45; the screen matches the card.
+/// is tall enough for its content, so the button keeps its 52 points.
 class _LogButton extends StatelessWidget {
   const _LogButton({
     required this.label,
@@ -639,7 +639,7 @@ class _LogButton extends StatelessWidget {
         onTap: busy ? null : onPressed,
         child: AnimatedContainer(
           duration: motion.duration(PulseDurations.quick),
-          height: 45,
+          height: 52,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: logged ? colors.stateHigh : colors.muscle,

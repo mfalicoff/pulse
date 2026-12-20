@@ -185,11 +185,12 @@ String joinAnd(List<String> words) => switch (words.length) {
   _ => '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}',
 };
 
-/// A muscle's line in the list: "Wed · 9 sets · ready Sun", "Wed · RDL · ready Tomorrow", "Run Thu · ready Tonight".
+/// A muscle's line in the list: "Wed · 9 sets · ready Sun", "Wed · RDL · ready Tomorrow", "Run Thu · ready Tonight", "Mon · 8 sets · Ready".
 String muscleLine(MuscleReadinessEntry entry, DateTime now) {
   final day = shortDay(_date(entry.lastTrained!), now);
   final activity = entry.lastActivity;
-  final ready = 'ready ${readyWhen(entry.readyAt, now)}';
+  final when = readyWhen(entry.readyAt, now);
+  final ready = when == 'Ready' ? when : 'ready $when';
   if (entry.lastSets == null) {
     final what = switch (activity) {
       'run' => 'Run',

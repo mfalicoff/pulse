@@ -16,9 +16,9 @@ const sampleTrainLines = <Muscle, String>{
   Muscle.frontDelts: 'Tue · 6 sets · ready Tomorrow',
   Muscle.triceps: 'Tue · 6 sets · ready Tonight',
   Muscle.chest: 'Tue · 10 sets · ready Tonight',
-  Muscle.lats: 'Mon · 8 sets · ready Ready',
-  Muscle.biceps: 'Mon · 6 sets · ready Ready',
-  Muscle.upperBack: 'Mon · 8 sets · ready Ready',
+  Muscle.lats: 'Mon · 8 sets · Ready',
+  Muscle.biceps: 'Mon · 6 sets · Ready',
+  Muscle.upperBack: 'Mon · 8 sets · Ready',
 };
 
 final sampleTrain = TrainView(

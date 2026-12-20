@@ -27,6 +27,26 @@ All active plans feed **one weekly solve** (the existing scheduler), not one sol
 
 Changing priorities, pausing or ending a plan re-solves the weeks ahead; past weeks keep what was planned.
 
+### The plan model
+
+How `pulse-api` stores and changes plans (`apps/backend/src/plans.rs`, `/api/v1/plans` in `contracts/openapi.yaml`):
+
+- **A plan** has a name, a sport (`run`, `bike` or `triathlon`), a goal type, its goal's details, a start date, an end date (the event's date, the date a performance is aimed for, or none for an open-ended plan), a priority and a status (`active`, `paused` or `ended`). A triathlon plan is an event plan with its distance (sprint to full, or custom legs), 6 to 52 weeks long. The goal's fields depend on its type: an event takes its name, distance and target time; a performance takes what it measures (a race time over a distance, FTP for cycling, threshold pace for running) and its target; a habit takes sessions, distance or hours a week. Nothing is assumed about the user: every goal, date and number is theirs.
+- **Priorities.** While any plan is active, exactly one active plan is primary. A new plan is primary when it asks to be or when no other plan is active, secondary otherwise. Making a plan primary makes the others secondary. Making the primary secondary, pausing it or ending it makes the active plan whose goal comes first (the earliest end date, open-ended last) the primary. A paused or ended plan is secondary; a plan resumed while no other is active is primary. The only active plan can't be made secondary.
+- **One plan per sport.** A plan whose sport overlaps a plan that is active or paused is refused, naming the reason, unless the user chooses to merge it: two plans of one sport become one, with the earlier goal as the plan's goal and the other as a secondary target (the plan's weeks are built again when its goal changes); a running or cycling plan alongside a triathlon becomes a secondary target inside the triathlon; a new triathlon plan takes in the running and cycling plans already there, which end as merged into it. Secondary targets are stored with the plan for the shared solve (V2-3) to read.
+- **Ending is final.** An ended plan keeps its history and can only be renamed. A paused plan can be resumed.
+- **Planning settings.** Each user's planning settings are tri-planner's settings (training windows, commute, facilities and their hours, other activities, strength routines, the soft-rule choices), stored per user. The fields Pulse holds itself (time zone, units, thresholds and the race) are not part of them: each solve writes them from the user's settings, zones and plans. The app's time zone, sent with each plan request, is kept as the clock the week solves run on.
+- **Weeks.** A triathlon plan's weeks are built by the planner (`/build-plan`) and stored with the plan; running and cycling plans have none until their catalogues (V2-4, V2-5). New planning settings build the weeks again from the current week on, keeping the weeks before as they were planned.
+
+### When the weeks are solved
+
+The `week_solve` job (`apps/backend/src/plans/job.rs`) solves the current week, the next one and any later week already solved, each with the active plans' weeks, the week's edits and pins as last solved, and the user's own data (readiness, what was done, recent load). Past weeks are never solved again. It runs:
+
+- **at once after a change that moves the weeks ahead:** a plan started, merged, paused, resumed or ended, a priority changed, or the planning settings saved;
+- **once a day for each user**, staggered like every job, so each day's solve carries what was done and the day's readiness into the week, and the next week appears.
+
+After a sync, the adaptation rules (`/adapt`, with the week view) will add their changes to the week's edits and ask for the same job; a sync alone doesn't re-solve. Until the planner solves several plans together (V2-3), each week is solved with one plan's week: the primary plan's, or the next active plan's that has one. A week with no plan's week is solved with none only when it was solved before, so a plan paused or ended leaves the weeks ahead.
+
 ## Running plans (catalogue)
 
 Like the plan choice in running apps such as Runna: the user picks a goal, the plan asks a few questions, and the paces come from their own fitness.

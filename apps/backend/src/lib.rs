@@ -31,6 +31,7 @@ pub mod muscle_readiness;
 pub mod notifications;
 pub mod nutrition;
 pub mod planner;
+pub mod plans;
 pub mod readiness;
 pub mod recovery;
 pub mod request_id;

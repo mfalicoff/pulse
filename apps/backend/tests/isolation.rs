@@ -147,6 +147,12 @@ fn cases() -> Vec<Case> {
         isolated!("put", "/api/v1/notification-settings", notification_settings_saved_are_each_users_own),
         isolated!("get", "/api/v1/settings", settings_read_are_each_users_own),
         isolated!("put", "/api/v1/settings/units", units_saved_are_each_users_own),
+        isolated!("get", "/api/v1/plans", plan_lists_show_only_the_users_own),
+        isolated!("post", "/api/v1/plans", plans_of_one_sport_are_counted_per_user),
+        isolated!("get", "/api/v1/plans/{id}", a_plan_is_read_only_by_its_user),
+        isolated!("patch", "/api/v1/plans/{id}", a_user_cannot_change_another_users_plan),
+        isolated!("get", "/api/v1/planning-settings", planning_settings_read_are_each_users_own),
+        isolated!("put", "/api/v1/planning-settings", planning_settings_saved_are_each_users_own),
     ]
 }
 
@@ -1382,4 +1388,86 @@ async fn train_loads_only_the_users_own_sessions(app: Router, users: TwoUsers, k
     let uri = "/api/v1/days/2026-03-02/train?session_id=health_connect:invented-lift&time_zone=Europe/Paris";
     let (status, body) = call(&app, "GET", uri, token(&b), None).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {body}");
+}
+
+/// Starts an invented running habit plan for `user`, merged into their running plan when `merge` is set.
+async fn start_run_plan(app: &Router, user: &TestUser, name: &str, merge: bool) -> (StatusCode, Value) {
+    let plan = json!({
+        "name": name, "sport": "run", "goal_type": "habit", "start_date": "2030-01-07",
+        "goal": { "sessions_per_week": 3 }, "merge": merge,
+    });
+    call(app, "POST", "/api/v1/plans?time_zone=Europe/Paris", token(user), Some(plan)).await
+}
+
+async fn plan_names(app: &Router, user: &TestUser) -> Vec<String> {
+    let (status, list) = call(app, "GET", "/api/v1/plans", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["plans"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_owned()).collect()
+}
+
+async fn plan_lists_show_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    start_run_plan(&app, &a, "Invented A runs", false).await;
+    start_run_plan(&app, &b, "Invented B runs", false).await;
+    assert_eq!(plan_names(&app, &a).await, ["Invented A runs"], "{kind}");
+    assert_eq!(plan_names(&app, &b).await, ["Invented B runs"], "{kind}");
+}
+
+async fn plans_of_one_sport_are_counted_per_user(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (status, first) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    assert_eq!(status, StatusCode::CREATED, "{kind}: {first}");
+    // B's running plan doesn't clash with A's, and is B's primary.
+    let (status, other) = start_run_plan(&app, &b, "Invented B runs", false).await;
+    assert_eq!((status, &other["priority"]), (StatusCode::CREATED, &json!("primary")), "{kind}: {other}");
+    // B's merge goes into B's plan, never A's.
+    let (status, merged) = start_run_plan(&app, &b, "Invented B base", true).await;
+    assert_eq!((status, &merged["id"]), (StatusCode::OK, &other["id"]), "{kind}: {merged}");
+    let (_, a_plan) =
+        call(&app, "GET", &format!("/api/v1/plans/{}", first["id"].as_str().unwrap()), token(&a), None).await;
+    assert_eq!(a_plan["targets"], json!([]), "{kind}");
+}
+
+async fn a_plan_is_read_only_by_its_user(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let uri = format!("/api/v1/plans/{}", plan["id"].as_str().unwrap());
+    let (status, _) = call(&app, "GET", &uri, token(&a), None).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    let (status, err) = call(&app, "GET", &uri, token(&b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+}
+
+async fn a_user_cannot_change_another_users_plan(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let uri = format!("/api/v1/plans/{}", plan["id"].as_str().unwrap());
+    let end = Some(json!({ "status": "ended", "name": "Taken" }));
+    let (status, _) = call(&app, "PATCH", &uri, token(&b), end).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
+    let (_, kept) = call(&app, "GET", &uri, token(&a), None).await;
+    assert_eq!((&kept["status"], &kept["name"]), (&json!("active"), &json!("Invented A runs")), "{kind}");
+}
+
+async fn put_planning_settings(app: &Router, user: &TestUser, rest_days: Value) {
+    let body = json!({ "settings": { "rest_days": rest_days } });
+    let (status, saved) = call(app, "PUT", "/api/v1/planning-settings", token(user), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+async fn planning_settings_read_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_planning_settings(&app, &b, json!([6])).await;
+    let (status, settings) = call(&app, "GET", "/api/v1/planning-settings", token(&a), None).await;
+    assert_eq!((status, &settings["settings"]), (StatusCode::OK, &json!({})), "{kind}");
+    let (_, settings) = call(&app, "GET", "/api/v1/planning-settings", token(&b), None).await;
+    assert_eq!(settings["settings"], json!({ "rest_days": [6] }), "{kind}");
+}
+
+async fn planning_settings_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_planning_settings(&app, &a, json!([0])).await;
+    put_planning_settings(&app, &b, json!([4])).await;
+    let (_, settings) = call(&app, "GET", "/api/v1/planning-settings", token(&a), None).await;
+    assert_eq!(settings["settings"], json!({ "rest_days": [0] }), "{kind}: B's save left A's alone");
 }

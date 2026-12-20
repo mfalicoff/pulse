@@ -70,6 +70,8 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("notification_settings", Exported::As("notification_settings")),
     ("user_settings", Exported::As("unit_settings")),
     ("solved_weeks", Exported::As("solved_weeks")),
+    ("plans", Exported::As("plans")),
+    ("planning_settings", Exported::As("planning_settings")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -237,6 +239,34 @@ pub struct SolvedWeekRow {
     pub solved_at: i64,
 }
 
+/// A plan as stored (`plans`), its JSON columns as text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct PlanRow {
+    pub id: String,
+    pub name: String,
+    pub sport: String,
+    pub goal_type: String,
+    pub goal: String,
+    pub targets: String,
+    pub start_date: String,
+    pub end_date: Option<String>,
+    pub priority: String,
+    pub status: String,
+    pub ended_on: Option<String>,
+    pub merged_into: Option<String>,
+    pub weeks: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// The planning settings as stored (`planning_settings`).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct PlanningSettingsRow {
+    pub settings: String,
+    pub time_zone: Option<String>,
+    pub updated_at: i64,
+}
+
 /// Every row of the user's that the export carries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserData {
@@ -262,6 +292,9 @@ pub struct UserData {
     pub unit_settings: Option<UnitSettingsRow>,
     /// The planner's answers for the user's weeks.
     pub solved_weeks: Vec<SolvedWeekRow>,
+    /// The user's training plans, ended ones included.
+    pub plans: Vec<PlanRow>,
+    pub planning_settings: Option<PlanningSettingsRow>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -432,6 +465,22 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_all(&mut *tx)
     .await?;
+    let plans = crate::query_as!(
+        PlanRow,
+        "SELECT id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,
+                merged_into, weeks, created_at, updated_at
+         FROM plans WHERE user_id = $1 ORDER BY created_at, id",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let planning_settings = crate::query_as!(
+        PlanningSettingsRow,
+        "SELECT settings, time_zone, updated_at FROM planning_settings WHERE user_id = $1",
+        user_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -453,6 +502,8 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         notification_settings,
         unit_settings,
         solved_weeks,
+        plans,
+        planning_settings,
     })
 }
 
@@ -488,6 +539,8 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM notification_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM solved_weeks WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM plans WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM planning_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM access_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM refresh_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM devices WHERE user_id = $1", user_id).execute(&mut *tx).await?;

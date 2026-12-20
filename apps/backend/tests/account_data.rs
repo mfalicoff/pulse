@@ -201,6 +201,17 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
         solved_at: 4_000,
     };
     pulse_api::solved_weeks::save(pool, &scope, &week).await.unwrap();
+
+    // A training plan and the planning settings, through the endpoints.
+    let plan = json!({
+        "name": format!("Invented runs {n}"), "sport": "run", "goal_type": "habit", "start_date": "2026-03-02",
+        "goal": { "sessions_per_week": 3 },
+    });
+    let (status, body) = call(app, "POST", "/api/v1/plans?time_zone=Europe/Paris", token, Some(plan)).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let settings = json!({ "settings": { "rest_days": [n] } });
+    let (status, body) = call(app, "PUT", "/api/v1/planning-settings", token, Some(settings)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
     Seeded { fit, record_id }
 }
 
@@ -445,6 +456,18 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
             "{kind}"
         );
         assert_eq!(weeks[0]["solved_at"], json!("1970-01-01T00:00:04Z"), "{kind}");
+        let plans = json["plans"].as_array().unwrap();
+        assert_eq!(plans.len(), 1, "{kind}");
+        assert_eq!(
+            (&plans[0]["name"], &plans[0]["goal"]["sessions_per_week"], &plans[0]["priority"]),
+            (&json!("Invented runs 2"), &json!(3), &json!("primary")),
+            "{kind}"
+        );
+        assert_eq!(
+            (&json["planning_settings"]["settings"], &json["planning_settings"]["time_zone"]),
+            (&json!({ "rest_days": [2] }), &json!("Europe/Paris")),
+            "{kind}"
+        );
         assert_eq!(json.get("notifications"), None, "{kind}");
         let links = json["strength_links"].as_array().unwrap();
         assert_eq!(links.len(), 1, "{kind}");

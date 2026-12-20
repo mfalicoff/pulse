@@ -220,7 +220,7 @@ pub struct NotificationSettingsRow {
     pub updated_at: i64,
 }
 
-/// The unit settings as stored (`user_settings`).
+/// The settings as stored (`user_settings`): the units and the sex for calculations.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct UnitSettingsRow {
     pub distance_unit: String,
@@ -229,6 +229,7 @@ pub struct UnitSettingsRow {
     pub pool_unit: String,
     pub week_start: String,
     pub clock: String,
+    pub sex_for_calculations: Option<String>,
     pub updated_at: i64,
 }
 
@@ -469,7 +470,8 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     .await?;
     let unit_settings = crate::query_as!(
         UnitSettingsRow,
-        "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, updated_at
+        "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, sex_for_calculations,
+                updated_at
          FROM user_settings WHERE user_id = $1",
         user_id
     )

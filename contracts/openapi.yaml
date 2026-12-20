@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.22.0
+  version: 0.23.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -1985,6 +1985,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnitSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/settings/calculations:
+    put:
+      operationId: putCalculationSettings
+      summary: Save what the score calculations need to know about the account.
+      description: |
+        Replaces the calculation settings, and leaves every other section as it is. The sex for calculations weights
+        Banister's TRIMP on the workout detail (`docs/pulse/scoring.md`, "What a workout did"). Health-adjacent profile
+        data: never logged, and included in the export.
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalculationSettings"
+      responses:
+        "200":
+          description: The calculation settings as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalculationSettings"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/v1/days/{date}:
@@ -6347,6 +6374,22 @@ components:
       properties:
         units:
           $ref: "#/components/schemas/UnitSettings"
+        calculations:
+          $ref: "#/components/schemas/CalculationSettings"
+          description: Always sent by this server; absent from older ones, which means nothing is set.
+    CalculationSettings:
+      type: object
+      description: What the score calculations need to know about the account. The default is nothing set.
+      required: [sex]
+      properties:
+        sex:
+          $ref: "#/components/schemas/SexForCalculations"
+    SexForCalculations:
+      type: string
+      description: |
+        The sex the calculations use: Banister's TRIMP weighting for men (`male`) or women (`female`). `not_set`, the
+        default, uses the average of the two.
+      enum: [male, female, not_set]
     UnitSettings:
       type: object
       description: The units values are shown in. The defaults are metric, weeks from Monday and the 24-hour clock.
@@ -6398,6 +6441,9 @@ components:
           type: string
         clock:
           type: string
+        sex_for_calculations:
+          type: string
+          description: "`male` or `female`; absent when not set."
         updated_at:
           type: string
           format: date-time

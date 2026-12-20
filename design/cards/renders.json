@@ -247,12 +247,12 @@
       }
     },
     "settings": {
-      "source": "351984a3af036f366a7504430be404ededaf65078d5f660ec0977385d29b5c4e",
+      "source": "da4e24bb72e5e93612fea1d532b3da6f86deffcb4f82fb059e2298b06b2fb1a4",
       "renders": {
-        "default.dark.png": "a0cc73c7b3874d85907cccc596c3e152e9b67f29a636f4ccc7bde18c7ac9a458",
-        "default.light.png": "1b52163c700464db757bcdad4be256a593b4247ec4111782519caf90b6c496b3",
-        "member.dark.png": "7f0a33b7ef5a5f6f0f4d5277ca0f69a734184669dfc02473def4200ffe086339",
-        "member.light.png": "bb38c66944ba291be3f034fe05187f9a7e94e4da010dffe3e2c9b36fea8a3916"
+        "default.dark.png": "dd672472d260154b5ae113a12a2ef190eadc1db91a9fdefe19ba23e9db533c9f",
+        "default.light.png": "211d0385875d58ce0b009a8b151d815d3372880764b6323ed50d56ad5fc47141",
+        "member.dark.png": "77067c065634cc48c99850f8531494a5e816f472bc9fb978001ffa4e2f6d8290",
+        "member.light.png": "c91e928b45ef13ed7a45dc5f16411d974d45d8b45184c12e21becf9d94311e45"
       }
     },
     "settings-account": {

@@ -12,6 +12,7 @@ use pulse_api::macrofactor::Zone;
 use pulse_api::muscle_readiness::Missing as MuscleMissing;
 use pulse_api::scope::UserScope;
 use pulse_api::strain;
+use pulse_api::user_settings::{self, Calculations, SexForCalculations};
 use pulse_api::workout_effect::{FuelMissing, Settings, TrimpMissing};
 use pulse_api::workout_metrics::Sport;
 use pulse_api::workouts::{self, USUAL_RECOVERY_MAX};
@@ -149,11 +150,23 @@ async fn a_workout_says_what_it_did_from_its_users_data() {
         assert!((st.strain - strain::from_tss(st.tss, &strain::Settings::default())).abs() < 1e-9, "{kind}");
         assert!((st.added - st.strain).abs() < 1e-9 && (st.day_strain - st.strain).abs() < 1e-9, "{kind}");
 
-        // TRIMP: 10 minutes at a heart rate reserve share of 110/140.
+        // TRIMP: 10 minutes at a heart rate reserve share of 110/140, A's sex for calculations not set: the average
+        // of the men's and women's weightings.
         let r: f64 = 110.0 / 140.0;
-        let expected = 10.0 * r * 0.64 * (1.92 * r).exp();
+        let trimp = |a: f64, b: f64| 10.0 * r * a * (b * r).exp();
+        let expected = trimp((0.64 + 0.86) / 2.0, (1.92 + 1.67) / 2.0);
         assert!((e.trimp.value.unwrap() - expected).abs() < 1e-6, "{kind}: {:?}", e.trimp);
         assert!(e.trimp.missing.is_empty(), "{kind}");
+        // B's sex is B's own; A's weights A's TRIMP.
+        let at = NOW_MS;
+        user_settings::set_calculations(pool, &b, &Calculations { sex: SexForCalculations::Female }, at).await.unwrap();
+        for (sex, a_coef, b_coef) in [(SexForCalculations::Male, 0.64, 1.92), (SexForCalculations::Female, 0.86, 1.67)]
+        {
+            user_settings::set_calculations(pool, &a, &Calculations { sex }, at).await.unwrap();
+            let found = workouts::find(pool, &a, "garmin:101", &zone).await.unwrap().unwrap();
+            let t = workouts::detail(pool, &a, found, DistanceUnit::Km, &zone, NOW_MS).await.unwrap().effect.trimp;
+            assert!((t.value.unwrap() - trimp(a_coef, b_coef)).abs() < 1e-6, "{kind}: {sex:?} {t:?}");
+        }
 
         // Muscles: a run loads the calves and quads most, then the hamstrings and glutes.
         let hit: Vec<Muscle> = e.muscle_load.hits.iter().map(|h| h.muscle).collect();

@@ -9,17 +9,18 @@ use serde::{Deserialize, Serialize};
 use crate::exercises::Muscle;
 use crate::fit::ParsedFit;
 use crate::muscle_readiness::{Band, MuscleReadiness};
+use crate::user_settings::SexForCalculations;
 use crate::workout_metrics::{positive, timeline};
 
 /// The constants of the estimates, each a setting with a default (`docs/pulse/scoring.md`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Banister's TRIMP weighting, a × e^(b × HRr) per minute at heart rate reserve share HRr. Banister's values for
-    /// men; 0.86 and 1.67 are the values for women (Morton et al. 1990). Pulse has no sex setting yet, so one pair
-    /// serves everyone.
-    pub trimp_a: f64,
-    pub trimp_b: f64,
+    /// Banister's TRIMP weighting, (a, b) in a × e^(b × HRr) per minute at heart rate reserve share HRr: Banister's
+    /// values for men, and Morton, Fitz-Clarke and Banister's (1990) for women. A user whose sex for calculations is
+    /// not set gets the average of the two ([`Settings::trimp_weighting`]).
+    pub trimp_male: (f64, f64),
+    pub trimp_female: (f64, f64),
     /// The share of energy from carbohydrate at each intensity, as a share of VO2max (heart rate reserve, or IF ×
     /// [`Settings::threshold_vo2max`]): points joined by straight lines, held flat beyond the ends.
     pub carbohydrate_share: Vec<(f64, f64)>,
@@ -46,8 +47,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            trimp_a: 0.64,
-            trimp_b: 1.92,
+            trimp_male: (0.64, 1.92),
+            trimp_female: (0.86, 1.67),
             carbohydrate_share: vec![(0.25, 0.10), (0.65, 0.50), (0.85, 0.72), (1.0, 0.90)],
             threshold_vo2max: 0.85,
             carbohydrate_kcal_per_g: 4.0,
@@ -58,6 +59,18 @@ impl Default for Settings {
             evaporative_share: [(10.0, 0.5), (35.0, 1.0)],
             default_temperature_c: 20.0,
             min_drop: 0.5,
+        }
+    }
+}
+
+impl Settings {
+    /// TRIMP's (a, b) for the user's sex for calculations: the men's or the women's, else the average of the two.
+    pub fn trimp_weighting(&self, sex: SexForCalculations) -> (f64, f64) {
+        let (m, f) = (self.trimp_male, self.trimp_female);
+        match sex {
+            SexForCalculations::Male => m,
+            SexForCalculations::Female => f,
+            SexForCalculations::NotSet => ((m.0 + f.0) / 2.0, (m.1 + f.1) / 2.0),
         }
     }
 }
@@ -82,8 +95,15 @@ pub struct Trimp {
 }
 
 /// Banister's TRIMP over the seconds of training: Σ minutes × HRr × a × e^(b × HRr), HRr = (HR − resting) / (max −
-/// resting) held within 0–1. Seconds without heart rate add nothing.
-pub fn trimp(fit: Option<&ParsedFit>, resting_hr: Option<f64>, max_hr: Option<f64>, s: &Settings) -> Trimp {
+/// resting) held within 0–1, (a, b) from [`Settings::trimp_weighting`] for `sex`. Seconds without heart rate add
+/// nothing.
+pub fn trimp(
+    fit: Option<&ParsedFit>,
+    resting_hr: Option<f64>,
+    max_hr: Option<f64>,
+    sex: SexForCalculations,
+    s: &Settings,
+) -> Trimp {
     let seconds = fit.map(|f| timeline(f).seconds).unwrap_or_default();
     let mut missing = Vec::new();
     if !seconds.iter().any(|x| positive(x.hr).is_some()) {
@@ -101,12 +121,13 @@ pub fn trimp(fit: Option<&ParsedFit>, resting_hr: Option<f64>, max_hr: Option<f6
     if !missing.is_empty() || max <= rest {
         return Trimp { value: None, missing };
     }
+    let (a, b) = s.trimp_weighting(sex);
     let value = seconds
         .iter()
         .filter_map(|x| positive(x.hr))
         .map(|hr| {
             let r = ((hr - rest) / (max - rest)).clamp(0.0, 1.0);
-            r * s.trimp_a * (s.trimp_b * r).exp() / 60.0
+            r * a * (b * r).exp() / 60.0
         })
         .sum();
     Trimp { value: Some(value), missing }
@@ -301,5 +322,14 @@ mod tests {
         assert_eq!(on_line(&pts, 1.0), Some(0.5));
         assert!((on_line(&pts, 0.45).unwrap() - 0.3).abs() < 1e-12);
         assert_eq!(on_line(&[], 0.5), None);
+    }
+
+    #[test]
+    fn trimp_is_weighted_for_the_sex_and_the_average_when_not_set() {
+        let s = Settings::default();
+        assert_eq!(s.trimp_weighting(SexForCalculations::Male), (0.64, 1.92));
+        assert_eq!(s.trimp_weighting(SexForCalculations::Female), (0.86, 1.67));
+        let (a, b) = s.trimp_weighting(SexForCalculations::NotSet);
+        assert!((a - 0.75).abs() < 1e-12 && (b - 1.795).abs() < 1e-12, "{a} {b}");
     }
 }

@@ -15,7 +15,9 @@ use serde_json::Value;
 
 use super::estimates::{self, Estimates, EstimatesError};
 use super::repo::{self, Suggestion, Version, ZonesError};
-use super::{Method, Missing, NumberedZone, Setup, ThresholdName, ThresholdSource, Thresholds, Unit, ZoneKind};
+use super::{
+    Derived, Method, Missing, NumberedZone, Setup, ThresholdName, ThresholdSource, Thresholds, Unit, ZoneKind,
+};
 use crate::app::AppState;
 use crate::auth::AuthUser;
 use crate::db;
@@ -82,6 +84,9 @@ pub struct SuggestionBody {
     pub source: ThresholdSource,
     pub detected_on: String,
     pub basis: Value,
+    /// How Pulse worked it out, for a max or resting HR from the user's own data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub derived: Option<Derived>,
     pub created_at: String,
 }
 
@@ -173,6 +178,7 @@ fn suggestion_body(s: Suggestion, latest: &std::collections::BTreeMap<ZoneKind, 
         current,
         source: s.source,
         detected_on: s.detected_on,
+        derived: s.derived,
         created_at: instant::rfc3339(s.created_at),
     }
 }

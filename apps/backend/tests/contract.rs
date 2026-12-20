@@ -819,6 +819,7 @@ async fn exchanges() -> Vec<Exchange> {
             source,
             detected_on: "2026-03-03".to_owned(),
             basis: [("best_20min_w".to_owned(), 281.0), ("days".to_owned(), 90.0)].into(),
+            derived: None,
         };
         let at = 1_772_600_000_000;
         let stored = |s| match s {

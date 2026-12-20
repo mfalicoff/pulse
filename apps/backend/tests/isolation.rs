@@ -1096,6 +1096,7 @@ async fn suggest_ftp(pool: &AnyPool, user: &TestUser, value: i64) -> String {
         source: ThresholdSource::Workout,
         detected_on: "2026-03-03".to_owned(),
         basis: Default::default(),
+        derived: None,
     };
     match zones::suggest(pool, &user.scope(), &new, 1_772_600_000_000).await.unwrap() {
         Suggested::Stored(id) => id,

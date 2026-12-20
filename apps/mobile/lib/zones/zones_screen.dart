@@ -79,7 +79,7 @@ class _ZonesRouteState extends ConsumerState<ZonesRoute> {
       onMethod: (m) => _run((c) => c.setMethod(kind, m)),
       onEdit: (field) => setState(() => _editing = field),
       onCancelEdit: () => setState(() => _editing = null),
-      onSave: (row, value) async {
+      onSave: (row, value, origin) async {
         final field = row.field;
         if (field == null) return;
         // Paces are typed in the unit shown and stored per km or per 100 m.
@@ -91,7 +91,7 @@ class _ZonesRouteState extends ConsumerState<ZonesRoute> {
           _ => value,
         };
         setState(() => _editing = null);
-        await _run((c) => c.setField(kind, field, stored));
+        await _run((c) => c.setField(kind, field, stored, origin: origin));
       },
       onAccept: (id) => _run((c) => c.accept(id)),
       onDismiss: (id) => _run((c) => c.dismiss(id)),
@@ -174,7 +174,8 @@ class ZonesScreen extends StatelessWidget {
   final ValueChanged<api.ZoneMethod>? onMethod;
   final ValueChanged<ZoneField>? onEdit;
   final VoidCallback? onCancelEdit;
-  final void Function(ThresholdRow row, int value)? onSave;
+  final void Function(ThresholdRow row, int value, ThresholdOrigin? origin)?
+  onSave;
   final ValueChanged<String>? onAccept;
   final ValueChanged<String>? onDismiss;
   final ValueChanged<bool>? onUpdateFromGarmin;
@@ -566,7 +567,8 @@ class _ThresholdsCard extends StatelessWidget {
   final ZoneField? editing;
   final ValueChanged<ZoneField>? onEdit;
   final VoidCallback? onCancel;
-  final void Function(ThresholdRow row, int value)? onSave;
+  final void Function(ThresholdRow row, int value, ThresholdOrigin? origin)?
+  onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -613,7 +615,7 @@ class _ThresholdsCard extends StatelessWidget {
                         onCancel: onCancel,
                         onSave: onSave == null
                             ? null
-                            : (value) => onSave!(row, value),
+                            : (value, origin) => onSave!(row, value, origin),
                       ),
                   ],
                 ),
@@ -693,7 +695,9 @@ class _ThresholdEditor extends StatefulWidget {
 
   final ThresholdRow row;
   final VoidCallback? onCancel;
-  final ValueChanged<int>? onSave;
+
+  /// The value, and how it was found when the row offers a choice.
+  final void Function(int value, ThresholdOrigin? origin)? onSave;
 
   @override
   State<_ThresholdEditor> createState() => _ThresholdEditorState();
@@ -701,6 +705,7 @@ class _ThresholdEditor extends StatefulWidget {
 
 class _ThresholdEditorState extends State<_ThresholdEditor> {
   late final TextEditingController _text;
+  late ThresholdOrigin? _origin = widget.row.origin;
   String? _error;
 
   @override
@@ -736,7 +741,7 @@ class _ThresholdEditorState extends State<_ThresholdEditor> {
       );
       return;
     }
-    widget.onSave?.call(value);
+    widget.onSave?.call(value, _origin);
   }
 
   @override
@@ -824,7 +829,78 @@ class _ThresholdEditorState extends State<_ThresholdEditor> {
             const SizedBox(height: PulseSpacing.space1),
             Text(error, style: _ZoneText.small(c, color: c.stateLow)),
           ],
+          if (widget.row.origins.length > 1) ...[
+            const SizedBox(height: PulseSpacing.space2),
+            Semantics(
+              label: 'How you found it',
+              container: true,
+              child: Wrap(
+                spacing: PulseSpacing.space2,
+                runSpacing: PulseSpacing.space2,
+                children: [
+                  for (final o in widget.row.origins)
+                    _Choice(
+                      label: o.label,
+                      selected: o == _origin,
+                      onTap: () => setState(() => _origin = o),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// One of a short list of choices: a 32-point pill, outlined in the focus colour when chosen.
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pulseColors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected ? c.surface2 : Colors.transparent,
+            borderRadius: BorderRadius.circular(PulseRadius.pill),
+            border: Border.all(
+              width: selected ? 1.5 : 1,
+              color: selected ? c.focus : c.line,
+            ),
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: _ZoneText.small(
+                c,
+                size: 13,
+                color: selected ? c.ink : c.inkMuted,
+                weight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

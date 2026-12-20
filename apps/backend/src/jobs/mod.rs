@@ -48,6 +48,7 @@ pub fn registered() -> Vec<Arc<dyn Job>> {
         Arc::new(crate::plans::adapt::PlanAdapt),
         Arc::new(crate::muscle_calibration::MuscleCalibration),
         Arc::new(crate::send_workouts::job::WorkoutSend),
+        Arc::new(crate::zones::derive::ZoneDerive),
     ]
 }
 

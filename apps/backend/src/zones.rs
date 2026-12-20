@@ -13,6 +13,7 @@
 //!   Coggan's levels of FTP; swim pace by offsets from CSS. Each zone starts at its share of the threshold, rounded half
 //!   to even, as tri-planner rounds.
 
+pub mod derive;
 pub mod estimates;
 pub mod handlers;
 pub mod repo;
@@ -438,6 +439,87 @@ impl ThresholdSource {
     }
 }
 
+/// The test or race a threshold came from: a test's protocol, or a race's distance. The user picks it from a short
+/// list when entering a threshold from a test or a race ([`Protocol::allowed`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Protocol {
+    /// A ramp test (FTP).
+    #[serde(rename = "ramp")]
+    Ramp,
+    /// A 20-minute test (FTP, or LTHR on the bike).
+    #[serde(rename = "20_min")]
+    TwentyMinutes,
+    /// A 30-minute test (LTHR, threshold pace).
+    #[serde(rename = "30_min")]
+    ThirtyMinutes,
+    /// A 400 m and a 200 m swim (CSS).
+    #[serde(rename = "400_200")]
+    FourHundredTwoHundred,
+    /// A 5 km race.
+    #[serde(rename = "5k")]
+    FiveK,
+    /// A 10 km race.
+    #[serde(rename = "10k")]
+    TenK,
+    /// A half marathon.
+    #[serde(rename = "half_marathon")]
+    HalfMarathon,
+    /// A marathon.
+    #[serde(rename = "marathon")]
+    Marathon,
+}
+
+impl Protocol {
+    const RACES: &'static [Protocol] = &[Protocol::FiveK, Protocol::TenK, Protocol::HalfMarathon, Protocol::Marathon];
+
+    /// The protocols a threshold from `source` may name: tests for a test, distances for a race, none otherwise.
+    pub fn allowed(name: ThresholdName, source: ThresholdSource) -> &'static [Protocol] {
+        match (source, name) {
+            (ThresholdSource::Test, ThresholdName::LthrBpm) => &[Protocol::TwentyMinutes, Protocol::ThirtyMinutes],
+            (ThresholdSource::Test, ThresholdName::FtpW) => &[Protocol::Ramp, Protocol::TwentyMinutes],
+            (ThresholdSource::Test, ThresholdName::ThresholdPaceSPerKm) => &[Protocol::ThirtyMinutes],
+            (ThresholdSource::Test, ThresholdName::CssSPer100m) => &[Protocol::FourHundredTwoHundred],
+            (ThresholdSource::Race, ThresholdName::LthrBpm | ThresholdName::ThresholdPaceSPerKm) => Protocol::RACES,
+            _ => &[],
+        }
+    }
+}
+
+/// A threshold Pulse worked out from the user's own data, as a suggestion they accepted
+/// (`docs/pulse/scoring.md`, "Zones", Derived thresholds). Its source is [`ThresholdSource::Workout`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Derived {
+    /// Max HR: the highest heart rate seen in the kind's sport over the last `days` days.
+    HighestSeen,
+    /// Resting HR: the average of the last `days` nights' resting heart rate.
+    SleepAverage,
+}
+
+impl Derived {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Derived::HighestSeen => "highest_seen",
+            Derived::SleepAverage => "sleep_average",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Derived> {
+        [Derived::HighestSeen, Derived::SleepAverage].into_iter().find(|d| d.as_str() == text)
+    }
+
+    /// The one threshold each derivation gives.
+    pub const fn threshold(self) -> ThresholdName {
+        match self {
+            Derived::HighestSeen => ThresholdName::MaxHrBpm,
+            Derived::SleepAverage => ThresholdName::RestingHrBpm,
+        }
+    }
+}
+
+/// The longest window a derived threshold may say it read, in days.
+pub const DERIVED_DAYS_MAX: i64 = 3660;
+
 /// A threshold's value and where it came from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Threshold {
@@ -446,6 +528,22 @@ pub struct Threshold {
     /// The local date it was measured or detected on (`YYYY-MM-DD`), when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measured_on: Option<String>,
+    /// For a test or a race: which test, or which distance, when the user said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<Protocol>,
+    /// For a value Pulse worked out ([`ThresholdSource::Workout`]): how.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived: Option<Derived>,
+    /// With `derived`: how many days of data it read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub days: Option<i64>,
+}
+
+impl Threshold {
+    /// A threshold with no protocol and no derivation.
+    pub fn new(value: i64, source: ThresholdSource, measured_on: Option<String>) -> Threshold {
+        Threshold { value, source, measured_on, protocol: None, derived: None, days: None }
+    }
 }
 
 /// A kind's thresholds. One the user never set is `None`.
@@ -650,6 +748,15 @@ pub fn check(kind: ZoneKind, setup: &Setup) -> Result<(), Vec<Refused>> {
             refuse(field, "Out of range for this threshold.");
         } else if threshold.measured_on.as_deref().is_some_and(|d| !is_date(d)) {
             refuse(format!("{field}.measured_on"), "Use a date, as YYYY-MM-DD.");
+        } else if threshold.protocol.is_some_and(|p| !Protocol::allowed(name, threshold.source).contains(&p)) {
+            refuse(format!("{field}.protocol"), "Use one of the tests or races this threshold and source take.");
+        } else if threshold
+            .derived
+            .is_some_and(|d| d.threshold() != name || threshold.source != ThresholdSource::Workout)
+        {
+            refuse(format!("{field}.derived"), "Only a max or resting heart rate from Pulse is derived.");
+        } else if threshold.days.is_some_and(|d| threshold.derived.is_none() || !(1..=DERIVED_DAYS_MAX).contains(&d)) {
+            refuse(format!("{field}.days"), "Give days only with derived, from 1 to 3660.");
         }
     }
     if let (Some(max), Some(rest)) =
@@ -682,7 +789,7 @@ mod tests {
     use super::*;
 
     fn threshold(value: i64) -> Option<Threshold> {
-        Some(Threshold { value, source: ThresholdSource::Manual, measured_on: None })
+        Some(Threshold::new(value, ThresholdSource::Manual, None))
     }
 
     fn setup(method: Method, set: &[(ThresholdName, i64)]) -> Setup {

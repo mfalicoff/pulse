@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value};
 use sqlx::AnyPool;
 
-use super::{Method, Setup, Threshold, ThresholdName, ThresholdSource, Thresholds, ZoneKind};
+use super::{Derived, Method, Setup, Threshold, ThresholdName, ThresholdSource, Thresholds, ZoneKind};
 use crate::scope::UserScope;
 
 /// One kind's set-up from `effective_from`.
@@ -54,6 +54,8 @@ pub struct NewSuggestion {
     pub detected_on: String,
     /// The numbers it rests on, by name (`best_5min_w`, `best_20min_w`, `days`), for the app to explain it.
     pub basis: BTreeMap<String, f64>,
+    /// How Pulse worked it out, for a max or resting HR from the user's own data; `days` in `basis` is the window.
+    pub derived: Option<Derived>,
 }
 
 /// A stored suggestion.
@@ -66,6 +68,7 @@ pub struct Suggestion {
     pub source: ThresholdSource,
     pub detected_on: String,
     pub basis: BTreeMap<String, f64>,
+    pub derived: Option<Derived>,
     pub created_at: i64,
 }
 
@@ -133,6 +136,7 @@ struct SuggestionRow {
     source: String,
     detected_on: String,
     basis: String,
+    derived: Option<String>,
     created_at: i64,
 }
 
@@ -146,6 +150,10 @@ impl SuggestionRow {
             source: ThresholdSource::parse(&self.source).ok_or(ZonesError::Corrupt)?,
             detected_on: self.detected_on,
             basis: serde_json::from_str(&self.basis).map_err(|_| ZonesError::Corrupt)?,
+            derived: match self.derived {
+                Some(text) => Some(Derived::parse(&text).ok_or(ZonesError::Corrupt)?),
+                None => None,
+            },
             created_at: self.created_at,
         })
     }
@@ -348,8 +356,8 @@ pub async fn suggest(pool: &AnyPool, user: &UserScope, new: &NewSuggestion, at: 
     let basis = to_json(&new.basis);
     crate::query!(
         "INSERT INTO zone_suggestions
-            (id, user_id, kind, threshold, value, source, detected_on, basis, status, created_at, decided_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)",
+            (id, user_id, kind, threshold, value, source, detected_on, basis, derived, status, created_at, decided_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)",
         &id,
         user.user_id(),
         new.kind.as_str(),
@@ -358,6 +366,7 @@ pub async fn suggest(pool: &AnyPool, user: &UserScope, new: &NewSuggestion, at: 
         new.source.as_str(),
         &new.detected_on,
         basis,
+        new.derived.map(Derived::as_str),
         Status::Pending.as_str(),
         at
     )
@@ -371,7 +380,7 @@ pub async fn suggest(pool: &AnyPool, user: &UserScope, new: &NewSuggestion, at: 
 pub async fn pending(pool: &AnyPool, user: &UserScope) -> Result<Vec<Suggestion>, ZonesError> {
     let rows = crate::query_as!(
         SuggestionRow,
-        "SELECT id, kind, threshold, value, source, detected_on, basis, created_at
+        "SELECT id, kind, threshold, value, source, detected_on, basis, derived, created_at
          FROM zone_suggestions WHERE user_id = $1 AND status = $2 ORDER BY created_at, id",
         user.user_id(),
         Status::Pending.as_str()
@@ -390,7 +399,7 @@ async fn take_pending(
 ) -> Result<Option<Suggestion>, ZonesError> {
     let row = crate::query_as!(
         SuggestionRow,
-        "SELECT id, kind, threshold, value, source, detected_on, basis, created_at
+        "SELECT id, kind, threshold, value, source, detected_on, basis, derived, created_at
          FROM zone_suggestions WHERE user_id = $1 AND id = $2 AND status = $3",
         user.user_id(),
         id,
@@ -428,8 +437,12 @@ pub async fn accept(
         .await?
         .remove(&suggestion.kind)
         .map_or_else(|| Setup::new(suggestion.kind), |v| v.setup);
-    let threshold =
-        Threshold { value: suggestion.value, source: suggestion.source, measured_on: Some(suggestion.detected_on) };
+    let days = suggestion.derived.and(suggestion.basis.get("days")).map(|d| d.round() as i64);
+    let threshold = Threshold {
+        derived: suggestion.derived,
+        days: days.filter(|d| (1..=super::DERIVED_DAYS_MAX).contains(d)),
+        ..Threshold::new(suggestion.value, suggestion.source, Some(suggestion.detected_on))
+    };
     setup.thresholds.set(suggestion.threshold, Some(threshold));
     let version = put_on(&mut tx, user, suggestion.kind, effective_from, &setup, at).await?;
     tx.commit().await?;

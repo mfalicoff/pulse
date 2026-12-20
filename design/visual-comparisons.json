@@ -617,13 +617,13 @@
       ],
       "deviations": [
         {
-          "description": "The app's real data (states default, hr-cycling, hr-reserve, pace, power, power-accepted, swim, auto-off): the API gives each threshold only its source and date, and a weigh-in only its store (Health Connect, HealthKit, MacroFactor) and the writing app's package id, so the threshold and weight sources read generically (\"From a test on 3 Oct\", \"Set by you\", \"From Health Connect\") instead of the card's (\"Highest seen in your runs, 12 months\", \"From Garmin Index scale\"). The Weight, W/kg and Critical speed rows come from the API's estimates; the goldens pass with the card's source lines.",
+          "description": "The thresholds' source lines (states default, hr-cycling, hr-reserve, power, power-accepted, auto-off): the app now words tests, races, derived max and resting HR and the weigh-in's app as the card does, except where the owner's decision on 2026-12-20 differs from the card: resting HR reads \"7-day average from sleep\" (the card adds \"· updates itself\"; it is a suggestion the user accepts), cycling's max HR reads \"Highest seen on the bike, 12 months\" (the card says 90 days), the weight reads \"From Garmin Connect\" (the card names the scale), and an accepted FTP reads \"From a workout on …\" until the power-curve FTP is worked out (the card says \"Suggested from your power curve\"). The goldens pass with the card's text on those rows only.",
           "platforms": [
             "android",
             "ios"
           ],
           "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-534/training-zones-screen#comment-23ebc10c"
+          "link": "https://linear.app/mfalicoff/issue/MAZ-631#comment-2e44bac1"
         }
       ]
     },

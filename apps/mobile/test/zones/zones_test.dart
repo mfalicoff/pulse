@@ -189,6 +189,141 @@ void main() {
       );
     });
 
+    test('words a test, a race and the values Pulse works out', () {
+      String from(
+        api.ThresholdSource source, {
+        String? protocol,
+        String? derived,
+        int? days,
+        api.ZoneKind? kind,
+      }) => thresholdSource(
+        api.Threshold(
+          value: 180,
+          source: source,
+          measuredOn: '2026-10-03',
+          protocol: protocol,
+          derived: derived,
+          days: days,
+        ),
+        today,
+        kind: kind,
+      );
+      expect(
+        from(api.ThresholdSource.test, protocol: 'ramp'),
+        'Ramp test on 3 Oct',
+      );
+      expect(
+        from(api.ThresholdSource.test, protocol: '20_min'),
+        'From a 20-min test on 3 Oct',
+      );
+      expect(
+        from(api.ThresholdSource.test, protocol: '400_200'),
+        'From a 400 m + 200 m test on 3 Oct',
+      );
+      expect(
+        from(api.ThresholdSource.race, protocol: '10k'),
+        'From your 10 km race on 3 Oct',
+      );
+      // A protocol this app doesn't know reads as its source.
+      expect(
+        from(api.ThresholdSource.test, protocol: 'step_test'),
+        'From a test on 3 Oct',
+      );
+      expect(
+        from(
+          api.ThresholdSource.workout,
+          derived: 'highest_seen',
+          days: 365,
+          kind: api.ZoneKind.heartRateRunning,
+        ),
+        'Highest seen in your runs, 12 months',
+      );
+      expect(
+        from(
+          api.ThresholdSource.workout,
+          derived: 'highest_seen',
+          days: 365,
+          kind: api.ZoneKind.heartRateCycling,
+        ),
+        'Highest seen on the bike, 12 months',
+      );
+      expect(
+        from(api.ThresholdSource.workout, derived: 'sleep_average', days: 7),
+        '7-day average from sleep',
+      );
+    });
+
+    test('names the app a weigh-in came from when it knows it', () {
+      String from(String source, [String? origin]) => weightSource(
+        api.ZoneBodyWeight(
+          kg: 70,
+          measuredOn: '2026-12-18',
+          source: source,
+          origin: origin,
+        ),
+      );
+      expect(
+        from('health_connect', 'com.garmin.android.apps.connectmobile'),
+        'From Garmin Connect',
+      );
+      expect(from('healthkit', 'com.withings.wiScaleNG'), 'From Withings');
+      expect(
+        from('health_connect', 'com.example.scale'),
+        'From Health Connect',
+      );
+      expect(from('healthkit'), 'From Apple Health');
+      expect(from('macrofactor'), 'From MacroFactor');
+    });
+
+    test('offers the tests and races each threshold takes', () {
+      List<String> labels(api.ThresholdName n) => [
+        for (final o in thresholdOrigins(n)) o.label,
+      ];
+      expect(labels(api.ThresholdName.ftpW), [
+        'Set by you',
+        'Ramp test',
+        '20-min test',
+      ]);
+      expect(labels(api.ThresholdName.cssSPer100m), [
+        'Set by you',
+        '400 m + 200 m test',
+      ]);
+      expect(labels(api.ThresholdName.maxHrBpm), ['Set by you']);
+      final ramp = originOf(
+        const api.Threshold(
+          value: 285,
+          source: api.ThresholdSource.test,
+          protocol: 'ramp',
+        ),
+        thresholdOrigins(api.ThresholdName.ftpW),
+      );
+      expect(ramp.label, 'Ramp test');
+    });
+
+    test('words a derived suggestion', () {
+      final view = suggestionView(
+        api.ZoneSuggestion(
+          id: 'sug-2',
+          kind: api.ZoneKind.heartRateRunning,
+          threshold: api.ThresholdName.maxHrBpm,
+          value: 189,
+          current: 185,
+          source: api.ThresholdSource.workout,
+          detectedOn: '2026-11-20',
+          basis: const {'days': 365, 'activities': 41},
+          derived: 'highest_seen',
+          createdAt: DateTime.utc(2026, 12, 19, 4),
+        ),
+        const PaceUnits(),
+        today,
+      );
+      expect(
+        view.body,
+        'The highest heart rate in your runs in the last 12 months, on 20 Nov.',
+      );
+      expect(view.accept, 'Use 189 bpm');
+    });
+
     test('reads paces and rounds half to even', () {
       expect(parsePace('4:20'), 260);
       expect(parsePace('4:7'), isNull);
@@ -472,6 +607,28 @@ void main() {
         'measured_on': '2026-03-02',
       });
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('says which test a threshold came from', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Power'));
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel('Edit FTP'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '290');
+      await tester.tap(find.text('Ramp test'));
+      await settle(tester);
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      final body = jsonDecode(
+        sent('PUT', '/api/v1/zones/power').single.body,
+      ) as Map<String, Object?>;
+      expect((body['thresholds']! as Map)['ftp_w'], {
+        'value': 290,
+        'source': 'test',
+        'measured_on': '2026-03-02',
+        'protocol': 'ramp',
+      });
     });
 
     testWidgets('uses a suggested FTP', (tester) async {

@@ -1580,6 +1580,7 @@ class ExportedZoneSuggestion {
     required this.source,
     required this.detectedOn,
     required this.basis,
+    this.derived,
     required this.status,
     required this.createdAt,
     this.decidedAt,
@@ -1596,6 +1597,9 @@ class ExportedZoneSuggestion {
     source: _as<String>(json['source'], '$where.source'),
     detectedOn: _as<String>(json['detected_on'], '$where.detected_on'),
     basis: _map(json['basis'], '$where.basis', (v, w) => v),
+    derived: json['derived'] == null
+        ? null
+        : _as<String>(json['derived'], '$where.derived'),
     status: ExportedZoneSuggestionStatus.fromJson(
       json['status'],
       '$where.status',
@@ -1620,6 +1624,8 @@ class ExportedZoneSuggestion {
 
   final Map<String, Object?> basis;
 
+  final String? derived;
+
   final ExportedZoneSuggestionStatus status;
 
   final DateTime createdAt;
@@ -1634,6 +1640,7 @@ class ExportedZoneSuggestion {
     'source': source,
     'detected_on': detectedOn,
     'basis': basis,
+    'derived': ?derived,
     'status': status.value,
     'created_at': createdAt.toUtc().toIso8601String(),
     if (decidedAt case final value?)
@@ -8801,7 +8808,8 @@ enum ThresholdName {
   String toJson() => value;
 }
 
-/// Where a threshold came from. `workout` is a value a workout implied (a 5-minute power best).
+/// Where a threshold came from. `workout` is a value Pulse worked out from the user's own data: one a workout
+/// implied (a 5-minute power best), or, with `derived`, a max HR or resting HR (see `Threshold.derived`).
 enum ThresholdSource {
   manual('manual'),
   garmin('garmin'),
@@ -8828,7 +8836,14 @@ enum ThresholdSource {
 }
 
 class Threshold {
-  const Threshold({required this.value, required this.source, this.measuredOn});
+  const Threshold({
+    required this.value,
+    required this.source,
+    this.measuredOn,
+    this.protocol,
+    this.derived,
+    this.days,
+  });
 
   factory Threshold.fromJson(
     Map<String, dynamic> json, [
@@ -8839,6 +8854,13 @@ class Threshold {
     measuredOn: json['measured_on'] == null
         ? null
         : _as<String>(json['measured_on'], '$where.measured_on'),
+    protocol: json['protocol'] == null
+        ? null
+        : _as<String>(json['protocol'], '$where.protocol'),
+    derived: json['derived'] == null
+        ? null
+        : _as<String>(json['derived'], '$where.derived'),
+    days: json['days'] == null ? null : _as<int>(json['days'], '$where.days'),
   );
 
   /// In the threshold's unit, which its name ends with.
@@ -8848,10 +8870,28 @@ class Threshold {
 
   final String? measuredOn;
 
+  /// With source `test` or `race`, which test or race distance, when the user said. Tests: `ramp` and `20_min`
+  /// (FTP), `20_min` and `30_min` (LTHR), `30_min` (threshold pace), `400_200` (CSS, a 400 m and a 200 m swim).
+  /// Races, for LTHR and threshold pace: `5k`, `10k`, `half_marathon`, `marathon`. Any other pairing is refused.
+  /// Values may be added; show an unknown one as its source alone.
+  final String? protocol;
+
+  /// With source `workout`, how Pulse worked the value out from the user's data (`docs/pulse/scoring.md`,
+  /// "Zones", Derived thresholds): `highest_seen` (max HR, the highest heart rate in the kind's sport over
+  /// `days` days) or `sleep_average` (resting HR, the average nightly resting heart rate over `days` nights).
+  /// Refused on any other threshold or source. Values may be added; show an unknown one as its source alone.
+  final String? derived;
+
+  /// With `derived`, how many days of data it read. Refused without `derived`.
+  final int? days;
+
   Map<String, dynamic> toJson() => {
     'value': value,
     'source': source.value,
     'measured_on': ?measuredOn,
+    'protocol': ?protocol,
+    'derived': ?derived,
+    'days': ?days,
   };
 }
 
@@ -9055,6 +9095,7 @@ class ZoneSuggestion {
     required this.source,
     required this.detectedOn,
     required this.basis,
+    this.derived,
     required this.createdAt,
   });
 
@@ -9076,6 +9117,9 @@ class ZoneSuggestion {
       '$where.basis',
       (v, w) => _as<num>(v, w).toDouble(),
     ),
+    derived: json['derived'] == null
+        ? null
+        : _as<String>(json['derived'], '$where.derived'),
     createdAt: _dateTime(json['created_at'], '$where.created_at'),
   );
 
@@ -9095,8 +9139,13 @@ class ZoneSuggestion {
 
   final String detectedOn;
 
-  /// The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`).
+  /// The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`; for a derived one
+  /// `days` and `activities` or `nights`, how many it read).
   final Map<String, double> basis;
+
+  /// How Pulse worked the value out, as in `Threshold.derived`; accepting the suggestion keeps it, with `days`
+  /// from `basis`, on the threshold. Absent for a suggestion from Garmin, a test, a race or a workout's best.
+  final String? derived;
 
   final DateTime createdAt;
 
@@ -9109,6 +9158,7 @@ class ZoneSuggestion {
     'source': source.value,
     'detected_on': detectedOn,
     'basis': basis,
+    'derived': ?derived,
     'created_at': createdAt.toUtc().toIso8601String(),
   };
 }

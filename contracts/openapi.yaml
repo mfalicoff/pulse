@@ -86,8 +86,9 @@ tags:
       Training zones per sport: heart rate for running, cycling and other sports, run pace, power and swim pace, each
       worked out by a method from the user's thresholds. Versioned by date: saving a kind's zones starts a new version
       from a date, so earlier days (and the workouts recorded on them) keep the zones they had. A new threshold that
-      Garmin, a test, a race or a workout implies is a suggestion the user accepts or dismisses; nothing changes the
-      zones without the user. See `docs/pulse/scoring.md`, "Zones".
+      Garmin, a test, a race or a workout implies, and the max and resting heart rate Pulse works out each day from the
+      user's activities and nights, are suggestions the user accepts or dismisses; nothing changes the zones without the
+      user. See `docs/pulse/scoring.md`, "Zones".
   - name: notifications
     description: |
       Notifications are raised on the phone; there is no push service (`docs/pulse/notifications.md`). Server events
@@ -5964,7 +5965,9 @@ components:
     ThresholdSource:
       type: string
       enum: [manual, garmin, test, race, workout]
-      description: Where a threshold came from. `workout` is a value a workout implied (a 5-minute power best).
+      description: |
+        Where a threshold came from. `workout` is a value Pulse worked out from the user's own data: one a workout
+        implied (a 5-minute power best), or, with `derived`, a max HR or resting HR (see `Threshold.derived`).
     Threshold:
       type: object
       required: [value, source]
@@ -5976,6 +5979,25 @@ components:
           $ref: "#/components/schemas/ThresholdSource"
         measured_on:
           $ref: "#/components/schemas/LocalDate"
+        protocol:
+          type: string
+          description: |
+            With source `test` or `race`, which test or race distance, when the user said. Tests: `ramp` and `20_min`
+            (FTP), `20_min` and `30_min` (LTHR), `30_min` (threshold pace), `400_200` (CSS, a 400 m and a 200 m swim).
+            Races, for LTHR and threshold pace: `5k`, `10k`, `half_marathon`, `marathon`. Any other pairing is refused.
+            Values may be added; show an unknown one as its source alone.
+        derived:
+          type: string
+          description: |
+            With source `workout`, how Pulse worked the value out from the user's data (`docs/pulse/scoring.md`,
+            "Zones", Derived thresholds): `highest_seen` (max HR, the highest heart rate in the kind's sport over
+            `days` days) or `sleep_average` (resting HR, the average nightly resting heart rate over `days` nights).
+            Refused on any other threshold or source. Values may be added; show an unknown one as its source alone.
+        days:
+          type: integer
+          minimum: 1
+          maximum: 3660
+          description: With `derived`, how many days of data it read. Refused without `derived`.
     ZoneThresholds:
       type: object
       description: |
@@ -6070,7 +6092,14 @@ components:
           type: object
           additionalProperties:
             type: number
-          description: The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`).
+          description: |
+            The numbers the suggestion rests on, by name (`best_5min_w`, `best_20min_w`, `days`; for a derived one
+            `days` and `activities` or `nights`, how many it read).
+        derived:
+          type: string
+          description: |
+            How Pulse worked the value out, as in `Threshold.derived`; accepting the suggestion keeps it, with `days`
+            from `basis`, on the threshold. Absent for a suggestion from Garmin, a test, a race or a workout's best.
         created_at:
           type: string
           format: date-time
@@ -6244,6 +6273,8 @@ components:
         basis:
           type: object
           additionalProperties: true
+        derived:
+          type: string
         status:
           type: string
           enum: [pending, accepted, dismissed]

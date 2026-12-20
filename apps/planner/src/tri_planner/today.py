@@ -528,7 +528,7 @@ def today_view(store: Store, today: date, now: datetime | None = None, open_log:
         "tomorrow_events": [],
         "tomorrow_commute": None,
         "tomorrow_monday": monday_of(today + timedelta(days=1)),
-        "first_day": weeks[0].first_date,
+        "first_day": weeks[0].first_date if weeks else None,
         "race_date": settings.race_date,
         "made_easy": False,
         "during_what": "training",

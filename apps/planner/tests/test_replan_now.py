@@ -4,6 +4,7 @@ import json
 from datetime import UTC, date, datetime, time, timedelta
 
 from forecasts import HEAVY_SNOW, forecast_json
+from race import race_settings
 from rules import assert_hard_rules, assert_replan_rules
 
 from tri_planner import weather
@@ -28,8 +29,8 @@ def commuter() -> Settings:
     commute = Commute(
         run_minutes=40, leave_home=time(8, 15), leave_work=time(17), days=[0, 2, 4], max_days=3, min_remainder=15
     )
-    pool = Settings().facilities[Facility.POOL]
-    return Settings(location=PLACE, commute=commute, facilities={Facility.POOL: pool}, strength_sessions=0)
+    pool = race_settings().facilities[Facility.POOL]
+    return race_settings(location=PLACE, commute=commute, facilities={Facility.POOL: pool}, strength_sessions=0)
 
 
 def red(store: Store, day: date) -> None:
@@ -156,7 +157,7 @@ def test_every_week_of_the_default_season_resolved_midweek_keeps_the_rules():
     from tri_planner.plan import season
     from tri_planner.planner import plan_week
 
-    settings = Settings()
+    settings = race_settings()
     for week in season(settings):
         wednesday = week.start + timedelta(days=2)
         first = plan_week(settings, week, today=week.start)

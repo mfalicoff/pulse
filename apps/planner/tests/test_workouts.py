@@ -1,10 +1,11 @@
 from datetime import date, timedelta
 
 import pytest
+from race import race_settings
 
 from tri_planner.plan import Intensity, Sport, season, sessions_for
 from tri_planner.races import CUSTOM, REGISTRY, RaceEffort
-from tri_planner.settings import DistanceUnit, Settings, StrengthSplit
+from tri_planner.settings import DistanceUnit, StrengthSplit
 from tri_planner.workouts import (
     LIBRARY,
     RECOVERY_NOTE,
@@ -27,7 +28,7 @@ def _all_sessions():
     seen = {}
     for key in [*REGISTRY, CUSTOM]:
         for split in StrengthSplit:
-            settings = Settings(
+            settings = race_settings(
                 race_type=key,
                 race_date=date(2027, 6, 13),
                 plan_start=date(2026, 6, 15),
@@ -72,7 +73,7 @@ def test_structures_scale_to_any_length(name, minutes):
 
 
 def test_sweet_spot_in_watts_from_ftp():
-    d = describe(workout("Sweet-spot intervals", Sport.BIKE, Intensity.HARD, 75), Sport.BIKE, Settings(**ATHLETE))
+    d = describe(workout("Sweet-spot intervals", Sport.BIKE, Intensity.HARD, 75), Sport.BIKE, race_settings(**ATHLETE))
     main = next(s for s in d.steps if s.main)
     assert main.what == "3 × 12 min sweet spot"
     assert main.target == "216–228 W (88–93% FTP), cadence 85–95, with 4 min easy at under 135 W between"
@@ -100,7 +101,7 @@ def test_sweet_spot_in_watts_from_ftp():
 
 
 def test_targets_match_the_settings_zone_table():
-    settings = Settings(**ATHLETE)
+    settings = race_settings(**ATHLETE)
     # Zone 2 as Settings shows it: 135–183 W, 5:26–6:08 /km, 2:00–2:10 /100 m.
     assert target_text(Sport.BIKE, Target(2, 2), settings, HALF) == "135–183 W"
     assert target_text(Sport.RUN, Target(2, 2), settings, HALF) == "5:26–6:08 /km"
@@ -113,7 +114,7 @@ def test_targets_match_the_settings_zone_table():
 
 
 def test_race_pace_follows_the_race_type():
-    settings = Settings(**ATHLETE)
+    settings = race_settings(**ATHLETE)
     race = Target(3, 3, race=True)
     assert target_text(Sport.BIKE, race, settings, HALF) == "184–194 W (75–79% FTP)"
     assert target_text(Sport.RUN, race, settings, HALF) == "5:10–5:24 /km"
@@ -126,19 +127,19 @@ def test_race_pace_follows_the_race_type():
 
 
 def test_run_paces_in_miles():
-    settings = Settings(**ATHLETE, distance_unit=DistanceUnit.MILES)
+    settings = race_settings(**ATHLETE, distance_unit=DistanceUnit.MILES)
     assert target_text(Sport.RUN, Target(2, 2), settings, HALF) == "8:44–9:52 /mi"
     d = describe(workout("Long run", Sport.RUN, Intensity.EASY, 100), Sport.RUN, settings)
     assert d.basis == "Threshold 7:39 /mi"
 
 
 def test_without_thresholds_heart_rate_then_perceived_effort():
-    hr = Settings(threshold_hr=170)
+    hr = race_settings(threshold_hr=170)
     assert target_text(Sport.BIKE, Target(2, 2), hr, HALF) == "116–140 bpm"
     assert target_text(Sport.RUN, Target(1, 1), hr, HALF) == "under 116 bpm"
     # Swim heart rate isn't a useful target: by feel.
     assert target_text(Sport.SWIM, Target(4, 4), hr, HALF) == "RPE 7–8"
-    bare = Settings()
+    bare = race_settings()
     assert target_text(Sport.BIKE, Target(3, 4), bare, HALF) == "RPE 5–8"
     d = describe(workout("Endurance swim", Sport.SWIM, Intensity.EASY, 60), Sport.SWIM, bare)
     assert d.basis == "By feel (RPE 1–10)"
@@ -147,7 +148,7 @@ def test_without_thresholds_heart_rate_then_perceived_effort():
 
 
 def test_swim_distances_from_css():
-    settings = Settings(**ATHLETE)
+    settings = race_settings(**ATHLETE)
     d = describe(workout("Threshold intervals (CSS)", Sport.SWIM, Intensity.HARD, 60, 112), Sport.SWIM, settings)
     warm, main, cool = d.steps
     assert (warm.what, warm.target, warm.zone) == ("700 m easy, 4 × 50 m build", "2:00 /100 m or easier", "Z1–Z2")
@@ -167,13 +168,13 @@ def test_swim_distances_from_css():
     test = describe(
         workout("Swim test: 400 m and 200 m time trials (CSS)", Sport.SWIM, Intensity.HARD, 45),
         Sport.SWIM,
-        Settings(),
+        race_settings(),
     )
     assert [s.what for s in test.steps if s.main] == ["400 m time trial", "10 min easy", "200 m time trial"]
 
 
 def test_one_line_summaries():
-    settings = Settings(**ATHLETE)
+    settings = race_settings(**ATHLETE)
     long_ride = describe(workout("Long ride", Sport.BIKE, Intensity.EASY, 180), Sport.BIKE, settings)
     assert long_ride.summary == (
         "Steady at 135–183 W (zone 2, 55–75% FTP). Cadence 85–95. Last 20 min may drift to the top of zone 2."
@@ -185,16 +186,16 @@ def test_one_line_summaries():
         ("10 min easy", "6:09 /km or easier"),
         ("10 min easy", "Relaxed, then stretch"),
     ]
-    feel = describe(workout("Long run", Sport.RUN, Intensity.EASY, 100), Sport.RUN, Settings())
+    feel = describe(workout("Long run", Sport.RUN, Intensity.EASY, 100), Sport.RUN, race_settings())
     assert feel.summary.startswith("Steady at RPE 3–4. ")
 
 
 def test_strides_and_strength():
-    d = describe(workout("Easy run with strides", Sport.RUN, Intensity.EASY, 40), Sport.RUN, Settings(**ATHLETE))
+    d = describe(workout("Easy run with strides", Sport.RUN, Intensity.EASY, 40), Sport.RUN, race_settings(**ATHLETE))
     assert [s.what for s in d.steps] == ["30 min easy", "6 × 20 s strides", "3 min easy"]
     assert d.summary == "30 min easy at 5:26–6:08 /km (zone 2), then 6 × 20 s strides with 1 min walk."
     assert d.steps[-1].target == "Relaxed"
-    s = describe(workout("Strength: legs", Sport.STRENGTH, Intensity.EASY, 60), Sport.STRENGTH, Settings())
+    s = describe(workout("Strength: legs", Sport.STRENGTH, Intensity.EASY, 60), Sport.STRENGTH, race_settings())
     assert [t.what for t in s.steps] == [
         "10 min mobility and activation",
         "Squat, Romanian deadlift, split squat, calf raise, side plank",
@@ -205,7 +206,7 @@ def test_strides_and_strength():
 
 
 def test_a_recovery_weeks_hard_session_is_steady():
-    settings = Settings(race_date=date(2027, 6, 13), plan_start=date(2026, 6, 15))
+    settings = race_settings(race_date=date(2027, 6, 13), plan_start=date(2026, 6, 15))
     recovery = next(w for w in season(settings) if w.recovery and not w.test)
     sweet = next(s for s in sessions_for(settings, recovery) if s.name == "Sweet-spot intervals")
     assert sweet.intensity is Intensity.EASY
@@ -234,7 +235,7 @@ def test_ticks():
 
 
 def test_a_shortened_session_scales():
-    settings = Settings(race_date=date(2027, 6, 13), plan_start=date(2026, 12, 7))
+    settings = race_settings(race_date=date(2027, 6, 13), plan_start=date(2026, 12, 7))
     week = season(settings)[8]
     long_ride = next(s for s in sessions_for(settings, week) if s.long)
     short = round(long_ride.minutes * 0.8 / 5) * 5
@@ -265,7 +266,7 @@ def test_a_100_m_repeat_gives_its_pace_once():
 
     from tri_planner.workouts import Workout
 
-    settings = Settings(**ATHLETE)
+    settings = race_settings(**ATHLETE)
     base = workout("Threshold intervals (CSS)", Sport.SWIM, Intensity.HARD, 60, 112)
     steps = tuple(replace(s, distance_m=100, repeats=6) if s.part is Part.MAIN else s for s in base.steps)
     d = describe(Workout(steps), Sport.SWIM, settings)

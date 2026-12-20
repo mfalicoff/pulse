@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import date, time
 
 import pytest
+from race import race_settings
 from rules import assert_asks_the_athlete, assert_hard_rules
 
 from tri_planner import decisions
@@ -15,11 +16,11 @@ from tri_planner.planner import AppliedDraft, Choice, DraftMove, Keep, WeekEdits
 from tri_planner.planner_details import Explainer
 from tri_planner.scheduler import FixedEvent, FixedKind, Pin, ScheduleRequest, solve
 from tri_planner.service import replan_cleaned
-from tri_planner.settings import ActivityIntensity, ActivityTime, OtherActivity, Settings, Window, parse_clock
+from tri_planner.settings import ActivityIntensity, ActivityTime, OtherActivity, Window, parse_clock
 from tri_planner.store import KEEPS_CLEANED_ONCE, Store
 
 WEEK = date(2027, 7, 5)  # a Monday in summer: outdoor rides and bricks
-SETTINGS = Settings(strength_sessions=0)
+SETTINGS = race_settings(strength_sessions=0)
 
 
 @pytest.fixture(autouse=True)

@@ -3,6 +3,7 @@
 import time as clock
 from datetime import date, datetime, time
 
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import Sport, season, sessions_for
@@ -40,7 +41,7 @@ def w(name: str, start: str, end: str) -> Window:
 def persona(start: date = date(2026, 11, 2)) -> Settings:
     """The persona QA athlete (synthetic): a 70.3 on 8–12 h, three full-body strength sessions, a 9-to-5 with
     windows before and after work, limited pool hours and a hard hockey game on Tuesday at 20:30."""
-    s = Settings(race_date=date(2027, 5, 23), plan_start=start, min_hours=8, max_hours=12)
+    s = race_settings(race_date=date(2027, 5, 23), plan_start=start, min_hours=8, max_hours=12)
     s.routine = Routine(
         weekdays=[w("Morning", "5:30", "8:00"), w("Evening", "17:45", "21:30")],
         weekends=[w("Morning", "7:00", "12:00"), w("Evening", "16:00", "20:00")],

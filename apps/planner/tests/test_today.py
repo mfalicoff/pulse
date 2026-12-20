@@ -3,13 +3,13 @@
 from datetime import UTC, date, datetime, time, timedelta
 
 from forecasts import FREEZING_RAIN, forecast_json
+from race import race_settings
 
 from tri_planner import weather
 from tri_planner.plan import monday_of, week_for
 from tri_planner.service import week_schedule
 from tri_planner.settings import (
     Location,
-    Settings,
     TimeRange,
     Window,
     parse_clock,
@@ -45,7 +45,7 @@ def test_an_other_activity_shows_its_clock_time():
         minutes=90,
         times=[ActivityTime(weekday=1, start=time(19, 30)), ActivityTime(weekday=3, start=time(17))],
     )
-    settings = Settings(activities=[game])
+    settings = race_settings(activities=[game])
     tuesday = FixedEvent(1, time(19, 30), 90, FixedKind.ACTIVITY, "Game", ActivityIntensity.HARD)
     thursday = FixedEvent(3, time(17), 90, FixedKind.ACTIVITY, "Game", ActivityIntensity.HARD)
     assert event(tuesday, Result(None), settings).times == "19:30–21:00"
@@ -62,7 +62,7 @@ def _window(name: str, start: str, end: str) -> Window:
 
 def test_session_forecast_names_a_bad_condition():
     may = date(2027, 5, 10)
-    settings = Settings(location=PLACE)
+    settings = race_settings(location=PLACE)
     data = forecast_json(may, bad={(may, 6): FREEZING_RAIN})
     f = weather.parse_open_meteo(data, datetime.now(UTC), 10.0, 20.0)
     span = TimeRange(start=time(6, 15), end=time(7, 30))
@@ -84,7 +84,7 @@ def test_session_forecast_names_a_bad_condition():
 def test_a_bad_forecast_the_evening_replan_has_not_reached_says_when_it_will():
     monday = date(2027, 5, 10)
     friday = monday + timedelta(days=4)
-    settings = Settings(location=PLACE)
+    settings = race_settings(location=PLACE)
     data = forecast_json(monday, bad={(friday, 7): FREEZING_RAIN, (friday, 8): FREEZING_RAIN})
     f = weather.parse_open_meteo(data, datetime.now(UTC), 10.0, 20.0)
     span = TimeRange(start=time(8, 10), end=time(8, 50))
@@ -103,7 +103,7 @@ def test_snow_and_cold_rain_are_icy_but_cold_dry_air_and_rain_are_not():
     from forecasts import HEAVY_SNOW, RAIN
 
     may = date(2027, 5, 10)
-    settings = Settings(location=PLACE)
+    settings = race_settings(location=PLACE)
     data = forecast_json(
         may,
         bad={

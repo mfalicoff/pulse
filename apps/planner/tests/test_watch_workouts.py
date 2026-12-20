@@ -5,11 +5,12 @@ from datetime import UTC, datetime
 
 import fitdecode
 import pytest
+from race import race_settings
 
 from tri_planner.fit_workout import file_name, fit_file
 from tri_planner.nutrition import session_fuelling
 from tri_planner.plan import Intensity, Session, Sport
-from tri_planner.settings import DistanceUnit, Settings
+from tri_planner.settings import DistanceUnit
 from tri_planner.watch_workouts import (
     Goal,
     Kind,
@@ -23,8 +24,8 @@ from tri_planner.watch_workouts import (
 )
 from tri_planner.workouts import EASY, LIBRARY, SWEET_SPOT, THRESHOLD, Target, workout
 
-ALL = Settings(ftp_w=250, threshold_hr=170, run_threshold_s_per_km=300, swim_css_s_per_100m=100)
-NONE = Settings()
+ALL = race_settings(ftp_w=250, threshold_hr=170, run_threshold_s_per_km=300, swim_css_s_per_100m=100)
+NONE = race_settings()
 CREATED = datetime(2027, 2, 16, 6, 0, tzinfo=UTC)
 
 
@@ -89,7 +90,7 @@ def test_sweet_spot_targets_are_watts_from_ftp():
 
 
 def test_without_ftp_the_bike_follows_heart_rate_and_without_thresholds_effort():
-    hr_only = Settings(threshold_hr=170)
+    hr_only = race_settings(threshold_hr=170)
     assert goal(Sport.BIKE, THRESHOLD, hr_only, _effort()) == Goal(Kind.HEART_RATE, 160, 178, "RPE 7–8")
     assert goal(Sport.RUN, THRESHOLD, NONE, _effort()) == Goal(Kind.OPEN, rpe="RPE 7–8")
     assert goal(Sport.SWIM, THRESHOLD, hr_only, _effort()) == Goal(Kind.OPEN, rpe="RPE 7–8")
@@ -134,7 +135,7 @@ def test_intervals_text_for_swims_runs_heart_rate_and_effort():
     assert "/km-" in intervals_text(run, ALL)
     miles = ALL.model_copy(update={"distance_unit": DistanceUnit.MILES})
     assert "/mi-" in intervals_text(run, miles) and "/km" not in intervals_text(run, miles)
-    hr = Settings(threshold_hr=170)
+    hr = race_settings(threshold_hr=170)
     (ride,) = from_workout("Easy ride", workout("Easy ride", Sport.BIKE, Intensity.EASY, 60), hr)
     assert "% LTHR" in intervals_text(ride, hr)
     (feel,) = from_workout("Easy ride", workout("Easy ride", Sport.BIKE, Intensity.EASY, 60), NONE)
@@ -191,7 +192,7 @@ def test_fit_files_for_runs_hold_speed_and_for_swims_metres_with_the_pace_in_the
 
 
 def test_fit_files_for_heart_rate_and_effort_and_long_names():
-    hr = Settings(threshold_hr=170)
+    hr = race_settings(threshold_hr=170)
     (ride,) = from_workout("Easy ride", workout("Easy ride", Sport.BIKE, Intensity.EASY, 60), hr)
     step = [m for n, m in decode(fit_file(ride, hr, CREATED)) if n == "workout_step"][0]
     assert step["target_type"] == "heart_rate" and step["custom_target_heart_rate_low"] == 194
@@ -211,7 +212,7 @@ def test_the_same_workout_gives_the_same_file_and_a_safe_name():
 
 
 def test_a_swim_carries_the_same_metres_on_the_watch_as_in_the_details():
-    settings = Settings(swim_css_s_per_100m=112)
+    settings = race_settings(swim_css_s_per_100m=112)
     w = workout("Threshold swim (CSS)", Sport.SWIM, Intensity.HARD, 60, 112)
     (watch,) = for_session(Session("s", Sport.SWIM, "Threshold swim (CSS)", 60, Intensity.HARD), 60, settings)
     planned = [(s.repeats, s.distance_m) for s in w.steps]

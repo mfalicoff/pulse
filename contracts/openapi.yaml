@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.15.0
+  version: 0.16.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -5255,6 +5255,13 @@ components:
           description: Steps outside the activities. Left out when no source sent steps.
         steps_tss:
           type: number
+        steps_strain:
+          type: number
+          minimum: 0
+          maximum: 21
+          description: |
+            The steps' share of the day's strain: the day's strain less its strain without `steps_tss`
+            (`docs/pulse/scoring.md`, "Strain"). Left out when no source sent steps.
         missing:
           type: array
           items:

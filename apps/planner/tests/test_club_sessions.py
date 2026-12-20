@@ -3,6 +3,7 @@ sits the day before the race."""
 
 from datetime import UTC, date, datetime, time, timedelta
 
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.matching import match_week
@@ -52,7 +53,7 @@ def _w(name: str, start: str, end: str) -> Window:
 
 def _club_athlete(*activities: OtherActivity) -> Settings:
     """A 70.3 athlete training before work, at lunch and in the evening, with the club's sessions."""
-    return Settings(
+    return race_settings(
         race_date=date(2027, 6, 13),
         plan_start=date(2026, 12, 14),
         min_hours=13,

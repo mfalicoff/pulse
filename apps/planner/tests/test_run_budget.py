@@ -3,6 +3,7 @@ fit the week's running instead of outgrowing it, and Trade-offs says why (synthe
 
 from datetime import date
 
+from race import race_settings
 from rules import assert_hard_rules
 from test_race_change import swimmer
 
@@ -30,7 +31,7 @@ def test_a_test_week_with_little_running_has_no_run_test_and_says_why():
 
 
 def test_the_long_run_floor_follows_the_week_while_running_builds_up():
-    settings = Settings()
+    settings = race_settings()
     week = Week(6, date(2027, 1, 18), Phase.BASE, 8, recovery=False, race_week=False, run_hours=0.75)
     mine = runs(settings, week)
     long = next(s for s in mine if s.long)
@@ -42,7 +43,7 @@ def test_the_long_run_floor_follows_the_week_while_running_builds_up():
 
 
 def test_a_test_week_whose_running_holds_the_test_keeps_it():
-    settings = Settings()
+    settings = race_settings()
     week = Week(4, date(2027, 1, 4), Phase.BASE, 8, recovery=True, race_week=False, test=True, run_hours=2.0)
     mine = runs(settings, week)
     assert any(s.name == RUN_TEST for s in mine)

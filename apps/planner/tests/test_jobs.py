@@ -5,10 +5,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
+from race import race_settings
 
 from tri_planner.garmin import GarminSyncError
 from tri_planner.jobs import AlreadyRunning, Job, JobRunner, UnknownJob
-from tri_planner.settings import Settings
 from tri_planner.store import JobRun, Store
 from tri_planner.sync_status import error_text
 
@@ -71,9 +71,9 @@ def test_a_missed_time_of_day_run_catches_up_once():
 
 
 def test_timezone_setting_must_be_known():
-    assert Settings(timezone="Europe/Paris").zone() == ZoneInfo("Europe/Paris")
+    assert race_settings(timezone="Europe/Paris").zone() == ZoneInfo("Europe/Paris")
     with pytest.raises(ValidationError):
-        Settings(timezone="Mars/Olympus")
+        race_settings(timezone="Mars/Olympus")
 
 
 # Running jobs

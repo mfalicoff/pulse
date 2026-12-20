@@ -4,6 +4,7 @@ run test goes first on its day (third persona QA pass)."""
 from datetime import date, time, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import Intensity, Phase, Session, Sport, Week, season, sessions_for
@@ -31,7 +32,7 @@ def w(name: str, start: str, end: str) -> Window:
 
 def athlete(race: str, lo: float, hi: float, weeks: int, **kw) -> Settings:
     race_date = MONDAY + timedelta(weeks=weeks - 1, days=6)
-    return Settings(
+    return race_settings(
         race_type=race, min_hours=lo, max_hours=hi, plan_start=MONDAY, race_date=race_date, strength_sessions=2, **kw
     )
 

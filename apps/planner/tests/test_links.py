@@ -5,13 +5,14 @@ clock."""
 
 from datetime import UTC, date, datetime, time, timedelta
 
+from race import race_settings
+
 from tri_planner import links, load
 from tri_planner.adaptation import missed_sessions
 from tri_planner.matching import Status, match_week
 from tri_planner.plan import Intensity, Session, Sport, monday_of, week_for
 from tri_planner.scheduler import Placement, Schedule
 from tri_planner.service import actuals_for, done_minutes_by_week, ensure_solved, week_schedule
-from tri_planner.settings import Settings
 from tri_planner.store import Activity, SessionLog, Store
 
 MONDAY = date(2027, 1, 11)
@@ -158,7 +159,7 @@ def test_links_are_kept_across_syncs_and_go_with_their_activity(tmp_path):
 
 def test_a_session_takes_one_activity_and_a_brick_two(tmp_path):
     store = Store(tmp_path / "t.db")
-    store.save_settings(Settings())
+    store.save_settings(race_settings())
     run, brick = session("run", Sport.RUN), session("brick", Sport.BRICK, 90)
     schedule = week(placed(run, 1, 7), placed(brick, 5, 8))
     acts = [activity("run", 1, 7, 40), activity("bike", 4, 8, 60), activity("run", 4, 10, 25)]
@@ -187,7 +188,7 @@ def test_a_session_takes_one_activity_and_a_brick_two(tmp_path):
 
 def _solved(tmp_path, today: date):
     store = Store(tmp_path / "t.db")
-    store.save_settings(Settings(plan_start=START, race_date=START + timedelta(weeks=20)))
+    store.save_settings(race_settings(plan_start=START, race_date=START + timedelta(weeks=20)))
     ensure_solved(store, monday_of(today))  # planned from its Monday, so its first days hold sessions
     week = week_for(store.settings(), monday_of(today))
     return store, week, week_schedule(store, week, today)

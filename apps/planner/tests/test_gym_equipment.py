@@ -7,6 +7,7 @@ Synthetic data only."""
 from datetime import date, time
 
 import pytest
+from race import race_settings
 
 from tri_planner import today as today_page
 from tri_planner.plan import Intensity, Session, Sport
@@ -38,7 +39,7 @@ def athlete(**update) -> Settings:
         "travel_minutes": {Facility.POOL: 30, Facility.GYM: 30},
         "same_building": [(Facility.POOL, Facility.GYM)],
     }
-    return Settings(**{**values, **update})
+    return race_settings(**{**values, **update})
 
 
 def saturday(*sessions: Session, start=time(7), end=time(12)):
@@ -103,6 +104,6 @@ def test_stored_home_hours_with_every_day_empty_mean_any_time():
     )
     assert weekend.home_on(5) is None and weekend.home_on(0)[0].start == time(7)
     # A group with some days named keeps the others closed, as the athlete wrote it.
-    named = Settings(home_hours=FacilityHours.from_text("Mon–Thu 7:00–21:00", ""))
+    named = race_settings(home_hours=FacilityHours.from_text("Mon–Thu 7:00–21:00", ""))
     again = Settings.model_validate(named.model_dump(mode="json"))
     assert again.home_on(4) == [] and again.home_on(0)[0].start == time(7)

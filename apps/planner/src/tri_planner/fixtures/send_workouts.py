@@ -240,6 +240,8 @@ def _withdrawn_text(input: dict) -> object:
 
 ALL = {"ftp_w": 240, "threshold_hr": 168, "run_threshold_s_per_km": 290, "swim_css_s_per_100m": 105}
 MONDAY = "2027-03-01"
+# An invented race: a goal time is held to it (`races.race_pace`). Settings have no race by default.
+RACE = {"race_name": "Harbour Half", "race_type": "70.3", "race_date": "2027-06-20", "plan_start": "2026-12-07"}
 
 
 def _p(sport: str, name: str, minutes: int, day: int, start: str, indoor: bool, **kw: object) -> dict:
@@ -296,9 +298,9 @@ PLANNED = {
         weight_kg=66.0,
     ),
     "race_pace_run_with_a_goal": _pl(
-        "A race-pace run with a goal time: the goal's race effort for that day.",
+        "A race-pace run with a goal time for a half-distance race in June: the goal's race effort for that day.",
         _p("run", "Race-pace run", 60, 3, "06:00", False, session={"intensity": "hard", "key": True}),
-        {**ALL, "goal_seconds": 5 * 3600},
+        {**ALL, **RACE, "goal_seconds": 5 * 3600},
     ),
     "race_pace_run_without_a_goal": _pl(
         "The same race-pace run without a goal time: the race type's usual effort.",

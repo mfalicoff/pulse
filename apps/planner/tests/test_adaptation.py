@@ -4,6 +4,7 @@ import json
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules, assert_retry_rules
 
 from tri_planner import adaptation, weather
@@ -97,7 +98,7 @@ def test_a_missed_key_session_moves_into_the_open_days(settings):
 
 def test_a_session_that_no_window_fits_stays_missed():
     # Every window from Friday on is blocked: the missed key session can't move.
-    settings = Settings()
+    settings = race_settings()
     week, first, friday, actuals = missed_week(settings)
     key = next(p for p in first.placements if p.session.key and p.day < 4)
     edits = WeekEdits()
@@ -284,7 +285,7 @@ def test_deep_fatigue_cuts_next_weeks_hours(settings):
 
 
 def test_a_fast_ramp_holds_next_week_at_this_weeks_hours():
-    settings = Settings()
+    settings = race_settings()
     weeks = season(settings)
     # A loading week followed by a bigger one.
     i = next(i for i, w in enumerate(weeks[:-1]) if weeks[i + 1].hours > w.hours)
@@ -378,7 +379,7 @@ def test_each_rule_acts_once_per_week_even_after_undo(settings):
 
 
 def test_thresholds_are_settings():
-    settings = Settings(adaptation=AdaptationThresholds(form_floor=-20, fatigue_cut_percent=20, yellow_days=3))
+    settings = race_settings(adaptation=AdaptationThresholds(form_floor=-20, fatigue_cut_percent=20, yellow_days=3))
     week, following = two_weeks(settings)
     first = plan_week(settings, week)
     today = week.start + timedelta(days=2)
@@ -418,7 +419,7 @@ def test_undoing_a_weather_move_keeps_the_session_outdoors_where_it_was():
     from forecasts import FREEZING_RAIN, forecast_json
 
     may = date(2027, 5, 10)
-    settings = Settings(location=Location(name="Testville", latitude=10.0, longitude=20.0))
+    settings = race_settings(location=Location(name="Testville", latitude=10.0, longitude=20.0))
     week = week_for(settings, may)
     first = plan_week(settings, week)
     target = next(p for p in first.placements if not p.indoor and p.session.sport is Sport.RUN)
@@ -476,7 +477,7 @@ def red(store: Store, day: date) -> None:
 
 def test_rules_never_touch_past_days_end_to_end(tmp_path):
     store = Store(tmp_path / "db")
-    store.save_settings(Settings())
+    store.save_settings(race_settings())
     settings = store.settings()
     week = a_week(settings)
     solve_week(store, week, week.start)
@@ -526,7 +527,7 @@ def test_a_missed_hard_session_isnt_made_up_after_red_readiness_or_on_the_long_s
     one_worker()
     # Week 3: nothing done since Monday, two poor nights, a sync on Saturday morning.
     store = Store(tmp_path / "db")
-    store.save_settings(Settings())
+    store.save_settings(race_settings())
     settings = store.settings()
     week = season(settings)[2]
     solve_week(store, week, week.start)

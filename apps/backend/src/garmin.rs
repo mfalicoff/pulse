@@ -16,6 +16,7 @@
 //! (at most 40 pages), daily data is asked for 14 days at a time, and SpO2 only for days no summary gave it.
 
 pub mod handlers;
+pub mod notify;
 pub mod parse;
 pub mod store;
 pub mod sync;

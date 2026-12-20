@@ -40,6 +40,7 @@ pub mod sleep;
 pub mod strain;
 pub mod strength;
 pub mod user_secrets;
+pub mod workout_effect;
 pub mod workout_metrics;
 pub mod workout_streams;
 pub mod workouts;

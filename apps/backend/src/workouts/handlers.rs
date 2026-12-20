@@ -11,15 +11,20 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Extension, Path, Query, State};
 use serde::{Deserialize, Serialize};
 
-use super::{Detail, Recorded, UsualRecovery, WorkoutsError};
+use super::{Detail, Effect, MuscleLoad, Recorded, StrainPart, UsualRecovery, WorkoutsError};
 use crate::activities::Activity;
 use crate::app::AppState;
 use crate::auth::AuthUser;
+use crate::db;
 use crate::error::{ApiError, FieldError};
+use crate::exercises::Muscle;
 use crate::fit::RunningDynamics;
 use crate::instant::rfc3339;
+use crate::load::Method;
+use crate::muscle_readiness::{self as mr, Band};
 use crate::request_id::RequestId;
 use crate::strength::handlers::{check_range, zone_of};
+use crate::workout_effect::{Fuel, FuelMissing, PerformanceCondition, Trimp, TrimpMissing};
 use crate::workout_metrics::WorkoutMetrics;
 use crate::workout_streams::{Route, Streams};
 use crate::zones::DistanceUnit;
@@ -129,6 +134,140 @@ pub struct WorkoutDetailView {
     pub usual_recovery: Option<UsualRecoveryView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recorded: Option<RecordedView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strain: Option<WorkoutStrainView>,
+    pub trimp: TrimpView,
+    pub muscle_load: MuscleLoadView,
+    pub fuel: WorkoutFuelView,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WorkoutStrainView {
+    pub local_date: String,
+    pub strain: f64,
+    pub tss: f64,
+    pub tss_method: &'static str,
+    pub day_strain: f64,
+    pub added: f64,
+}
+
+fn method_name(m: Method) -> &'static str {
+    match m {
+        Method::Power => "power",
+        Method::Pace => "pace",
+        Method::HeartRate => "heart_rate",
+        Method::Effort => "effort",
+    }
+}
+
+impl From<StrainPart> for WorkoutStrainView {
+    fn from(p: StrainPart) -> Self {
+        WorkoutStrainView {
+            local_date: p.date.format("%Y-%m-%d").to_string(),
+            strain: p.strain,
+            tss: p.tss,
+            tss_method: method_name(p.method),
+            day_strain: p.day_strain,
+            added: p.added,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct TrimpView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    pub missing: Vec<TrimpMissing>,
+}
+
+impl From<Trimp> for TrimpView {
+    fn from(t: Trimp) -> Self {
+        TrimpView { value: t.value, missing: t.missing }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct MuscleHitView {
+    pub muscle: Muscle,
+    pub before: f64,
+    pub after: f64,
+    pub drop: f64,
+    pub band: Band,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MuscleLoadView {
+    pub muscles: Vec<MuscleHitView>,
+    pub missing: Vec<mr::Missing>,
+}
+
+impl From<MuscleLoad> for MuscleLoadView {
+    fn from(l: MuscleLoad) -> Self {
+        MuscleLoadView {
+            muscles: l
+                .hits
+                .iter()
+                .map(|h| MuscleHitView {
+                    muscle: h.muscle,
+                    before: h.before,
+                    after: h.after,
+                    drop: h.drop(),
+                    band: h.band_after,
+                })
+                .collect(),
+            missing: l.missing,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct WorkoutFuelView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intensity_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carbohydrate_g: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fat_g: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glycogen_after_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fluid_l: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temperature_c: Option<f64>,
+    pub missing: Vec<FuelMissing>,
+}
+
+impl From<Fuel> for WorkoutFuelView {
+    fn from(f: Fuel) -> Self {
+        WorkoutFuelView {
+            intensity_pct: f.intensity.map(|i| i * 100.0),
+            carbohydrate_g: f.carbohydrate_g,
+            fat_g: f.fat_g,
+            glycogen_after_pct: f.glycogen_after_pct,
+            fluid_l: f.fluid_l,
+            temperature_c: f.temperature_c,
+            missing: f.missing,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct PerformanceConditionView {
+    pub first: f64,
+    pub first_at_s: i64,
+    pub last: f64,
+    pub last_at_s: i64,
+}
+
+impl From<PerformanceCondition> for PerformanceConditionView {
+    fn from(p: PerformanceCondition) -> Self {
+        PerformanceConditionView {
+            first: p.first.value,
+            first_at_s: p.first.at_s,
+            last: p.last.value,
+            last_at_s: p.last.at_s,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -164,6 +303,8 @@ pub struct RecordedView {
     pub avg_cadence: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_cadence: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance_condition: Option<PerformanceConditionView>,
 }
 
 #[derive(Debug, Serialize)]
@@ -207,6 +348,7 @@ impl From<Recorded> for RecordedView {
             descent_m: r.descent_m,
             avg_cadence: r.avg_cadence,
             max_cadence: r.max_cadence,
+            performance_condition: r.performance_condition.map(PerformanceConditionView::from),
         }
     }
 }
@@ -218,12 +360,17 @@ impl WorkoutDetailView {
         if workout.energy_kcal.is_none() {
             workout.energy_kcal = d.recorded.as_ref().and_then(|r| r.calories_kcal);
         }
+        let Effect { strain, trimp, muscle_load, fuel } = d.effect;
         WorkoutDetailView {
             workout,
             distance_unit: unit,
             metrics: d.metrics,
             usual_recovery: d.usual_recovery.map(UsualRecoveryView::from),
             recorded: d.recorded.map(RecordedView::from),
+            strain: strain.map(WorkoutStrainView::from),
+            trimp: trimp.into(),
+            muscle_load: muscle_load.into(),
+            fuel: fuel.into(),
         }
     }
 }
@@ -295,7 +442,7 @@ pub async fn get_workout(
         .await
         .map_err(|e| failed(e, "reading a workout failed", &id))?
         .ok_or_else(|| ApiError::not_found(&id))?;
-    let detail = super::detail(pool, user, activity, unit, &zone)
+    let detail = super::detail(pool, user, activity, unit, &zone, db::now_ms())
         .await
         .map_err(|e| failed(e, "reading a workout's metrics failed", &id))?;
     Ok(Json(WorkoutDetailView::new(detail, unit)))

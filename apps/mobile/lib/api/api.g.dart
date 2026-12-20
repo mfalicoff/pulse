@@ -4716,6 +4716,43 @@ class RunningDynamics {
   };
 }
 
+/// Garmin's performance condition, −20 to +20: how the effort compares with the watch's estimate of the user's
+/// fitness, from a few minutes in. Left out when the watch recorded none.
+class PerformanceCondition {
+  const PerformanceCondition({
+    required this.first,
+    required this.firstAtS,
+    required this.last,
+    required this.lastAtS,
+  });
+
+  factory PerformanceCondition.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PerformanceCondition',
+  ]) => PerformanceCondition(
+    first: _as<num>(json['first'], '$where.first').toDouble(),
+    firstAtS: _as<int>(json['first_at_s'], '$where.first_at_s'),
+    last: _as<num>(json['last'], '$where.last').toDouble(),
+    lastAtS: _as<int>(json['last_at_s'], '$where.last_at_s'),
+  );
+
+  final double first;
+
+  /// Seconds from the start of the recording.
+  final int firstAtS;
+
+  final double last;
+
+  final int lastAtS;
+
+  Map<String, dynamic> toJson() => {
+    'first': first,
+    'first_at_s': firstAtS,
+    'last': last,
+    'last_at_s': lastAtS,
+  };
+}
+
 /// What the watch recorded for the main session and Pulse passes on as it is. Each is left out when it didn't.
 class WorkoutRecorded {
   const WorkoutRecorded({
@@ -4727,6 +4764,7 @@ class WorkoutRecorded {
     this.descentM,
     this.avgCadence,
     this.maxCadence,
+    this.performanceCondition,
   });
 
   factory WorkoutRecorded.fromJson(
@@ -4772,6 +4810,15 @@ class WorkoutRecorded {
     maxCadence: json['max_cadence'] == null
         ? null
         : _as<num>(json['max_cadence'], '$where.max_cadence').toDouble(),
+    performanceCondition: json['performance_condition'] == null
+        ? null
+        : PerformanceCondition.fromJson(
+            _as<Map<String, dynamic>>(
+              json['performance_condition'],
+              '$where.performance_condition',
+            ),
+            '$where.performance_condition',
+          ),
   );
 
   final double? trainingEffectAerobic;
@@ -4790,6 +4837,8 @@ class WorkoutRecorded {
 
   final double? maxCadence;
 
+  final PerformanceCondition? performanceCondition;
+
   Map<String, dynamic> toJson() => {
     'training_effect_aerobic': ?trainingEffectAerobic,
     'training_effect_anaerobic': ?trainingEffectAnaerobic,
@@ -4799,6 +4848,385 @@ class WorkoutRecorded {
     'descent_m': ?descentM,
     'avg_cadence': ?avgCadence,
     'max_cadence': ?maxCadence,
+    if (performanceCondition case final value?)
+      'performance_condition': value.toJson(),
+  };
+}
+
+/// How the activity's training stress was scored, best first.
+enum TssMethod {
+  power('power'),
+  pace('pace'),
+  heartRate('heart_rate'),
+  effort('effort');
+
+  const TssMethod(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static TssMethod fromJson(Object? json, [String where = 'TssMethod']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The workout's part in its day's strain (`docs/pulse/scoring.md`, "What a workout did"). Its own strain is its
+/// TSS alone on the strain scale, as the day screens show each activity; `added` is the day's strain so far less
+/// the day's strain without the workout's TSS.
+class WorkoutStrain {
+  const WorkoutStrain({
+    required this.localDate,
+    required this.strain,
+    required this.tss,
+    required this.tssMethod,
+    required this.dayStrain,
+    required this.added,
+  });
+
+  factory WorkoutStrain.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'WorkoutStrain',
+  ]) => WorkoutStrain(
+    localDate: _as<String>(json['local_date'], '$where.local_date'),
+    strain: _as<num>(json['strain'], '$where.strain').toDouble(),
+    tss: _as<num>(json['tss'], '$where.tss').toDouble(),
+    tssMethod: TssMethod.fromJson(json['tss_method'], '$where.tss_method'),
+    dayStrain: _as<num>(json['day_strain'], '$where.day_strain').toDouble(),
+    added: _as<num>(json['added'], '$where.added').toDouble(),
+  );
+
+  /// The local date its strain counts on.
+  final String localDate;
+
+  final double strain;
+
+  final double tss;
+
+  final TssMethod tssMethod;
+
+  /// The day's strain so far, with the workout.
+  final double dayStrain;
+
+  final double added;
+
+  Map<String, dynamic> toJson() => {
+    'local_date': localDate,
+    'strain': strain,
+    'tss': tss,
+    'tss_method': tssMethod.value,
+    'day_strain': dayStrain,
+    'added': added,
+  };
+}
+
+enum WorkoutTrimpMissingItem {
+  heartRate('heart_rate'),
+  restingHrBpm('resting_hr_bpm'),
+  maxHrBpm('max_hr_bpm');
+
+  const WorkoutTrimpMissingItem(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static WorkoutTrimpMissingItem fromJson(
+    Object? json, [
+    String where = 'WorkoutTrimpMissingItem',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// Banister's TRIMP over the seconds of training, against the resting and max heart rate of the sport's heart rate
+/// zones on the workout's date. Left out, with `missing` saying why, without heart rate or those thresholds.
+class WorkoutTrimp {
+  const WorkoutTrimp({this.value, required this.missing});
+
+  factory WorkoutTrimp.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'WorkoutTrimp',
+  ]) => WorkoutTrimp(
+    value: json['value'] == null
+        ? null
+        : _as<num>(json['value'], '$where.value').toDouble(),
+    missing: _list(
+      json['missing'],
+      '$where.missing',
+      (v, w) => WorkoutTrimpMissingItem.fromJson(v, w),
+    ),
+  );
+
+  final double? value;
+
+  final List<WorkoutTrimpMissingItem> missing;
+
+  Map<String, dynamic> toJson() => {
+    'value': ?value,
+    'missing': [for (final v in missing) v.value],
+  };
+}
+
+/// The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
+/// upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
+/// calves.
+enum Muscle {
+  chest('chest'),
+  frontDelts('front_delts'),
+  sideDelts('side_delts'),
+  rearDelts('rear_delts'),
+  biceps('biceps'),
+  triceps('triceps'),
+  forearms('forearms'),
+  lats('lats'),
+  upperBack('upper_back'),
+  lowerBack('lower_back'),
+  abs('abs'),
+  glutes('glutes'),
+  quads('quads'),
+  hamstrings('hamstrings'),
+  adductors('adductors'),
+  calves('calves');
+
+  const Muscle(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static Muscle fromJson(Object? json, [String where = 'Muscle']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// 80–100 `ready`, 60–79 `trainable` (lighter), 40–59 `recovering`, under 40 `rest`.
+enum MuscleBand {
+  ready('ready'),
+  trainable('trainable'),
+  recovering('recovering'),
+  rest('rest');
+
+  const MuscleBand(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static MuscleBand fromJson(Object? json, [String where = 'MuscleBand']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+class WorkoutMuscleHit {
+  const WorkoutMuscleHit({
+    required this.muscle,
+    required this.before,
+    required this.after,
+    required this.drop,
+    required this.band,
+  });
+
+  factory WorkoutMuscleHit.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'WorkoutMuscleHit',
+  ]) => WorkoutMuscleHit(
+    muscle: Muscle.fromJson(json['muscle'], '$where.muscle'),
+    before: _as<num>(json['before'], '$where.before').toDouble(),
+    after: _as<num>(json['after'], '$where.after').toDouble(),
+    drop: _as<num>(json['drop'], '$where.drop').toDouble(),
+    band: MuscleBand.fromJson(json['band'], '$where.band'),
+  );
+
+  final Muscle muscle;
+
+  final double before;
+
+  final double after;
+
+  /// Readiness points lost, `before` − `after`.
+  final double drop;
+
+  /// The band the muscle is in at the workout's end.
+  final MuscleBand band;
+
+  Map<String, dynamic> toJson() => {
+    'muscle': muscle.value,
+    'before': before,
+    'after': after,
+    'drop': drop,
+    'band': band.value,
+  };
+}
+
+enum WorkoutMuscleLoadMissingItem {
+  runDistance('run_distance'),
+  rideIntensity('ride_intensity'),
+  exerciseMapping('exercise_mapping');
+
+  const WorkoutMuscleLoadMissingItem(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static WorkoutMuscleLoadMissingItem fromJson(
+    Object? json, [
+    String where = 'WorkoutMuscleLoadMissingItem',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The readiness each muscle lost to the workout: its readiness just before the workout started and at its end.
+/// Only muscles that lost at least half a point, the largest drop first.
+class WorkoutMuscleLoad {
+  const WorkoutMuscleLoad({required this.muscles, required this.missing});
+
+  factory WorkoutMuscleLoad.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'WorkoutMuscleLoad',
+  ]) => WorkoutMuscleLoad(
+    muscles: _list(
+      json['muscles'],
+      '$where.muscles',
+      (v, w) => WorkoutMuscleHit.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    missing: _list(
+      json['missing'],
+      '$where.missing',
+      (v, w) => WorkoutMuscleLoadMissingItem.fromJson(v, w),
+    ),
+  );
+
+  final List<WorkoutMuscleHit> muscles;
+
+  /// Why the workout may have loaded nothing: a run without a distance, a ride without time in zone, an exercise
+  /// not mapped to muscles.
+  final List<WorkoutMuscleLoadMissingItem> missing;
+
+  Map<String, dynamic> toJson() => {
+    'muscles': [for (final v in muscles) v.toJson()],
+    'missing': [for (final v in missing) v.value],
+  };
+}
+
+enum WorkoutFuelMissingItem {
+  energy('energy'),
+  intensity('intensity'),
+  weight('weight'),
+  temperature('temperature');
+
+  const WorkoutFuelMissingItem(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static WorkoutFuelMissingItem fromJson(
+    Object? json, [
+    String where = 'WorkoutFuelMissingItem',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// Estimates (`docs/pulse/scoring.md`, "What a workout did"): the carbohydrate and fat the workout's energy came
+/// from at its intensity, the glycogen left from full stores for the user's weight, and the sweat lost at the
+/// recording's temperature. Each is left out when an input is missing, and `missing` names it.
+class WorkoutFuel {
+  const WorkoutFuel({
+    this.intensityPct,
+    this.carbohydrateG,
+    this.fatG,
+    this.glycogenAfterPct,
+    this.fluidL,
+    this.temperatureC,
+    required this.missing,
+  });
+
+  factory WorkoutFuel.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'WorkoutFuel',
+  ]) => WorkoutFuel(
+    intensityPct: json['intensity_pct'] == null
+        ? null
+        : _as<num>(json['intensity_pct'], '$where.intensity_pct').toDouble(),
+    carbohydrateG: json['carbohydrate_g'] == null
+        ? null
+        : _as<num>(json['carbohydrate_g'], '$where.carbohydrate_g').toDouble(),
+    fatG: json['fat_g'] == null
+        ? null
+        : _as<num>(json['fat_g'], '$where.fat_g').toDouble(),
+    glycogenAfterPct: json['glycogen_after_pct'] == null
+        ? null
+        : _as<num>(
+            json['glycogen_after_pct'],
+            '$where.glycogen_after_pct',
+          ).toDouble(),
+    fluidL: json['fluid_l'] == null
+        ? null
+        : _as<num>(json['fluid_l'], '$where.fluid_l').toDouble(),
+    temperatureC: json['temperature_c'] == null
+        ? null
+        : _as<num>(json['temperature_c'], '$where.temperature_c').toDouble(),
+    missing: _list(
+      json['missing'],
+      '$where.missing',
+      (v, w) => WorkoutFuelMissingItem.fromJson(v, w),
+    ),
+  );
+
+  /// The intensity read, as a percentage of VO2max (the heart rate reserve, else IF).
+  final double? intensityPct;
+
+  final double? carbohydrateG;
+
+  final double? fatG;
+
+  final double? glycogenAfterPct;
+
+  final double? fluidL;
+
+  /// The recording's mean temperature, which the fluid estimate used. Left out without one.
+  final double? temperatureC;
+
+  /// `energy`: no energy from any recording, so no estimate. `intensity`: no heart rate reserve and no IF, so no
+  /// carbohydrate and fat or glycogen. `weight`: no glycogen. `temperature`: fluid estimated at 20 °C.
+  final List<WorkoutFuelMissingItem> missing;
+
+  Map<String, dynamic> toJson() => {
+    'intensity_pct': ?intensityPct,
+    'carbohydrate_g': ?carbohydrateG,
+    'fat_g': ?fatG,
+    'glycogen_after_pct': ?glycogenAfterPct,
+    'fluid_l': ?fluidL,
+    'temperature_c': ?temperatureC,
+    'missing': [for (final v in missing) v.value],
   };
 }
 
@@ -4809,6 +5237,10 @@ class WorkoutDetail {
     this.metrics,
     this.usualRecovery,
     this.recorded,
+    this.strain,
+    required this.trimp,
+    required this.muscleLoad,
+    required this.fuel,
   });
 
   factory WorkoutDetail.fromJson(
@@ -4844,6 +5276,24 @@ class WorkoutDetail {
             _as<Map<String, dynamic>>(json['recorded'], '$where.recorded'),
             '$where.recorded',
           ),
+    strain: json['strain'] == null
+        ? null
+        : WorkoutStrain.fromJson(
+            _as<Map<String, dynamic>>(json['strain'], '$where.strain'),
+            '$where.strain',
+          ),
+    trimp: WorkoutTrimp.fromJson(
+      _as<Map<String, dynamic>>(json['trimp'], '$where.trimp'),
+      '$where.trimp',
+    ),
+    muscleLoad: WorkoutMuscleLoad.fromJson(
+      _as<Map<String, dynamic>>(json['muscle_load'], '$where.muscle_load'),
+      '$where.muscle_load',
+    ),
+    fuel: WorkoutFuel.fromJson(
+      _as<Map<String, dynamic>>(json['fuel'], '$where.fuel'),
+      '$where.fuel',
+    ),
   );
 
   final Workout workout;
@@ -4859,12 +5309,25 @@ class WorkoutDetail {
   /// Left out when no recording of the workout has a FIT file with streams.
   final WorkoutRecorded? recorded;
 
+  /// Left out only when the day's scores don't hold the workout.
+  final WorkoutStrain? strain;
+
+  final WorkoutTrimp trimp;
+
+  final WorkoutMuscleLoad muscleLoad;
+
+  final WorkoutFuel fuel;
+
   Map<String, dynamic> toJson() => {
     'workout': workout.toJson(),
     'distance_unit': distanceUnit.value,
     if (metrics case final value?) 'metrics': value.toJson(),
     if (usualRecovery case final value?) 'usual_recovery': value.toJson(),
     if (recorded case final value?) 'recorded': value.toJson(),
+    if (strain case final value?) 'strain': value.toJson(),
+    'trimp': trimp.toJson(),
+    'muscle_load': muscleLoad.toJson(),
+    'fuel': fuel.toJson(),
   };
 }
 
@@ -5861,42 +6324,6 @@ class NotificationSettings {
   };
 }
 
-/// The 16 muscle groups of the fatigue model: chest, front, side and rear delts, biceps, triceps, forearms, lats,
-/// upper back (traps and rhomboids), lower back (erectors), abs and obliques, glutes, quads, hamstrings, adductors,
-/// calves.
-enum Muscle {
-  chest('chest'),
-  frontDelts('front_delts'),
-  sideDelts('side_delts'),
-  rearDelts('rear_delts'),
-  biceps('biceps'),
-  triceps('triceps'),
-  forearms('forearms'),
-  lats('lats'),
-  upperBack('upper_back'),
-  lowerBack('lower_back'),
-  abs('abs'),
-  glutes('glutes'),
-  quads('quads'),
-  hamstrings('hamstrings'),
-  adductors('adductors'),
-  calves('calves');
-
-  const Muscle(this.value);
-
-  /// The value on the wire.
-  final String value;
-
-  static Muscle fromJson(Object? json, [String where = 'Muscle']) {
-    for (final v in values) {
-      if (v.value == json) return v;
-    }
-    throw FormatException('Unexpected value at $where');
-  }
-
-  String toJson() => value;
-}
-
 /// How much a muscle works in an exercise. Its weight is 1.0 primary, 0.5 secondary, 0.25 stabiliser.
 enum MuscleRole {
   primary('primary'),
@@ -6848,28 +7275,6 @@ class FuelSummary {
   };
 }
 
-/// 80–100 `ready`, 60–79 `trainable` (lighter), 40–59 `recovering`, under 40 `rest`.
-enum MuscleBand {
-  ready('ready'),
-  trainable('trainable'),
-  recovering('recovering'),
-  rest('rest');
-
-  const MuscleBand(this.value);
-
-  /// The value on the wire.
-  final String value;
-
-  static MuscleBand fromJson(Object? json, [String where = 'MuscleBand']) {
-    for (final v in values) {
-      if (v.value == json) return v;
-    }
-    throw FormatException('Unexpected value at $where');
-  }
-
-  String toJson() => value;
-}
-
 /// For readiness that template sets reached, the range from the same sets at RIR 1 (`low`) and RIR 3 (`high`).
 class ReadinessRange {
   const ReadinessRange({required this.low, required this.high});
@@ -6955,28 +7360,6 @@ class MuscleSummary {
     if (overall case final value?) 'overall': value.toJson(),
     'rest': [for (final v in rest) v.value],
   };
-}
-
-/// How the activity's training stress was scored, best first.
-enum TssMethod {
-  power('power'),
-  pace('pace'),
-  heartRate('heart_rate'),
-  effort('effort');
-
-  const TssMethod(this.value);
-
-  /// The value on the wire.
-  final String value;
-
-  static TssMethod fromJson(Object? json, [String where = 'TssMethod']) {
-    for (final v in values) {
-      if (v.value == json) return v;
-    }
-    throw FormatException('Unexpected value at $where');
-  }
-
-  String toJson() => value;
 }
 
 /// One activity, merged from every source that recorded it.
@@ -9871,7 +10254,9 @@ class PulseApi {
   /// One workout with its metrics, for the workout detail screens.
   ///
   /// The workout, and when one of its recordings has a FIT file with streams: its metrics (with splits in
-  /// `distance_unit`), the usual recovery heart-rate drop for its sport, and the values the watch recorded.
+  /// `distance_unit`), the usual recovery heart-rate drop for its sport, and the values the watch recorded. Then
+  /// what it did, scored as its day is now: the strain it added, its TRIMP, the readiness each muscle lost and the
+  /// fuel estimates.
   /// `id`: The workout's `id`, or the id of any recording of it, as `<source>:<source_id>`: the source
   /// (`garmin`, `health_connect`, `healthkit`, `macrofactor`, `workouts-csv`), then the Garmin activity id, the
   /// record id or the imported workout's id, percent-encoded.

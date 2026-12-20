@@ -3,6 +3,9 @@
 //! sport and the values the watch recorded that Pulse passes on as they are (training effect, running dynamics,
 //! energy, ascent and cadence).
 //!
+//! It also gives what the workout did ([`crate::workout_effect`]): the strain it added to its day, its TRIMP, the
+//! readiness each muscle lost and the fuel estimates, from the day's scores ([`crate::days`]).
+//!
 //! Nothing is stored here: every read goes through the sources' repositories, the FIT files' and the zones'.
 
 use chrono::{NaiveDate, TimeDelta};
@@ -10,13 +13,19 @@ use sqlx::AnyPool;
 
 use crate::activities::{self, ActivitiesError, Activity};
 use crate::activity_files::{self, StoreError};
+use crate::days::{self, DaysError, Model};
 use crate::fit::{ParsedFit, RunningDynamics, Session};
+use crate::load;
 use crate::macrofactor::Zone;
+use crate::muscle_readiness as mr;
 use crate::scope::UserScope;
+use crate::strain;
+use crate::workout_effect::{self, Fuel, FuelInputs, MuscleHit, PerformanceCondition, Trimp};
 use crate::workout_metrics::{self, WorkoutMetrics};
 use crate::workout_streams::{self, WorkoutStreams};
 use crate::zones::DistanceUnit;
 use crate::zones::repo::ZonesError;
+use crate::zones::{ThresholdName, ZoneKind};
 
 pub mod handlers;
 
@@ -55,6 +64,15 @@ impl From<StoreError> for WorkoutsError {
     }
 }
 
+impl From<DaysError> for WorkoutsError {
+    fn from(e: DaysError) -> Self {
+        match e {
+            DaysError::Database => WorkoutsError::Database,
+            DaysError::Corrupt => WorkoutsError::Corrupt,
+        }
+    }
+}
+
 impl From<ZonesError> for WorkoutsError {
     fn from(_: ZonesError) -> Self {
         WorkoutsError::Database
@@ -82,6 +100,8 @@ pub struct Recorded {
     pub avg_cadence: Option<f64>,
     pub max_cadence: Option<f64>,
     pub calories_kcal: Option<f64>,
+    /// Garmin's performance condition, first and last reading.
+    pub performance_condition: Option<PerformanceCondition>,
 }
 
 impl Recorded {
@@ -98,6 +118,7 @@ impl Recorded {
             avg_cadence: s.avg_cadence,
             max_cadence: s.max_cadence,
             calories_kcal: s.calories_kcal,
+            performance_condition: workout_effect::performance_condition(fit),
         }
     }
 }
@@ -115,6 +136,40 @@ pub struct Detail {
     /// Read only when the workout has a recovery heart rate to compare.
     pub usual_recovery: Option<UsualRecovery>,
     pub recorded: Option<Recorded>,
+    pub effect: Effect,
+}
+
+/// The workout's part in its day's strain.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StrainPart {
+    /// The local date it counts on.
+    pub date: NaiveDate,
+    /// Its own strain: its TSS alone on the strain scale, as the day screens show each activity.
+    pub strain: f64,
+    pub tss: f64,
+    pub method: load::Method,
+    /// The day's strain so far, with it.
+    pub day_strain: f64,
+    /// What it added: the day's strain less the day's strain without its TSS.
+    pub added: f64,
+}
+
+/// The readiness the workout took from each muscle, and why it may have taken none.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MuscleLoad {
+    pub hits: Vec<MuscleHit>,
+    /// Only what concerns this workout: a run without distance, a ride without time in zone, an unmapped exercise.
+    pub missing: Vec<mr::Missing>,
+}
+
+/// What the workout did to the user.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Effect {
+    /// `None` only when the day's scores don't hold the workout.
+    pub strain: Option<StrainPart>,
+    pub trimp: Trimp,
+    pub muscle_load: MuscleLoad,
+    pub fuel: Fuel,
 }
 
 /// The user's workouts that started on local dates `from` to `to` (inclusive), in start order.
@@ -145,20 +200,24 @@ fn file_id(activity: &Activity) -> Option<String> {
 }
 
 /// `activity`'s detail: its metrics with splits in `unit`, the usual recovery drop for its sport and the watch's
-/// values, when a recording of it has streams.
+/// values, when a recording of it has streams, and what it did ([`Effect`]), scored as its day is at `now_ms`.
 pub async fn detail(
     pool: &AnyPool,
     user: &UserScope,
     activity: Activity,
     unit: DistanceUnit,
     zone: &Zone,
+    now_ms: i64,
 ) -> Result<Detail, WorkoutsError> {
     let stored = match file_id(&activity) {
         Some(id) => activity_files::get(pool, user, &id).await?,
         None => None,
     };
+    let inputs = days::load(pool, user, activity.local_date, zone.clone(), now_ms).await?;
+    let model = Model::new(&inputs);
     let Some(stored) = stored else {
-        return Ok(Detail { activity, metrics: None, usual_recovery: None, recorded: None });
+        let effect = effect(&model, &activity, None, None, None);
+        return Ok(Detail { activity, metrics: None, usual_recovery: None, recorded: None, effect });
     };
     let metrics = workout_metrics::for_fit(pool, user, &stored.parsed, unit).await?;
     let usual_recovery = match metrics.recovery_hr {
@@ -166,7 +225,97 @@ pub async fn detail(
         None => None,
     };
     let recorded = Recorded::of(&stored.parsed);
-    Ok(Detail { activity, metrics: Some(metrics), usual_recovery, recorded: Some(recorded) })
+    let effect = effect(&model, &activity, Some(&stored.parsed), Some(&metrics), Some(&recorded));
+    Ok(Detail { activity, metrics: Some(metrics), usual_recovery, recorded: Some(recorded), effect })
+}
+
+/// The heart rate zones an activity's sport counts in: the recording's sport, else the merged activity's.
+fn heart_rate_kind(activity: &Activity, metrics: Option<&WorkoutMetrics>) -> ZoneKind {
+    match metrics {
+        Some(m) => m.sport.heart_rate_kind(),
+        None => match activity.sport.as_str() {
+            "run" => ZoneKind::HeartRateRunning,
+            "bike" => ZoneKind::HeartRateCycling,
+            _ => ZoneKind::HeartRateOther,
+        },
+    }
+}
+
+/// What `activity` did, from its day's scores and, when it has one, its recording.
+fn effect(
+    model: &Model,
+    activity: &Activity,
+    fit: Option<&ParsedFit>,
+    metrics: Option<&WorkoutMetrics>,
+    recorded: Option<&Recorded>,
+) -> Effect {
+    let settings = workout_effect::Settings::default();
+    let inputs = model.inputs;
+    let date = activity.local_date;
+
+    // Strain: its own, and what it added to the day so far.
+    let scored = model.scored.iter().find(|s| s.activity.id == activity.id);
+    let strain = scored.map(|s| {
+        let day = model.strain(date);
+        let tss = s.stress.tss.max(0.0);
+        let without = strain::from_tss(day.tss - tss, &model.strain_settings);
+        StrainPart {
+            date,
+            strain: s.strain(&model.strain_settings),
+            tss,
+            method: s.stress.method,
+            day_strain: day.strain,
+            added: (day.strain - without).max(0.0),
+        }
+    });
+
+    // TRIMP and the heart rate reserve, against the sport's heart rate zones on its date.
+    let setups = days::setups_on(&inputs.zones, &date.format("%Y-%m-%d").to_string());
+    let hr_setup = setups.get(&heart_rate_kind(activity, metrics));
+    let hr_threshold =
+        |name| hr_setup.and_then(|s| s.thresholds.get(name)).map(|t| t.value as f64).filter(|v| *v > 0.0);
+    let (resting, max) = (hr_threshold(ThresholdName::RestingHrBpm), hr_threshold(ThresholdName::MaxHrBpm));
+    let trimp = workout_effect::trimp(fit, resting, max, &settings);
+
+    // Muscle readiness just before it started and at its end.
+    let start = activity.start_at.value;
+    let end = start + (activity.duration_s.value.max(0.0) * 1000.0) as i64;
+    let sets = mr::work_sets(&model.strength_sessions(), &inputs.resolver);
+    let cardio = model.cardio();
+    let before = model.muscles_at(start - 1, &sets, &cardio);
+    let after = model.muscles_at(end, &sets, &cardio);
+    let mut missing = Vec::new();
+    if let Some(c) = cardio.iter().find(|c| c.id == activity.id)
+        && c.sets(&model.muscle_settings).is_none()
+    {
+        missing.push(match c.kind {
+            mr::CardioKind::Run => mr::Missing::RunDistance,
+            mr::CardioKind::Ride => mr::Missing::RideIntensity,
+        });
+    }
+    if after.unmapped.iter().any(|e| !before.unmapped.contains(e)) {
+        missing.push(mr::Missing::ExerciseMapping);
+    }
+    let muscle_load = MuscleLoad { hits: workout_effect::muscle_hits(&before, &after, &settings), missing };
+
+    // Fuel: the energy from the richest recording that has it, else the FIT file's main session.
+    let avg_hr = metrics.and_then(|m| m.avg_hr_bpm).or_else(|| activity.avg_hr.as_ref().map(|v| v.value));
+    let heart_rate_reserve = match (avg_hr, resting, max) {
+        (Some(hr), Some(rest), Some(max)) if max > rest => Some((hr - rest) / (max - rest)),
+        _ => None,
+    };
+    let fuel = workout_effect::fuel(
+        &FuelInputs {
+            energy_kcal: activity.calories.as_ref().map(|c| c.value).or(recorded.and_then(|r| r.calories_kcal)),
+            heart_rate_reserve,
+            intensity_factor: metrics.and_then(|m| m.intensity_factor),
+            weight_kg: model.weight(date),
+            temperature_c: fit.and_then(workout_effect::mean_temperature),
+        },
+        &settings,
+    );
+
+    Effect { strain, trimp, muscle_load, fuel }
 }
 
 /// `activity`'s streams, downsampled, and its route, simplified ([`workout_streams`]), from the recording with streams

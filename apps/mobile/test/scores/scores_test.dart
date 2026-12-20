@@ -132,6 +132,7 @@ StrainDay strainDay({
   tss: 40,
   steps: steps,
   stepsTss: 6,
+  stepsStrain: steps == null ? null : 2.4,
   missing: steps == null ? const [StrainDayMissingItem.steps] : const [],
   activities: [_walk()],
   throughDay: [
@@ -583,6 +584,7 @@ void main() {
       expect(view.activities.first.id, 'garmin:101');
       expect(view.activities.last.title, 'Steps and daily movement');
       expect(view.activities.last.note, '6,420 steps');
+      expect(view.activities.last.strain, '2.4');
       expect(view.zones, [48, 22, 4, 0, 0]);
       expect(view.load.fitness, '64');
       expect(view.load.form, '+4');
@@ -598,6 +600,11 @@ void main() {
       expect(view.throughDay!.labels.first.text, '6 am');
       expect(view.throughDay!.labels.last.text, '10 pm');
       expect(strainView(strainDay(steps: null), _now).activities, hasLength(1));
+      // A day from a server that didn't send the steps' share: the row shows no number.
+      final older = StrainDay.fromJson(
+        strainDay().toJson()..remove('steps_strain'),
+      );
+      expect(strainView(older, _now).activities.last.strain, isNull);
     });
 
     test('strain and sleep: the server\'s notes', () {

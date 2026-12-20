@@ -87,6 +87,9 @@ pub struct Strain {
     pub steps: Option<f64>,
     /// The TSS-equivalent of `steps`.
     pub steps_tss: f64,
+    /// The steps' share of `strain`: the day's strain less its strain without `steps_tss`. The curve flattens, so
+    /// the same steps add less on a harder day.
+    pub steps_strain: f64,
     pub missing: Vec<Missing>,
 }
 
@@ -112,12 +115,14 @@ pub fn strain(day: &Day, s: &Settings) -> Strain {
     let activity_tss: f64 = day.activities.iter().map(|a| a.tss).filter(|t| t.is_finite() && *t > 0.0).sum();
     let steps_tss = day.steps.map_or(0.0, |n| steps_tss(n, s));
     let tss = activity_tss + steps_tss;
+    let strain = from_tss(tss, s);
     Strain {
-        strain: from_tss(tss, s),
+        strain,
         tss,
         activities: day.activities.clone(),
         steps: day.steps,
         steps_tss,
+        steps_strain: (strain - from_tss(activity_tss, s)).max(0.0),
         missing: if day.steps.is_none() { vec![Missing::Steps] } else { Vec::new() },
     }
 }
@@ -213,5 +218,26 @@ mod tests {
         let s = Settings::default();
         assert_eq!(from_tss(-5.0, &s), 0.0);
         assert_eq!(from_tss(f64::NAN, &s), 0.0);
+    }
+
+    #[test]
+    fn the_steps_share_is_the_strain_they_add() {
+        let s = Settings::default();
+        let part = |tss: f64| ActivityPart { id: "garmin:1".into(), tss };
+
+        // Steps alone: the whole strain is theirs.
+        let alone = strain(&Day { activities: vec![], steps: Some(6_000.0) }, &s);
+        assert!((alone.steps_strain - alone.strain).abs() < 1e-9);
+        assert!((alone.steps_strain - from_tss(6.0, &s)).abs() < 1e-9);
+
+        // After a hard session the same steps add less, and the parts add up to the day.
+        let hard = strain(&Day { activities: vec![part(120.0)], steps: Some(6_000.0) }, &s);
+        assert!((hard.steps_strain - (from_tss(126.0, &s) - from_tss(120.0, &s))).abs() < 1e-9);
+        assert!(hard.steps_strain < alone.steps_strain);
+        assert!((from_tss(120.0, &s) + hard.steps_strain - hard.strain).abs() < 1e-9);
+
+        // No steps, no share.
+        let none = strain(&Day { activities: vec![part(50.0)], steps: None }, &s);
+        assert_eq!(none.steps_strain, 0.0);
     }
 }

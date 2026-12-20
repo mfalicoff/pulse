@@ -705,7 +705,10 @@ StrainView strainView(StrainDay day, DateTime now) {
           kind: ActivityKind.steps,
           title: 'Steps and daily movement',
           note: '${thousands(steps)} steps',
-          strain: null,
+          strain: switch (day.stepsStrain) {
+            final strain? => oneDecimal(strain),
+            null => null,
+          },
         ),
     ],
     zones: day.heartRateZones.isEmpty

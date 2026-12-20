@@ -1,0 +1,102 @@
+{
+  "description": "Power targets in watts + 1000, a repeat step after the steps it repeats.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "ftp_w": 240
+    },
+    "workout": {
+      "name": "Sweet-spot intervals",
+      "notes": "",
+      "part": "",
+      "seconds": 4500,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "warmup",
+          "label": "building",
+          "metres": null,
+          "note": "",
+          "seconds": 600
+        },
+        {
+          "count": 3,
+          "steps": [
+            {
+              "goal": {
+                "easier": 211,
+                "harder": 223,
+                "kind": "power",
+                "rpe": "RPE 5–8"
+              },
+              "kind": "active",
+              "label": "sweet spot",
+              "metres": null,
+              "note": "Cadence 85–95.",
+              "seconds": 720
+            },
+            {
+              "goal": {
+                "easier": 96,
+                "harder": 131,
+                "kind": "power",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "easy",
+              "metres": null,
+              "note": "",
+              "seconds": 240
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 240
+        },
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "spinning",
+          "metres": null,
+          "note": "",
+          "seconds": 480
+        }
+      ]
+    }
+  },
+  "output": "DiBUCPABAAAuRklUplVAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECBUHBAEACwEABgKEAFN3ZWV0LXNwb3QgaW50ZXJ2YWxzAAIABwBAAAAbAAn+AoQABQcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAABFYXN5AADgkwQABAAAAABIBAAAawQAAAJAAAAbAAn+AoQACQcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAQBCdWlsZGluZwAAwCcJAAQAAAAAbAQAAJsEAAACQAAAGwAK/gKEAAsHAQEAAgSGAwEABASGBQSGBgSGBwEACBEHAAIAU3dlZXQgc3BvdAAAgPwKAAQAAAAAuwQAAMcEAAAAQ2FkZW5jZSA4NeKAkzk1LgBAAAAbAAn+AoQABQcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAwBFYXN5AACAqQMABAAAAABIBAAAawQAAAFAAAAbAAT+AoQBAQACBIYEBIYABAAGAgAAAAMAAABAAAAbAAn+AoQABQcBAQACBIYDAQAEBIYFBIYGBIYHAQAABQBFYXN5AACAqQMABAAAAABsBAAAmwQAAANAAAAbAAn+AoQACQcBAQACBIYDAQAEBIYFBIYGBIYHAQAABgBTcGlubmluZwAAAFMHAAQAAAAASAQAAGsEAAADGSg="
+}

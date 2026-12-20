@@ -19,6 +19,7 @@ use crate::app::AppState;
 use crate::days::{self, Model};
 use crate::jobs::{Job, JobError, JobFuture, Outcome};
 use crate::macrofactor::Zone;
+use crate::nutrition;
 use crate::planner::solve::planner_settings;
 use crate::scope::UserScope;
 use crate::secret_box::SecretKind;
@@ -68,8 +69,31 @@ pub(super) async fn today(state: &AppState, user: &UserScope, now: i64) -> Resul
     Ok((zone, today))
 }
 
-/// Every watch workout of `user`'s solved weeks from `today` on, as the send reads them.
-pub async fn plan(state: &AppState, user: &UserScope, now: i64) -> Result<(NaiveDate, Vec<Planned>), JobError> {
+/// What the send builds a user's watch workouts with, at one moment: today in their time zone, the thresholds and
+/// distance unit in force, the fuelling settings and today's body weight.
+pub struct Context {
+    pub today: NaiveDate,
+    pub settings: Settings,
+    pub fuel_settings: nutrition::Settings,
+    pub weight: Option<f64>,
+}
+
+impl Context {
+    /// A placement's watch workouts, as the send builds them. The forecast doesn't reach the solves yet, so nothing is
+    /// hot.
+    pub fn workouts(&self, p: &Placement) -> Vec<watch_workouts::WatchWorkout> {
+        let effort = p.race_effort.unwrap_or_default();
+        super::workouts_for(&self.settings, Some(&self.fuel_settings), p, &effort, self.weight, false)
+    }
+
+    /// A placement's watch workouts in the week of `week_start`, each with its key and event.
+    pub fn planned(&self, week_start: NaiveDate, p: &Placement) -> Vec<Planned> {
+        super::planned(&self.settings, Some(&self.fuel_settings), week_start, p, self.weight, false)
+    }
+}
+
+/// The user's [`Context`] at `now` (Unix milliseconds).
+pub async fn context(state: &AppState, user: &UserScope, now: i64) -> Result<Context, JobError> {
     let pool = &state.db;
     let planning = crate::plans::planning_settings(pool, user).await.map_err(|_| JobError::DATABASE)?;
     let zone = planning.time_zone.as_deref().and_then(Zone::get).unwrap_or_else(Zone::utc);
@@ -85,23 +109,38 @@ pub async fn plan(state: &AppState, user: &UserScope, now: i64) -> Result<(Naive
         .await
         .map_err(|e| JobError::new(e.code()))?;
     let settings: Settings = serde_json::from_value(Value::Object(settings)).unwrap_or_default();
+    Ok(Context { today, settings, fuel_settings, weight })
+}
 
+/// A solved week's placements the send reads, each with its day: a placement it can't read (strength, a sport it
+/// doesn't send) has nothing for the watch, and is left out.
+pub fn placements(week: &solved_weeks::SolvedWeek) -> Vec<(NaiveDate, Placement)> {
+    let Ok(week_start) = NaiveDate::parse_from_str(&week.week_start, "%Y-%m-%d") else { return Vec::new() };
+    week.solution
+        .placements
+        .iter()
+        .filter_map(|value| serde_json::from_value::<Placement>(value.clone()).ok())
+        .filter(|p| watch_workouts::is_sent(p.session.sport))
+        .map(|p| (week_start + TimeDelta::days(p.day), p))
+        .collect()
+}
+
+/// Every watch workout of `user`'s solved weeks from `today` on, as the send reads them.
+pub async fn plan(state: &AppState, user: &UserScope, now: i64) -> Result<(NaiveDate, Vec<Planned>), JobError> {
+    let ctx = context(state, user, now).await?;
+    let today = ctx.today;
     let monday = crate::plans::monday_of(today);
-    let weeks = solved_weeks::list(pool, user, &ymd(monday), "9999-12-31").await.map_err(|e| match e {
+    let weeks = solved_weeks::list(&state.db, user, &ymd(monday), "9999-12-31").await.map_err(|e| match e {
         solved_weeks::SolvedWeekError::Corrupt => JobError::new("corrupt"),
         solved_weeks::SolvedWeekError::Database(_) => JobError::DATABASE,
     })?;
     let mut all = Vec::new();
     for week in weeks {
         let Ok(week_start) = NaiveDate::parse_from_str(&week.week_start, "%Y-%m-%d") else { continue };
-        for value in week.solution.placements {
-            // A placement the send can't read (strength, a sport it doesn't send) has nothing for the watch.
-            let Ok(p) = serde_json::from_value::<Placement>(value) else { continue };
-            let day = week_start + TimeDelta::days(p.day);
-            if day < today || !watch_workouts::is_sent(p.session.sport) {
-                continue;
+        for (day, p) in placements(&week) {
+            if day >= today {
+                all.extend(ctx.planned(week_start, &p));
             }
-            all.extend(super::planned(&settings, Some(&fuel_settings), week_start, &p, weight, false));
         }
     }
     Ok((today, all))

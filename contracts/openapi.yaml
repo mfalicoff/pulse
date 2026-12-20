@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.21.0
+  version: 0.22.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -2469,6 +2469,100 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/plan-weeks/{week_start}/sessions/{id}/send:
+    post:
+      operationId: sendPlannedSession
+      summary: Send one planned session to the watch now.
+      description: |
+        Sends that session's workouts to intervals.icu (and so the watch) at once, whatever its day ahead, as the
+        daily send would: created, or updated when it was sent before. The daily send keeps it up to date afterwards.
+        A sync or send already running for the user is waited for, up to 30 seconds. A refused key or an unreachable
+        intervals.icu doesn't fail the call: the answer's `error` says why, and `sent` counts what made it.
+      tags: [intervals]
+      parameters:
+        - $ref: "#/components/parameters/PlanWeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "200":
+          description: What intervals.icu holds of the session now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannedSessionWatch"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            No intervals.icu key is saved (`intervals_not_connected`), the session has nothing for the watch
+            (`session_not_sendable`: strength), its day has passed (`session_past`), or a sync or send still runs
+            (`send_running`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "The server has no key to read the saved intervals.icu key with (`server_key_missing`)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/plan-weeks/{week_start}/sessions/{id}/fit:
+    get:
+      operationId: getPlannedSessionFit
+      summary: A planned session's workout as a FIT file.
+      description: |
+        The session's workout as a FIT workout file, to copy to a Garmin watch over USB (into `/GARMIN/NewFiles`),
+        for users without intervals.icu. Built as the send builds it: the thresholds, units and body weight of today.
+        A session with several workouts (a brick's ride and run, a session on the commute) is a zip of one FIT file
+        each. Either is `application/octet-stream`; the name in `Content-Disposition` says which:
+        `YYYY-MM-DD-<name>.fit`, or `.zip`.
+      tags: [intervals]
+      parameters:
+        - $ref: "#/components/parameters/PlanWeekStart"
+        - $ref: "#/components/parameters/PlannedSessionId"
+      responses:
+        "200":
+          description: The FIT file, or a zip of them.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Content-Disposition:
+              description: '`attachment; filename="2027-02-17-sweet-spot-intervals.fit"`'
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The session has nothing for the watch (`session_not_sendable`: strength)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/planning-settings:
     get:
       operationId: getPlanningSettings
@@ -3410,6 +3504,31 @@ components:
           description: A version for a day away from home, and what it was instead.
         workout:
           $ref: "#/components/schemas/PlannedWorkout"
+        watch:
+          $ref: "#/components/schemas/PlannedSessionWatch"
+          description: What intervals.icu holds of it. Absent when nothing of it was sent or tried.
+    PlannedSessionWatch:
+      type: object
+      description: |
+        What intervals.icu (and so the watch) holds of one planned session's workouts. Fields may be added; the app
+        ignores what it doesn't know.
+      required: [workouts, sent]
+      properties:
+        workouts:
+          type: integer
+          minimum: 0
+          description: The session's watch workouts (a brick has two).
+        sent:
+          type: integer
+          minimum: 0
+          description: How many of them are on the intervals.icu calendar as planned.
+        sent_at:
+          type: string
+          format: date-time
+          description: When one was last sent or updated. Absent when none is on the calendar.
+        error:
+          type: string
+          description: Why the last send of one failed, in plain words.
     PlannedWorkout:
       type: object
       description: |
@@ -7550,6 +7669,20 @@ components:
         message:
           type: string
   parameters:
+    PlanWeekStart:
+      name: week_start
+      in: path
+      required: true
+      description: The week's Monday, a local date.
+      schema:
+        $ref: "#/components/schemas/LocalDate"
+    PlannedSessionId:
+      name: id
+      in: path
+      required: true
+      description: The session's id in the week (`PlannedSession.id`), percent-encoded (`plan-2%2Fbike-1`).
+      schema:
+        type: string
     DayDate:
       name: date
       in: path

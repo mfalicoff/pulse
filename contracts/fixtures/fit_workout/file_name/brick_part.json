@@ -1,0 +1,42 @@
+{
+  "description": "A brick's part keeps its own name.",
+  "input": {
+    "day": "2027-02-20",
+    "workout": {
+      "name": "Brick: long ride then run (run)",
+      "notes": "",
+      "part": "run",
+      "seconds": 1800,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 374,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "run off the bike",
+          "metres": null,
+          "note": "Change quickly, as in transition.",
+          "seconds": 1500
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "walk or jog",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  },
+  "output": "2027-02-20-brick-long-ride-then-run-run.fit"
+}

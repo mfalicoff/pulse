@@ -1,0 +1,58 @@
+{
+  "description": "Heart rate targets in bpm + 100.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "threshold_hr": 168
+    },
+    "workout": {
+      "name": "Easy ride",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 138,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 92,
+            "harder": 113,
+            "kind": "heart_rate",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  },
+  "output": "DiBUCPEAAAAuRklUd1lAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECAoHBAEACwEABgKEAEVhc3kgcmlkZQACAAMAQAAAGwAJ/gKEAAUHAQEAAgSGAwEABASGBQSGBgSGBwEAAAAARWFzeQAAQH4FAAEAAAAAwAAAANUAAAACQAAAGwAJ/gKEAAUHAQEAAgSGAwEABASGBQSGBgSGBwEAAAEARWFzeQAAAPIrAAEAAAAAwAAAAO4AAAAAQAAAGwAJ/gKEAAUHAQEAAgSGAwEABASGBQSGBgSGBwEAAAIARWFzeQAAQH4FAAEAAAAAwAAAANUAAAAD9uw="
+}

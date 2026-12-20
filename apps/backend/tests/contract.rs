@@ -1030,6 +1030,30 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2027-02-16", None).await);
         all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2030-01-07", None).await);
         all.push(send(&up, "get", &solved, None).await);
+
+        // One session to the watch: a ride (intervals.icu can't be reached, so the answer says why, and the week then
+        // shows it), strength (nothing for the watch), one the week doesn't place, a day that isn't a Monday, no
+        // token; then the server without a server key. Its FIT file, and the same refusals.
+        let session = |id: &str, what: &str| format!("/api/v1/plan-weeks/{}/sessions/{id}/{what}", week.week_start);
+        {
+            let files = tempfile::tempdir().unwrap();
+            let i = common::fake_garmin::app(&up_db, files.path(), "http://127.0.0.1:9");
+            let key = json!({ "key": "inventedIntervalsKey42" });
+            all.push(send_as(&i, admin_auth, "put", "/api/v1/intervals/key", Some(key)).await);
+            all.push(send_as(&i, admin_auth, "post", &session("bike-2", "send"), None).await);
+            all.push(send_as(&i, admin_auth, "get", &solved, None).await);
+            all.push(send_as(&i, admin_auth, "post", &session("strength-1", "send"), None).await);
+            all.push(send_as(&i, admin_auth, "post", &session("invented-missing", "send"), None).await);
+            let tuesday = "/api/v1/plan-weeks/2027-02-16/sessions/bike-2/send";
+            all.push(send_as(&i, admin_auth, "post", tuesday, None).await);
+            all.push(send(&i, "post", &session("bike-2", "send"), None).await);
+        }
+        all.push(send_as(&up, admin_auth, "post", &session("bike-2", "send"), None).await);
+        all.push(send_as(&up, admin_auth, "get", &session("bike-2", "fit"), None).await);
+        all.push(send_as(&up, admin_auth, "get", &session("strength-1", "fit"), None).await);
+        all.push(send_as(&up, admin_auth, "get", &session("invented-missing", "fit"), None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2027-02-16/sessions/bike-2/fit", None).await);
+        all.push(send(&up, "get", &session("bike-2", "fit"), None).await);
     }
 
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused

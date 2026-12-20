@@ -1,0 +1,79 @@
+{
+  "description": "Every part of a key run session.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "workout": {
+      "name": "Tempo or hills",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "run",
+      "steps": [
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 332,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "building",
+          "metres": null,
+          "note": "",
+          "seconds": 900
+        },
+        {
+          "count": 3,
+          "steps": [
+            {
+              "goal": {
+                "easier": 331,
+                "harder": 308,
+                "kind": "pace",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "active",
+              "label": "tempo",
+              "metres": null,
+              "note": "Or the same efforts up a steady hill, jogging down.",
+              "seconds": 480
+            },
+            {
+              "goal": {
+                "easier": 420,
+                "harder": 375,
+                "kind": "pace",
+                "rpe": "RPE 1–2"
+              },
+              "kind": "rest",
+              "label": "easy",
+              "metres": null,
+              "note": "",
+              "seconds": 120
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 420,
+            "harder": 375,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 900
+        }
+      ]
+    }
+  },
+  "output": "DiBUCIwBAAAuRklUoSRAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECA8HBAEACwEABgKEAFRlbXBvIG9yIGhpbGxzAAEABQBAAAAbAAn+AoQACQcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAABCdWlsZGluZwAAoLsNAAAAAAAATQkAAMQLAAACQAAAGwAK/gKEAAYHAQEAAgSGAwEABASGBQSGBgSGBwEACDQHAAEAVGVtcG8AAABTBwAAAAAAAM0LAACvDAAAAE9yIHRoZSBzYW1lIGVmZm9ydHMgdXAgYSBzdGVhZHkgaGlsbCwgam9nZ2luZyBkb3duLgBAAAAbAAn+AoQABQcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAgBFYXN5AADA1AEAAAAAAABNCQAAawoAAAFAAAAbAAT+AoQBAQACBIYEBIYAAwAGAQAAAAMAAABAAAAbAAn+AoQABQcBAQACBIYDAQAEBIYFBIYGBIYHAQAABABFYXN5AACguw0AAAAAAABNCQAAawoAAANpIQ=="
+}

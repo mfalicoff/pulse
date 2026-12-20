@@ -5,7 +5,8 @@
 //!
 //! It runs once a day for each user, staggered like every job, so each day's solve carries what was done and the
 //! day's readiness into the week; and at once after a change that moves the weeks ahead: a plan added, merged, paused,
-//! resumed or ended, a priority, the planning settings ([`super::handlers`]).
+//! resumed or ended, a priority, the planning settings ([`super::handlers`]); and after the adaptation rules changed a
+//! week's edits ([`super::adapt`]).
 //!
 //! Each week is solved once over every active plan that has a week then (`contracts/planner.yaml`,
 //! `SolveWeekRequest.plans`; plans.md, "Several plans at once"): the primary's first, then by whose goal comes first.

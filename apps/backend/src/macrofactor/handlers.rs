@@ -130,6 +130,10 @@ pub async fn import(
         skipped = last.skipped,
         "import stored"
     );
+    // The workouts it brought may change the plan: the adaptation rules run next.
+    if last.workouts > 0 {
+        crate::plans::adapt::request(&state.db, &auth.scope, now).await;
+    }
     Ok(Json(last.into()))
 }
 

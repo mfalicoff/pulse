@@ -169,6 +169,8 @@ async fn run_sync(state: &AppState, user: &UserScope, now: i64) -> Result<Outcom
         "Garmin sync finished"
     );
     super::notify::after_sync(pool, user, now).await;
+    // What the sync brought may change the plan: the adaptation rules run next, under the user's lock.
+    crate::plans::adapt::request(pool, user, now).await;
     Ok(Outcome::Done)
 }
 

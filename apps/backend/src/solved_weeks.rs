@@ -131,6 +131,26 @@ pub async fn list(pool: &AnyPool, user: &UserScope, from: &str, to: &str) -> Res
     rows.into_iter().map(Row::into_week).collect()
 }
 
+/// Replaces the edits of `user`'s solved week starting `week_start` (`YYYY-MM-DD`), keeping its solve until the next
+/// one; whether there was such a week. The next solve of the week reads them ([`crate::plans::job`]).
+pub async fn set_edits(
+    pool: &AnyPool,
+    user: &UserScope,
+    week_start: &str,
+    edits: Option<&Value>,
+) -> Result<bool, SolvedWeekError> {
+    let edits = edits.filter(|e| !e.is_null()).map(to_json);
+    let done = crate::query!(
+        "UPDATE solved_weeks SET edits = $1 WHERE user_id = $2 AND week_start = $3",
+        edits,
+        user.user_id(),
+        week_start
+    )
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
 /// Deletes `user`'s solved week starting `week_start`; whether there was one.
 pub async fn delete(pool: &AnyPool, user: &UserScope, week_start: &str) -> Result<bool, SolvedWeekError> {
     let done =

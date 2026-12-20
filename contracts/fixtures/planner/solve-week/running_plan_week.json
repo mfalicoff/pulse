@@ -266,6 +266,7 @@
     "week_start": "2027-03-08"
   },
   "output": {
+    "budget": null,
     "cost": 0,
     "day_after": {
       "busy_until": 0,

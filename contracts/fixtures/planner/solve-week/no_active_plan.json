@@ -231,6 +231,7 @@
     "week_start": "2027-02-15"
   },
   "output": {
+    "budget": null,
     "cost": 0,
     "day_after": {
       "busy_until": 0,

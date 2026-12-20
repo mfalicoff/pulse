@@ -291,6 +291,16 @@ def solve_week_cases() -> dict[str, tuple[str, dict]]:
                 recent_load=[{"date": _day(start, -d), "tss": 45.0} for d in range(42, 0, -1)],
             ),
         ),
+        "one_plan_load_budget": (
+            "One plan with the last six weeks' load: the week's load budget is reported, for the week's load against "
+            "it, and the solve is the same as without it.",
+            _solve(
+                base,
+                today=_day(start, -1),
+                now="20:00",
+                recent_load=[{"date": _day(start, -d), "tss": 45.0} for d in range(42, 0, -1)],
+            ),
+        ),
         "two_primary_plans": (
             "Two plans both primary: 422 invalid_request.",
             _solve(base, plans=[base, {**secondary, "priority": "primary"}]),

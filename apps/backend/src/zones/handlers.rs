@@ -213,6 +213,8 @@ pub async fn put_zones(
     let version = repo::put(&state.db, &auth.scope, kind, &req.effective_from, &setup, now)
         .await
         .map_err(|e| failed(e, "saving zones failed", &id))?;
+    // The planned workouts' targets come from the zones: the weeks ahead are solved again.
+    crate::plans::job::request(&state.db, &auth.scope, now).await;
     tracing::info!(kind = kind.as_str(), "zones saved");
     Ok(Json(KindZones::new(kind, Some(version))))
 }
@@ -233,6 +235,7 @@ pub async fn accept_suggestion(
         .await
         .map_err(|e| failed(e, "accepting a zone suggestion failed", &id))?
         .ok_or_else(|| ApiError::not_found(&id))?;
+    crate::plans::job::request(&state.db, &auth.scope, now).await;
     tracing::info!(kind = version.kind.as_str(), "zone suggestion accepted");
     let kind = version.kind;
     Ok(Json(KindZones::new(kind, Some(version))))

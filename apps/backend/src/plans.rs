@@ -24,6 +24,7 @@
 pub mod adapt;
 pub mod handlers;
 pub mod job;
+pub mod week;
 
 use chrono::{Datelike, NaiveDate, TimeDelta};
 use serde::{Deserialize, Serialize};

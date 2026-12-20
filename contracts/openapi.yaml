@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.19.0
+  version: 0.20.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -1548,7 +1548,8 @@ paths:
       description: |
         Saves the kind's method, thresholds and (for Garmin's or custom heart rate zones) boundaries as its version
         from `effective_from`, replacing a version that starts the same day. Days before it keep their zones. The date
-        must have started somewhere (it is at most the date at UTC+14).
+        must have started somewhere (it is at most the date at UTC+14). The weeks ahead are solved again, so the planned
+        workouts' targets follow (`week_solve` in `GET /api/v1/jobs`).
       tags: [zones]
       parameters:
         - name: kind
@@ -1582,7 +1583,7 @@ paths:
       summary: Accept a suggested threshold.
       description: |
         The kind's set-up in effect on `effective_from` (or its default) takes the suggested threshold, saved as the
-        kind's version from `effective_from`.
+        kind's version from `effective_from`. The weeks ahead are solved again, as after `PUT /api/v1/zones/{kind}`.
       tags: [zones]
       parameters:
         - name: id
@@ -1851,7 +1852,8 @@ paths:
       summary: Save the account's units.
       description: |
         Replaces the units, and leaves every other section as it is. Units change how values are shown, never how
-        they are stored (always metric).
+        they are stored (always metric). The weeks ahead are solved again, so the planned workouts' targets are written
+        in the new units (`week_solve` in `GET /api/v1/jobs`).
       tags: [settings]
       requestBody:
         required: true
@@ -2250,6 +2252,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/plan-weeks/{week_start}:
+    get:
+      operationId: getPlanWeek
+      summary: A solved week, as the week view and the planned session read it.
+      description: |
+        The week's last solve (`week_solve` in `GET /api/v1/jobs`, see `docs/pulse/plans.md`, "The week as the app
+        reads it"): every plan's sessions on one calendar, each tagged with its plan, the sessions dropped and the plan
+        that gave each up, the trade-offs, and the planned load (TSS) of each session, plan and the week. Each placed
+        session carries its workout, its targets in the user's units and the zones in force when it was solved; a
+        change of units or zones solves the weeks ahead again. A week never solved, or another user's, is not found.
+      tags: [plans]
+      parameters:
+        - name: week_start
+          in: path
+          required: true
+          description: The week's Monday, a local date.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+      responses:
+        "200":
+          description: The week as last solved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanWeekView"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/planning-settings:
     get:
       operationId: getPlanningSettings
@@ -2766,6 +2802,244 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Plan"
+    PlanWeekView:
+      type: object
+      description: |
+        A solved week (`GET /api/v1/plan-weeks/{week_start}`). Fields may be added; the app ignores what it doesn't
+        know.
+      required: [week_start, solved_at, tss, plans, sessions, dropped, trade_offs, not_kept]
+      properties:
+        week_start:
+          type: string
+          format: date
+          description: The week's Monday.
+        solved_at:
+          type: string
+          format: date-time
+          description: When the week was last solved.
+        tss:
+          type: integer
+          minimum: 0
+          description: The week's planned load, the sum of its sessions' TSS.
+        plans:
+          type: array
+          description: The plans the week was solved with, the primary first.
+          items:
+            $ref: "#/components/schemas/PlanWeekPlan"
+        sessions:
+          type: array
+          description: The placed sessions, by day, then start.
+          items:
+            $ref: "#/components/schemas/PlannedSession"
+        dropped:
+          type: array
+          description: The sessions no day could hold.
+          items:
+            $ref: "#/components/schemas/DroppedSession"
+        trade_offs:
+          type: array
+          description: Why the week is as it is, in plain words, one line each.
+          items:
+            type: string
+        not_kept:
+          type: array
+          description: The sessions the user put somewhere that the solve couldn't keep there.
+          items:
+            $ref: "#/components/schemas/NotKeptPin"
+    PlanWeekPlan:
+      type: object
+      description: One plan the week was solved with, and its share of the week.
+      required: [plan_id, priority, recovery, race_week, tss]
+      properties:
+        plan_id:
+          type: string
+          description: The plan's id (`Plan.id`); sessions and drops name it.
+        name:
+          type: string
+          description: The plan's name now. Absent when the plan is gone and the solve didn't name it.
+        priority:
+          $ref: "#/components/schemas/PlanPriority"
+          description: Its priority when the week was solved.
+        sport:
+          $ref: "#/components/schemas/PlanSport"
+          description: Absent when the plan is gone.
+        phase:
+          type: string
+          description: The week's phase in the plan (`Prep`, `Base`, `Build`, `Peak`, `Taper`), when the plan has phases.
+        week:
+          type: integer
+          minimum: 1
+          description: The week's number in the plan, from 1.
+        weeks:
+          type: integer
+          minimum: 1
+          description: How many weeks the plan has, when they are built.
+        recovery:
+          type: boolean
+          description: A recovery week of the plan.
+        race_week:
+          type: boolean
+        tss:
+          type: integer
+          minimum: 0
+          description: The plan's planned load this week, the sum of its sessions' TSS.
+    PlannedSession:
+      type: object
+      description: A placed session of a solved week.
+      required:
+        [id, name, sport, intensity, date, weekday, start, window, minutes, tss, key, long, test, indoor, commute, away, shortened]
+      properties:
+        id:
+          type: string
+          description: The session's id in the week; the week's edits and pins name it.
+        plan_id:
+          type: string
+          description: The plan it belongs to (`PlanWeekPlan.plan_id`). Absent for a session of no plan.
+        name:
+          type: string
+        sport:
+          type: string
+          description: "`swim`, `bike`, `run`, `brick` or `strength`; other values may come."
+        intensity:
+          type: string
+          description: "`easy`, `moderate` or `hard`; other values may come."
+        date:
+          type: string
+          format: date
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 for Monday to 6 for Sunday.
+        start:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: The local start, `HH:MM`, 24-hour.
+        window:
+          type: string
+          description: The training window it is in, or `Commute` for a session done wholly on commute legs.
+        minutes:
+          type: integer
+          minimum: 0
+          description: Its length, commute legs included.
+        tss:
+          type: integer
+          minimum: 0
+          description: Its planned load, from its minutes and intensity.
+        key:
+          type: boolean
+          description: A key session of its plan.
+        long:
+          type: boolean
+        test:
+          type: boolean
+          description: A threshold test.
+        indoor:
+          type: boolean
+        commute:
+          type: boolean
+          description: Done on commute legs, wholly or in part.
+        away:
+          type: boolean
+          description: On a day away from home.
+        shortened:
+          type: boolean
+        place:
+          type: string
+          description: The pool, gym or track it is at (`pool`, `gym`, `track`). Absent at home, from the door or away.
+        mark:
+          type: string
+          description: A change of the week's windows moved it (`Moved`) or shortened it (`Shorter`).
+        mark_from:
+          type: string
+          description: Where or how long it was before, in plain words.
+        weather_change:
+          type: string
+          description: What the weather changed, in plain words.
+        trade_off:
+          type: string
+          description: Why the plan changed its length, in plain words.
+        swapped_from:
+          type: string
+          description: A version for a day away from home, and what it was instead.
+        workout:
+          $ref: "#/components/schemas/PlannedWorkout"
+    PlannedWorkout:
+      type: object
+      description: |
+        A placed session's workout at its placed length, the targets in the user's units: watts from FTP, paces from
+        threshold pace or CSS, heart rate, or RPE without a threshold.
+      required: [summary, minutes, steps]
+      properties:
+        summary:
+          type: string
+        note:
+          type: string
+        basis:
+          type: string
+          description: What the targets are from (FTP, threshold pace, CSS, RPE).
+        minutes:
+          type: integer
+          minimum: 0
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedWorkoutStep"
+    PlannedWorkoutStep:
+      type: object
+      required: [part, sport, what, target, zone, main]
+      properties:
+        part:
+          type: string
+          description: Warm-up, main set, cool-down…
+        sport:
+          type: string
+        what:
+          type: string
+        target:
+          type: string
+        zone:
+          type: string
+        main:
+          type: boolean
+          description: Part of the main set.
+    DroppedSession:
+      type: object
+      description: A session no day of the week could hold.
+      required: [id, name, sport, intensity, minutes, tss, key, long, reason]
+      properties:
+        id:
+          type: string
+        plan_id:
+          type: string
+          description: The plan that gave it up.
+        name:
+          type: string
+        sport:
+          type: string
+        intensity:
+          type: string
+        minutes:
+          type: integer
+          minimum: 0
+        tss:
+          type: integer
+          minimum: 0
+        key:
+          type: boolean
+        long:
+          type: boolean
+        reason:
+          type: string
+          description: Why no day fit it, in plain words. A secondary plan's starts with the plan's name.
+    NotKeptPin:
+      type: object
+      required: [session_id, reason]
+      properties:
+        session_id:
+          type: string
+        reason:
+          type: string
     PlanningSettings:
       type: object
       required: [settings]

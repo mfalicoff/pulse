@@ -916,6 +916,33 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "put", "/api/v1/planning-settings", Some(settings)).await);
         all.push(send_as(&up, admin_auth, "get", "/api/v1/planning-settings", None).await);
         all.push(send(&up, "get", "/api/v1/planning-settings", None).await);
+
+        // A solved week (two plans' sessions, one dropped), read; a day that isn't a Monday, a week never solved, no
+        // token.
+        let case = common::fixtures::cases("planner", "solve-week")
+            .into_iter()
+            .find(|c| c.name == "solve-week/two_plans.json")
+            .unwrap();
+        let mut plans = case.input["plans"].clone();
+        plans[0]["plan_id"] = json!(id);
+        let solution = serde_json::to_string(&case.output).unwrap().replace("\"plan-1\"", &format!("\"{id}\""));
+        let week = pulse_api::solved_weeks::SolvedWeek {
+            week_start: case.input["week_start"].as_str().unwrap().to_owned(),
+            plans: plans.as_array().unwrap().clone(),
+            edits: None,
+            pins: vec![],
+            solution: serde_json::from_str(&solution).unwrap(),
+            solved_today: case.input["today"].as_str().unwrap().to_owned(),
+            solved_now: case.input["now"].as_str().unwrap().to_owned(),
+            solved_at: pulse_api::db::now_ms(),
+        };
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        pulse_api::solved_weeks::save(&up_db, &scope, &week).await.unwrap();
+        let solved = format!("/api/v1/plan-weeks/{}", week.week_start);
+        all.push(send_as(&up, admin_auth, "get", &solved, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2027-02-16", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2030-01-07", None).await);
+        all.push(send(&up, "get", &solved, None).await);
     }
 
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused

@@ -54,6 +54,7 @@ How `pulse-api` stores and changes plans (`apps/backend/src/plans.rs`, `/api/v1/
 The `week_solve` job (`apps/backend/src/plans/job.rs`) solves the current week, the next one and any later week already solved, each with the active plans' weeks, the week's edits and pins as last solved, and the user's own data (readiness, what was done, recent load). Past weeks are never solved again. It runs:
 
 - **at once after a change that moves the weeks ahead:** a plan started, merged, paused, resumed or ended, a priority changed, or the planning settings saved;
+- **at once after a change of units or zones** (the units saved, a zone set-up saved or a suggested threshold accepted), as the workouts' targets are written in them;
 - **once a day for each user**, staggered like every job, so each day's solve carries what was done and the day's readiness into the week, and the next week appears.
 
 After a sync, the adaptation rules add their changes to the week's edits and ask for the same job; a sync alone doesn't re-solve. They run as the `plan_adapt` job (`apps/backend/src/plans/adapt.rs`), at once after each Garmin sync, each phone upload with a workout (or a deleted record) and each MacroFactor import with workouts, and once a day for each user. It sends `/adapt` this week and the next as last solved (the next only when solved with the same plan) with the morning's signals: readiness over the 7 days to today, and form and the ramp to yesterday once there are 42 days of training. Each change goes into its week's edits, and the week solve is asked for at once when there was any. Two signals aren't sent yet: what happened to each placed session (Pulse doesn't match activities to planned sessions, so the missed-session rule doesn't act) and under-fuelling (its reading of intake isn't ported). The rules read the edits, so each acts at most once per week and session however often the job runs. With several active plans, `/adapt` is sent the week's first plan (the primary's) with every plan's placements. Each week is solved once over every active plan that has a week then (see "How the one solve shares the week"). A week with no plan's week is solved with none only when it was solved before, so a plan paused or ended leaves the weeks ahead.
@@ -91,6 +92,17 @@ Like the plan choice in running apps such as Runna: the user picks a goal, the p
 - Indoor sessions are structured workouts sent to the watch or the trainer through intervals.icu.
 
 ## Triathlon plans
+
+### The week as the app reads it
+
+`GET /api/v1/plan-weeks/{week_start}` (`apps/backend/src/plans/week.rs`) serves a week's last solve, for the week view, the planned session, the conflict sheet, plans home's load split and the session of the day on Today and Train. It turns the planner's answer into the API's own shape, so the app never reads the internal planner contract:
+
+- **Sessions** on their dates, by day then start, each tagged with its plan (`plan_id`), with its window and start, its minutes (commute legs included), whether it is key, long, a test, indoor, on a commute or away, what moved or shortened it, and its workout. The workout's targets are the planner's, in the user's units and the zones in force when the week was solved; a change of units or zones solves the weeks ahead again, so they follow.
+- **Load.** Each session's projected TSS from its minutes and intensity (hours × IF² × 100, as in [scoring.md, "Training load"](scoring.md#training-load-from-tri-planner); `load::placement_tss`), rounded; each plan's share and the week's total are the sums of their sessions'.
+- **Plans** the week was solved with, the primary first: the plan's name and sport as the user's plans hold them now, its priority then, its phase, the week's number in the plan and how many weeks it has.
+- **Drops and trade-offs.** Each dropped session with the plan that gave it up and why, the Trade-offs lines, and the pins the solve couldn't keep.
+
+A week never solved is not found; the app shows it as a week with no plan.
 
 tri-planner's existing plans, unchanged: sprint to full distance, counted back from race day, with its phases, session library, race week and goal time.
 

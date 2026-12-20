@@ -242,13 +242,25 @@
     "today": "2027-02-01"
   },
   "output": {
-    "goal_time": {
+    "goal_check": {
       "estimate_seconds": 6400,
-      "from_threshold": true,
       "goal_seconds": 6300,
-      "reachable": true,
+      "legs": [
+        {
+          "estimate_seconds": 6400,
+          "from_threshold": true,
+          "goal_seconds": 6300,
+          "name": "Run",
+          "out_of_reach": false,
+          "reachable_seconds": 6110,
+          "sport": "run"
+        }
+      ],
+      "missing": [],
       "reachable_seconds": 6110,
-      "realistic_seconds": 6300
+      "realistic_seconds": 6300,
+      "verdict": "realistic",
+      "weeks_left": 11
     },
     "phase_notes": [],
     "weeks": [

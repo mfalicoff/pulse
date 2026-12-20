@@ -87,7 +87,7 @@ The planner builds a running plan from a `run` goal (`/build-plan`, `RunGoal` in
 - **Weeks in minutes.** A running plan's weeks hold its runs (and strength from the planning settings); their length comes from the runner's recent running and the inputs, not the triathlon hours range. The week and the long run grow 10% a week at most, every 4th week of Base and Build is lighter, and at most two hard sessions a week keep the running about 80/20.
 - **The end.** An event's race week holds the race (as a triathlon's does) after a short race-pace session and a shakeout the day before; a first 5K or 10K or a personal best without a race ends with a time trial over its distance; start running ends with 5 km without stopping.
 - **The long-run day** is a soft rule: the long run goes there when it has room, and Trade-offs says when it doesn't.
-- **Goal time.** `/build-plan` answers with the goal time's realism check for any plan with a goal time: today's estimate, the best the weeks left can reach and a goal they can.
+- **Goal time.** `/build-plan` answers with the goal time's realism check (`goal_check`, the same as a triathlon's, with the run as its one leg) for any plan with a goal time: today's estimate, the best the weeks left can reach and a goal they can.
 - **In the shared solve** a running plan is one more plan's week: its runs count in the load budget, hard days, long sessions and shared legs like any other.
 
 ## Cycling plans (catalogue)

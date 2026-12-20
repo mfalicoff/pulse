@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse planner (internal)
-  version: 0.5.0
+  version: 0.6.0
   summary: The internal contract between pulse-api and pulse-planner.
   description: |
     `pulse-api` (`apps/backend`) calls `pulse-planner` (`apps/planner`) with JSON over HTTP, on localhost or the
@@ -906,8 +906,9 @@ components:
         goal_check:
           description: |
             The goal time's realism check (`races.goal_check`; docs/training-science.md, "Goal time"), from the
-            thresholds in `settings` (`ftp_w`, `run_threshold_s_per_km`, `swim_css_s_per_100m`, `body_weight_kg`) and
-            the weeks after `today`. Null, or absent from an older planner, without a goal time.
+            thresholds in `settings` (`ftp_w`, `run_threshold_s_per_km`, `swim_css_s_per_100m`, `body_weight_kg`; a
+            running plan's paces from its `recent_race` when there is no threshold pace) and the weeks after `today`.
+            Triathlons and running plans alike. Null, or absent from an older planner, without a goal time.
           oneOf:
             - $ref: "#/components/schemas/GoalCheck"
             - type: "null"

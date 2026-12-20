@@ -127,6 +127,7 @@ def build_plan_cases() -> dict[str, tuple[str, dict]]:
         "goal_time_without_thresholds": (
             "A goal time with no thresholds to judge it by: the check can't tell (unknown), every sport missing.",
             {"today": TODAY, "settings": settings(), "goal": {**GOAL, "goal_seconds": 9400}},
+        ),
         "half_marathon_running_plan": (
             "A running plan from the catalogue: a half marathon in May with a goal time, four runs a week, the long "
             "run on Saturdays and paces from a recent 10 km.",

@@ -234,7 +234,7 @@
     "today": "2027-02-01"
   },
   "output": {
-    "goal_time": null,
+    "goal_check": null,
     "phase_notes": [],
     "weeks": [
       {

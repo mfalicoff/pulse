@@ -295,6 +295,11 @@
         "minutes": 50,
         "place": null,
         "plan_id": "plan-run",
+        "race_effort": {
+          "bike_ftp": 0.77,
+          "run_threshold": 0.961,
+          "swim_css_plus_s": 9.0
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
@@ -375,6 +380,11 @@
         "minutes": 45,
         "place": "gym",
         "plan_id": "plan-run",
+        "race_effort": {
+          "bike_ftp": 0.77,
+          "run_threshold": 0.961,
+          "swim_css_plus_s": 9.0
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
@@ -455,6 +465,11 @@
         "minutes": 70,
         "place": null,
         "plan_id": "plan-run",
+        "race_effort": {
+          "bike_ftp": 0.77,
+          "run_threshold": 0.961,
+          "swim_css_plus_s": 9.0
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
@@ -535,6 +550,11 @@
         "minutes": 50,
         "place": null,
         "plan_id": "plan-run",
+        "race_effort": {
+          "bike_ftp": 0.77,
+          "run_threshold": 0.961,
+          "swim_css_plus_s": 9.0
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
@@ -615,6 +635,11 @@
         "minutes": 45,
         "place": "gym",
         "plan_id": "plan-run",
+        "race_effort": {
+          "bike_ftp": 0.77,
+          "run_threshold": 0.961,
+          "swim_css_plus_s": 9.0
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
@@ -695,6 +720,11 @@
         "minutes": 78,
         "place": null,
         "plan_id": "plan-run",
+        "race_effort": {
+          "bike_ftp": 0.77,
+          "run_threshold": 0.961,
+          "swim_css_plus_s": 9.0
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,
@@ -783,6 +813,11 @@
         "minutes": 45,
         "place": "gym",
         "plan_id": "plan-run",
+        "race_effort": {
+          "bike_ftp": 0.77,
+          "run_threshold": 0.961,
+          "swim_css_plus_s": 9.0
+        },
         "run_outdoors": false,
         "session": {
           "commute": false,

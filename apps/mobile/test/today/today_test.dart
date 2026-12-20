@@ -89,6 +89,68 @@ void main() {
       expect(view.recovery.stats[1].change!.good, isFalse);
     });
 
+    test(
+      'the server\'s insights are the For you cards, linked to their screens',
+      () {
+        final day = sampleDay();
+        final view = todayView(
+          Day.fromJson({
+            ...day.toJson(),
+            'insights': [
+              {
+                'id': 'recovery_target',
+                'domain': 'recovery',
+                'title': 'Good day to push',
+                'text': 'Recovery is 82 and form is +4. Aim for strain 14–18.',
+                'based_on': ['recovery', 'training_load'],
+                'link': 'recovery',
+              },
+              {
+                'id': 'muscle_rest',
+                'domain': 'muscle',
+                'title': 'Rest your quads',
+                'text': 'Quads at 35% after Monday’s session; ready Sunday.',
+                'based_on': ['muscle_readiness'],
+                'link': 'train',
+              },
+              {
+                'id': 'fuel_to_go',
+                'domain': 'fuel',
+                'title': 'Carbs to go',
+                'text': '188 g of today’s 290–400 g carbohydrate so far.',
+                'based_on': ['food'],
+                'link': 'fuel',
+              },
+            ],
+          }),
+        );
+        expect(
+          [
+            for (final i in view.insights)
+              (i.domain, i.icon, i.title, i.action, i.route),
+          ],
+          [
+            (
+              TodayDomain.recovery,
+              PulseIcon.flame,
+              'Good day to push',
+              'See why',
+              '/recovery?date=${day.date}',
+            ),
+            (
+              TodayDomain.muscle,
+              PulseIcon.body,
+              'Rest your quads',
+              'Open muscle map',
+              '/train',
+            ),
+            (TodayDomain.fuel, PulseIcon.fuel, 'Carbs to go', null, null),
+          ],
+        );
+        expect(view.insights.first.body, startsWith('Recovery is 82'));
+      },
+    );
+
     test('each score says what it is missing on an empty day', () {
       final view = todayView(emptyDay());
       expect(view.syncLabel, isNull);
@@ -104,6 +166,7 @@ void main() {
       expect(view.muscles.value, '–');
       expect(view.muscles.caption, 'No training logged');
       expect(view.timeline, isEmpty);
+      expect(view.insights, isEmpty);
     });
 
     test('calibrating scores say so', () {

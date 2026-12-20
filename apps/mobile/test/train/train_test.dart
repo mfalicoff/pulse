@@ -42,6 +42,7 @@ TrainDay trainDay({
   NextRoutine? next,
   List<GroupSets> groups = const [],
   List<RoutinePreview> previews = const [],
+  Insight? weeklyNote,
 }) => TrainDay(
   date: '2026-12-18',
   at: _now.toUtc(),
@@ -81,6 +82,7 @@ TrainDay trainDay({
     growthLow: 10,
     growthHigh: 20,
     groups: groups,
+    note: weeklyNote,
   ),
   routines: previews,
   missing: const [],
@@ -292,16 +294,21 @@ void main() {
             routineId: 'r-pull-b',
             name: 'Pull B',
             estStrain: 6.6,
+            advice: Insight(
+              text: 'Every muscle it trains is ready.',
+              basedOn: [InsightBasis.muscleReadiness, InsightBasis.routine],
+            ),
           ),
         ),
         sampleRoutines,
         _now,
       );
       expect(view.next!.strain, '7');
+      expect(view.next!.note, 'Every muscle it trains is ready.');
       expect(view.next!.exercises.first, ('Weighted pull-up', '4 × 6 · RIR 2'));
     });
 
-    test('words the groups under the growth range', () {
+    test('shows the server\'s note on the growth range', () {
       final view = trainView(
         trainDay(
           groups: const [
@@ -309,6 +316,10 @@ void main() {
             GroupSets(group: MuscleGroup.hamstrings, sets: 6),
             GroupSets(group: MuscleGroup.glutes, sets: 9.5),
           ],
+          weeklyNote: const Insight(
+            text: 'Hamstrings and glutes are under the growth range.',
+            basedOn: [InsightBasis.weeklySets],
+          ),
         ),
         sampleRoutines,
         _now,
@@ -320,7 +331,7 @@ void main() {
       ]);
       expect(
         view.weekly!.note,
-        'Hamstrings and glutes are under the growth range of 10–20 hard sets this week.',
+        'Hamstrings and glutes are under the growth range.',
       );
     });
   });

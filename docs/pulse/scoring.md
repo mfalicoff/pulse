@@ -81,6 +81,25 @@ As in the model doc: fatigue per muscle F = Σ w_m × E(RIR) × K(%1RM) × X_ex 
 - **The next routine** is the likeliest, ranked as a strength session's suggestions (rotation, weekday, longest ago), for the date, or for the day after once a linked session is done on it. Its estimated strain is its usual length at a moderate effort. **A routine's preview** is its primary muscles' readiness if its template sets (unscaled, RIR 2, with the RIR 1–3 range) were done now.
 - **Tonight's bedtime** is the usual wake time (the circular mean of the week's nights, from 3 of them) less tonight's need divided by the last night's efficiency.
 
+## Insights
+
+The sentences the day screens show are worded on the server by a fixed set of v1 rules (`apps/backend/src/insights.rs`), from the scores and inputs above. They learn nothing (learned insights are v3's). Each carries `based_on`, the inputs it read (`recovery`, `training_load`, `strain`, `sleep`, `hrv`, `resting_hr`, `check_in`, `food`, `muscle_readiness`, `routine`, `weekly_sets`), and is left out when an input it needs is missing. Days are named as "today", "yesterday" or a weekday; no sentence carries a clock time, so none depends on the 12- or 24-hour setting. The sentences carry the user's values, so they are never logged.
+
+- **Today, "For you"** (`Day.insights`), in this order, each only when its rule applies:
+  - **Recovery and the strain target:** a scored morning with its target. "Good day to push" (green), "Keep it moderate" (yellow) or "Take it easy today" (red): "Recovery is 82 and form is +4. Aim for strain 14–18." Form is left out while fitness is 0. Links to Recovery.
+  - **Muscles to rest:** a muscle under readiness 40. Titled with the lowest two; the lowest one's readiness, its last session's day and the day it is ready (readiness 80 at today's rate). Links to Train.
+  - **Fuel to go:** today only, with the day's carbohydrate and protein targets (they need a weight) and intake: the one furthest under the bottom of its target, with the grams to reach it.
+- **Recovery, "Things that moved it"** (`RecoveryDay.factors`):
+  - **Alcohol:** the morning's check-in answer. Once there are 2 earlier drinking mornings and 2 dry mornings with HRV, HRV after the latest drinking nights (up to 4) against the mean of the dry ones: "cut HRV 14%" from a 1% drop (hurt when there were drinks), else "didn't lower HRV".
+  - **Last meal:** the last food entry with a known time before the night's bedtime; helped from 2 hours before bed (Fuel's timing rule), hurt within them.
+  - **Hard day:** the hardest of the 3 days before with strain 14 or more; felt when the morning isn't green.
+- **Recovery, the last 7 days** (`RecoveryDay.history_note`), from 3 scored mornings: the lowest yellow or red morning and what came before it (hard days among the two before, a night short of its need, drinks and illness from the check-in), or that every scored morning was green.
+- **Strain** (`StrainDay.target_note`): with a target, how far the strain is under, within or over it.
+- **Sleep, consistency** (`SleepDay.consistency_note`), from 3 bedtimes in the week: the latest bedtime against the week's usual (circular mean), named from 45 minutes later, with that night's shortfall against its need and the next morning's recovery; else how close the bedtimes stayed to the usual.
+- **Sleep, overnight** (`SleepDay.overnight_note`): the night's resting heart rate (bpm) and HRV (%) against the baselines recovery judges them by.
+- **Train, the next routine** (`NextRoutine.advice`): its primary muscles that are ready (80), those that need until a day, and a lighter session when one is under 40.
+- **Train, hard sets** (`WeeklySets.note`), once a set counts this week: the groups under the growth range with the sets that reach it by Sunday, and those past its top.
+
 ## Fitness trend
 
 Fitness, fatigue and form with VO2max and aerobic efficiency; the state is Building, Maintaining, Detraining or Overreaching (model doc, "Score definitions").

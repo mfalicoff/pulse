@@ -109,7 +109,7 @@ a{color:inherit;text-decoration:none}
 <a href="PlanSession.dc.html" aria-label="Close" class="scrim"></a>
 <div class="sheet">
 <div class="grab"></div>
-<div><div class="ov">VO2max 5 × 4 min · FTP builder</div><div class="big" style="margin-top: 4px">Move or skip</div><div class="sub" style="font-size: 15px; line-height: 22px; margin-top: 4px">Pick a day. Pulse re-plans the rest of the week around it.</div></div>
+<div><div class="ov">VO2max 5 × 4 min · FTP builder</div><div class="big" style="margin-top: 4px">Move or skip</div><div class="sub" style="font-size: 15px; line-height: 22px; margin-top: 4px">Pick a day this week. Pulse re-plans the rest of the week around it.</div></div>
 <div style="background: #1f2321; border-radius: 14px; padding: 0 14px">
 <sc-for list="{{opts}}" as="o"><div class="row" style="align-items: flex-start; border-color: #2a2f2c">
 <span class="radio {{o.on ? 'on' : ''}}" style="border-color: {{o.off ? '#2a2f2c' : (o.on ? '#f2f4f1' : '#757d78')}}"></span>
@@ -127,8 +127,7 @@ class Component extends DCLogic {
     const opts = [
       [1, 'Tomorrow, Saturday 19', 'Fits. Your long run drops to 1:30 the day after a hard ride.'],
       [2, 'Sunday 20', "Not this day: your long run is the half marathon's key session.", true],
-      [3, 'Monday 21', "Fits. Next week's sweet spot moves to Wednesday."],
-      [-1, 'Skip it', "The FTP builder repeats this block next week instead of adding to it."]
+      [-1, 'Skip it', "Saturday gets back the easy spin that didn't fit. Next week's plan takes the skip into account."]
     ].map(([id, n, sub, off]) => ({ n, sub, off: !!off, on: id === s.pick }));
     return { opts, cta: s.pick === -1 ? 'Skip session' : 'Move to Saturday' };
   }

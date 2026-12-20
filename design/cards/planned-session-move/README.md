@@ -12,6 +12,8 @@
 - Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.
 - A bottom sheet over planned-session behind a scrim. Only the sheet must match.
 - Each day says whether the session fits there and why not. Moving or skipping re-solves the rest of the week.
+- Only the days of the session's own week that aren't over are offered: a session doesn't move into another week.
+- Each line says what changes this week (sessions moved, shortened, lengthened, dropped or placed), from the API's dry run. The skip line may add that next week's plan takes the skip into account, without promising a specific change.
 
 ## States
 
@@ -25,7 +27,7 @@ Tomorrow picked; Sunday is blocked by the long run.
 
 ### Skip
 
-Skip picked: what the plan does about it.
+Skip picked: what changes this week.
 
 | Dark | Light |
 | --- | --- |

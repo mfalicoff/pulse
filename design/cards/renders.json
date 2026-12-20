@@ -454,12 +454,12 @@
       }
     },
     "planned-session-move": {
-      "source": "564cb9f2fbaa8356e812b60bcc913ddcfc564540f3518d39409fae380265fbe4",
+      "source": "ddb9237771798bdc43ef50141504a9a837474c1915fa494489038c0d09e4d615",
       "renders": {
-        "default.dark.png": "eff51aae92ec8ce772e8429b10d42ca18dcbc4a0be02d243cc5b72d21e651dfe",
-        "default.light.png": "13ec0437fdb66c73c91964e13f56b90932c5af610013201f49b38b43edc1b005",
-        "skip.dark.png": "4e008176263b8f10acfcf9ba82bfd2c97699745959e8fe5d0fac46112ff3bdaa",
-        "skip.light.png": "7cb17278c13cab84be9683fdd9ce5c9ad09087dbb45536be55553ad1b7b6d290"
+        "default.dark.png": "e768af22fc8bacfe6a0f54d0d12f4ab693f945f2cea90e16a4f381c67d71eb06",
+        "default.light.png": "73f8c627cd5fbcded047acac63d32e900a212a9b6914392780b116a4344e09fa",
+        "skip.dark.png": "323f621b5c44b4edde5a8dad0d882892e5cc33243584d9d9205810488ffc24cb",
+        "skip.light.png": "e58c00b104e9bb04a0b2769477931eb455fa64d37da311f38f732d6e72496753"
       }
     },
     "plan-detail": {

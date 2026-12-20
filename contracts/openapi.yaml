@@ -2390,6 +2390,25 @@ components:
         nap_seconds:
           type: integer
           description: Naps on the calendar date.
+        sleep_stages:
+          type: array
+          description: The night's stages over time, oldest first.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/SleepSpan"
+        sleep_lowest_hr:
+          type: integer
+          description: The lowest heart rate during the night's sleep.
+        sleep_lowest_hr_at:
+          type: string
+          format: date-time
+          description: When the lowest heart rate was, its first reading.
+        sleep_respiration_avg:
+          type: number
+          description: The night's average breathing rate, in breaths a minute.
+        sleep_awake_count:
+          type: integer
+          description: How many times the night's sleep was woken.
         resting_hr:
           type: integer
         body_battery_high:
@@ -5244,6 +5263,48 @@ components:
           format: date-time
         utc_offset_min:
           type: integer
+        stages:
+          type: array
+          description: |
+            The night's stages over time, oldest first, from the same source as its totals (Garmin's timeline, else the
+            phone's sleep session). Left out when the source has no timeline.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/SleepSpan"
+        awake_count:
+          type: integer
+          description: How many times sleep was woken (Garmin's count, else the stretches awake within the timeline).
+        deep_usual:
+          $ref: "#/components/schemas/StageUsual"
+        rem_usual:
+          $ref: "#/components/schemas/StageUsual"
+        light_usual:
+          $ref: "#/components/schemas/StageUsual"
+    SleepSpan:
+      type: object
+      description: |
+        One stretch of one sleep stage. `asleep` is sleep the source didn't stage (a phone that records only asleep and
+        awake).
+      required: [stage, start, end]
+      properties:
+        stage:
+          $ref: "#/components/schemas/SleepSpanStage"
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+          description: After `start`.
+    SleepSpanStage:
+      type: string
+      enum: [deep, light, rem, awake, asleep]
+    StageUsual:
+      type: string
+      description: |
+        The night's share of a stage against the person's usual range for it: the mean share of the 30 nights before,
+        give or take one standard deviation (`docs/pulse/scoring.md`, "Sleep").
+      enum: [low, normal, high]
     SleepComponent:
       type: object
       required: [part, score, weight]
@@ -5334,6 +5395,16 @@ components:
         resting_hr:
           type: number
           description: The night's resting heart rate.
+        lowest_hr:
+          type: number
+          description: The lowest heart rate during the night's sleep (Garmin).
+        lowest_hr_at:
+          type: string
+          format: date-time
+          description: When the lowest heart rate was.
+        breathing_rate:
+          type: number
+          description: The night's average breathing rate, in breaths a minute (Garmin).
         overnight_note:
           $ref: "#/components/schemas/Insight"
     MuscleReadinessEntry:

@@ -10,6 +10,7 @@ use axum::http::StatusCode;
 use chrono::{NaiveDate, TimeDelta};
 use common::{TestDb, call, text};
 use pulse_api::garmin::DailyMetrics;
+use pulse_api::garmin::parse::{SleepLevel, SleepSpan};
 use pulse_api::garmin::store;
 use pulse_api::load_state;
 use pulse_api::scope::UserScope;
@@ -75,6 +76,20 @@ impl Setup {
             m.sleep_end_at = Some(bed + (asleep + 1_200) * 1000);
             m.sleep_utc_offset_min = Some(60);
             m.steps = Some(8_000);
+            if i == 0 {
+                // The night's detail: an invented timeline (light, deep, a wake, REM), the lowest heart rate and the
+                // breathing rate.
+                let at = |minutes: i64| bed + minutes * 60_000;
+                m.sleep_stages = Some(vec![
+                    SleepSpan { stage: SleepLevel::Light, start_at: at(0), end_at: at(40) },
+                    SleepSpan { stage: SleepLevel::Deep, start_at: at(40), end_at: at(130) },
+                    SleepSpan { stage: SleepLevel::Awake, start_at: at(130), end_at: at(140) },
+                    SleepSpan { stage: SleepLevel::Rem, start_at: at(140), end_at: at(240) },
+                ]);
+                m.sleep_lowest_hr = Some(46);
+                m.sleep_lowest_hr_at = Some(at(190));
+                m.sleep_respiration_avg = Some(14.2);
+            }
             store::save_day(&self.db.pool, &self.scope, &m, 1).await.unwrap();
         }
     }
@@ -241,6 +256,17 @@ async fn recovery_strain_and_sleep_details() {
         assert_eq!(sl["status"], json!("scored"), "{kind}: {sl}");
         assert_eq!(sl["night"]["asleep_s"], json!(27_000.0), "{kind}");
         assert_eq!(sl["night"]["light_s"], json!(15_600.0), "{kind}");
+        let stages: Vec<&str> =
+            sl["night"]["stages"].as_array().unwrap().iter().map(|x| x["stage"].as_str().unwrap()).collect();
+        assert_eq!(stages, ["light", "deep", "awake", "rem"], "{kind}: {sl}");
+        assert_eq!(sl["night"]["stages"][0]["start"], sl["night"]["bed_at"], "{kind}");
+        assert_eq!(sl["night"]["awake_count"], json!(1), "{kind}: counted from the timeline");
+        for stage in ["deep_usual", "rem_usual", "light_usual"] {
+            assert_eq!(sl["night"][stage], json!("normal"), "{kind}: {stage}: {sl}");
+        }
+        assert_eq!(sl["lowest_hr"], json!(46.0), "{kind}");
+        assert!(sl["lowest_hr_at"].as_str().unwrap().ends_with("Z"), "{kind}: {sl}");
+        assert_eq!(sl["breathing_rate"], json!(14.2), "{kind}");
         let efficiency = num(&sl["night"]["efficiency"]);
         assert!((efficiency - 27_000.0 / 28_200.0).abs() < 1e-9, "{kind}: {sl}");
         assert!(sl["need"]["baseline_learned"].is_boolean(), "{kind}");
@@ -472,6 +498,34 @@ async fn a_user_with_no_data_gets_every_score_with_what_it_lacks() {
         assert!(st["load"].get("state").is_none(), "{kind}: no fitness, no state: {}", st["load"]);
         let sl = s.get(&format!("/api/v1/days/{DATE}/sleep")).await;
         assert!(sl.get("consistency_note").is_none() && sl.get("overnight_note").is_none(), "{kind}: {sl}");
+        assert!(sl.get("lowest_hr").is_none() && sl.get("breathing_rate").is_none(), "{kind}: {sl}");
+        s.db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn a_phone_night_serves_its_own_stages() {
+    for s in setups().await {
+        let kind = s.db.kind;
+        s.upload(json!([
+            { "record_id": "night-1", "kind": "sleep", "start": "2026-03-03T22:00:00Z", "end": "2026-03-04T06:00:00Z",
+              "utc_offset_min": 60, "sleep": { "stages": [
+                  { "stage": "light", "start": "2026-03-03T22:00:00Z", "end": "2026-03-04T01:00:00Z" },
+                  { "stage": "awake", "start": "2026-03-04T01:00:00Z", "end": "2026-03-04T01:15:00Z" },
+                  { "stage": "deep", "start": "2026-03-04T01:15:00Z", "end": "2026-03-04T03:00:00Z" },
+                  { "stage": "rem", "start": "2026-03-04T03:00:00Z", "end": "2026-03-04T06:00:00Z" } ] } },
+        ]))
+        .await;
+        let sl = s.get(&format!("/api/v1/days/{DATE}/sleep")).await;
+        let night = &sl["night"];
+        let stages: Vec<&str> =
+            night["stages"].as_array().unwrap().iter().map(|x| x["stage"].as_str().unwrap()).collect();
+        assert_eq!(stages, ["light", "awake", "deep", "rem"], "{kind}: {sl}");
+        assert_eq!(night["stages"][1]["start"], json!("2026-03-04T01:00:00Z"), "{kind}");
+        assert_eq!((&night["light_s"], &night["awake_s"]), (&json!(10_800.0), &json!(900.0)), "{kind}: {sl}");
+        assert_eq!(night["awake_count"], json!(1), "{kind}");
+        assert!(night.get("deep_usual").is_none(), "{kind}: no nights before to compare with");
+        assert!(sl.get("lowest_hr").is_none() && sl.get("breathing_rate").is_none(), "{kind}: Garmin's alone");
         s.db.close().await;
     }
 }

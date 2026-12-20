@@ -8,10 +8,11 @@ use std::collections::BTreeMap;
 
 use chrono::{Days, NaiveDate, NaiveDateTime};
 use pulse_api::garmin::DailyMetrics;
+use pulse_api::garmin::parse::{SleepLevel, SleepSpan};
 use pulse_api::garmin::store::{self, GarminDay};
 use pulse_api::health_samples::{Sleep, SleepStage, SleepStageKind, Source, StoredSample, Values};
 use pulse_api::scope::UserScope;
-use pulse_api::sleep::{self, History, Missing, Night, Part, Settings, Status};
+use pulse_api::sleep::{self, History, Missing, Night, Part, Settings, Stage, Status, Usual};
 
 const HOUR_S: f64 = 3600.0;
 const HOUR_MS: i64 = 3_600_000;
@@ -37,6 +38,9 @@ fn night(wake: NaiveDate, asleep_h: f64, in_bed_h: f64) -> Night {
         in_bed_s: Some(in_bed_h * HOUR_S),
         deep_s: Some(asleep_h * HOUR_S * 0.2),
         rem_s: Some(asleep_h * HOUR_S * 0.2),
+        light_s: Some(asleep_h * HOUR_S * 0.6),
+        awake_s: None,
+        awake_count: None,
         bed_at: Some(bed),
         wake_at: Some(bed + (in_bed_h * HOUR_MS as f64) as i64),
         utc_offset_min: Some(0),
@@ -303,6 +307,11 @@ fn garmin_day(local_date: &str) -> GarminDay {
         sleep_end_at: None,
         sleep_utc_offset_min: None,
         nap_seconds: None,
+        sleep_stages: None,
+        sleep_lowest_hr: None,
+        sleep_lowest_hr_at: None,
+        sleep_respiration_avg: None,
+        sleep_awake_count: None,
         resting_hr: None,
         body_battery_high: None,
         body_battery_low: None,
@@ -377,6 +386,187 @@ async fn garmin_sleep_windows_are_stored() {
             "{}",
             db.kind
         );
+        db.close().await;
+    }
+}
+
+#[test]
+fn a_phone_night_keeps_its_timeline() {
+    let s = Settings::default();
+    use SleepStageKind::*;
+    let samples = vec![
+        sample(
+            "2027-04-02 03:30",
+            "2027-04-02 07:00",
+            -300,
+            vec![
+                (InBed, "2027-04-02 03:20", "2027-04-02 07:00"),
+                (Light, "2027-04-02 03:30", "2027-04-02 05:00"),
+                (Deep, "2027-04-02 05:00", "2027-04-02 06:00"),
+                (Awake, "2027-04-02 06:00", "2027-04-02 06:30"),
+                (Rem, "2027-04-02 06:30", "2027-04-02 07:00"),
+            ],
+        ),
+        // Joined to the night: 30 minutes after it.
+        sample(
+            "2027-04-02 07:30",
+            "2027-04-02 10:30",
+            -300,
+            vec![(Asleep, "2027-04-02 07:30", "2027-04-02 10:00"), (Awake, "2027-04-02 10:00", "2027-04-02 10:30")],
+        ),
+        // A night with no stages has no timeline.
+        sample("2027-04-04 06:00", "2027-04-04 08:30", -300, vec![]),
+    ];
+    let h = History::from_sources(&[], &samples, BTreeMap::new(), &s);
+    let spans: Vec<(Stage, i64, i64)> =
+        h.stages[&date("2027-04-02")].iter().map(|x| (x.stage, x.start_at, x.end_at)).collect();
+    assert_eq!(
+        spans,
+        vec![
+            (Stage::Light, instant("2027-04-02 03:30"), instant("2027-04-02 05:00")),
+            (Stage::Deep, instant("2027-04-02 05:00"), instant("2027-04-02 06:00")),
+            (Stage::Awake, instant("2027-04-02 06:00"), instant("2027-04-02 06:30")),
+            (Stage::Rem, instant("2027-04-02 06:30"), instant("2027-04-02 07:00")),
+            (Stage::Asleep, instant("2027-04-02 07:30"), instant("2027-04-02 10:00")),
+            (Stage::Awake, instant("2027-04-02 10:00"), instant("2027-04-02 10:30")),
+        ],
+        "in bed is left out, unstaged sleep is asleep"
+    );
+    let n = h.nights[&date("2027-04-02")];
+    assert_eq!((n.light_s, n.awake_s), (Some(1.5 * HOUR_S), Some(HOUR_S)));
+    assert_eq!(n.awake_count, Some(1), "waking at the end isn't a wake");
+    assert!(!h.stages.contains_key(&date("2027-04-04")));
+    assert_eq!(h.nights[&date("2027-04-04")].awake_count, None);
+}
+
+#[test]
+fn a_garmin_night_takes_its_timeline_over_the_phones() {
+    let s = Settings::default();
+    let phone = vec![sample(
+        "2027-04-01 23:00",
+        "2027-04-02 07:00",
+        0,
+        vec![(SleepStageKind::Light, "2027-04-01 23:00", "2027-04-02 07:00")],
+    )];
+    let mut g = garmin_day("2027-04-02");
+    g.sleep_seconds = Some(25_200);
+    g.sleep_light_seconds = Some(14_000);
+    g.sleep_awake_seconds = Some(900);
+    let spans = [
+        SleepSpan {
+            stage: SleepLevel::Light,
+            start_at: instant("2027-04-01 22:00"),
+            end_at: instant("2027-04-01 23:00"),
+        },
+        SleepSpan {
+            stage: SleepLevel::Awake,
+            start_at: instant("2027-04-01 23:00"),
+            end_at: instant("2027-04-01 23:05"),
+        },
+        SleepSpan {
+            stage: SleepLevel::Deep,
+            start_at: instant("2027-04-01 23:05"),
+            end_at: instant("2027-04-02 00:00"),
+        },
+        SleepSpan {
+            stage: SleepLevel::Awake,
+            start_at: instant("2027-04-02 00:00"),
+            end_at: instant("2027-04-02 00:10"),
+        },
+        SleepSpan {
+            stage: SleepLevel::Rem,
+            start_at: instant("2027-04-02 00:10"),
+            end_at: instant("2027-04-02 01:00"),
+        },
+    ];
+    g.sleep_stages = Some(serde_json::to_string(&spans).unwrap());
+    let h = History::from_sources(std::slice::from_ref(&g), &phone, BTreeMap::new(), &s);
+    let stages: Vec<Stage> = h.stages[&date("2027-04-02")].iter().map(|x| x.stage).collect();
+    assert_eq!(stages, vec![Stage::Light, Stage::Awake, Stage::Deep, Stage::Awake, Stage::Rem]);
+    let n = h.nights[&date("2027-04-02")];
+    assert_eq!((n.light_s, n.awake_s, n.awake_count), (Some(14_000.0), Some(900.0), Some(2)));
+
+    // Garmin's own count wins over the timeline's.
+    g.sleep_awake_count = Some(4);
+    let h = History::from_sources(std::slice::from_ref(&g), &phone, BTreeMap::new(), &s);
+    assert_eq!(h.nights[&date("2027-04-02")].awake_count, Some(4));
+
+    // A Garmin night without a timeline has none, even where the phone had one.
+    g.sleep_stages = None;
+    let h = History::from_sources(&[g], &phone, BTreeMap::new(), &s);
+    assert!(!h.stages.contains_key(&date("2027-04-02")));
+}
+
+#[test]
+fn each_stage_is_judged_against_the_users_usual_share() {
+    let s = Settings::default();
+    let mut h = History::default();
+    // 10 nights of 8 h: deep alternating 18% and 22% (mean 20%, sd about 2.1%), REM 20%, light the rest.
+    for n in 0..10 {
+        let deep = if n % 2 == 0 { 0.18 } else { 0.22 };
+        let rem = if n % 2 == 0 { 0.19 } else { 0.21 };
+        let mut night = night(day(n), 8.0, 8.5);
+        night.deep_s = Some(8.0 * HOUR_S * deep);
+        night.rem_s = Some(8.0 * HOUR_S * rem);
+        night.light_s = Some(8.0 * HOUR_S * (1.0 - deep - rem));
+        h.nights.insert(day(n), night);
+    }
+    let mut tonight = night(day(10), 8.0, 8.5);
+    tonight.deep_s = Some(8.0 * HOUR_S * 0.10);
+    tonight.rem_s = Some(8.0 * HOUR_S * 0.205);
+    tonight.light_s = Some(8.0 * HOUR_S * 0.695);
+    h.nights.insert(day(10), tonight);
+    let u = sleep::stage_usual(day(10), &h, &s);
+    assert_eq!((u.deep, u.rem, u.light), (Some(Usual::Low), Some(Usual::Normal), Some(Usual::High)));
+
+    // Too few nights before: nothing judged; nor a stage the night lacks.
+    let few: History = History {
+        nights: h.nights.iter().filter(|(d, _)| **d >= day(5)).map(|(d, n)| (*d, *n)).collect(),
+        ..History::default()
+    };
+    assert_eq!(sleep::stage_usual(day(10), &few, &s), Default::default());
+    h.nights.get_mut(&day(10)).unwrap().light_s = None;
+    assert_eq!(sleep::stage_usual(day(10), &h, &s).light, None);
+    assert_eq!(sleep::stage_usual(day(11), &h, &s), Default::default(), "no night");
+}
+
+#[tokio::test]
+async fn garmin_sleep_detail_is_stored_and_kept() {
+    let user = UserScope::system("user-a");
+    for db in common::databases_with_users(&["user-a"]).await {
+        let mut d = DailyMetrics::empty(date("2027-04-02"));
+        d.sleep_seconds = Some(25_200);
+        d.sleep_stages = Some(vec![SleepSpan {
+            stage: SleepLevel::Deep,
+            start_at: instant("2027-04-01 23:00"),
+            end_at: instant("2027-04-02 00:00"),
+        }]);
+        d.sleep_lowest_hr = Some(46);
+        d.sleep_lowest_hr_at = Some(instant("2027-04-02 03:12"));
+        d.sleep_respiration_avg = Some(14.2);
+        d.sleep_awake_count = Some(2);
+        store::save_day(&db.pool, &user, &d, 1).await.unwrap();
+        // A later sync without the detail keeps it.
+        let mut later = DailyMetrics::empty(date("2027-04-02"));
+        later.steps = Some(8_000);
+        store::save_day(&db.pool, &user, &later, 2).await.unwrap();
+
+        let g = &store::days(&db.pool, &user, "2027-04-02", "2027-04-02").await.unwrap()[0];
+        assert_eq!(g.sleep_spans(), d.sleep_stages, "{}", db.kind);
+        assert_eq!(
+            (g.sleep_lowest_hr, g.sleep_lowest_hr_at, g.sleep_respiration_avg, g.sleep_awake_count),
+            (Some(46), Some(instant("2027-04-02 03:12")), Some(14.2), Some(2)),
+            "{}",
+            db.kind
+        );
+
+        // A new lowest replaces the time with it.
+        let mut lower = DailyMetrics::empty(date("2027-04-02"));
+        lower.sleep_lowest_hr = Some(44);
+        lower.sleep_lowest_hr_at = Some(instant("2027-04-02 04:00"));
+        store::save_day(&db.pool, &user, &lower, 3).await.unwrap();
+        let g = &store::days(&db.pool, &user, "2027-04-02", "2027-04-02").await.unwrap()[0];
+        assert_eq!((g.sleep_lowest_hr, g.sleep_lowest_hr_at), (Some(44), Some(instant("2027-04-02 04:00"))));
         db.close().await;
     }
 }

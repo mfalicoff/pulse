@@ -226,6 +226,16 @@ pub struct GarminDay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nap_seconds: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_stages: Option<Vec<crate::sleep::SpanView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_lowest_hr: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_lowest_hr_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_respiration_avg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_awake_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body_battery_high: Option<i64>,
@@ -667,6 +677,13 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 sleep_end: d.sleep_end_at.map(rfc3339),
                 sleep_utc_offset_min: d.sleep_utc_offset_min,
                 nap_seconds: d.nap_seconds,
+                sleep_stages: d
+                    .sleep_spans()
+                    .map(|spans| spans.iter().map(|s| crate::sleep::SpanView::of(&(*s).into())).collect()),
+                sleep_lowest_hr: d.sleep_lowest_hr,
+                sleep_lowest_hr_at: d.sleep_lowest_hr_at.map(rfc3339),
+                sleep_respiration_avg: d.sleep_respiration_avg,
+                sleep_awake_count: d.sleep_awake_count,
                 resting_hr: d.resting_hr,
                 body_battery_high: d.body_battery_high,
                 body_battery_low: d.body_battery_low,

@@ -99,6 +99,16 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     garmin::save_activity(pool, &scope, &activity, 1).await.unwrap();
     let mut day = pulse_api::garmin::DailyMetrics::empty("2026-03-02".parse().unwrap());
     day.steps = Some(9_000 + i64::from(n));
+    day.sleep_seconds = Some(25_000);
+    day.sleep_stages = Some(vec![pulse_api::garmin::parse::SleepSpan {
+        stage: pulse_api::garmin::parse::SleepLevel::Rem,
+        start_at: 1_772_400_000_000,
+        end_at: 1_772_401_800_000,
+    }]);
+    day.sleep_lowest_hr = Some(45 + i64::from(n));
+    day.sleep_lowest_hr_at = Some(1_772_401_000_000);
+    day.sleep_respiration_avg = Some(14.5);
+    day.sleep_awake_count = Some(3);
     garmin::save_day(pool, &scope, &day, 1).await.unwrap();
     garmin::finish_sync(pool, &scope, "2026-01-05", "2026-03-03", 1).await.unwrap();
     assert!(jobs::try_lock(pool, &scope, "test", "garmin_sync", 1_000, 2_000).await.unwrap());
@@ -375,7 +385,16 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         let garmin_activities = json["garmin_activities"].as_array().unwrap();
         assert_eq!(garmin_activities.len(), 1, "{kind}");
         assert_eq!(garmin_activities[0]["name"], json!("Invented Garmin run 2"), "{kind}");
-        assert_eq!(json["garmin_days"], json!([{ "local_date": "2026-03-02", "steps": 9_002 }]), "{kind}");
+        assert_eq!(
+            json["garmin_days"],
+            json!([{
+                "local_date": "2026-03-02", "steps": 9_002, "sleep_seconds": 25_000,
+                "sleep_stages": [{ "stage": "rem", "start": "2026-03-01T21:20:00Z", "end": "2026-03-01T21:50:00Z" }],
+                "sleep_lowest_hr": 47, "sleep_lowest_hr_at": "2026-03-01T21:36:40Z", "sleep_respiration_avg": 14.5,
+                "sleep_awake_count": 3,
+            }]),
+            "{kind}"
+        );
         let imports = &json["macrofactor_imports"];
         assert_eq!(imports["last_import"]["workouts"], json!(1), "{kind}: {imports}");
         assert_eq!(imports["nutrition_days"][0]["values"]["weight_kg"], json!(62.0), "{kind}: {imports}");

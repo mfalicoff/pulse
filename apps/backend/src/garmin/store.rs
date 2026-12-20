@@ -7,6 +7,7 @@
 use sqlx::AnyPool;
 
 use super::DailyMetrics;
+use super::parse::SleepSpan;
 use crate::scope::UserScope;
 
 /// What became of an activity's FIT file, as stored in `garmin_activities.fit_file`.
@@ -81,6 +82,14 @@ pub struct GarminDay {
     pub sleep_end_at: Option<i64>,
     pub sleep_utc_offset_min: Option<i64>,
     pub nap_seconds: Option<i64>,
+    /// The night's stage timeline as stored: JSON, a list of [`SleepSpan`]. Read it with [`GarminDay::sleep_spans`].
+    pub sleep_stages: Option<String>,
+    /// The lowest heart rate during sleep and when (Unix milliseconds, UTC).
+    pub sleep_lowest_hr: Option<i64>,
+    pub sleep_lowest_hr_at: Option<i64>,
+    /// The night's average breathing rate, breaths a minute.
+    pub sleep_respiration_avg: Option<f64>,
+    pub sleep_awake_count: Option<i64>,
     pub resting_hr: Option<i64>,
     pub body_battery_high: Option<i64>,
     pub body_battery_low: Option<i64>,
@@ -89,6 +98,13 @@ pub struct GarminDay {
     pub spo2_avg: Option<f64>,
     pub vo2max_run: Option<f64>,
     pub vo2max_bike: Option<f64>,
+}
+
+impl GarminDay {
+    /// The night's stage timeline, oldest first; `None` when Garmin sent none (or it can't be read).
+    pub fn sleep_spans(&self) -> Option<Vec<SleepSpan>> {
+        serde_json::from_str(self.sleep_stages.as_deref()?).ok()
+    }
 }
 
 /// The user's sync progress and their key's expiry.
@@ -191,14 +207,16 @@ pub async fn save_day(pool: &AnyPool, user: &UserScope, day: &DailyMetrics, at: 
         return Ok(());
     }
     let local_date = d.date.format("%Y-%m-%d").to_string();
+    let stages = d.sleep_stages.as_ref().map(|s| serde_json::to_string(s).unwrap_or_else(|_| "[]".to_owned()));
     crate::query!(
         "INSERT INTO garmin_days
             (user_id, local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
              sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+             sleep_stages, sleep_lowest_hr, sleep_lowest_hr_at, sleep_respiration_avg, sleep_awake_count,
              resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike,
              created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
-                 $23)
+                 $23, $24, $25, $26, $27, $28)
          ON CONFLICT (user_id, local_date) DO UPDATE SET
             hrv_ms = COALESCE(excluded.hrv_ms, garmin_days.hrv_ms),
             sleep_seconds = COALESCE(excluded.sleep_seconds, garmin_days.sleep_seconds),
@@ -211,6 +229,12 @@ pub async fn save_day(pool: &AnyPool, user: &UserScope, day: &DailyMetrics, at: 
             sleep_end_at = COALESCE(excluded.sleep_end_at, garmin_days.sleep_end_at),
             sleep_utc_offset_min = COALESCE(excluded.sleep_utc_offset_min, garmin_days.sleep_utc_offset_min),
             nap_seconds = COALESCE(excluded.nap_seconds, garmin_days.nap_seconds),
+            sleep_stages = COALESCE(excluded.sleep_stages, garmin_days.sleep_stages),
+            sleep_lowest_hr_at = CASE WHEN excluded.sleep_lowest_hr IS NULL THEN garmin_days.sleep_lowest_hr_at
+                                      ELSE excluded.sleep_lowest_hr_at END,
+            sleep_lowest_hr = COALESCE(excluded.sleep_lowest_hr, garmin_days.sleep_lowest_hr),
+            sleep_respiration_avg = COALESCE(excluded.sleep_respiration_avg, garmin_days.sleep_respiration_avg),
+            sleep_awake_count = COALESCE(excluded.sleep_awake_count, garmin_days.sleep_awake_count),
             resting_hr = COALESCE(excluded.resting_hr, garmin_days.resting_hr),
             body_battery_high = COALESCE(excluded.body_battery_high, garmin_days.body_battery_high),
             body_battery_low = COALESCE(excluded.body_battery_low, garmin_days.body_battery_low),
@@ -233,6 +257,11 @@ pub async fn save_day(pool: &AnyPool, user: &UserScope, day: &DailyMetrics, at: 
         d.sleep_end_at,
         d.sleep_utc_offset_min,
         d.nap_seconds,
+        stages,
+        d.sleep_lowest_hr,
+        d.sleep_lowest_hr_at,
+        d.sleep_respiration_avg,
+        d.sleep_awake_count,
         d.resting_hr,
         d.body_battery_high,
         d.body_battery_low,
@@ -255,6 +284,7 @@ pub async fn days(pool: &AnyPool, user: &UserScope, from: &str, to: &str) -> Res
         GarminDay,
         "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
                 sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+                sleep_stages, sleep_lowest_hr, sleep_lowest_hr_at, sleep_respiration_avg, sleep_awake_count,
                 resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike
          FROM garmin_days
          WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3

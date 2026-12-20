@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,\n                sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,\n                resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike\n         FROM garmin_days\n         WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3\n         ORDER BY local_date",
+  "query": "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,\n                sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,\n                sleep_stages, sleep_lowest_hr, sleep_lowest_hr_at, sleep_respiration_avg, sleep_awake_count,\n                resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike\n         FROM garmin_days WHERE user_id = $1 ORDER BY local_date",
   "describe": {
     "columns": [
       {
@@ -136,8 +136,63 @@
         }
       },
       {
-        "name": "resting_hr",
+        "name": "sleep_stages",
         "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_stages"
+          }
+        }
+      },
+      {
+        "name": "sleep_lowest_hr",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_lowest_hr"
+          }
+        }
+      },
+      {
+        "name": "sleep_lowest_hr_at",
+        "ordinal": 14,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_lowest_hr_at"
+          }
+        }
+      },
+      {
+        "name": "sleep_respiration_avg",
+        "ordinal": 15,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_respiration_avg"
+          }
+        }
+      },
+      {
+        "name": "sleep_awake_count",
+        "ordinal": 16,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "garmin_days",
+            "name": "sleep_awake_count"
+          }
+        }
+      },
+      {
+        "name": "resting_hr",
+        "ordinal": 17,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +203,7 @@
       },
       {
         "name": "body_battery_high",
-        "ordinal": 13,
+        "ordinal": 18,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -159,7 +214,7 @@
       },
       {
         "name": "body_battery_low",
-        "ordinal": 14,
+        "ordinal": 19,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -170,7 +225,7 @@
       },
       {
         "name": "stress_avg",
-        "ordinal": 15,
+        "ordinal": 20,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -181,7 +236,7 @@
       },
       {
         "name": "steps",
-        "ordinal": 16,
+        "ordinal": 21,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -192,7 +247,7 @@
       },
       {
         "name": "spo2_avg",
-        "ordinal": 17,
+        "ordinal": 22,
         "type_info": "Float",
         "origin": {
           "Table": {
@@ -203,7 +258,7 @@
       },
       {
         "name": "vo2max_run",
-        "ordinal": 18,
+        "ordinal": 23,
         "type_info": "Float",
         "origin": {
           "Table": {
@@ -214,7 +269,7 @@
       },
       {
         "name": "vo2max_bike",
-        "ordinal": 19,
+        "ordinal": 24,
         "type_info": "Float",
         "origin": {
           "Table": {
@@ -225,7 +280,7 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 1
     },
     "nullable": [
       false,
@@ -247,8 +302,13 @@
       true,
       true,
       true,
+      true,
+      true,
+      true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "20638bae0e2d5b2d6b9c130716253d05ac482c04019161c16c6843c90012aac8"
+  "hash": "bd47358cea7caeac391762c2310a4bafecc91aa8146620bd593948539af03a8f"
 }

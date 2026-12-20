@@ -1,5 +1,5 @@
 {
-  "description": "A race-pace run with a goal time: the goal's race effort for that day.",
+  "description": "A race-pace run with a goal time for a half-distance race in June: the goal's race effort for that day.",
   "input": {
     "hot": false,
     "placement": {
@@ -22,6 +22,10 @@
     "settings": {
       "ftp_w": 240,
       "goal_seconds": 18000,
+      "plan_start": "2026-12-07",
+      "race_date": "2027-06-20",
+      "race_name": "Harbour Half",
+      "race_type": "70.3",
       "run_threshold_s_per_km": 290,
       "swim_css_s_per_100m": 105,
       "threshold_hr": 168

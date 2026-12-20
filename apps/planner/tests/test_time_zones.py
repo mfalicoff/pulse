@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner import garmin
@@ -15,7 +16,7 @@ from tri_planner.plan import season
 from tri_planner.planner import Away, AwayThing, ChangeKind, WeekEdits, day_before, plan_week, zone_now
 from tri_planner.scheduler import NIGHT_REST, FixedEvent, FixedKind, minute_of, times_of
 from tri_planner.service import actuals_for, adapt, athlete_zone, ensure_solved
-from tri_planner.settings import ActivityIntensity, ActivityTime, OtherActivity, Settings, Window
+from tri_planner.settings import ActivityIntensity, ActivityTime, OtherActivity, Window
 from tri_planner.store import Activity, Store
 
 LONDON = ZoneInfo("Europe/London")
@@ -64,11 +65,11 @@ def test_garmin_offsets_across_daylight_saving_changes():
 
 def test_changing_the_time_zone_moves_no_finished_activity(tmp_path):
     store = Store(tmp_path / "t.db")
-    store.save_settings(Settings(timezone="Europe/London"))
+    store.save_settings(race_settings(timezone="Europe/London"))
     # A ride at 0:30 on a Sunday in London, saved without a clock of its own (a workout import).
     ride = Activity("test", "ride", "bike", "cycling", "Synthetic ride", datetime(2027, 1, 17, 0, 30, tzinfo=UTC), 3600)
     store.save_activity(ride)
-    store.save_settings(Settings(timezone="America/New_York"))
+    store.save_settings(race_settings(timezone="America/New_York"))
     (saved,) = store.activities()
     assert saved.utc_offset_min == 0
     assert local_day(saved, NEW_YORK) == date(2027, 1, 17) and activity_time(saved, NEW_YORK) == time(0, 30)
@@ -79,7 +80,7 @@ def test_changing_the_time_zone_moves_no_finished_activity(tmp_path):
 def test_activities_saved_before_their_clock_was_kept_get_settings_zone_once(tmp_path):
     path = tmp_path / "t.db"
     store = Store(path)
-    store.save_settings(Settings(timezone="Europe/London"))
+    store.save_settings(race_settings(timezone="Europe/London"))
     for sid, start in (("winter", "2027-03-27T23:30:00+00:00"), ("summer", "2027-03-28T23:30:00+00:00")):
         store.save_activity(Activity("test", sid, "run", "running", None, datetime.fromisoformat(start), 1800))
     store.close()
@@ -136,7 +137,7 @@ def hotel_week(store: Store, start: time = time(19), end: time = time(21, 30)) -
 
 def test_a_session_done_at_the_hotel_counts_on_its_day_and_isnt_missed(tmp_path):
     store = Store(tmp_path / "t.db")
-    settings = Settings(timezone="Europe/London")
+    settings = race_settings(timezone="Europe/London")
     store.save_settings(settings)
     hotel_week(store)
     ensure_solved(store, MONDAY)
@@ -168,7 +169,7 @@ def test_a_session_done_at_the_hotel_counts_on_its_day_and_isnt_missed(tmp_path)
 
 def test_the_trips_clock_is_now_in_the_app(tmp_path):
     store = Store(tmp_path / "t.db")
-    store.save_settings(Settings(timezone="Europe/London"))
+    store.save_settings(race_settings(timezone="Europe/London"))
     hotel_week(store)
     now = datetime(2027, 1, 13, 1, 0, tzinfo=UTC)  # 1:00 Wednesday in London, 20:00 Tuesday at the hotel
     zone = athlete_zone(store, now)
@@ -177,7 +178,7 @@ def test_the_trips_clock_is_now_in_the_app(tmp_path):
 
 def test_a_match_reads_planned_and_done_times_on_one_clock(tmp_path):
     store = Store(tmp_path / "t.db")
-    settings = Settings(timezone="Europe/London")
+    settings = race_settings(timezone="Europe/London")
     store.save_settings(settings)
     hotel_week(store, time(6), time(7, 30))
     ensure_solved(store, MONDAY)
@@ -208,7 +209,7 @@ def late_game(weekday: int = 6, start: time = time(23, 30), minutes: int = 120) 
 
 
 def test_an_activity_past_midnight_shows_its_real_end():
-    settings = Settings(activities=[late_game()])
+    settings = race_settings(activities=[late_game()])
     week = season(settings)[3]
     schedule = plan_week(settings, week)
     (game,) = [f for f in schedule.fixed if f.kind is FixedKind.ACTIVITY and f.label == "Late-night football"]
@@ -218,7 +219,7 @@ def test_an_activity_past_midnight_shows_its_real_end():
 
 @pytest.mark.parametrize("weekday", [2, 6])
 def test_the_morning_after_a_game_past_midnight_keeps_a_nights_rest(weekday):
-    settings = Settings(activities=[late_game(weekday)])
+    settings = race_settings(activities=[late_game(weekday)])
     previous = None
     for week in season(settings)[:6]:
         schedule = plan_week(settings, week, previous_week=previous)
@@ -234,7 +235,7 @@ def test_the_morning_after_a_game_past_midnight_keeps_a_nights_rest(weekday):
 
 
 def test_the_rule_check_catches_a_session_right_after_a_game_past_midnight():
-    settings = Settings()
+    settings = race_settings()
     schedule = plan_week(settings, season(settings)[3])
     p = next(p for p in schedule.placements if p.day == 3 and p.minutes)
     assert_hard_rules(settings, schedule)

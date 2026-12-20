@@ -12,8 +12,10 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from tri_planner import planner_fixtures
+from tri_planner.plan import season
 from tri_planner.planner_api import handle, server
 from tri_planner.planner_fixtures import FIXTURES, GOAL, ROOT, settings
+from tri_planner.settings import Settings
 
 SPEC = yaml.safe_load((ROOT / "contracts" / "planner.yaml").read_text(encoding="utf-8"))
 SCHEMAS = {
@@ -99,6 +101,31 @@ def test_build_plan_goal_too_soon():
     assert status == 422 and out["code"] == "invalid_goal"
 
 
+def test_settings_have_no_race_and_no_other_activities_by_default():
+    """Nothing about one person's race or week is a default: a request that leaves them out plans around nothing."""
+    s = Settings()
+    assert (s.race_name, s.race_date, s.plan_start, s.activities) == ("", None, None, [])
+    assert season(s) == []
+
+
+def test_a_week_with_no_goal_and_no_race_in_settings_is_refused(plan):
+    """Without the plan's goal, the race fields in settings stand; settings have none by default."""
+    no_goal = {**week_plan(plan, 2), "goal": None}
+    body = {"week_start": no_goal["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": settings()}
+    status, out = post("/solve-week", {**body, "plans": [no_goal]})
+    assert status == 422 and out["code"] == "invalid_goal"
+    adapt = {"today": "2027-02-17", "settings": settings(), "signals": {"readiness": []}, "weeks": [{"plan": no_goal}]}
+    status, out = post("/adapt", adapt)
+    assert status == 422 and out["code"] == "invalid_goal"
+    # The race in settings still stands without a goal.
+    race = {k: GOAL[k] for k in ("race_type", "race_name", "race_date", "plan_start")}
+    status, _ = post("/solve-week", {**body, "settings": settings(**race), "plans": [no_goal]})
+    assert status == 200
+    # No plan at all needs no race: an empty week.
+    status, out = post("/solve-week", {**body, "plans": []})
+    assert status == 200 and out["placements"] == []
+
+
 def test_solve_week_places_the_weeks_sessions(plan):
     out = solve(plan)
     placed = {p["session"]["id"] for p in out["placements"]} | {d["session"]["id"] for d in out["dropped"]}
@@ -124,10 +151,11 @@ def test_solve_week_keeps_what_is_done(plan):
     again = solve(plan, today="2027-02-16", now="12:00", previous=first["placements"], done=done)
     kept = {p["session"]["id"]: (p["day"], p["start"]) for p in again["placements"]}
     assert all(kept[p["session"]["id"]] == (0, p["start"]) for p in monday)
-    # Nothing new before now on Tuesday.
+    # Nothing new before now on Tuesday: what is there before noon was there in the last solve.
+    before = {(p["session"]["id"], p["day"], p["start"]) for p in first["placements"]}
     for p in again["placements"]:
-        if p["day"] == 1:
-            assert p["start"] >= "12:00"
+        if p["day"] == 1 and p["start"] < "12:00":
+            assert (p["session"]["id"], p["day"], p["start"]) in before
 
 
 def test_solve_week_red_today_takes_no_new_training(plan):

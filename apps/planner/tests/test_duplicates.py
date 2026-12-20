@@ -3,11 +3,12 @@ legs (synthetic activities only)."""
 
 from datetime import UTC, date, datetime, time, timedelta
 
+from race import race_settings
+
 from tri_planner import load, service
 from tri_planner.matching import distinct, match_week
 from tri_planner.plan import Intensity, Session, Sport
 from tri_planner.scheduler import FixedEvent, FixedKind, Placement, Schedule
-from tri_planner.settings import Settings
 from tri_planner.store import Activity, SessionLog, Store
 
 MONDAY = date(2027, 1, 11)
@@ -127,7 +128,7 @@ def test_the_week_counts_each_session_once():
 
 def stored(tmp_path, activities: list[Activity]) -> Store:
     store = Store(tmp_path / "t.db")
-    store.save_settings(Settings(plan_start=MONDAY - timedelta(weeks=8), race_date=MONDAY + timedelta(weeks=12)))
+    store.save_settings(race_settings(plan_start=MONDAY - timedelta(weeks=8), race_date=MONDAY + timedelta(weeks=12)))
     for a in activities:
         store.save_activity(a)
     return store
@@ -144,7 +145,7 @@ def test_the_store_reads_each_piece_of_training_once(tmp_path):
 
 
 def test_load_counts_each_piece_of_training_once(tmp_path):
-    settings = Settings()
+    settings = race_settings()
     one = stored(tmp_path / "one", [act("watch", "run", at(0, 6), 60, avg_hr=150)])
     two = stored(tmp_path / "two", [act("watch", "run", at(0, 6), 60, avg_hr=150), act("phone", "run", at(0, 6), 59)])
     days_one, _ = load.actual_by_day(one, settings, AFTER_WEEK, UTC)
@@ -169,5 +170,5 @@ def test_a_session_logged_by_hand_and_synced_counts_once(tmp_path):
         SessionLog(MONDAY, "tempo", "run", "Tempo or hills", at(0, 6), "done", 60, 7, at(0, 8)),
     )
     assert service.done_minutes_by_week(store) == {MONDAY: 55}
-    days, methods = load.actual_by_day(store, Settings(), AFTER_WEEK, UTC)
+    days, methods = load.actual_by_day(store, race_settings(), AFTER_WEEK, UTC)
     assert sum(methods.values()) == 1 and list(days) == [MONDAY]

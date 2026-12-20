@@ -1180,10 +1180,12 @@ def race_pace_effort(race: RaceType, settings: Settings, weeks: list[Week], toda
 
 
 def race_pace(settings: Settings, day: date) -> RaceEffort:
-    """`race_pace_effort` for a session on `day`: the weeks left are counted from that day."""
+    """`race_pace_effort` for a session on `day`: the weeks left are counted from that day. Without a race, the race
+    type's usual effort."""
     from .plan import season
 
-    return race_pace_effort(race_type(settings), settings, season(settings), day)
+    race, weeks = race_type(settings), season(settings)
+    return race_pace_effort(race, settings, weeks, day) if weeks else race.effort
 
 
 @dataclass(frozen=True)

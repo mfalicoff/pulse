@@ -4,6 +4,7 @@ minimum long run (plan.season, races.triathlon_sessions, service.recent_volume).
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import RAMP_MIN_STEP, RAMP_PER_WEEK, RUN_RAMP_MIN_STEP, RUN_RAMP_PER_WEEK, Phase, Sport, season
@@ -30,7 +31,7 @@ HOCKEY = [
 
 def plan(hours: float | None = None, run: float | None = None, **update) -> Settings:
     volume = StartingVolume(hours=hours, weeks=6, before=START, run_hours=run) if hours is not None else None
-    settings = Settings(plan_start=START, race_date=RACE, min_hours=12, max_hours=15, activities=[])
+    settings = race_settings(plan_start=START, race_date=RACE, min_hours=12, max_hours=15, activities=[])
     return settings.model_copy(update={"starting_volume": volume, **update})
 
 
@@ -252,7 +253,7 @@ def test_the_override_replaces_the_measured_figure():
 def test_a_fit_athletes_own_figure_starts_prep_near_it():
     # 8–12 h with Prep weeks; the sync measured 6.1 h, the athlete knows they do 8.
     measured = StartingVolume(hours=6.1, weeks=6, before=date(2026, 11, 2))
-    settings = Settings(
+    settings = race_settings(
         plan_start=date(2026, 11, 2), race_date=date(2027, 5, 23), min_hours=8, max_hours=12, activities=[]
     ).model_copy(update={"starting_volume": measured})
     before = season(settings)

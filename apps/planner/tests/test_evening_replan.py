@@ -6,13 +6,14 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from forecasts import HEAVY_SNOW, forecast_json
+from race import race_settings
 from rules import assert_hard_rules, assert_replan_rules, assert_weather_replan_rules
 
 from tri_planner import adaptation, weather
 from tri_planner.plan import Sport, week_for
 from tri_planner.readiness import Level, Readiness, Signal, SignalName
 from tri_planner.service import forced_by_weather, recover_days, solve_week, undo
-from tri_planner.settings import Location, Settings
+from tri_planner.settings import Location
 from tri_planner.store import Store
 
 MONDAY = date(2027, 4, 26)  # a Build week: the weekend holds the long run and race-pace intervals, usually outdoors
@@ -29,7 +30,7 @@ def red(store: Store, day: date) -> None:
 
 def setup(tmp_path):
     store = Store(tmp_path / "db")
-    settings = Settings(location=PLACE)
+    settings = race_settings(location=PLACE)
     store.save_settings(settings)
     week = week_for(settings, MONDAY)
     first = solve_week(store, week, MONDAY)
@@ -78,7 +79,7 @@ def test_snow_all_weekend_after_a_red_thursday_moves_only_what_it_must(tmp_path)
 def test_a_session_its_day_cannot_take_moves_but_not_hard_onto_the_day_after_red(tmp_path):
     # No trainer, gym or treadmill: outdoor sessions on a snowy day can only move to another day.
     store = Store(tmp_path / "db")
-    settings = Settings(location=PLACE, facilities={}, home_trainer=False, home_treadmill=False)
+    settings = race_settings(location=PLACE, facilities={}, home_trainer=False, home_treadmill=False)
     store.save_settings(settings)
     week = week_for(settings, MONDAY)
     first = solve_week(store, week, MONDAY)
@@ -100,7 +101,7 @@ def test_a_session_its_day_cannot_take_moves_but_not_hard_onto_the_day_after_red
 def test_the_rest_of_the_week_stays_where_it_was(tmp_path, monday):
     # Weeks where a free re-solve of the next days used to move sessions the snow didn't touch.
     store = Store(tmp_path / "db")
-    settings = Settings(location=PLACE)
+    settings = race_settings(location=PLACE)
     store.save_settings(settings)
     week = week_for(settings, monday)
     first = solve_week(store, week, monday)

@@ -4,6 +4,7 @@ evening re-plan's rows say. All data here is synthetic; no test reads the machin
 from datetime import UTC, date, datetime, time, timedelta
 
 from forecasts import FREEZING_RAIN, RAIN, forecast_json
+from race import race_settings
 from rules import assert_hard_rules, assert_weather_replan_rules
 
 from tri_planner import nutrition, weather
@@ -28,7 +29,7 @@ EVENING = datetime.combine(THURSDAY, time(18, 10), tzinfo=UTC)
 def trainer_only(**update) -> Settings:
     """A trainer at home, no treadmill, a gym with treadmills closed at weekends and no track: a weekend brick's run
     is outdoors."""
-    settings = Settings(location=PLACE, **{"gym_treadmills": True, **update})
+    settings = race_settings(location=PLACE, **{"gym_treadmills": True, **update})
     settings.facilities[Facility.GYM] = FacilityHours(
         weekdays=[TimeRange(start=time(5, 30), end=time(22))], weekends=[]
     )
@@ -176,7 +177,7 @@ def test_a_row_says_indoors_only_when_the_session_is():
 
 
 def test_a_session_that_only_moved_earlier_in_the_rain_says_so_and_why():
-    settings = Settings(location=PLACE, home_treadmill=False)
+    settings = race_settings(location=PLACE, home_treadmill=False)
     week = week_for(settings, MONDAY)
     s = next(s for s in sessions_for(settings, week) if s.sport is Sport.RUN and s.long)
     was = Placement(s, 6, "Morning", time(8, 15), s.minutes, False, False)
@@ -195,7 +196,7 @@ def test_a_session_that_only_moved_earlier_in_the_rain_says_so_and_why():
 
 def placed_setup(tmp_path, sport: Sport, **update):
     store = Store(tmp_path / "db")
-    settings = Settings(location=PLACE, **update)
+    settings = race_settings(location=PLACE, **update)
     store.save_settings(settings)
     week = week_for(settings, MONDAY)
     first = solve_week(store, week, MONDAY)

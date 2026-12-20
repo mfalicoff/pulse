@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from forecasts import EXTREME_COLD, FREEZING_RAIN, HEAVY_SNOW, RAIN, STORM, WIND, forecast_json
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner import weather
@@ -21,7 +22,7 @@ PLACE = Location(name="Testville", latitude=10.0, longitude=20.0)
 
 
 def located(**update) -> Settings:
-    return Settings(location=PLACE, **update)
+    return race_settings(location=PLACE, **update)
 
 
 def forecast(start: date = MAY, tz: str = "UTC", bad: dict | None = None, fetched: datetime | None = None) -> Forecast:
@@ -36,7 +37,7 @@ def may_week(settings: Settings):
 
 
 def test_a_place_is_open_for_its_longest_stretch_inside_the_window():
-    s = Settings()
+    s = race_settings()
     morning, midday, evening = s.windows(0)
     assert s.open_minutes(0, morning.span, Facility.POOL) == 75  # 6:00–8:30 in 6:00–7:15
     assert s.open_minutes(0, midday.span, Facility.POOL) == 60  # 11:30–13:30 in 12:00–13:00
@@ -49,11 +50,11 @@ def test_a_place_is_open_for_its_longest_stretch_inside_the_window():
 
 
 def short_pool_hours(**update) -> Settings:
-    facilities = Settings().facilities | {
+    facilities = race_settings().facilities | {
         Facility.POOL: FacilityHours(weekdays=parse_ranges("6:00–6:45"), weekends=parse_ranges("7:00–8:00")),
         Facility.GYM: FacilityHours(weekdays=parse_ranges("17:30–18:15"), weekends=parse_ranges("17:30–18:15")),
     }
-    return Settings(facilities=facilities, **update)
+    return race_settings(facilities=facilities, **update)
 
 
 def test_sessions_fit_inside_the_opening_hours_not_just_the_window():
@@ -151,9 +152,9 @@ def test_the_forecast_is_used_only_for_the_athletes_place_and_while_fresh():
     now = datetime(2027, 5, 10, 12, tzinfo=UTC)
     f = forecast(fetched=now - timedelta(hours=3))
     assert f.for_settings(located(), now) is f
-    assert f.for_settings(Settings(), now) is None
+    assert f.for_settings(race_settings(), now) is None
     moved = Location(name="Elsewhere", latitude=11.0, longitude=20.0)
-    assert f.for_settings(Settings(location=moved), now) is None
+    assert f.for_settings(race_settings(location=moved), now) is None
     assert f.for_settings(located(), now + timedelta(hours=22)) is None
 
 

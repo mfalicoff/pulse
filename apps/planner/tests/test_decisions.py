@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import date, time
 
 import pytest
+from race import race_settings
 from rules import assert_asks_the_athlete, assert_hard_rules
 from test_hard_activity_day import TODAY, WEEK, athlete
 
@@ -41,12 +42,12 @@ def _with_request(settings: Settings, week, **kw):
 
 def test_dropping_costs_more_than_any_place():
     s = Session("x", Sport.RUN, "Easy run", 40, priority=5)
-    req = ScheduleRequest(week_start=date(2027, 1, 4), sessions=[s], windows=Settings().routine.week())
+    req = ScheduleRequest(week_start=date(2027, 1, 4), sessions=[s], windows=race_settings().routine.week())
     assert drop_cost(req, s) == DROP + 5 > 50 * 20  # above the most every soft rule Settings allows could add up to
 
 
 def test_every_week_of_the_default_season_asks_instead_of_deciding():
-    settings = Settings()
+    settings = race_settings()
     previous = None
     asked = 0
     for week in season(settings):
@@ -55,11 +56,11 @@ def test_every_week_of_the_default_season_asks_instead_of_deciding():
         assert_asks_the_athlete(settings, req, schedule)
         asked += len(schedule.decisions)
         previous = schedule
-    assert asked  # the default week has hockey: some trade-offs are the athlete's
+    assert asked  # the test athlete's week has hockey: some trade-offs are the athlete's
 
 
 def test_a_rule_set_to_automatic_doesnt_ask():
-    settings = Settings(ask=AskRules(**{name: False for name in AskRules.model_fields}))
+    settings = race_settings(ask=AskRules(**{name: False for name in AskRules.model_fields}))
     week = season(settings)[10]
     schedule, req = _with_request(settings, week)
     assert not [d for d in schedule.decisions if not d["dropped"]]
@@ -88,7 +89,7 @@ def test_the_owner_week_asks_about_the_hard_days_and_never_drops_strength_silent
 
 
 def test_a_decision_offers_keep_up_to_three_moves_and_skip_each_with_its_cost():
-    settings = Settings()
+    settings = race_settings()
     week = season(settings)[10]
     schedule, _ = _with_request(settings, week)
     d = next(decisions.from_dict(x) for x in schedule.decisions if not x["dropped"])
@@ -106,7 +107,7 @@ def test_a_decision_offers_keep_up_to_three_moves_and_skip_each_with_its_cost():
 def test_a_session_with_no_place_offers_to_free_what_was_kept_in_its_way():
     """Kept sessions that leave a session no place: the decision offers to free them."""
     morning = Window(name="Morning", start=parse_clock("7:00"), end=parse_clock("8:00"))
-    settings = Settings(strength_sessions=0)
+    settings = race_settings(strength_sessions=0)
     ride = Session("bike-1", Sport.BIKE, "Easy ride", 60, Intensity.EASY, priority=20)
     run = Session("run-1", Sport.RUN, "Easy run", 60, Intensity.EASY, priority=10)
     windows = [[] for _ in range(7)]
@@ -140,7 +141,7 @@ MONDAY = "2027-01-04"
 def test_a_session_the_athlete_moved_is_kept_there_or_says_which_rule_stops_it(day):
     """#171: a draft move must be kept, or the week must say why, naming the rule; never dropped while a place exists.
     Each easy run pinned to each morning of a Base week."""
-    settings = Settings()
+    settings = race_settings()
     week = season(settings)[10]
     base = plan_week(settings, week)
     run = next(p for p in base.placements if p.session.sport is Sport.RUN and not p.session.hard)

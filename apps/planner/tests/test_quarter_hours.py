@@ -5,6 +5,7 @@ athlete chose stays. Synthetic data only."""
 
 from datetime import date, time
 
+from race import race_settings
 from rules import assert_hard_rules, assert_quarter_hours
 
 from tri_planner.plan import Intensity, Session, Sport
@@ -18,7 +19,7 @@ from tri_planner.scheduler import (
     minute_of,
     solve,
 )
-from tri_planner.settings import Settings, TimeRange, Window, parse_clock
+from tri_planner.settings import TimeRange, Window, parse_clock
 
 WEEK = date(2027, 3, 1)
 
@@ -69,7 +70,7 @@ def test_a_chosen_start_stays_off_the_quarter_hour():
 
 
 def test_the_solver_starts_on_the_quarter_hour_and_after_an_activity_when_only_that_fits():
-    settings = Settings(activities=[])
+    settings = race_settings(activities=[])
     windows = evenings("17:00", "19:00")
     # Blocked time to 17:55 each day but Sunday: with the changeover the quarter hour after it, 18:15, leaves no room
     # for 50 minutes before 19:00, so the session starts at 18:05; on Sunday it starts on the quarter hour.
@@ -88,7 +89,7 @@ def test_the_solver_starts_on_the_quarter_hour_and_after_an_activity_when_only_t
 
 
 def test_a_pin_off_the_quarter_hour_is_kept_where_the_athlete_put_it():
-    settings = Settings(activities=[])
+    settings = race_settings(activities=[])
     windows = evenings("17:00", "20:00")
     pin = Pin(2, "Evening", time(17, 35))
     req = ScheduleRequest(WEEK, [lift()], windows=windows, pinned={"strength-1": pin})

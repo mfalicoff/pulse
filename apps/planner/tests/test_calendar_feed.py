@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import icalendar
+from race import race_settings
 
 from tri_planner import calendar_feed as cf
 from tri_planner.plan import season
@@ -48,7 +49,7 @@ def box() -> SecretBox:
 
 
 def athlete() -> Settings:
-    return Settings(timezone="America/New_York", activities=[SQUAD, HOCKEY])
+    return race_settings(timezone="America/New_York", activities=[SQUAD, HOCKEY])
 
 
 def parsed(body: str) -> list[icalendar.Event]:

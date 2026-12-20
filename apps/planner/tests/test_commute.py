@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from pydantic import ValidationError
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.matching import Status, match_week
@@ -35,7 +36,7 @@ def w(name: str, start: str, end: str) -> Window:
 
 def design_settings(**commute) -> Settings:
     """The design's athlete: windows before and after a 9-to-5, a short Friday, a run commute Monday to Thursday."""
-    s = Settings(activities=[])
+    s = race_settings(activities=[])
     s.routine = Routine(
         weekdays=[w("Morning", "5:45", "8:30"), w("Evening", "17:30", "21:00")],
         weekends=[w("Morning", "7:00", "12:00"), w("Evening", "16:00", "20:00")],
@@ -278,7 +279,7 @@ def test_commute_settings_are_checked():
         Commute(run=False, bike=False)
     with pytest.raises(ValidationError, match="leave work"):
         Commute(leave_home=time(8), leave_work=time(8, 5))
-    assert Settings.model_validate(Settings().model_dump()).commute is None
+    assert Settings.model_validate(race_settings().model_dump()).commute is None
     saved = design_settings().model_dump(mode="json")
     assert Settings.model_validate(saved).commute == design_settings().commute
 

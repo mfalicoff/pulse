@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
+from race import race_settings
 
 from tri_planner import adaptation
 from tri_planner.plan import Phase, Week, season
@@ -17,7 +18,7 @@ FIRST = date(2026, 11, 2)  # a Monday
 def late_start(**kw) -> Settings:
     """A 70.3 with an 8–12 h range for an athlete measured at about 6 h a week before the plan."""
     volume = StartingVolume(hours=6.1, weeks=6, run_hours=1.5, before=FIRST)
-    return Settings(
+    return race_settings(
         plan_start=FIRST, race_date=date(2027, 5, 23), min_hours=8, max_hours=12, starting_volume=volume, **kw
     )
 
@@ -69,14 +70,14 @@ def test_after_a_finished_recovery_week_the_ramp_goes_on_from_the_loading_week_b
 
 
 def test_without_a_figure_finished_weeks_carry_on_as_planned():
-    settings = Settings(plan_start=FIRST, race_date=date(2027, 5, 23), min_hours=8, max_hours=12)
+    settings = race_settings(plan_start=FIRST, race_date=date(2027, 5, 23), min_hours=8, max_hours=12)
     whole = season(settings)
     kept = season(settings.model_copy(update={"finished_weeks": finished(whole, 5)}))
     assert [w.hours for w in kept] == [w.hours for w in whole]
 
 
 def test_a_figure_measured_after_the_plan_started_drops_the_week_with_its_reason():
-    settings = Settings(plan_start=FIRST, race_date=date(2027, 5, 23), min_hours=8, max_hours=12)
+    settings = race_settings(plan_start=FIRST, race_date=date(2027, 5, 23), min_hours=8, max_hours=12)
     whole = season(settings)
     measured = StartingVolume(hours=5.0, weeks=6, run_hours=1.0, before=FIRST + timedelta(weeks=2))
     weeks = season(settings.model_copy(update={"finished_weeks": finished(whole, 2), "starting_volume": measured}))
@@ -94,10 +95,12 @@ def test_a_figure_measured_after_the_plan_started_drops_the_week_with_its_reason
 @pytest.mark.parametrize(
     "settings",
     [
-        Settings(),
+        race_settings(),
         late_start(),
-        Settings(plan_start=FIRST, race_date=date(2027, 2, 14), min_hours=6, max_hours=8),
-        Settings(plan_start=FIRST, race_date=date(2027, 10, 3), min_hours=10, max_hours=16, starting_hours_override=5),
+        race_settings(plan_start=FIRST, race_date=date(2027, 2, 14), min_hours=6, max_hours=8),
+        race_settings(
+            plan_start=FIRST, race_date=date(2027, 10, 3), min_hours=10, max_hours=16, starting_hours_override=5
+        ),
     ],
     ids=["default", "late-start", "short", "long-override"],
 )

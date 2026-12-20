@@ -3,10 +3,10 @@
 from datetime import date
 
 import pytest
+from race import race_settings
 
 from tri_planner.plan import Intensity, Phase, Sport, season
 from tri_planner.planner import WeekEdits, fixed_week, plan_week, week_sessions
-from tri_planner.settings import Settings
 from tri_planner.workouts import (
     LIBRARY,
     VARIANT_TOLERANCE,
@@ -19,7 +19,7 @@ from tri_planner.workouts import (
     workout,
 )
 
-SETTINGS = Settings(race_date=date(2027, 6, 13), plan_start=date(2026, 11, 30))
+SETTINGS = race_settings(race_date=date(2027, 6, 13), plan_start=date(2026, 11, 30))
 VARYING = sorted(name for name, e in LIBRARY.items() if e.variants)
 
 
@@ -50,7 +50,7 @@ def test_every_version_keeps_the_load_of_the_base(name, minutes):
 
 def _planned_lengths() -> dict[tuple[str, Sport], set[int]]:
     """Every length the default season plans each varying session at."""
-    settings = Settings()
+    settings = race_settings()
     out: dict[tuple[str, Sport], set[int]] = {}
     for week in season(settings):
         for s in week_sessions(settings, week, None):
@@ -85,7 +85,7 @@ def test_a_short_sweet_spot_session_offers_different_sets():
 
 
 def test_versions_read_differently():
-    settings = Settings(ftp_w=245, swim_css_s_per_100m=112, run_threshold_s_per_km=285)
+    settings = race_settings(ftp_w=245, swim_css_s_per_100m=112, run_threshold_s_per_km=285)
     lines = {
         describe(workout("Sweet-spot intervals", Sport.BIKE, Intensity.HARD, 75, None, v), Sport.BIKE, settings).summary
         for v in range(3)

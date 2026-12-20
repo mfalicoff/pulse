@@ -6,11 +6,11 @@ machine's clock."""
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
+from race import race_settings
 
 from tri_planner.plan import Intensity, Session, Sport
 from tri_planner.scheduler import FixedEvent, FixedKind, Placement, Schedule
 from tri_planner.service import done_by_sport_by_week, done_minutes_by_week, planned_by_sport
-from tri_planner.settings import Settings
 from tri_planner.store import Activity, SessionLog, Store
 from tri_planner.workouts import brick_run
 
@@ -49,7 +49,7 @@ def activity(sport: str, day: int, minutes: float, *, type_key=None, sid=None) -
 @pytest.fixture
 def store(tmp_path) -> Store:
     store = Store(tmp_path / "t.db")
-    store.save_settings(Settings(plan_start=START, race_date=START + timedelta(weeks=20), timezone="UTC"))
+    store.save_settings(race_settings(plan_start=START, race_date=START + timedelta(weeks=20), timezone="UTC"))
     store.save_schedule(schedule())
     return store
 

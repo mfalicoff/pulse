@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
+from race import race_settings
 
 from tri_planner import load
 from tri_planner.fixtures.fit_file import fit_file
@@ -189,7 +190,7 @@ def test_strength_and_other_activities_use_perceived_effort():
 
 
 def test_effort_comes_from_a_matching_other_activity():
-    settings = Settings(activities=[OtherActivity(name="Hockey game", intensity=ActivityIntensity.HARD)])
+    settings = race_settings(activities=[OtherActivity(name="Hockey game", intensity=ActivityIntensity.HARD)])
     assert activity_effort(activity("other", type_key="ice_hockey"), settings) == "hard"
     assert activity_effort(activity("other", type_key="climbing"), settings) == "moderate"
     assert activity_effort(activity("strength"), settings) == "moderate"
@@ -274,7 +275,7 @@ def test_a_taper_raises_form():
 
 def synthetic_store(tmp_path, today: date, with_activities: bool = True) -> tuple[Store, Settings]:
     store = Store(tmp_path / "t.db")
-    settings = Settings(plan_start=today - timedelta(days=today.weekday()) - timedelta(weeks=4),
+    settings = race_settings(plan_start=today - timedelta(days=today.weekday()) - timedelta(weeks=4),
                         race_date=today + timedelta(weeks=14))  # fmt: skip
     store.save_settings(settings)
     if with_activities:
@@ -324,7 +325,7 @@ def test_today_counts_the_plan_until_something_is_done(tmp_path):
 
 def test_activities_count_on_their_local_day(tmp_path):
     store = Store(tmp_path / "t.db")
-    settings = Settings(timezone="America/Toronto")
+    settings = race_settings(timezone="America/Toronto")
     store.save_settings(settings)
     late = datetime(2027, 1, 6, 2, 0, tzinfo=UTC)  # 21:00 on Jan 5 in Toronto
     store.save_activity(activity("strength", 60, start=late))
@@ -389,11 +390,11 @@ def test_old_run_summaries_are_read_again_for_grade(tmp_path):
 
 def test_thresholds_from_settings_come_first():
     zones = {"default": load.HeartRateZones(threshold_hr=165, resting_hr=48)}
-    settings = Settings(ftp_w=245, run_threshold_s_per_km=285, swim_css_s_per_100m=112, threshold_hr=172)
+    settings = race_settings(ftp_w=245, run_threshold_s_per_km=285, swim_css_s_per_100m=112, threshold_hr=172)
     th = load.thresholds_for("bike", zones, None, settings)
     assert (th.ftp_w, th.run_pace_s_per_km, th.swim_css_s_per_100m) == (245, 285, 112)
     assert (th.threshold_hr, th.resting_hr) == (172, 48)
-    assert load.thresholds_for("bike", zones, None, Settings()).threshold_hr == 165
+    assert load.thresholds_for("bike", zones, None, race_settings()).threshold_hr == 165
 
 
 # Reading only what a page needs

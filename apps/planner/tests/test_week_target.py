@@ -4,10 +4,10 @@
 from datetime import date
 
 import pytest
+from race import race_settings
 
 from tri_planner.plan import Intensity, Session, Sport, season, sessions_for
 from tri_planner.races import OVER_LEEWAY, REGISTRY, shortest, to_target
-from tri_planner.settings import Settings
 
 
 def endurance_minutes(sessions: list[Session]) -> int:
@@ -18,7 +18,9 @@ def endurance_minutes(sessions: list[Session]) -> int:
 @pytest.mark.parametrize("hours", [(3, 5), (5, 8), (8, 12), (10, 16)])
 def test_every_week_adds_up_to_its_target_or_says_why(race, hours):
     lo, hi = hours
-    s = Settings(race_type=race, min_hours=lo, max_hours=hi, race_date=date(2027, 6, 20), plan_start=date(2026, 11, 2))
+    s = race_settings(
+        race_type=race, min_hours=lo, max_hours=hi, race_date=date(2027, 6, 20), plan_start=date(2026, 11, 2)
+    )
     for week in season(s):
         if week.race_week:
             continue
@@ -46,7 +48,7 @@ def test_every_week_adds_up_to_its_target_or_says_why(race, hours):
 
 
 def test_the_default_season_is_on_target_every_week():
-    s = Settings()
+    s = race_settings()
     for week in season(s):
         if not week.race_week:
             assert endurance_minutes(sessions_for(s, week)) == week.hours * 60, week.number

@@ -562,6 +562,7 @@ class ExportedRoutine {
     required this.id,
     required this.name,
     this.usualMinutes,
+    this.rotationPosition,
     required this.exercises,
     required this.createdAt,
     required this.updatedAt,
@@ -576,6 +577,9 @@ class ExportedRoutine {
     usualMinutes: json['usual_minutes'] == null
         ? null
         : _as<int>(json['usual_minutes'], '$where.usual_minutes'),
+    rotationPosition: json['rotation_position'] == null
+        ? null
+        : _as<int>(json['rotation_position'], '$where.rotation_position'),
     exercises: _list(
       json['exercises'],
       '$where.exercises',
@@ -592,6 +596,9 @@ class ExportedRoutine {
 
   final int? usualMinutes;
 
+  /// Its place in the program's rotation, 1 for the first. Left out outside it.
+  final int? rotationPosition;
+
   final List<ExportedRoutineExercise> exercises;
 
   final DateTime createdAt;
@@ -602,6 +609,7 @@ class ExportedRoutine {
     'id': id,
     'name': name,
     'usual_minutes': ?usualMinutes,
+    'rotation_position': ?rotationPosition,
     'exercises': [for (final v in exercises) v.toJson()],
     'created_at': createdAt.toUtc().toIso8601String(),
     'updated_at': updatedAt.toUtc().toIso8601String(),
@@ -6684,11 +6692,14 @@ class RoutineExerciseRequest {
 
 /// A routine. `name` is 1 to 100 characters (spaces trimmed and collapsed), unique in the account ignoring case.
 /// `usual_minutes`, how long it usually takes (1 to 600), scales its template sets by a session's real length.
-/// 1 to 50 exercises, in order.
+/// `in_rotation` puts it in the program's rotation (last, unless it is already in it) or takes it out, closing
+/// the gap; left out, a new routine is outside the rotation and a replaced one keeps its place. 1 to 50
+/// exercises, in order.
 class RoutineRequest {
   const RoutineRequest({
     required this.name,
     this.usualMinutes,
+    this.inRotation,
     required this.exercises,
   });
 
@@ -6700,6 +6711,9 @@ class RoutineRequest {
     usualMinutes: json['usual_minutes'] == null
         ? null
         : _as<int>(json['usual_minutes'], '$where.usual_minutes'),
+    inRotation: json['in_rotation'] == null
+        ? null
+        : _as<bool>(json['in_rotation'], '$where.in_rotation'),
     exercises: _list(
       json['exercises'],
       '$where.exercises',
@@ -6712,11 +6726,14 @@ class RoutineRequest {
 
   final int? usualMinutes;
 
+  final bool? inRotation;
+
   final List<RoutineExerciseRequest> exercises;
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'usual_minutes': ?usualMinutes,
+    'in_rotation': ?inRotation,
     'exercises': [for (final v in exercises) v.toJson()],
   };
 }
@@ -6783,6 +6800,8 @@ class Routine {
     required this.id,
     required this.name,
     this.usualMinutes,
+    this.rotationPosition,
+    this.lastDoneOn,
     required this.exercises,
     required this.createdAt,
     required this.updatedAt,
@@ -6797,6 +6816,12 @@ class Routine {
     usualMinutes: json['usual_minutes'] == null
         ? null
         : _as<int>(json['usual_minutes'], '$where.usual_minutes'),
+    rotationPosition: json['rotation_position'] == null
+        ? null
+        : _as<int>(json['rotation_position'], '$where.rotation_position'),
+    lastDoneOn: json['last_done_on'] == null
+        ? null
+        : _as<String>(json['last_done_on'], '$where.last_done_on'),
     exercises: _list(
       json['exercises'],
       '$where.exercises',
@@ -6813,6 +6838,14 @@ class Routine {
   /// Left out when not given.
   final int? usualMinutes;
 
+  /// Its place in the program's rotation, the routines done in turn: 1 for the first, numbered without gaps.
+  /// Left out for a routine outside the rotation.
+  final int? rotationPosition;
+
+  /// The local date of the latest strength session linked to it, in the last 365 days. Only in the list
+  /// (`listRoutines`); left out when it wasn't done.
+  final String? lastDoneOn;
+
   final List<RoutineExercise> exercises;
 
   final DateTime createdAt;
@@ -6823,6 +6856,8 @@ class Routine {
     'id': id,
     'name': name,
     'usual_minutes': ?usualMinutes,
+    'rotation_position': ?rotationPosition,
+    'last_done_on': ?lastDoneOn,
     'exercises': [for (final v in exercises) v.toJson()],
     'created_at': createdAt.toUtc().toIso8601String(),
     'updated_at': updatedAt.toUtc().toIso8601String(),
@@ -6830,7 +6865,7 @@ class Routine {
 }
 
 class RoutineList {
-  const RoutineList({required this.routines});
+  const RoutineList({required this.routines, this.nextRoutineId});
 
   factory RoutineList.fromJson(
     Map<String, dynamic> json, [
@@ -6841,12 +6876,20 @@ class RoutineList {
       '$where.routines',
       (v, w) => Routine.fromJson(_as<Map<String, dynamic>>(v, w), w),
     ),
+    nextRoutineId: json['next_routine_id'] == null
+        ? null
+        : _as<String>(json['next_routine_id'], '$where.next_routine_id'),
   );
 
   final List<Routine> routines;
 
+  /// The routine likeliest next today, as Train's next routine: the one due in the rotation first. Left out
+  /// without routines.
+  final String? nextRoutineId;
+
   Map<String, dynamic> toJson() => {
     'routines': [for (final v in routines) v.toJson()],
+    'next_routine_id': ?nextRoutineId,
   };
 }
 
@@ -9168,7 +9211,8 @@ class MuscleReadinessEntry {
   };
 }
 
-/// The routine likeliest next, ranked as the strength sessions' suggestions are. Left out without routines.
+/// The routine likeliest next, ranked as the strength sessions' suggestions are (the one due in the program's
+/// rotation first). Left out without routines.
 class NextRoutine {
   const NextRoutine({
     required this.routineId,
@@ -10091,10 +10135,20 @@ class PulseApi {
 
   /// The account's routines.
   ///
+  /// Every routine with its place in the program's rotation and the local date it was last done (a strength session
+  /// linked to it in the last 365 days), and the routine likeliest next (ranked as Train's next routine).
+  /// `timeZone`: The user's IANA time zone (`Europe/Paris`): what today is, and the local date of a recording that doesn't
+  /// carry its own UTC offset. UTC when left out.
+  ///
   /// `GET /api/v1/routines`.
-  Future<RoutineList> listRoutines() async {
+  Future<RoutineList> listRoutines({String? timeZone}) async {
     final response = await _transport.send(
-      ApiRequest('GET', '/api/v1/routines', authenticated: true),
+      ApiRequest(
+        'GET',
+        '/api/v1/routines',
+        query: {'time_zone': ?timeZone},
+        authenticated: true,
+      ),
     );
     if (response.statusCode != 200) throw ApiException.fromResponse(response);
     return RoutineList.fromJson(
@@ -10146,7 +10200,8 @@ class PulseApi {
 
   /// Replace one of the account's routines.
   ///
-  /// Its name, usual length and exercises are replaced as a whole.
+  /// Its name, usual length and exercises are replaced as a whole. Its place in the rotation changes only when
+  /// `in_rotation` is given.
   ///
   /// `PUT /api/v1/routines/{id}`.
   Future<Routine> replaceRoutine(String id, RoutineRequest body) async {

@@ -845,9 +845,7 @@ pub fn next_routine<'r>(sessions: &[StrengthSession], routines: &'r [Routine], d
         .iter()
         .filter_map(|s| s.routine.as_ref().map(|(r, _)| (s.activity.local_date, r.id.as_str())))
         .collect();
-    // Once the date's session is done, the next one is the day after's.
-    let on = if history.iter().any(|(d, _)| *d == date) { date + TimeDelta::days(1) } else { date };
-    strength::likeliest(on, &history, routines).into_iter().next()
+    strength::next_routine(&history, routines, date)
 }
 
 /// The hard sets a routine's template adds if it is done at `at`, unscaled and estimated.

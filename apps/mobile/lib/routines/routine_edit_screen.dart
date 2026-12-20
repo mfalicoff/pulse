@@ -18,9 +18,22 @@ import 'routes.dart';
 import 'routines_data.dart';
 import 'routines_widgets.dart';
 
-/// Where a routine sits in the rotation, for the edit card's "In the rotation" row. The API doesn't have the
-/// rotation yet; until it does the row is left out.
-typedef RoutineRotationRow = ({bool inRotation, String where});
+/// Where a routine sits in the rotation, for the edit card's "In the rotation" row: the names of the rest of the
+/// rotation in order ([others]), and the routine's place among them ([position], 0 for first), or null outside it.
+typedef RoutineRotationRow = ({List<String> others, int? position});
+
+/// The rotation row of the routine [id] (null for a new one) among the account's [routines].
+RoutineRotationRow rotationRowOf(List<Routine> routines, String? id) {
+  final rotation = rotationOf(routines);
+  final at = rotation.indexWhere((r) => r.id == id);
+  return (
+    others: [
+      for (final r in rotation)
+        if (r.id != id) r.name,
+    ],
+    position: at < 0 ? null : at,
+  );
+}
 
 /// One exercise of the routine being edited.
 class DraftExercise {
@@ -96,6 +109,7 @@ class RoutineEditScreen extends ConsumerStatefulWidget {
   /// The routine to edit, already loaded.
   final Routine? initial;
 
+  /// The routine's place in the rotation, instead of the server's list.
   final RoutineRotationRow? rotation;
 
   /// The usual length a new routine starts at, and the step of the − and + buttons, in minutes.
@@ -113,7 +127,9 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
   bool _loading = false;
 
   int? _minutes;
-  bool _inRotation = false;
+
+  /// Whether the user turned the rotation switch: null until they do, so saving leaves the rotation as it is.
+  bool? _inRotation;
   List<DraftExercise> _exercises = [];
 
   bool _saving = false;
@@ -125,7 +141,6 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
   @override
   void initState() {
     super.initState();
-    _inRotation = widget.rotation?.inRotation ?? false;
     if (widget.initial case final routine?) {
       _start(routine);
     } else if (widget.routineId != null) {
@@ -181,6 +196,7 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
     final request = RoutineRequest(
       name: _name.text.trim(),
       usualMinutes: _minutes,
+      inRotation: _inRotation,
       exercises: [for (final e in _exercises) e.toRequest()],
     );
     final api = ref.read(apiProvider);
@@ -191,7 +207,7 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
       } else {
         await api.replaceRoutine(id, request);
       }
-      ref.invalidate(routinesProvider);
+      ref.invalidate(routineListProvider);
       if (mounted) goBack(context, RoutineRoutes.list);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -241,7 +257,7 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
     });
     try {
       await ref.read(apiProvider).deleteRoutine(routine.id);
-      ref.invalidate(routinesProvider);
+      ref.invalidate(routineListProvider);
       if (mounted) goBack(context, RoutineRoutes.list);
     } catch (e) {
       if (mounted) setState(() => _saveProblem = problemMessage(e));
@@ -276,7 +292,7 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
     );
     if (mapped == null || !mounted) return;
     // The mapping holds for every exercise of that name, in this routine and the others.
-    ref.invalidate(routinesProvider);
+    ref.invalidate(routineListProvider);
     setState(() {
       for (final e in _exercises) {
         if (e == exercise ||
@@ -425,8 +441,17 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
     );
   }
 
+  /// The rotation row: the one given, else from the server's list once it is loaded.
+  RoutineRotationRow? _rotationRow() {
+    if (widget.rotation case final given?) return given;
+    final list = ref.watch(routineListProvider).value;
+    if (list == null) return null;
+    return rotationRowOf(list.routines, _routine?.id ?? widget.routineId);
+  }
+
   Widget _settings(BuildContext context) {
-    final rotation = widget.rotation;
+    final rotation = _rotationRow();
+    final inRotation = _inRotation ?? rotation?.position != null;
     return PulseCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -469,9 +494,13 @@ class _RoutineEditScreenState extends ConsumerState<RoutineEditScreen> {
             const _CardDivider(),
             SettingRow(
               title: 'In the rotation',
-              subtitle: rotation.where,
+              subtitle: rotationWhere(
+                others: rotation.others,
+                position: rotation.position,
+                inRotation: inRotation,
+              ),
               trailing: PulseSwitch(
-                value: _inRotation,
+                value: inRotation,
                 label: 'In the rotation',
                 onChanged: (on) => setState(() => _inRotation = on),
               ),

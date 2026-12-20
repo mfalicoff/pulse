@@ -1028,7 +1028,7 @@
     },
     "routines": {
       "verdict": {
-        "android": "deviates",
+        "android": "matches",
         "ios": "not-built"
       },
       "comparisons": [
@@ -1038,7 +1038,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routines/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1046,7 +1046,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routines/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1054,7 +1054,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routines/empty.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1062,24 +1062,14 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routines/empty.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
-      "deviations": [
-        {
-          "description": "No rotation from the API yet (states default): the routines API has no program rotation, next routine or last-done date, so the app lists every routine in one card without the \"Program · in rotation\" and \"Other routines\" sections, the \"Next\" badge and the last-done date (\"5 exercises · 55 min\"). The screen draws them when given the rotation; the goldens pass with the card's data.",
-          "platforms": [
-            "android",
-            "ios"
-          ],
-          "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-532/routines-editor#comment-3c01fd80"
-        }
-      ]
+      "deviations": []
     },
     "routine-edit": {
       "verdict": {
-        "android": "deviates",
+        "android": "matches",
         "ios": "not-built"
       },
       "comparisons": [
@@ -1089,7 +1079,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1097,7 +1087,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1105,7 +1095,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/unmapped.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1113,20 +1103,10 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/unmapped.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
-      "deviations": [
-        {
-          "description": "No \"In the rotation\" row (states default, unmapped): the routines API has no rotation to turn on or off, so the settings card ends after Usual length and everything below sits 65 points higher. The screen draws the row when given the rotation; the goldens pass with the card's data.",
-          "platforms": [
-            "android",
-            "ios"
-          ],
-          "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-532/routines-editor#comment-3c01fd80"
-        }
-      ]
+      "deviations": []
     },
     "exercise-muscles": {
       "verdict": {

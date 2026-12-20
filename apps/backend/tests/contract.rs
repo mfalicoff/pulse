@@ -494,7 +494,7 @@ async fn exchanges() -> Vec<Exchange> {
 
     // Routines: one with a mapped and an unmapped exercise, a refused one, a name taken, and no token.
     let routine = json!({
-        "name": "Invented Upper A", "usual_minutes": 55,
+        "name": "Invented Upper A", "usual_minutes": 55, "in_rotation": true,
         "exercises": [
             { "name": "Bench Press", "sets": 3, "reps_min": 6, "reps_max": 8 },
             { "name": "Invented Mystery Row", "sets": 2, "reps_min": 10 },
@@ -562,6 +562,9 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "put", missing, Some(pick.clone())).await);
     all.push(send_as(&up, admin_auth, "put", lift, Some(json!({ "routine_id": "invented-missing" }))).await);
     all.push(send(&up, "put", lift, Some(pick)).await);
+    // The routines again, now done (when within the last year) and in the rotation, and a refused time zone.
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/routines?time_zone=Europe/Paris", None).await);
+    all.push(send_as(&up, admin_auth, "get", "/api/v1/routines?time_zone=Mars/Olympus", None).await);
 
     // Days: an invented night, steps, a run and two meals from the phone on 2026-03-04 (the strength sessions above
     // load the muscles and the routine is previewed); each score endpoint, a refused date and time zone, no token.

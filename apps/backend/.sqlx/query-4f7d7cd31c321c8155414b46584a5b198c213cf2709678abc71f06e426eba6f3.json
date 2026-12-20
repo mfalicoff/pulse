@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT rotation_position FROM routines WHERE user_id = $1 AND id = $2",
+  "describe": {
+    "columns": [
+      {
+        "name": "rotation_position",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routines",
+            "name": "rotation_position"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "4f7d7cd31c321c8155414b46584a5b198c213cf2709678abc71f06e426eba6f3"
+}

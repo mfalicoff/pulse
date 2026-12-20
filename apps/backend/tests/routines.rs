@@ -1,11 +1,12 @@
-//! Routines and exercises through the router, on SQLite and Postgres: the CRUD, unique names, exercises resolved from
-//! the catalogue, mapping an unknown exercise once for every routine, picks that outlive their exercise, and the
-//! account delete's repository calls. Every user, routine and exercise is invented.
+//! Routines and exercises through the router, on SQLite and Postgres: the CRUD, unique names, the program's rotation
+//! with when each routine was last done and which is next, exercises resolved from the catalogue, mapping an unknown
+//! exercise once for every routine, picks that outlive their exercise, and the account delete's repository calls. Every user, routine and exercise is invented.
 
 mod common;
 
 use axum::Router;
 use axum::http::StatusCode;
+use chrono::{TimeDelta, Utc};
 use common::{TestUser, call};
 use pulse_api::{exercises, routines};
 use serde_json::{Value, json};
@@ -95,6 +96,144 @@ async fn a_routine_is_created_read_listed_replaced_and_deleted() {
         assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
         let (status, _) = call(&app, "DELETE", &format!("/api/v1/routines/{id}"), token(&user), None).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
+        db.close().await;
+    }
+}
+
+fn simple(name: &str, in_rotation: Option<bool>) -> Value {
+    let mut body = json!({ "name": name, "exercises": [{ "name": "Dip", "sets": 2, "reps_min": 10 }] });
+    if let Some(on) = in_rotation {
+        body["in_rotation"] = json!(on);
+    }
+    body
+}
+
+/// Each routine's place in the rotation, by name, from the list.
+async fn places(app: &Router, user: &TestUser) -> Vec<(String, Option<i64>)> {
+    let list = get(app, user, "/api/v1/routines").await;
+    list["routines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["name"].as_str().unwrap().to_owned(), r["rotation_position"].as_i64()))
+        .collect()
+}
+
+fn place(name: &str, position: Option<i64>) -> (String, Option<i64>) {
+    (name.to_owned(), position)
+}
+
+#[tokio::test]
+async fn the_rotation_keeps_its_order_without_gaps() {
+    for db in common::databases().await {
+        let kind = db.kind;
+        let app = common::app(&db.pool);
+        let user = common::two_users(&app).await.a;
+        let mut ids = Vec::new();
+        for (name, on) in [("Push", Some(true)), ("Pull", Some(true)), ("Legs", Some(true)), ("Extra", None)] {
+            let (status, created) = post(&app, &user, "/api/v1/routines", simple(name, on)).await;
+            assert_eq!(status, StatusCode::CREATED, "{kind}: {created}");
+            ids.push(common::text(&created, "id"));
+        }
+        let (push, pull, legs, extra) = (&ids[0], &ids[1], &ids[2], &ids[3]);
+        // Each put in goes last; one created without saying is outside.
+        assert_eq!(
+            places(&app, &user).await,
+            [place("Extra", None), place("Legs", Some(3)), place("Pull", Some(2)), place("Push", Some(1))],
+            "{kind}"
+        );
+
+        let put = |id: &String, body: Value| {
+            let uri = format!("/api/v1/routines/{id}");
+            let app = app.clone();
+            let token = user.access_token.clone();
+            async move {
+                let (status, body) = call(&app, "PUT", &uri, Some(&token), Some(body)).await;
+                assert_eq!(status, StatusCode::OK, "{body}");
+                body
+            }
+        };
+        // Taking one out closes the gap; putting it back puts it last.
+        let out = put(pull, simple("Pull", Some(false))).await;
+        assert!(out.get("rotation_position").is_none(), "{kind}: {out}");
+        assert_eq!(places(&app, &user).await[1], place("Legs", Some(2)), "{kind}");
+        let back = put(pull, simple("Pull", Some(true))).await;
+        assert_eq!(back["rotation_position"], 3, "{kind}");
+        // A routine already in keeps its place, and a replace that doesn't say leaves it where it is.
+        assert_eq!(put(push, simple("Push", Some(true))).await["rotation_position"], 1, "{kind}");
+        assert_eq!(put(legs, simple("Legs", None)).await["rotation_position"], 2, "{kind}");
+        assert!(put(extra, simple("Extra", Some(false))).await.get("rotation_position").is_none(), "{kind}");
+
+        // Deleting one closes the gap too.
+        let (status, _) = call(&app, "DELETE", &format!("/api/v1/routines/{push}"), token(&user), None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        assert_eq!(
+            places(&app, &user).await,
+            [place("Extra", None), place("Legs", Some(1)), place("Pull", Some(2))],
+            "{kind}"
+        );
+        db.close().await;
+    }
+}
+
+/// Uploads a strength session titled `title` from the phone, at noon UTC `days_ago` days before today.
+async fn upload_lift(app: &Router, user: &TestUser, record_id: &str, title: &str, days_ago: i64) {
+    let day = (Utc::now() - TimeDelta::days(days_ago)).date_naive();
+    let start = format!("{day}T12:00:00Z");
+    let end = format!("{day}T12:50:00Z");
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [{
+            "record_id": record_id, "kind": "workout", "start": start, "end": end, "utc_offset_min": 0,
+            "workout": { "activity_type": "strength_training", "title": title },
+        }],
+    });
+    let (status, result) = call(app, "POST", "/api/v1/health/samples", token(user), Some(batch)).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+}
+
+#[tokio::test]
+async fn the_list_says_when_each_routine_was_last_done_and_which_is_next() {
+    for db in common::databases().await {
+        let kind = db.kind;
+        let app = common::app(&db.pool);
+        let user = common::two_users(&app).await.a;
+
+        // No routines: nothing next.
+        let list = get(&app, &user, "/api/v1/routines").await;
+        assert!(list.get("next_routine_id").is_none(), "{kind}: {list}");
+
+        let mut ids = Vec::new();
+        for (name, on) in [("Invented Push", true), ("Invented Pull", true), ("Invented Legs", true), ("Extra", false)]
+        {
+            let (_, created) = post(&app, &user, "/api/v1/routines", simple(name, Some(on))).await;
+            ids.push(common::text(&created, "id"));
+        }
+        let (push, pull, legs, extra) = (&ids[0], &ids[1], &ids[2], &ids[3]);
+        // Nothing done yet: the rotation's first is next.
+        let list = get(&app, &user, "/api/v1/routines").await;
+        assert_eq!(list["next_routine_id"], json!(push), "{kind}");
+        assert!(list["routines"].as_array().unwrap().iter().all(|r| r.get("last_done_on").is_none()), "{kind}");
+
+        // Push 10 days ago, then the extra routine 3 days ago: pull is due, the extra one doesn't move the rotation.
+        upload_lift(&app, &user, "lift-1", "invented push", 10).await;
+        upload_lift(&app, &user, "lift-2", "Extra", 3).await;
+        // One done more than a year ago isn't counted.
+        upload_lift(&app, &user, "lift-3", "Invented Legs", 400).await;
+        let list = get(&app, &user, "/api/v1/routines?time_zone=Europe/Paris").await;
+        assert_eq!(list["next_routine_id"], json!(pull), "{kind}");
+        let last = |id: &String| {
+            list["routines"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).unwrap()["last_done_on"].clone()
+        };
+        let day = |ago: i64| json!((Utc::now() - TimeDelta::days(ago)).date_naive().to_string());
+        assert_eq!(last(push), day(10), "{kind}");
+        assert_eq!(last(extra), day(3), "{kind}");
+        assert_eq!((last(pull), last(legs)), (Value::Null, Value::Null), "{kind}");
+
+        // A time zone that doesn't exist is refused.
+        let (status, err) = call(&app, "GET", "/api/v1/routines?time_zone=Mars/Olympus", token(&user), None).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: {err}");
+        assert_eq!(err["fields"][0]["field"], "time_zone", "{kind}");
         db.close().await;
     }
 }

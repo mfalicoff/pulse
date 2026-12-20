@@ -132,6 +132,8 @@ pub struct Routine {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usual_minutes: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rotation_position: Option<i64>,
     pub exercises: Vec<RoutineExercise>,
     pub created_at: String,
     pub updated_at: String,
@@ -582,6 +584,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 id: r.id.clone(),
                 name: r.name.clone(),
                 usual_minutes: r.usual_minutes,
+                rotation_position: r.rotation_position,
                 // In order: the rows are sorted by routine and position.
                 exercises: data
                     .routine_exercises

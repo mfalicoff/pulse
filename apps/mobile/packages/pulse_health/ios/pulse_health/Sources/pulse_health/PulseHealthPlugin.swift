@@ -47,6 +47,14 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
       }
       let sinceMs = (args["since_ms"] as? NSNumber)?.doubleValue ?? 0
       read(kind, anchor: args["anchor"] as? String, sinceMs: sinceMs) { reply($0.map { $0 as Any? }) }
+    case "anchorSaved":
+      // The deletions read up to this anchor's page are never read again: the food index forgets their samples.
+      // Off the main thread: pruning rewrites the index's file.
+      let anchor = args["anchor"] as? String
+      DispatchQueue.global(qos: .utility).async {
+        if let anchor { FoodIndex.shared.anchorSaved(anchor) }
+        reply(.success(nil))
+      }
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -135,6 +143,7 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
         switch foods {
         case .failure(let error): done(.failure(error))
         case .success(let foods):
+          FoodIndex.shared.read(deleted: deletedIds, anchor: nextAnchor)
           done(
             .success([
               "samples": samples.compactMap(toSample) + foods.samples,

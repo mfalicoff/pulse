@@ -54,6 +54,9 @@ class _FakeHealth implements PulseHealth {
     anchor: 'a',
     hasMore: false,
   );
+
+  @override
+  Future<void> anchorSaved(String anchor) async {}
 }
 
 /// A phone tall enough for the whole screen, so every row can be tapped.

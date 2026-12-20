@@ -150,6 +150,8 @@ class HealthSync {
         if (await _accountId() != account) return HealthSyncOutcome.idle;
         state.anchors[type.wireName] = page.anchor;
         await _store.write(stateKey, state.toJson());
+        // Only once the anchor is saved: a page whose upload failed is read again, deletions included.
+        await _health.anchorSaved(page.anchor);
         if (!page.hasMore) break;
       }
     }

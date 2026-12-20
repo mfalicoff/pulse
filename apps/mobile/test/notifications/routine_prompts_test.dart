@@ -524,4 +524,7 @@ class _OneWorkout implements PulseHealth {
     anchor: 'a-1',
     hasMore: false,
   );
+
+  @override
+  Future<void> anchorSaved(String anchor) async {}
 }

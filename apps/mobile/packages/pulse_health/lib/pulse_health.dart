@@ -19,6 +19,10 @@
 ///   With no anchor it reads the records that start from `since_ms` (milliseconds since the epoch, UTC); with one
 ///   it reads what was added, changed or deleted since the page that returned it. The anchor is opaque to Dart and
 ///   stays valid across launches. `has_more` means the next page is ready now.
+/// - `anchorSaved({"anchor": String})` → null. The app saved this anchor, after uploading its page: the reads go on
+///   after it, so what was read before it is never read again. iOS then prunes its food index of the nutrient
+///   samples deleted up to that page. Android has nothing to do. Best effort: an anchor the platform doesn't know is
+///   ignored.
 ///
 /// Errors are `PlatformException`s with the codes in [HealthStoreException]: `anchor_expired` (the platform forgot
 /// the anchor; read again without one), `permission_denied` and `unavailable`. They never carry health values.
@@ -168,6 +172,17 @@ class PulseHealth {
       throw const HealthStoreException(HealthStoreException.failed);
     }
     return HealthPage.fromChannel(map);
+  }
+
+  /// Tells the platform the app saved [anchor] (see `anchorSaved` above). Never fails: the reads don't depend on it.
+  Future<void> anchorSaved(String anchor) async {
+    try {
+      await _channel.invokeMethod<void>('anchorSaved', {'anchor': anchor});
+    } on MissingPluginException {
+      // A platform with nothing to prune.
+    } on PlatformException {
+      // Pruning is housekeeping; the next saved anchor tries again.
+    }
   }
 
   Future<T> _call<T>(Future<T> Function() call) async {

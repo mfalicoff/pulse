@@ -145,4 +145,18 @@ void main() {
       );
     }
   });
+
+  test('anchorSaved tells the platform, and never fails', () async {
+    answer((_) => null);
+    await health.anchorSaved('{"token":"t"}');
+    expect(calls.single.method, 'anchorSaved');
+    expect(calls.single.arguments, {'anchor': '{"token":"t"}'});
+
+    answer((_) => throw PlatformException(code: 'failed'));
+    await health.anchorSaved('a');
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    await health.anchorSaved('a');
+  });
 }

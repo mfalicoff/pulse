@@ -80,11 +80,21 @@ public func foodSample(_ key: FoodKey, _ parts: [NutrientPart]) -> [String: Any]
 
 /// Which food each uncorrelated nutrient sample belongs to, kept in a file so that a deletion read in a later run
 /// still finds its food. An entry stays after its sample is deleted: if that page's upload fails, the page is read
-/// again from the same anchor and the deletion still has to find its food.
+/// again from the same anchor and the deletion still has to find its food. Once the app has saved an anchor past
+/// the deletion (`anchorSaved`), no read reports it again, and the entry is pruned.
+///
+/// Which page read a deletion is kept in memory only. After a restart the page is read again from the saved anchor,
+/// and the deletion with it. An entry stays for good only when the app stops between saving the anchor and
+/// `anchorSaved`, or when the anchor is dropped (`anchor_expired`) after its deletion was read: a few bytes, rarely.
 public final class FoodIndex {
   private let url: URL?
   private let lock = NSLock()
   private var entries: [String: FoodKey]?
+  /// The indexed samples read as deleted, each with the page that read it last.
+  private var deletions: [String: Int] = [:]
+  /// The pages read, by the anchor each returned. Pages are numbered in the order they were read.
+  private var pages: [String: Int] = [:]
+  private var lastPage = 0
 
   /// `url` nil keeps the index in memory only.
   public init(url: URL?) { self.url = url }
@@ -114,6 +124,36 @@ public final class FoodIndex {
     defer { lock.unlock() }
     let all = loaded()
     return Set(ids.compactMap { all[$0] })
+  }
+
+  /// Notes a page read: the anchor it returned, and the samples it read as deleted. Their entries are kept until an
+  /// anchor at or after this page is saved.
+  public func read(deleted ids: [String], anchor: String) {
+    lock.lock()
+    defer { lock.unlock() }
+    let all = loaded()
+    lastPage += 1
+    pages[anchor] = lastPage
+    for id in ids where all[id] != nil { deletions[id] = lastPage }
+  }
+
+  /// The app saved `anchor`, so the reads go on after its page: the deletions read up to that page are never read
+  /// again, and their entries are pruned. An anchor this index didn't return (another type's, or a page read before
+  /// a restart) prunes nothing.
+  public func anchorSaved(_ anchor: String) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let saved = pages[anchor] else { return }
+    pages = pages.filter { $0.value > saved }
+    let done = deletions.filter { $0.value <= saved }.map(\.key)
+    if done.isEmpty { return }
+    var all = loaded()
+    for id in done {
+      deletions[id] = nil
+      all[id] = nil
+    }
+    entries = all
+    save(all)
   }
 
   private func loaded() -> [String: FoodKey] {

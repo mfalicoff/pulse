@@ -21,8 +21,8 @@ import 'settings/notifications_screen.dart';
 import 'settings/routes.dart';
 import 'settings/settings_screen.dart';
 import 'settings/units_screen.dart';
+import 'today/today_screen.dart';
 import 'train/train_routes.dart';
-import 'widgets/pulse_tab_bar.dart';
 
 /// The app's routes. Screens are added by their own issues, each built from its design card in `design/cards`.
 ///
@@ -40,7 +40,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         onboardingRedirect(auth.value, state.uri.path) ??
         adminRedirect(auth.value, state.uri.path),
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const StartPage()),
+      GoRoute(path: '/', builder: (context, state) => const TodayRoute()),
       GoRoute(
         path: OnboardingRoutes.welcome,
         builder: (context, state) => const WelcomeScreen(),
@@ -88,7 +88,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Where the app goes instead of [path] for the sign-in state [auth], or null to stay.
 String? onboardingRedirect(AsyncValue<AuthState> auth, String path) {
   final state = auth.value;
-  // Still reading the stored session: stay on the empty start page until it's known.
+  // Still reading the stored session: stay put (Today keeps loading) until it's known.
   if (state == null) return auth.hasError ? OnboardingRoutes.welcome : null;
   final onboarding = OnboardingRoutes.contains(path);
   if (state.signedIn) return onboarding ? '/' : null;
@@ -110,23 +110,4 @@ String? adminRedirect(AsyncValue<AuthState> auth, String path) {
   if (path != SettingsRoutes.admin) return null;
   final account = auth.value?.account;
   return account != null && !account.isAdmin ? SettingsRoutes.settings : null;
-}
-
-/// The signed-in start route: the app background and the tab bar, until the Today screen replaces it with the screen
-/// its design card describes.
-class StartPage extends StatelessWidget {
-  const StartPage({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: 16 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: const PulseTabBar(current: PulseTab.today),
-      ),
-    ),
-  );
 }

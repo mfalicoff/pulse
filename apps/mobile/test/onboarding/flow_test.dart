@@ -10,8 +10,8 @@ import 'package:pulse/onboarding/create_account_screen.dart';
 import 'package:pulse/onboarding/server_screen.dart';
 import 'package:pulse/onboarding/sign_in_screen.dart';
 import 'package:pulse/onboarding/welcome_screen.dart';
-import 'package:pulse/router.dart';
 import 'package:pulse/storage/json_store.dart';
+import 'package:pulse/today/today_screen.dart';
 import 'package:pulse/widgets/pulse_controls.dart';
 
 import '../support/fake_server.dart';
@@ -77,10 +77,11 @@ void main() {
     await tester.enterText(field('Password'), 'correct horse');
     await tap(tester, 'Sign in');
 
-    expect(find.byType(StartPage), findsOneWidget);
+    expect(find.byType(TodayScreen), findsOneWidget);
     expect(sessions.session?.session.account.email, 'runner@example.com');
-    final signIn = server.requests.last;
-    expect(signIn.url.path, '/api/v1/auth/sign-in');
+    final signIn = server.requests.lastWhere(
+      (r) => r.url.path == '/api/v1/auth/sign-in',
+    );
     expect(signIn.body, contains('"device_name":"Test phone"'));
   });
 
@@ -225,7 +226,7 @@ void main() {
       await tester.enterText(field('Email'), 'runner@example.com');
       await tester.enterText(field('Password'), 'correct horse');
       await tap(tester, 'Sign in');
-      expect(find.byType(StartPage), findsOneWidget);
+      expect(find.byType(TodayScreen), findsOneWidget);
 
       await container.read(authProvider.notifier).expire();
       await tester.pumpAndSettle();

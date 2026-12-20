@@ -68,6 +68,7 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ),
     ("notification_deliveries", Exported::No("which of the user's devices showed which notification")),
     ("notification_settings", Exported::As("notification_settings")),
+    ("user_settings", Exported::As("unit_settings")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -209,6 +210,18 @@ pub struct NotificationSettingsRow {
     pub updated_at: i64,
 }
 
+/// The unit settings as stored (`user_settings`).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct UnitSettingsRow {
+    pub distance_unit: String,
+    pub weight_unit: String,
+    pub temperature_unit: String,
+    pub pool_unit: String,
+    pub week_start: String,
+    pub clock: String,
+    pub updated_at: i64,
+}
+
 /// Every row of the user's that the export carries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserData {
@@ -231,6 +244,7 @@ pub struct UserData {
     /// The routines the user picked for strength sessions.
     pub strength_links: Vec<crate::strength::Link>,
     pub notification_settings: Option<NotificationSettingsRow>,
+    pub unit_settings: Option<UnitSettingsRow>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -384,6 +398,14 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_optional(&mut *tx)
     .await?;
+    let unit_settings = crate::query_as!(
+        UnitSettingsRow,
+        "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, updated_at
+         FROM user_settings WHERE user_id = $1",
+        user_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -403,6 +425,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         zone_preferences,
         strength_links,
         notification_settings,
+        unit_settings,
     })
 }
 
@@ -436,6 +459,7 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM notification_deliveries WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM notifications WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM notification_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM user_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM access_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM refresh_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM devices WHERE user_id = $1", user_id).execute(&mut *tx).await?;

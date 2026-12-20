@@ -1,8 +1,8 @@
-/// The settings on the phone: units, which only change how values are shown and stay on the phone, and which
-/// notifications Pulse raises and when. Notifications are raised on the phone
+/// The account's settings: units, which change how values are shown (on every phone, and in what the server writes,
+/// such as a workout's splits), and which notifications Pulse raises and when. Notifications are raised on the phone
 /// ([notifications.md](../../../../docs/pulse/notifications.md)), but the server holds their settings (it raises no
-/// notification of a type turned off, and holds them back during the quiet hours), so the phone keeps a copy and
-/// sends each change.
+/// notification of a type turned off, and holds them back during the quiet hours). The server holds both; the phone
+/// keeps a copy of each ([ServerCopyController]) and sends each change.
 library;
 
 import 'dart:async';
@@ -86,6 +86,33 @@ class UnitSettings {
     'clock_12h': clock12h,
   };
 
+  /// As the API writes them (`UnitSettings` in the contract).
+  api.UnitSettings toApi() => api.UnitSettings(
+    distance: distance == UnitPair.imperial
+        ? api.DistanceUnit.mi
+        : api.DistanceUnit.km,
+    weight: weight == UnitPair.imperial ? api.WeightUnit.lb : api.WeightUnit.kg,
+    temperature: temperature == UnitPair.imperial
+        ? api.TemperatureUnit.f
+        : api.TemperatureUnit.c,
+    pool: pool == UnitPair.imperial ? api.PoolUnit.yd : api.PoolUnit.m,
+    weekStart: weekStartsSunday ? api.WeekStart.sunday : api.WeekStart.monday,
+    clock: clock12h ? api.ClockFormat.v12h : api.ClockFormat.v24h,
+  );
+
+  factory UnitSettings.fromApi(api.UnitSettings u) => UnitSettings(
+    distance: u.distance == api.DistanceUnit.mi
+        ? UnitPair.imperial
+        : UnitPair.metric,
+    weight: u.weight == api.WeightUnit.lb ? UnitPair.imperial : UnitPair.metric,
+    temperature: u.temperature == api.TemperatureUnit.f
+        ? UnitPair.imperial
+        : UnitPair.metric,
+    pool: u.pool == api.PoolUnit.yd ? UnitPair.imperial : UnitPair.metric,
+    weekStartsSunday: u.weekStart == api.WeekStart.sunday,
+    clock12h: u.clock == api.ClockFormat.v12h,
+  );
+
   factory UnitSettings.fromJson(Object? json) {
     if (json is! Map) return metric;
     UnitPair pair(Object? v) =>
@@ -131,23 +158,36 @@ enum UnitSystem {
   final String label;
 }
 
-/// The phone's unit settings, kept in the [JsonStore].
+/// The account's units: the copy kept in the [JsonStore], refreshed from the server whenever they are read, and each
+/// change sent to the server ([ServerCopyController]).
 final unitSettingsProvider =
     AsyncNotifierProvider<UnitSettingsController, UnitSettings>(
       UnitSettingsController.new,
     );
 
-class UnitSettingsController extends AsyncNotifier<UnitSettings> {
+class UnitSettingsController extends ServerCopyController<UnitSettings> {
   static const key = 'units';
 
   @override
-  Future<UnitSettings> build() async =>
-      UnitSettings.fromJson(await ref.read(jsonStoreProvider).read(key));
+  String get storeKey => key;
 
-  Future<void> set(UnitSettings units) async {
-    state = AsyncData(units);
-    await ref.read(jsonStoreProvider).write(key, units.toJson());
-  }
+  @override
+  UnitSettings fromJson(Object? json) => UnitSettings.fromJson(json);
+
+  @override
+  Map<String, Object?> toJson(UnitSettings value) => value.toJson();
+
+  @override
+  Future<UnitSettings> fetch(api.PulseApi api) async =>
+      UnitSettings.fromApi((await api.getSettings()).units);
+
+  @override
+  Future<void> send(api.PulseApi api, UnitSettings value) =>
+      api.putUnitSettings(value.toApi());
+
+  /// Units were the phone's alone before the server held them: a copy from then is the user's choice, sent once.
+  @override
+  bool get legacyCopyIsUnsent => true;
 }
 
 /// Which notifications the phone raises, and its quiet hours.
@@ -299,32 +339,70 @@ class NotificationSettings {
   );
 }
 
-/// The account's notification settings: the copy kept in the [JsonStore], refreshed from the server whenever it is
-/// read, and each change sent to the server. A change made offline stays marked unsent and goes the next time.
+/// The account's notification settings: the copy kept in the [JsonStore], refreshed from the server whenever they
+/// are read, and each change sent to the server ([ServerCopyController]).
 final notificationSettingsProvider =
     AsyncNotifierProvider<NotificationSettingsController, NotificationSettings>(
       NotificationSettingsController.new,
     );
 
 class NotificationSettingsController
-    extends AsyncNotifier<NotificationSettings> {
+    extends ServerCopyController<NotificationSettings> {
   static const key = 'notifications';
 
+  @override
+  String get storeKey => key;
+
+  @override
+  NotificationSettings fromJson(Object? json) =>
+      NotificationSettings.fromJson(json);
+
+  @override
+  Map<String, Object?> toJson(NotificationSettings value) => value.toJson();
+
+  @override
+  Future<NotificationSettings> fetch(api.PulseApi api) async =>
+      NotificationSettings.fromApi(await api.getNotificationSettings());
+
+  @override
+  Future<void> send(api.PulseApi api, NotificationSettings value) =>
+      api.putNotificationSettings(value.toApi());
+}
+
+/// Settings the server holds and the phone keeps a copy of, in the [JsonStore] under [storeKey]: the copy is shown at
+/// once, then refreshed from the server whenever the settings are read, and each change is sent to the server. A
+/// change made offline stays marked unsent and goes the next time they are read. The copy names the account it is
+/// for, so another account's unsent change is never sent.
+abstract class ServerCopyController<T> extends AsyncNotifier<T> {
   /// The copy's extra fields: whose settings they are, and whether a change hasn't reached the server.
   static const accountField = 'account';
   static const unsentField = 'unsent';
 
+  String get storeKey;
+  T fromJson(Object? json);
+  Map<String, Object?> toJson(T value);
+
+  /// The server's settings.
+  Future<T> fetch(api.PulseApi api);
+
+  /// Saves [value] on the server.
+  Future<void> send(api.PulseApi api, T value);
+
+  /// Whether a copy saved before the server held these settings (with neither [accountField] nor [unsentField]) is a
+  /// change the server hasn't heard of, sent for the account signed in.
+  bool get legacyCopyIsUnsent => false;
+
   @override
-  Future<NotificationSettings> build() async {
-    final stored = await ref.read(jsonStoreProvider).read(key);
+  Future<T> build() async {
+    final stored = await ref.read(jsonStoreProvider).read(storeKey);
     unawaited(Future.microtask(() => _sync(stored)));
-    return NotificationSettings.fromJson(stored);
+    return fromJson(stored);
   }
 
-  Future<void> set(NotificationSettings settings) async {
+  Future<void> set(T settings) async {
     state = AsyncData(settings);
     // Kept on the phone at once, under the account the copy was for; then sent for the account signed in.
-    final stored = await ref.read(jsonStoreProvider).read(key);
+    final stored = await ref.read(jsonStoreProvider).read(storeKey);
     final previous = stored is Map ? stored[accountField] as String? : null;
     await _save(settings, previous, unsent: true);
     final account = await _account();
@@ -337,18 +415,22 @@ class NotificationSettingsController
   Future<void> _sync(Object? stored) async {
     final account = await _account();
     if (account == null) return;
-    final unsent =
+    final legacy =
+        legacyCopyIsUnsent &&
         stored is Map &&
-        stored[unsentField] == true &&
-        stored[accountField] == account;
+        !stored.containsKey(unsentField) &&
+        !stored.containsKey(accountField);
+    final unsent =
+        legacy ||
+        stored is Map &&
+            stored[unsentField] == true &&
+            stored[accountField] == account;
     if (unsent) {
-      await _send(NotificationSettings.fromJson(stored), account);
+      await _send(fromJson(stored), account);
       return;
     }
     try {
-      final server = NotificationSettings.fromApi(
-        await ref.read(apiProvider).getNotificationSettings(),
-      );
+      final server = await fetch(ref.read(apiProvider));
       if (!ref.mounted || await _account() != account) return;
       state = AsyncData(server);
       await _save(server, account, unsent: false);
@@ -357,9 +439,9 @@ class NotificationSettingsController
     }
   }
 
-  Future<void> _send(NotificationSettings settings, String account) async {
+  Future<void> _send(T settings, String account) async {
     try {
-      await ref.read(apiProvider).putNotificationSettings(settings.toApi());
+      await send(ref.read(apiProvider), settings);
       if (!ref.mounted || state.value != settings) return;
       await _save(settings, account, unsent: false);
     } on Object {
@@ -367,15 +449,12 @@ class NotificationSettingsController
     }
   }
 
-  Future<void> _save(
-    NotificationSettings settings,
-    String? account, {
-    required bool unsent,
-  }) => ref.read(jsonStoreProvider).write(key, {
-    ...settings.toJson(),
-    accountField: ?account,
-    unsentField: unsent,
-  });
+  Future<void> _save(T settings, String? account, {required bool unsent}) =>
+      ref.read(jsonStoreProvider).write(storeKey, {
+        ...toJson(settings),
+        accountField: ?account,
+        unsentField: unsent,
+      });
 
   Future<String?> _account() async {
     try {

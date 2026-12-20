@@ -30,6 +30,7 @@ use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
 use crate::strength::handlers as strength;
+use crate::user_settings::handlers as user_settings;
 use crate::workouts::handlers as workouts;
 use crate::zones::handlers as zones;
 
@@ -135,6 +136,8 @@ pub fn routes() -> Routes {
         .post("/api/v1/notifications/{id}/opened", notifications::opened)
         .get("/api/v1/notification-settings", notifications::get_settings)
         .put("/api/v1/notification-settings", notifications::put_settings)
+        .get("/api/v1/settings", user_settings::get_settings)
+        .put("/api/v1/settings/units", user_settings::put_units)
 }
 
 pub fn router(state: AppState) -> Router {

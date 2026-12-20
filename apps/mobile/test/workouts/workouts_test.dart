@@ -6,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pulse/api/api_client.dart';
+import 'package:pulse/api/api_client.dart' hide UnitSettings;
 import 'package:pulse/auth/auth.dart';
 import 'package:pulse/scores/score_routes.dart';
+import 'package:pulse/settings/preferences.dart'
+    show UnitPair, UnitSettings, UnitSettingsController;
+import 'package:pulse/storage/json_store.dart';
 import 'package:pulse/theme/pulse_theme.dart';
 import 'package:pulse/train/train_routes.dart';
 import 'package:pulse/workouts/endurance_data.dart';
@@ -1052,6 +1055,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(server.paths.length, greaterThan(before));
     });
+
+    testWidgets('asks for the splits in the phone\'s distance unit', (
+      tester,
+    ) async {
+      final server = _FakeServer();
+      final store = MemoryJsonStore()
+        ..values[UnitSettingsController.key] = const UnitSettings(
+          distance: UnitPair.imperial,
+        ).toJson();
+      await _pump(
+        tester,
+        server,
+        WorkoutRoutes.detail('garmin:1'),
+        store: store,
+      );
+      final detail = server.requests.firstWhere(
+        (r) => r.path == '/api/v1/workouts/garmin%3A1',
+      );
+      expect(detail.query['distance_unit'], 'mi');
+    });
   });
 }
 
@@ -1063,10 +1086,12 @@ class _FakeServer implements ApiTransport {
   final int status;
   final List<Map<String, dynamic>> activities;
   final paths = <String>[];
+  final requests = <ApiRequest>[];
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     paths.add(request.path);
+    requests.add(request);
     if (status != 200) {
       return ApiResponse(
         status,
@@ -1103,8 +1128,9 @@ class _FakeServer implements ApiTransport {
 Future<GoRouter> _pump(
   WidgetTester tester,
   _FakeServer server,
-  String location,
-) async {
+  String location, {
+  MemoryJsonStore? store,
+}) async {
   tester.view
     ..physicalSize = const Size(390, 2400)
     ..devicePixelRatio = 1;
@@ -1137,6 +1163,7 @@ Future<GoRouter> _pump(
       overrides: [
         apiProvider.overrideWithValue(PulseApi(server)),
         clockProvider.overrideWithValue(() => _now),
+        jsonStoreProvider.overrideWithValue(store ?? MemoryJsonStore()),
       ],
       child: MaterialApp.router(
         theme: pulseTheme(Brightness.dark),

@@ -142,6 +142,8 @@ fn cases() -> Vec<Case> {
         isolated_with_db!("post", "/api/v1/notifications/{id}/opened", a_user_cannot_open_another_users_notification),
         isolated!("get", "/api/v1/notification-settings", notification_settings_read_are_each_users_own),
         isolated!("put", "/api/v1/notification-settings", notification_settings_saved_are_each_users_own),
+        isolated!("get", "/api/v1/settings", settings_read_are_each_users_own),
+        isolated!("put", "/api/v1/settings/units", units_saved_are_each_users_own),
     ]
 }
 
@@ -1197,6 +1199,31 @@ async fn notification_settings_saved_are_each_users_own(app: Router, users: TwoU
     put_notification_settings(&app, &b, true).await;
     let (_, settings) = call(&app, "GET", "/api/v1/notification-settings", token(&a), None).await;
     assert_eq!(settings["garmin"], json!(false), "{kind}: B's save left A's alone");
+}
+
+async fn put_units(app: &Router, user: &TestUser, distance: &str) {
+    let units = json!({
+        "distance": distance, "weight": "kg", "temperature": "c", "pool": "m", "week_start": "monday", "clock": "24h",
+    });
+    let (status, saved) = call(app, "PUT", "/api/v1/settings/units", token(user), Some(units)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+async fn settings_read_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_units(&app, &b, "mi").await;
+    for (user, distance) in [(&a, "km"), (&b, "mi")] {
+        let (status, settings) = call(&app, "GET", "/api/v1/settings", token(user), None).await;
+        assert_eq!((status, &settings["units"]["distance"]), (StatusCode::OK, &json!(distance)), "{kind}");
+    }
+}
+
+async fn units_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_units(&app, &a, "mi").await;
+    put_units(&app, &b, "km").await;
+    let (_, settings) = call(&app, "GET", "/api/v1/settings", token(&a), None).await;
+    assert_eq!(settings["units"]["distance"], json!("mi"), "{kind}: B's save left A's alone");
 }
 
 /// Uploads `user`'s invented day on 2026-03-02: a night, a run and a strength session titled with their routine.

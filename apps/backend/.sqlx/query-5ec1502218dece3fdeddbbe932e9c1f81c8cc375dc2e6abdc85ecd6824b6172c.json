@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_settings\n            (user_id, distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n         ON CONFLICT (user_id) DO UPDATE SET\n            distance_unit = excluded.distance_unit, weight_unit = excluded.weight_unit,\n            temperature_unit = excluded.temperature_unit, pool_unit = excluded.pool_unit,\n            week_start = excluded.week_start, clock = excluded.clock, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "5ec1502218dece3fdeddbbe932e9c1f81c8cc375dc2e6abdc85ecd6824b6172c"
+}

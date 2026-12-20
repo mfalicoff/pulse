@@ -42,6 +42,7 @@ const REPOSITORIES: &[&str] = &[
     "macrofactor.rs",
     "zones/repo.rs",
     "notifications.rs",
+    "user_settings.rs",
 ];
 
 /// Where `UserScope::authenticated` may be called: where authentication proves who the user is.

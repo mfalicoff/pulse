@@ -160,6 +160,11 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     });
     let (status, saved) = call(app, "PUT", "/api/v1/notification-settings", token, Some(settings)).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
+    let units = json!({
+        "distance": "mi", "weight": "kg", "temperature": "f", "pool": "m", "week_start": "sunday", "clock": "24h",
+    });
+    let (status, saved) = call(app, "PUT", "/api/v1/settings/units", token, Some(units)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
     let raise = pulse_api::notifications::Raise {
         kind: pulse_api::notifications::Kind::Garmin,
         event_key: "invented-event",
@@ -389,6 +394,11 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         );
         assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{kind}");
         assert_eq!(json["notification_settings"]["morning_recovery"], json!(false), "{kind}");
+        assert_eq!(
+            (&json["unit_settings"]["distance"], &json["unit_settings"]["week_start"]),
+            (&json!("mi"), &json!("sunday")),
+            "{kind}"
+        );
         assert_eq!(json.get("notifications"), None, "{kind}");
         let links = json["strength_links"].as_array().unwrap();
         assert_eq!(links.len(), 1, "{kind}");

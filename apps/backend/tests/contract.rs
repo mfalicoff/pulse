@@ -808,6 +808,17 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "get", streams, None).await);
     }
 
+    // Settings: the units saved, every section read; no token.
+    {
+        let units = json!({
+            "distance": "mi", "weight": "lb", "temperature": "f", "pool": "yd", "week_start": "sunday", "clock": "12h",
+        });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/settings/units", Some(units.clone())).await);
+        all.push(send(&up, "put", "/api/v1/settings/units", Some(units)).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/settings", None).await);
+        all.push(send(&up, "get", "/api/v1/settings", None).await);
+    }
+
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused
     // offset), delivered (and too many ids), opened (and an unknown one), the inbox (and a refused limit); no token.
     {
@@ -1005,6 +1016,11 @@ async fn the_exports_json_is_the_contracts_account_export() {
     });
     let saved = send_as(&app, Some(&token), "put", "/api/v1/notification-settings", Some(settings)).await;
     assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
+    let units = json!({
+        "distance": "km", "weight": "lb", "temperature": "c", "pool": "m", "week_start": "monday", "clock": "12h",
+    });
+    let saved = send_as(&app, Some(&token), "put", "/api/v1/settings/units", Some(units)).await;
+    assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
 
     let ex = send_as(&app, Some(&token), "get", "/api/v1/me/export", None).await;
     assert_eq!(ex.status, StatusCode::OK);
@@ -1016,6 +1032,7 @@ async fn the_exports_json_is_the_contracts_account_export() {
     assert_eq!(json["zone_versions"][0]["bounds"], json!([130, 145, 160, 175]), "{json}");
     assert_eq!(json["zone_preferences"]["update_from_garmin"], json!(false), "{json}");
     assert_eq!(json["notification_settings"]["check_in_time"], json!("06:45"), "{json}");
+    assert_eq!(json["unit_settings"]["weight"], json!("lb"), "{json}");
     assert_eq!(json["garmin_activities"].as_array().unwrap().len(), 2, "{json}");
     assert_eq!(json["garmin_days"].as_array().unwrap().len(), 2, "{json}");
     contract.validate("/components/schemas/AccountExport", &json).unwrap_or_else(|e| panic!("{e}\n{json}"));

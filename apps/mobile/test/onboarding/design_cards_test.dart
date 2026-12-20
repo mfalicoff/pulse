@@ -60,12 +60,14 @@ void main() {
       ),
       'create' => const CreateAccountScreen(
         initialInvite: 'K7QD-82MX',
+        initialName: 'Alex',
         initialEmail: 'alex@example.com',
         initialPassword: 'fourteen-chars',
         focus: CreateAccountField.password,
       ),
       'create-invalid' => const CreateAccountScreen(
         initialInvite: 'K7QD-82MX',
+        initialName: 'Alex',
         initialEmail: 'alex@example.com',
         initialPassword: 'fourteen-chars',
         focus: CreateAccountField.password,
@@ -73,6 +75,7 @@ void main() {
       ),
       'first-admin' => const CreateAccountScreen(
         first: true,
+        initialName: 'Alex',
         initialEmail: 'alex@example.com',
         initialPassword: 'fourteen-chars',
         focus: CreateAccountField.password,

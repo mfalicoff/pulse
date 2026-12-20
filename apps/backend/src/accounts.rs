@@ -23,10 +23,14 @@ pub const ADMIN_SETTING: &str = "admin_user_id";
 pub struct User {
     pub id: String,
     pub email: String,
+    /// The account's name, 1 to 100 characters, if it has one.
+    pub name: Option<String>,
     pub password_hash: String,
     /// 1 for the admin, 0 otherwise.
     pub is_admin: i64,
     pub created_at: i64,
+    /// When the password was last set: at sign-up, then at each change.
+    pub password_changed_at: Option<i64>,
 }
 
 impl User {
@@ -69,6 +73,17 @@ struct RefreshRow {
     used_at: Option<i64>,
 }
 
+/// Changing the email or the name failed.
+#[derive(Debug, thiserror::Error)]
+pub enum ProfileError {
+    #[error("another account already uses this email")]
+    EmailTaken,
+    #[error("the account no longer exists")]
+    NotFound,
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum RegisterError {
     #[error("an account already uses this email")]
@@ -98,17 +113,25 @@ pub async fn setup_required(pool: &AnyPool) -> Result<bool, sqlx::Error> {
 /// The account with this (normalised) email: how sign-in finds a user.
 pub async fn user_by_email(pool: &AnyPool, email: &str) -> Result<Option<User>, sqlx::Error> {
     // isolation: unscoped, sign-in finds the account by its email before anyone is signed in
-    crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE email = $1", email)
-        .fetch_optional(pool)
-        .await
+    crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE email = $1",
+        email
+    )
+    .fetch_optional(pool)
+    .await
 }
 
 /// The signed-in user's own account.
 pub async fn user(pool: &AnyPool, user: &UserScope) -> Result<Option<User>, sqlx::Error> {
     let user_id = user.user_id();
-    crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE id = $1", user_id)
-        .fetch_optional(pool)
-        .await
+    crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE id = $1",
+        user_id
+    )
+    .fetch_optional(pool)
+    .await
 }
 
 /// Creates an account and signs it in on a new device. The first account on the server becomes the admin and needs no
@@ -116,6 +139,7 @@ pub async fn user(pool: &AnyPool, user: &UserScope) -> Result<Option<User>, sqlx
 pub async fn register(
     pool: &AnyPool,
     email: &str,
+    name: Option<&str>,
     password_hash: &str,
     invite_hash: Option<&str>,
     device_name: &str,
@@ -133,10 +157,13 @@ pub async fn register(
     let id = uuid::Uuid::new_v4().to_string();
     // isolation: unscoped, creates the account, whose id is new
     let inserted = crate::query!(
-        "INSERT INTO users (id, email, password_hash, is_admin, created_at) VALUES ($1, $2, $3, 0, $4)",
+        "INSERT INTO users (id, email, name, password_hash, is_admin, created_at, password_changed_at)
+         VALUES ($1, $2, $3, $4, 0, $5, $6)",
         &id,
         email,
+        name,
         password_hash,
+        now,
         now
     )
     .execute(&mut *tx)
@@ -181,12 +208,78 @@ pub async fn register(
 
     let device_id = create_device(&mut tx, &id, device_name, now).await?;
     let tokens = issue_tokens(&mut tx, &id, &device_id, now).await?;
-    let user =
-        crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE id = $1", &id)
-            .fetch_one(&mut *tx)
-            .await?;
+    let user = crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE id = $1",
+        &id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok((user, tokens))
+}
+
+/// Replaces the user's email and name (`None` removes the name). Returns the account as it is now.
+pub async fn update_profile(
+    pool: &AnyPool,
+    user: &UserScope,
+    email: &str,
+    name: Option<&str>,
+) -> Result<User, ProfileError> {
+    let user_id = user.user_id();
+    let mut tx = pool.begin().await?;
+    // isolation: unscoped, an email belongs to one account, so the check looks at every account's
+    let taken = crate::query_scalar!(
+        i64,
+        r#"SELECT count(*) AS "count!" FROM users WHERE email = $1 AND id <> $2"#,
+        email,
+        user_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if taken > 0 {
+        return Err(ProfileError::EmailTaken);
+    }
+    let updated = crate::query!("UPDATE users SET email = $1, name = $2 WHERE id = $3", email, name, user_id)
+        .execute(&mut *tx)
+        .await;
+    let updated = match updated {
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => return Err(ProfileError::EmailTaken),
+        other => other?.rows_affected(),
+    };
+    if updated != 1 {
+        return Err(ProfileError::NotFound);
+    }
+    let account = crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE id = $1",
+        user_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(account)
+}
+
+/// Replaces the user's password hash, after the current password was checked. Every device stays signed in. Returns
+/// whether the account still exists.
+pub async fn change_password(
+    pool: &AnyPool,
+    user: &UserScope,
+    password_hash: &str,
+    now: i64,
+) -> Result<bool, sqlx::Error> {
+    let user_id = user.user_id();
+    let updated = crate::query!(
+        "UPDATE users SET password_hash = $1, password_changed_at = $2 WHERE id = $3",
+        password_hash,
+        now,
+        user_id
+    )
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(updated == 1)
 }
 
 /// Signs the user in on a new device, after its password was checked.

@@ -707,6 +707,41 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "put", "/api/v1/zone-preferences", Some(preferences)).await);
     }
 
+    // Workouts: three earlier runs and one with recovery heart rate (metrics, the usual drop, the watch's values), a
+    // phone workout without streams; refused parameters, an unknown workout and no token.
+    {
+        use common::workouts::Run;
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        let start = 1_935_752_400; // 2031-05-05T13:00:00Z
+        for (i, after) in [(1, (140, 120)), (2, (130, 110)), (3, (120, 100))] {
+            Run { after: Some(after), ..Run::new(9000 + i, start - i * 86_400) }.save(&up_db, &scope).await;
+        }
+        Run { after: Some((125, 105)), ..Run::new(9100, start) }.save(&up_db, &scope).await;
+        let list = "/api/v1/workouts?from=2031-05-01&to=2031-05-31&time_zone=Europe/Paris";
+        all.push(send_as(&up, admin_auth, "get", list, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts?from=2031-05-01&to=2031-09-01", None).await);
+        all.push(send(&up, "get", list, None).await);
+        let detail = "/api/v1/workouts/garmin:9100?time_zone=Europe/Paris&distance_unit=mi";
+        let shown = send_as(&up, admin_auth, "get", detail, None).await;
+        let body = shown.body.clone().unwrap();
+        for pointer in [
+            "/metrics/recovery_hr/drop_60_bpm",
+            "/metrics/time_in_zones/0/zones/0",
+            "/metrics/splits/0",
+            "/usual_recovery/drop_60_bpm",
+            "/recorded/running_dynamics",
+            "/recorded/training_effect_aerobic",
+        ] {
+            assert!(body.pointer(pointer).is_some(), "the detail exercises {pointer}: {body}");
+        }
+        all.push(shown);
+        let lift = "/api/v1/workouts/health_connect:invented-lift-1?time_zone=Europe/Paris";
+        all.push(send_as(&up, admin_auth, "get", lift, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:9100?distance_unit=yards", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/workouts/garmin:424242", None).await);
+        all.push(send(&up, "get", detail, None).await);
+    }
+
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused
     // offset), delivered (and too many ids), opened (and an unknown one), the inbox (and a refused limit); no token.
     {

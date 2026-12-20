@@ -186,11 +186,13 @@ pub struct Activity {
     pub pauses: Vec<(i64, i64)>,
     /// The `file_id` type: 4 for an activity.
     pub file_type: u8,
+    /// Records the watch keeps after the timer stops (recovery heart rate), one per second from the end.
+    pub after: Vec<Sample>,
 }
 
 impl Activity {
     pub fn new(start_unix_s: i64, sessions: Vec<SessionSpec>) -> Self {
-        Activity { start_unix_s, utc_offset_s: None, sessions, pauses: Vec::new(), file_type: 4 }
+        Activity { start_unix_s, utc_offset_s: None, sessions, pauses: Vec::new(), file_type: 4, after: Vec::new() }
     }
 
     pub fn encode(&self) -> Vec<u8> {
@@ -255,6 +257,9 @@ impl Activity {
         }
 
         w.message(mesg::EVENT, &[(253, fit_time(at)), (0, F::Enum(0)), (1, F::Enum(4))]);
+        for (i, sample) in self.after.iter().enumerate() {
+            w.message(mesg::RECORD, &record_fields(at + i64::try_from(i).unwrap(), sample));
+        }
         let mut fields = vec![(253, fit_time(at)), (1, F::U16(session_index))];
         if let Some(offset) = self.utc_offset_s {
             fields.push((5, F::U32(u32::try_from(at - FIT_EPOCH_S + offset).unwrap())));

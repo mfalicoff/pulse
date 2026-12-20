@@ -157,6 +157,7 @@ class TimelineEntry {
     required this.subtitle,
     this.value,
     this.unit,
+    this.activityId,
   });
 
   final TimelineKind kind;
@@ -166,6 +167,9 @@ class TimelineEntry {
   /// The figure at the right ("88", "1,840") over its [unit] ("sleep", "kcal").
   final String? value;
   final String? unit;
+
+  /// The workout a row opens (`<source>:<source_id>`), for an activity.
+  final String? activityId;
 }
 
 /// The whole of Today.
@@ -396,6 +400,7 @@ TimelineEntry? _entry(TimelineItem item, {required bool clock12h}) {
         ].join(' · '),
         value: a.strain.toStringAsFixed(1),
         unit: 'strain',
+        activityId: a.id,
       );
   }
 }

@@ -19,6 +19,7 @@ import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
 import '../widgets/pulse_tab_bar.dart';
+import '../workouts/workout_routes.dart';
 import 'today_data.dart';
 
 /// A domain's full colour and its soft tint.
@@ -200,7 +201,12 @@ class TodayScreen extends StatelessWidget {
         title: 'Timeline',
         action: 'Log workout',
         onAction: () => open(TrainRoutes.log()),
-        children: [_Timeline(entries: view.timeline)],
+        children: [
+          _Timeline(
+            entries: view.timeline,
+            onActivity: (id) => open(WorkoutRoutes.detail(id, day)),
+          ),
+        ],
       ),
     ];
   }
@@ -914,9 +920,10 @@ class _InsightCard extends StatelessWidget {
 }
 
 class _Timeline extends StatelessWidget {
-  const _Timeline({required this.entries});
+  const _Timeline({required this.entries, this.onActivity});
 
   final List<TimelineEntry> entries;
+  final ValueChanged<String>? onActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -936,7 +943,13 @@ class _Timeline extends StatelessWidget {
         children: [
           for (final (i, entry) in entries.indexed) ...[
             if (i > 0) const PulseDivider(),
-            _TimelineRow(entry: entry),
+            _TimelineRow(
+              entry: entry,
+              onTap: switch ((entry.activityId, onActivity)) {
+                (final id?, final open?) => () => open(id),
+                _ => null,
+              },
+            ),
           ],
         ],
       ),
@@ -945,9 +958,12 @@ class _Timeline extends StatelessWidget {
 }
 
 class _TimelineRow extends StatelessWidget {
-  const _TimelineRow({required this.entry});
+  const _TimelineRow({required this.entry, this.onTap});
 
   final TimelineEntry entry;
+
+  /// Opens the row's workout, for an activity.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -964,51 +980,57 @@ class _TimelineRow extends StatelessWidget {
         if (value != null) '$value ${unit ?? ''}'.trim(),
       ].join('. '),
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: PulseSpacing.space3,
-          horizontal: PulseSpacing.space4,
-        ),
-        child: Row(
-          children: [
-            _TimelineIcon(kind: entry.kind),
-            const SizedBox(width: PulseSpacing.space3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: sansStyle(colors.ink, weight: 600),
-                  ),
-                  Text(
-                    entry.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: small,
-                  ),
-                ],
-              ),
-            ),
-            if (value != null) ...[
+      button: onTap != null,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: PulseSpacing.space3,
+            horizontal: PulseSpacing.space4,
+          ),
+          child: Row(
+            children: [
+              _TimelineIcon(kind: entry.kind),
               const SizedBox(width: PulseSpacing.space3),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    value,
-                    style: numStyle(
-                      planned ? colors.inkMuted : colors.ink,
-                      semibold: true,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: sansStyle(colors.ink, weight: 600),
                     ),
-                  ),
-                  if (unit != null) Text(unit, style: small),
-                ],
+                    Text(
+                      entry.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: small,
+                    ),
+                  ],
+                ),
               ),
+              if (value != null) ...[
+                const SizedBox(width: PulseSpacing.space3),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      value,
+                      style: numStyle(
+                        planned ? colors.inkMuted : colors.ink,
+                        semibold: true,
+                      ),
+                    ),
+                    if (unit != null) Text(unit, style: small),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

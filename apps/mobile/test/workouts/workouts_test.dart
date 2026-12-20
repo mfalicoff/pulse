@@ -11,8 +11,11 @@ import 'package:pulse/auth/auth.dart';
 import 'package:pulse/scores/score_routes.dart';
 import 'package:pulse/theme/pulse_theme.dart';
 import 'package:pulse/train/train_routes.dart';
+import 'package:pulse/workouts/endurance_data.dart';
+import 'package:pulse/workouts/endurance_view.dart';
 import 'package:pulse/workouts/workout_data.dart';
 import 'package:pulse/workouts/workout_routes.dart';
+import 'package:pulse/workouts/workout_screen.dart';
 import 'package:pulse/workouts/workout_view.dart';
 
 /// Saturday 19 December 2026, 9 am, local time.
@@ -341,6 +344,142 @@ WorkoutDetail _detail(
   ..._noEffect,
 }, 'test');
 
+/// An invented 8 km run: a route with distances, heart rate, pace and cadence, and kilometre splits.
+WorkoutDetail _runDetail() => WorkoutDetail.fromJson({
+  'workout': _workout(
+    id: 'garmin:2',
+    sport: 'run',
+    typeKey: 'running',
+    name: 'Easy run',
+    duration: 2700,
+    distance: 8000,
+    avgHr: 148,
+  ),
+  'distance_unit': 'km',
+  'metrics': {
+    ..._metrics(
+      sport: 'run',
+      moving: 2700,
+      splits: [
+        for (var i = 1; i <= 8; i++)
+          {
+            'number': i,
+            'distance_m': 1000,
+            'time_s': 330 + i * 2,
+            'pace_s': 330 + i * 2,
+            'avg_hr_bpm': 140 + i,
+          },
+      ],
+    ),
+    'duration_s': 2700,
+    'recovery_hr': {'end_bpm': 150, 'drop_60_bpm': 28, 'drop_120_bpm': 44},
+  },
+  'usual_recovery': {'drop_60_bpm': 25, 'drop_120_bpm': 40, 'workouts': 9},
+  'recorded': {'ascent_m': 42, 'descent_m': 40},
+  ..._noEffect,
+}, 'test');
+
+WorkoutStreams _runStreams() => WorkoutStreams.fromJson({
+  'workout_id': 'garmin:2',
+  'streams': {
+    'sport': 'run',
+    'duration_s': 2700,
+    'interval_s': 10,
+    'heart_rate_bpm': {
+      'time_s': [0, 900, 1800, 2700],
+      'values': [120, 146, 152, 160],
+    },
+    'pace_s_per_km': {
+      'time_s': [0, 900, 1800, 2700],
+      'values': [350, 340, 335, 330],
+    },
+    'cadence': {
+      'time_s': [0, 900, 1800, 2700],
+      'values': [168, 172, 174, 176],
+    },
+    'altitude_m': {
+      'time_s': [0, 900, 1800, 2700],
+      'values': [20, 34, 41, 22],
+    },
+  },
+  'route': {
+    'points': [
+      for (var i = 0; i <= 16; i++)
+        {
+          'time_s': i * 168,
+          'latitude_deg': 10.0 + i * 0.003,
+          'longitude_deg': 20.0 + (i.isEven ? 0.0 : 0.002),
+          'distance_m': i * 500,
+          'altitude_m': 20 + i,
+          'heart_rate_zone': 1 + i % 4,
+          'pace_zone': 1 + i % 3,
+        },
+    ],
+  },
+}, 'test');
+
+/// An invented indoor ride on a trainer: power, heart rate and a power curve, with FTP 240 W.
+WorkoutDetail _rideDetail() => WorkoutDetail.fromJson({
+  'workout': {
+    ..._workout(
+      id: 'garmin:3',
+      sport: 'bike',
+      typeKey: 'indoor_cycling',
+      name: null,
+      duration: 3600,
+      avgHr: 140,
+    ),
+    'avg_power_w': 180,
+  },
+  'distance_unit': 'km',
+  'metrics': {
+    ..._metrics(sport: 'bike', moving: 3600),
+    'duration_s': 3600,
+    'avg_power_w': 180,
+    'normalized_power_w': 196,
+    'intensity_factor': 0.82,
+    'variability_index': 1.09,
+    'power_curve': [
+      for (final (d, w) in [(5, 520), (60, 330), (300, 260), (1200, 215)])
+        {'duration_s': d, 'watts': w},
+    ],
+  },
+  ..._noEffect,
+}, 'test');
+
+WorkoutStreams _rideStreams() => WorkoutStreams.fromJson({
+  'workout_id': 'garmin:3',
+  'streams': {
+    'sport': 'bike',
+    'duration_s': 3600,
+    'interval_s': 10,
+    'power_w': {
+      'time_s': [for (var t = 0; t < 3600; t += 60) t],
+      'values': [for (var t = 0; t < 3600; t += 60) 150 + (t ~/ 60) % 5 * 15],
+    },
+    'heart_rate_bpm': {
+      'time_s': [0, 1800, 3590],
+      'values': [110, 140, 152],
+    },
+  },
+}, 'test');
+
+final _rideZones = Zones.fromJson({
+  'kinds': [
+    {
+      'kind': 'power',
+      'unit': 'w',
+      'method': 'coggan',
+      'thresholds': {
+        'ftp_w': {'value': 240, 'source': 'manual'},
+      },
+      'missing': <Object>[],
+    },
+  ],
+  'suggestions': <Object>[],
+  'update_from_garmin': false,
+}, 'test');
+
 void main() {
   group('wording', () {
     test('times, paces and the day', () {
@@ -594,6 +733,88 @@ void main() {
       },
     );
 
+    test('a run: the route, its tiles, its charts and its splits', () {
+      final run = enduranceView(
+        WorkoutInputs(detail: _runDetail(), streams: _runStreams()),
+      );
+      expect(run.title, 'Easy run');
+      expect(run.map, isNotNull);
+      expect(run.map!.points, hasLength(17));
+      expect(run.power, isNull);
+      expect(
+        [for (final t in run.tiles) t.label],
+        ['km', 'time', 'avg /km', 'avg HR', 'm elevation'],
+      );
+      expect(run.tiles.first.value, '8.00');
+      expect(
+        [for (final c in run.charts) c.style],
+        [
+          SeriesStyle.heartRate,
+          SeriesStyle.pace,
+          SeriesStyle.elevation,
+          SeriesStyle.cadence,
+        ],
+      );
+      expect(run.splits!.rows, hasLength(8));
+      expect(run.intervals, isNull);
+      expect(run.powerCurve, isNull);
+      expect(run.recovery, isNotNull);
+    });
+
+    test(
+      'an indoor ride: power against FTP, its curve, and no map or splits',
+      () {
+        final view = enduranceView(
+          WorkoutInputs(
+            detail: _rideDetail(),
+            streams: _rideStreams(),
+            zones: _rideZones,
+          ),
+        );
+        expect(view.title, 'Ride');
+        expect(view.map, isNull);
+        expect(view.power, isNotNull);
+        expect(view.power!.badge, 'Indoor · no GPS');
+        expect(
+          [for (final t in view.tiles) t.label],
+          ['time', 'avg power', 'normalised', 'intensity factor'],
+        );
+        expect(view.tiles[1].value, '180 W');
+        expect(view.tiles[3].value, '0.82');
+        // The heart rate is drawn over the power chart, not as a chart of its own.
+        expect(view.charts, isEmpty);
+        expect(view.splits, isNull);
+        expect(view.dynamics, isEmpty);
+        expect(view.powerCurve, isNotNull);
+      },
+    );
+
+    test('a ride without power or streams keeps only what it has', () {
+      final view = enduranceView(
+        WorkoutInputs(
+          detail: WorkoutDetail.fromJson({
+            'workout': _workout(
+              id: 'garmin:4',
+              sport: 'bike',
+              typeKey: 'cycling',
+              name: 'Commute',
+              duration: 1500,
+              distance: 7200,
+              avgHr: null,
+            ),
+            'distance_unit': 'km',
+            ..._noEffect,
+          }, 'test'),
+        ),
+      );
+      expect(view.power, isNull);
+      expect(view.map, isNull);
+      expect(view.charts, isEmpty);
+      expect(view.powerCurve, isNull);
+      expect(view.recovery, isNull);
+      expect([for (final t in view.tiles) t.label], ['km', 'time']);
+    });
+
     test('a walk without GPS has no map, elevation or splits', () {
       final view = workoutView(
         WorkoutInputs(
@@ -790,9 +1011,7 @@ void main() {
       expect(router.state.uri.toString(), TrainRoutes.log('garmin:1'));
     });
 
-    testWidgets('Strain opens a strength workout but not a run', (
-      tester,
-    ) async {
+    testWidgets('Strain opens a strength workout and a run', (tester) async {
       final server = _FakeServer(
         activities: [
           _activity(),
@@ -809,7 +1028,12 @@ void main() {
       );
       await tester.tap(find.text('Easy run'));
       await tester.pumpAndSettle();
-      expect(router.state.uri.path, ScoreRoutes.strain);
+      expect(router.state.pathParameters['id'], 'garmin:2');
+      expect(find.byType(EnduranceScreen), findsOneWidget);
+      expect(find.text('Easy run'), findsOneWidget);
+      expect(find.text('8.00'), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Pull B'));
       await tester.pumpAndSettle();
       expect(router.state.pathParameters['id'], 'garmin:1');
@@ -858,6 +1082,8 @@ class _FakeServer implements ApiTransport {
         ..._noEffect,
       },
       '/api/v1/workouts/garmin%3A1/streams' => _streams(),
+      '/api/v1/workouts/garmin%3A2' => _runDetail().toJson(),
+      '/api/v1/workouts/garmin%3A2/streams' => _runStreams().toJson(),
       '/api/v1/strength-sessions' => {
         'sessions': [_session()],
       },

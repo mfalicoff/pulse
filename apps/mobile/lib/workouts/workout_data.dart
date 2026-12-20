@@ -13,7 +13,8 @@ import '../routines/muscles.dart';
 import '../routines/routines_data.dart';
 import '../scores/score_data.dart'
     show clockTime, localTime, oneDecimal, thousands;
-import '../train/train_data.dart' show isoDate, sourceName, timeZoneOf;
+import '../time_zone.dart';
+import '../train/train_data.dart' show isoDate, sourceName;
 import 'endurance_data.dart';
 import 'workout_view.dart';
 
@@ -898,7 +899,7 @@ final workoutProvider = FutureProvider.autoDispose
     .family<DetailView, WorkoutKey>((ref, key) async {
       final api = ref.watch(apiProvider);
       final now = ref.watch(clockProvider)();
-      final zone = timeZoneOf(now);
+      final zone = await ref.watch(timeZoneProvider).at(now);
       Future<T?> maybe<T>(Future<T> Function() f) async {
         try {
           return await f();

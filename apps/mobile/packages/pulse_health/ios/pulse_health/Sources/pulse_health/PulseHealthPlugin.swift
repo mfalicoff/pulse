@@ -11,13 +11,21 @@ import UIKit
 /// contract's). HealthKit has no edit: a changed record is a deletion and a new one.
 /// Food is read from food correlations and from nutrient samples written with no correlation (`FoodGroups.swift`, in
 /// `PulseHealthCore`).
-/// Nothing here logs values.
+/// Nothing here logs values. The plugin also answers `pulse/time_zone` with the phone's IANA time zone.
 public class PulseHealthPlugin: NSObject, FlutterPlugin {
   private let store = HKHealthStore()
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "pulse/health", binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(PulseHealthPlugin(), channel: channel)
+    // The phone's IANA time zone (`pulse/time_zone`, see `lib/phone_time_zone.dart`).
+    let zones = FlutterMethodChannel(name: "pulse/time_zone", binaryMessenger: registrar.messenger())
+    zones.setMethodCallHandler { call, result in
+      guard call.method == "current" else { return result(FlutterMethodNotImplemented) }
+      // The process keeps the zone it read first: reset it, so a zone changed since (travel, Settings) is read.
+      NSTimeZone.resetSystemTimeZone()
+      result(TimeZone.current.identifier)
+    }
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

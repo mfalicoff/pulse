@@ -15,7 +15,8 @@ import '../auth/auth.dart';
 import '../offline/write_queue.dart';
 import '../settings/preferences.dart';
 import '../today/today_data.dart' show clockTime;
-import '../train/train_data.dart' show isoDate, timeZoneOf, trainProvider;
+import '../time_zone.dart';
+import '../train/train_data.dart' show isoDate, trainProvider;
 
 /// The icon tile of an entry: its icon and its domain's colours.
 enum InboxIcon {
@@ -325,7 +326,7 @@ class InboxController extends AsyncNotifier<InboxData> {
       final list = await _api.listStrengthSessions(
         from: isoDate(from),
         to: isoDate(now),
-        timeZone: timeZoneOf(now),
+        timeZone: await ref.read(timeZoneProvider).at(now),
       );
       return {for (final s in list.sessions) s.id: s};
     } on Object {
@@ -414,6 +415,7 @@ class InboxController extends AsyncNotifier<InboxData> {
   Future<void> pick(String id, String sessionId, InboxChoice routine) async {
     final routineId = routine.routineId;
     if (routineId == null) return;
+    final zone = await ref.read(timeZoneProvider).at(ref.read(clockProvider)());
     await ref
         .read(writeQueueProvider)
         .enqueue(
@@ -421,7 +423,7 @@ class InboxController extends AsyncNotifier<InboxData> {
           '/api/v1/strength-sessions/${Uri.encodeComponent(sessionId)}/routine',
           body: api.StrengthRoutinePick(
             routineId: routineId,
-            timeZone: timeZoneOf(ref.read(clockProvider)()),
+            timeZone: zone,
           ).toJson(),
         );
     final data = state.value;

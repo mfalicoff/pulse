@@ -9442,7 +9442,7 @@ class PulseApi {
     final response = await _transport.send(
       ApiRequest(
         'PUT',
-        '/api/v1/zones/${Uri.encodeComponent(kind.toString())}',
+        '/api/v1/zones/${Uri.encodeComponent(kind.value)}',
         body: body.toJson(),
         authenticated: true,
       ),

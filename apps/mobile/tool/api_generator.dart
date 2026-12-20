@@ -598,7 +598,12 @@ class _Generator {
 
     final dartPath = path.replaceAllMapped(RegExp(r'\{([^}]+)\}'), (m) {
       final p = pathParams.firstWhere((p) => p.json == m[1]);
-      final text = p.type.dart == 'String' ? p.dart : '${p.dart}.toString()';
+      // An enum goes by its wire value, as in a query; its `toString` is the Dart name.
+      final text = p.type.dart == 'String'
+          ? p.dart
+          : p.type.encode('x') == 'x.value'
+          ? '${p.dart}.value'
+          : '${p.dart}.toString()';
       return '\${Uri.encodeComponent($text)}';
     });
 

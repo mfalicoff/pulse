@@ -15,6 +15,7 @@ pub mod db;
 pub mod error;
 pub mod exercises;
 pub mod fit;
+pub mod fit_workout;
 pub mod fuel;
 pub mod garmin;
 pub mod health;

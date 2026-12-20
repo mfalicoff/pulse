@@ -1,0 +1,56 @@
+{
+  "description": "Open targets with the perceived effort in the notes.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {},
+    "workout": {
+      "name": "Easy ride",
+      "notes": "",
+      "part": "",
+      "seconds": 3600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        },
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 2880
+        },
+        {
+          "goal": {
+            "easier": 0,
+            "harder": 0,
+            "kind": "open",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 360
+        }
+      ]
+    }
+  },
+  "output": "DiBUCO4AAAAuRklUNhVAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECAoHBAEACwEABgKEAEVhc3kgcmlkZQACAAMAQAAAGwAI/gKEAAUHAQEAAgSGAwEABASGBwEACAoHAAAARWFzeQAAQH4FAAIAAAAAAlJQRSAx4oCTMgBAAAAbAAj+AoQABQcBAQACBIYDAQAEBIYHAQAICgcAAQBFYXN5AAAA8isAAgAAAAAAUlBFIDHigJM0AEAAABsACP4ChAAFBwEBAAIEhgMBAAQEhgcBAAgKBwACAEVhc3kAAEB+BQACAAAAAANSUEUgMeKAkzIAVu4="
+}

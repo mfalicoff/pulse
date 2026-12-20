@@ -1,0 +1,84 @@
+{
+  "description": "The swim test's fixed distances with their notes.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "swim_css_s_per_100m": 105
+    },
+    "workout": {
+      "name": "Swim test: 400 m and 200 m time trials (CSS)",
+      "notes": "",
+      "part": "",
+      "seconds": 3000,
+      "sport": "swim",
+      "steps": [
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 113,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy, with a few builds",
+          "metres": 750,
+          "note": "",
+          "seconds": 900
+        },
+        {
+          "goal": {
+            "easier": 108,
+            "harder": 97,
+            "kind": "pace",
+            "rpe": "RPE 7–10"
+          },
+          "kind": "active",
+          "label": "time trial",
+          "metres": 400,
+          "note": "Your best even effort. Note both times: your CSS per 100 m is (400 m time − 200 m time) ÷ 2, and Settings works it out from them.",
+          "seconds": 420
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "active",
+          "label": "easy",
+          "metres": 450,
+          "note": "",
+          "seconds": 600
+        },
+        {
+          "goal": {
+            "easier": 108,
+            "harder": 97,
+            "kind": "pace",
+            "rpe": "RPE 7–10"
+          },
+          "kind": "active",
+          "label": "time trial",
+          "metres": 200,
+          "note": "Your best even effort. Note both times: your CSS per 100 m is (400 m time − 200 m time) ÷ 2, and Settings works it out from them.",
+          "seconds": 240
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": 650,
+          "note": "",
+          "seconds": 840
+        }
+      ]
+    }
+  },
+  "output": "DiBUCOQCAAAuRklUlapAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECC0HBAEACwEABgKEAFN3aW0gdGVzdDogNDAwIG0gYW5kIDIwMCBtIHRpbWUgdHJpYWxzIChDU1MpAAURBQBAAAAbAAj+AoQAGAcBAQACBIYDAQAEBIYHAQAIFAcAAABFYXN5LCB3aXRoIGEgZmV3IGJ1aWxkcwAB+CQBAAIAAAAAAjE6NTMvMTAwbS0yOjE1LzEwMG0AQAAAGwAI/gKEAAsHAQEAAgSGAwEABASGBwEACJoHAAEAVGltZSB0cmlhbAABQJwAAAIAAAAAADE6MzcvMTAwbS0xOjQ4LzEwMG0uIFlvdXIgYmVzdCBldmVuIGVmZm9ydC4gTm90ZSBib3RoIHRpbWVzOiB5b3VyIENTUyBwZXIgMTAwIG0gaXMgKDQwMCBtIHRpbWUg4oiSIDIwMCBtIHRpbWUpIMO3IDIsIGFuZCBTZXR0aW5ncyB3b3JrcyBpdCBvdXQgZnJvbSB0aGVtLgBAAAAbAAj+AoQABQcBAQACBIYDAQAEBIYHAQAIFAcAAgBFYXN5AAHIrwAAAgAAAAAAMjowNC8xMDBtLTI6MTUvMTAwbQBAAAAbAAj+AoQACwcBAQACBIYDAQAEBIYHAQAImgcAAwBUaW1lIHRyaWFsAAEgTgAAAgAAAAAAMTozNy8xMDBtLTE6NDgvMTAwbS4gWW91ciBiZXN0IGV2ZW4gZWZmb3J0LiBOb3RlIGJvdGggdGltZXM6IHlvdXIgQ1NTIHBlciAxMDAgbSBpcyAoNDAwIG0gdGltZSDiiJIgMjAwIG0gdGltZSkgw7cgMiwgYW5kIFNldHRpbmdzIHdvcmtzIGl0IG91dCBmcm9tIHRoZW0uAEAAABsACP4ChAAFBwEBAAIEhgMBAAQEhgcBAAgUBwAEAEVhc3kAAej9AAACAAAAAAMyOjA0LzEwMG0tMjoxNS8xMDBtANcH"
+}

@@ -27,8 +27,8 @@ use crate::user_secrets::{self, MAX_SECRET_CHARS, MIN_SECRET_CHARS, SecretError}
 
 /// How long disconnecting waits for a run of the user's jobs (a send among them) to finish before removing what was
 /// sent.
-const WAIT_FOR_SEND: Duration = Duration::from_secs(60);
-const WAIT_STEP: Duration = Duration::from_millis(500);
+pub(super) const WAIT_FOR_SEND: Duration = Duration::from_secs(60);
+pub(super) const WAIT_STEP: Duration = Duration::from_millis(500);
 
 /// `IntervalsStatus`: the user's intervals.icu connection.
 #[derive(Debug, Serialize)]
@@ -169,23 +169,13 @@ pub async fn delete_intervals_key(
     }
 
     // Hold the user's job lock, so a send doesn't add a workout while they are removed.
-    let holder = uuid::Uuid::new_v4().to_string();
-    let lease = i64::try_from(WAIT_FOR_SEND.as_millis()).unwrap_or(i64::MAX);
-    let waited_from = std::time::Instant::now();
-    let mut locked = false;
-    while !locked {
-        let now = db::now_ms();
-        locked =
-            jobs::try_lock(pool, user, &holder, super::job::KIND, now, now + lease).await.map_err(db_error(&id))?;
-        if locked || waited_from.elapsed() >= WAIT_FOR_SEND {
-            break;
-        }
-        tokio::time::sleep(WAIT_STEP).await;
-    }
+    let holder = super::session::lock_for_send(&state, user, WAIT_FOR_SEND).await.map_err(db_error(&id))?;
 
     let now = db::now_ms();
     let done = withdraw(&state, user, now).await;
-    if locked && jobs::unlock(pool, user, &holder).await.is_err() {
+    if let Some(holder) = holder
+        && jobs::unlock(pool, user, &holder).await.is_err()
+    {
         tracing::warn!("a user's job lock could not be released; it frees itself when its lease ends");
     }
     let done = done.map_err(|WithdrawFailed| {

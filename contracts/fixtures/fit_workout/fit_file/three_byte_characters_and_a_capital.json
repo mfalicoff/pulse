@@ -1,0 +1,30 @@
+{
+  "description": "A cut inside a three-byte character drops it whole; a label starts with a capital.",
+  "input": {
+    "created": "2026-01-01T00:00:00+00:00",
+    "settings": {},
+    "workout": {
+      "name": "a€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€",
+      "notes": "",
+      "part": "",
+      "seconds": 600,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 120,
+            "harder": 150,
+            "kind": "power",
+            "rpe": ""
+          },
+          "kind": "warmup",
+          "label": "easy spin",
+          "metres": null,
+          "note": "Relax.",
+          "seconds": 600
+        }
+      ]
+    }
+  },
+  "output": "DiBUCHwBAAAuRklUrmBAAAAAAAQAAQABAoQCAoQEBIYABf8AAAAAbbhDQAAAGgAECP4HBAEACwEABgKEAGHigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqzigqwAAgABAEAAABsACv4ChAAKBwEBAAIEhgMBAAQEhgUEhgYEhgcBAAgHBwAAAEVhc3kgc3BpbgAAwCcJAAQAAAAAYAQAAH4EAAACUmVsYXguACCd"
+}

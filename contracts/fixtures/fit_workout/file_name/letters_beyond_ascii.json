@@ -1,0 +1,15 @@
+{
+  "description": "Letters and digits beyond ASCII stay, in lower case.",
+  "input": {
+    "day": "2027-05-05",
+    "workout": {
+      "name": "Natación Ü 2×",
+      "notes": "",
+      "part": "",
+      "seconds": 0,
+      "sport": "swim",
+      "steps": []
+    }
+  },
+  "output": "2027-05-05-natación-ü-2.fit"
+}

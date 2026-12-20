@@ -1,0 +1,15 @@
+{
+  "description": "The slug is cut at 48 characters.",
+  "input": {
+    "day": "2027-04-04",
+    "workout": {
+      "name": "Endurance ride with five short sprints and a long steady finish",
+      "notes": "",
+      "part": "",
+      "seconds": 0,
+      "sport": "bike",
+      "steps": []
+    }
+  },
+  "output": "2027-04-04-endurance-ride-with-five-short-sprints-and-a-lon.fit"
+}

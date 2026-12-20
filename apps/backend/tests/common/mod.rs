@@ -194,7 +194,12 @@ pub async fn call_with(
     let res = app.clone().oneshot(req).await.unwrap();
     let status = res.status();
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
-    let body = if bytes.is_empty() { serde_json::Value::Null } else { serde_json::from_slice(&bytes).unwrap() };
+    // A download (not JSON) reads as its size, so a test can still check its status.
+    let body = if bytes.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap_or_else(|_| serde_json::json!({ "binary_bytes": bytes.len() }))
+    };
     (status, body)
 }
 

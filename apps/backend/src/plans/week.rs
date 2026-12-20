@@ -24,6 +24,7 @@ use crate::error::{ApiError, FieldError};
 use crate::instant::rfc3339;
 use crate::load::{self, Intensity};
 use crate::request_id::RequestId;
+use crate::send_workouts::session::{SessionWatch, watch_of};
 use crate::solved_weeks::{self, SolvedWeek, SolvedWeekError};
 
 /// A solved week, as the screens read it.
@@ -101,6 +102,9 @@ pub struct PlannedSessionView {
     pub swapped_from: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workout: Option<Workout>,
+    /// What intervals.icu holds of it; `None` when nothing of it was sent or tried.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub watch: Option<SessionWatch>,
 }
 
 /// A session no day could hold.
@@ -283,6 +287,7 @@ pub fn view(week: &SolvedWeek, plans: &[Plan]) -> Result<PlanWeekView, Corrupt> 
             trade_off: non_empty(s.trade_off),
             swapped_from: non_empty(s.swapped_from),
             workout: p.workout,
+            watch: None,
         });
     }
     sessions.sort_by(|a, b| (a.weekday, &a.start).cmp(&(b.weekday, &b.start)));
@@ -370,10 +375,17 @@ pub async fn get_plan_week(
         tracing::error!(kind = "plans", "the plans of a solved week could not be read");
         ApiError::internal(&id)
     })?;
-    let view = view(&week, &plans).map_err(|Corrupt| {
+    let mut view = view(&week, &plans).map_err(|Corrupt| {
         tracing::error!(kind = "corrupt", "a solved week could not be read");
         ApiError::internal(&id)
     })?;
+    let sent = crate::send_workouts::repo::sent(&state.db, &auth.scope).await.map_err(|_| {
+        tracing::error!(kind = "sent", "the workouts sent of a solved week could not be read");
+        ApiError::internal(&id)
+    })?;
+    for s in &mut view.sessions {
+        s.watch = watch_of(&sent, monday, &s.id);
+    }
     Ok(Json(view))
 }
 

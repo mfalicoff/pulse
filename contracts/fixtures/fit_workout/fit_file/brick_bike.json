@@ -1,0 +1,61 @@
+{
+  "description": "A brick's ride and run, each its own file.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "ftp_w": 240,
+      "run_threshold_s_per_km": 290,
+      "swim_css_s_per_100m": 105,
+      "threshold_hr": 168
+    },
+    "workout": {
+      "name": "Brick: long ride then run (ride)",
+      "notes": "Fuelling: 30–60 g carbohydrate an hour, 80–150 g in all. Start in the first 20 minutes and drink about 600–1000 ml an hour. Take about 300–700 mg of sodium an hour, from drinks or salt tabs; more if you're a salty sweater. It's hot: drink from the start, and expect to go slower at the same effort.",
+      "part": "bike",
+      "seconds": 7200,
+      "sport": "bike",
+      "steps": [
+        {
+          "goal": {
+            "easier": 96,
+            "harder": 131,
+            "kind": "power",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": null,
+          "note": "",
+          "seconds": 300
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "warmup",
+          "label": "building",
+          "metres": null,
+          "note": "",
+          "seconds": 600
+        },
+        {
+          "goal": {
+            "easier": 132,
+            "harder": 179,
+            "kind": "power",
+            "rpe": "RPE 3–4"
+          },
+          "kind": "active",
+          "label": "steady",
+          "metres": null,
+          "note": "Cadence 85–95.",
+          "seconds": 6300
+        }
+      ]
+    }
+  },
+  "output": "DiBUCCIBAAAuRklUKtBAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECCEHBAEACwEABgKEAEJyaWNrOiBsb25nIHJpZGUgdGhlbiBydW4gKHJpZGUpAAIAAwBAAAAbAAn+AoQABQcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAABFYXN5AADgkwQABAAAAABIBAAAawQAAAJAAAAbAAn+AoQACQcBAQACBIYDAQAEBIYFBIYGBIYHAQAAAQBCdWlsZGluZwAAwCcJAAQAAAAAbAQAAJsEAAACQAAAGwAK/gKEAAcHAQEAAgSGAwEABASGBQSGBgSGBwEACBEHAAIAU3RlYWR5AABgIWAABAAAAABsBAAAmwQAAABDYWRlbmNlIDg14oCTOTUuAPv4"
+}

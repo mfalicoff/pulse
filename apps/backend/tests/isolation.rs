@@ -178,6 +178,16 @@ fn cases() -> Vec<Case> {
             "/api/v1/plan-weeks/{week_start}/sessions/{session_id}/skip",
             a_user_cannot_skip_another_users_session
         ),
+        isolated_with_db!(
+            "post",
+            "/api/v1/plan-weeks/{week_start}/sessions/{session_id}/send",
+            a_user_cannot_send_another_users_session
+        ),
+        isolated_with_db!(
+            "get",
+            "/api/v1/plan-weeks/{week_start}/sessions/{session_id}/fit",
+            a_user_cannot_download_another_users_session
+        ),
         isolated!("get", "/api/v1/planning-settings", planning_settings_read_are_each_users_own),
         isolated!("put", "/api/v1/planning-settings", planning_settings_saved_are_each_users_own),
     ]
@@ -1772,6 +1782,58 @@ async fn a_user_cannot_move_another_users_session(app: Router, users: TwoUsers, 
 
 async fn a_user_cannot_skip_another_users_session(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
     a_user_cannot_change_another_users_session(app, users, pool, kind, "skip").await;
+}
+
+async fn a_user_cannot_send_another_users_session(_app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    // intervals.icu can't be reached: a send answers with why, and keeps a failed row.
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_solved_week(&pool, &a, "2031-03-03", "plan-a", "a-run").await;
+    seed_solved_week(&pool, &a, "2031-03-10", "plan-a", "a-run").await;
+    seed_solved_week(&pool, &b, "2031-03-03", "plan-b", "b-run").await;
+    seed_intervals_key(&pool, &a, "invented-intervals-key-a-1111").await;
+    seed_intervals_key(&pool, &b, "invented-intervals-key-b-2222").await;
+    let send = |user: &TestUser, uri: &str| {
+        let (app, token, uri) = (app.clone(), token(user).map(str::to_owned), uri.to_owned());
+        async move { call(&app, "POST", &uri, token.as_deref(), None).await }
+    };
+
+    // B, with a key of its own, can't send A's session: neither A's week nor A's session in B's week.
+    for uri in
+        ["/api/v1/plan-weeks/2031-03-10/sessions/a-run/send", "/api/v1/plan-weeks/2031-03-03/sessions/a-run/send"]
+    {
+        let (status, _) = send(&b, uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {uri}");
+    }
+    let (status, body) = send(&a, "/api/v1/plan-weeks/2031-03-03/sessions/a-run/send").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {body}");
+    assert_eq!((&body["workouts"], &body["sent"]), (&json!(1), &json!(0)), "{kind}: {body}");
+    assert!(body["error"].is_string(), "{kind}: {body}");
+    let a_rows = pulse_api::send_workouts::repo::sent(&pool, &a.scope()).await.unwrap();
+    assert_eq!(a_rows.iter().map(|r| r.session_id.as_str()).collect::<Vec<_>>(), ["a-run"], "{kind}");
+    assert!(pulse_api::send_workouts::repo::sent(&pool, &b.scope()).await.unwrap().is_empty(), "{kind}");
+    // The week shows the failed send on A's session only.
+    let (_, week) = call(&app, "GET", "/api/v1/plan-weeks/2031-03-03", token(&a), None).await;
+    assert_eq!(week["sessions"][0]["watch"]["sent"], json!(0), "{kind}: {week}");
+    let (_, week) = call(&app, "GET", "/api/v1/plan-weeks/2031-03-03", token(&b), None).await;
+    assert_eq!(week["sessions"][0].get("watch"), None, "{kind}: {week}");
+}
+
+async fn a_user_cannot_download_another_users_session(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    seed_solved_week(&pool, &a, "2031-03-03", "plan-a", "a-run").await;
+    seed_solved_week(&pool, &a, "2031-03-10", "plan-a", "a-run").await;
+    seed_solved_week(&pool, &b, "2031-03-03", "plan-b", "b-run").await;
+    for uri in ["/api/v1/plan-weeks/2031-03-10/sessions/a-run/fit", "/api/v1/plan-weeks/2031-03-03/sessions/a-run/fit"]
+    {
+        let (status, _) = call(&app, "GET", uri, token(&b), None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {uri}");
+    }
+    let (status, _) = call(&app, "GET", "/api/v1/plan-weeks/2031-03-03/sessions/a-run/fit", token(&a), None).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    let (status, _) = call(&app, "GET", "/api/v1/plan-weeks/2031-03-03/sessions/b-run/fit", token(&b), None).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
 }
 
 async fn put_planning_settings(app: &Router, user: &TestUser, rest_days: Value) {

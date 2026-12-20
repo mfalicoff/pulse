@@ -1,0 +1,120 @@
+{
+  "description": "A lap swim: steps in metres, the pace per 100 m in the notes.",
+  "input": {
+    "created": "2027-02-15T06:30:00+00:00",
+    "settings": {
+      "swim_css_s_per_100m": 105
+    },
+    "workout": {
+      "name": "Threshold swim (CSS)",
+      "notes": "",
+      "part": "",
+      "seconds": 3635,
+      "sport": "swim",
+      "steps": [
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 113,
+            "kind": "pace",
+            "rpe": "RPE 1–4"
+          },
+          "kind": "warmup",
+          "label": "easy",
+          "metres": 800,
+          "note": "",
+          "seconds": 923
+        },
+        {
+          "count": 4,
+          "steps": [
+            {
+              "goal": {
+                "easier": 112,
+                "harder": 109,
+                "kind": "pace",
+                "rpe": "RPE 5–6"
+              },
+              "kind": "warmup",
+              "label": "build",
+              "metres": 50,
+              "note": "",
+              "seconds": 55
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 15
+            }
+          ]
+        },
+        {
+          "count": 6,
+          "steps": [
+            {
+              "goal": {
+                "easier": 108,
+                "harder": 103,
+                "kind": "pace",
+                "rpe": "RPE 7–8"
+              },
+              "kind": "active",
+              "label": "at CSS",
+              "metres": 200,
+              "note": "",
+              "seconds": 210
+            },
+            {
+              "goal": {
+                "easier": 0,
+                "harder": 0,
+                "kind": "open",
+                "rpe": ""
+              },
+              "kind": "rest",
+              "label": "rest",
+              "metres": null,
+              "note": "",
+              "seconds": 20
+            }
+          ]
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "easy",
+          "metres": 600,
+          "note": "",
+          "seconds": 752
+        },
+        {
+          "goal": {
+            "easier": 135,
+            "harder": 124,
+            "kind": "pace",
+            "rpe": "RPE 1–2"
+          },
+          "kind": "cooldown",
+          "label": "kick",
+          "metres": 200,
+          "note": "",
+          "seconds": 300
+        }
+      ]
+    }
+  },
+  "output": "DiBUCDwCAAAuRklUmVBAAAAAAAQAAQABAoQCAoQEBIYABf8AAABoT9VFQAAAGgAECBUHBAEACwEABgKEAFRocmVzaG9sZCBzd2ltIChDU1MpAAURCQBAAAAbAAj+AoQABQcBAQACBIYDAQAEBIYHAQAIFAcAAABFYXN5AAGAOAEAAgAAAAACMTo1My8xMDBtLTI6MTUvMTAwbQBAAAAbAAj+AoQABgcBAQACBIYDAQAEBIYHAQAIFAcAAQBCdWlsZAABiBMAAAIAAAAAAjE6NDkvMTAwbS0xOjUyLzEwMG0AQAAAGwAH/gKEAAUHAQEAAgSGAwEABASGBwEAAAIAUmVzdAAAmDoAAAIAAAAAAUAAABsABP4ChAEBAAIEhgQEhgADAAYBAAAABAAAAEAAABsACP4ChAAHBwEBAAIEhgMBAAQEhgcBAAgUBwAEAEF0IENTUwABIE4AAAIAAAAAADE6NDMvMTAwbS0xOjQ4LzEwMG0AQAAAGwAH/gKEAAUHAQEAAgSGAwEABASGBwEAAAUAUmVzdAAAIE4AAAIAAAAAAUAAABsABP4ChAEBAAIEhgQEhgAGAAYEAAAABgAAAEAAABsACP4ChAAFBwEBAAIEhgMBAAQEhgcBAAgUBwAHAEVhc3kAAWDqAAACAAAAAAMyOjA0LzEwMG0tMjoxNS8xMDBtAEAAABsACP4ChAAFBwEBAAIEhgMBAAQEhgcBAAgUBwAIAEtpY2sAASBOAAACAAAAAAMyOjA0LzEwMG0tMjoxNS8xMDBtAGVt"
+}

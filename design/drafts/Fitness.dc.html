@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fitness</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent from the Pulse design system (design/source/design-system) and the canvas screens' patterns.
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0b0d0c}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ov{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a3aba6}
+.screen{position:relative;width:390px;box-sizing:border-box;background:#0b0d0c;color:#f2f4f1;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:22px;padding:56px 16px 120px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.h1{margin:4px 0 0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.sec{display:flex;flex-direction:column;gap:12px}
+.day{display:flex;flex-direction:column;gap:8px}
+.dayhead{display:flex;justify-content:space-between;align-items:baseline}
+.card{background:#151817;border-radius:22px;overflow:hidden}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px}
+.row+.row{border-top:1px solid #2a2f2c}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+.t{font-weight:600}
+.sub{font-size:13px;line-height:18px;color:#a3aba6}
+.r{text-align:right}
+.chev{color:#a3aba6;display:inline-flex;flex:none}
+.chips{display:flex;gap:8px;margin:0 -16px;padding:0 16px;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#1f2321;color:#a3aba6;font:600 13px Inter,sans-serif;box-sizing:border-box;flex:none}
+.chip.on{background:#f2f4f1;color:#0b0d0c}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;box-sizing:border-box;border:0;border-radius:14px;font:600 15px/22px Inter,sans-serif;width:100%}
+.primary{background:#f2f4f1;color:#0b0d0c}
+.secondary{background:#1f2321;color:#f2f4f1}
+.banner{border-radius:22px;padding:16px;display:flex;gap:12px;align-items:flex-start;background:#151817}
+.sk{background:#2a2f2c;border-radius:6px}
+.foot{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;line-height:18px;color:#a3aba6;padding:4px 0}
+.rise{animation:rise 320ms cubic-bezier(0,0,0,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.fill{animation:fill 900ms cubic-bezier(.34,1.4,.64,1) both}
+@keyframes fill{from{stroke-dashoffset:100}}
+.shimmer{animation:shimmer 1.2s ease-in-out infinite}
+@keyframes shimmer{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.rise,.fill,.shimmer{animation:none!important}}
+</style>
+</helmet>
+<div class="screen" style="height: 1480px">
+<header>
+<div class="ov">{{overline}}</div>
+<h1 class="h1">Fitness</h1>
+</header>
+
+<sc-if value="{{offline}}">
+<section class="banner">
+<span style="color: #a3aba6; flex: none; margin-top: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/></svg></span>
+<div style="flex: 1; min-width: 0"><div class="t">You’re offline</div><div class="sub" style="margin-top: 2px">Showing what this phone saved at 6:58 am. Earlier workouts load when you’re back online.</div></div>
+</section>
+</sc-if>
+
+<section class="sec">
+<div class="dayhead"><h2 class="h2">Train</h2><a href="Train.dc.html" style="display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 600; color: #a3aba6">Muscle map<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></a></div>
+<sc-if value="{{loading}}">
+<div class="card shimmer" style="padding: 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: center"><div class="sk" style="width: 56px; height: 56px; border-radius: 50%"></div><div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><div class="sk" style="width: 55%; height: 14px"></div><div class="sk" style="width: 85%; height: 12px"></div></div></div>
+<div class="sk" style="height: 48px; border-radius: 14px"></div>
+</div>
+</sc-if>
+<sc-if value="{{!loading}}">
+<div class="card">
+<a href="Train.dc.html" class="row" style="grid-template-columns: 56px minmax(0, 1fr) auto; padding: 16px">
+<svg width="56" height="56" viewBox="0 0 64 64" style="transform: rotate(-90deg)" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="none" stroke="#1f2321" stroke-width="8"/><circle class="fill" cx="32" cy="32" r="27" fill="none" stroke="#ff6b7d" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100" style="stroke-dashoffset: {{ring}}"/></svg>
+<div><div style="display: flex; align-items: baseline; gap: 8px"><span class="num" style="font-size: 22px; line-height: 26px; font-weight: 600; color: #ff6b7d">{{readiness}}</span><span class="t">{{readinessTitle}}</span></div><div class="sub" style="margin-top: 2px">{{readinessSub}}</div></div>
+<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span>
+</a>
+<div style="border-top: 1px solid #2a2f2c; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{!empty}}">
+<div style="display: flex; justify-content: space-between; align-items: center"><div class="ov">Next in your program</div><span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 8px; background: #3a2212; color: #ff8a3d; font-size: 12px; line-height: 16px; font-weight: 600">Est. strain 7</span></div>
+<div><div style="font-size: 17px; line-height: 24px; font-weight: 600">Pull B</div><div class="sub">5 exercises · back and biceps are recovered</div></div>
+<a href="Workout.dc.html" class="btn primary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Log a routine</a>
+</sc-if>
+<sc-if value="{{empty}}">
+<div><div class="t">No routines yet</div><div class="sub">Add the routines you lift, and each strength session counts toward muscle readiness with one tap.</div></div>
+<a href="RoutineEdit.dc.html" class="btn secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a routine</a>
+</sc-if>
+</div>
+<sc-if value="{{!empty}}">
+<a href="Routines.dc.html" class="row" style="border-top: 1px solid #2a2f2c">
+<span class="ico" style="background: #3a1820; color: #ff6b7d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span>
+<div><div class="t">Routines</div><div class="sub">4 in your program</div></div>
+<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span>
+</a>
+</sc-if>
+</div>
+</sc-if>
+</section>
+
+<section class="sec">
+<h2 class="h2">History</h2>
+<sc-if value="{{!empty}}">
+<div class="chips"><sc-for list="{{chips}}" as="c"><span class="{{c.cls}}">{{c.label}}</span></sc-for></div>
+</sc-if>
+
+<sc-if value="{{loading}}">
+<sc-for list="{{skDays}}" as="d">
+<div class="day shimmer">
+<div class="sk" style="width: {{d.w}}; height: 12px; margin: 1px 0"></div>
+<div class="card"><sc-for list="{{d.rows}}" as="x"><div class="row"><div class="sk" style="width: 40px; height: 40px; border-radius: 12px"></div><div style="display: flex; flex-direction: column; gap: 8px"><div class="sk" style="width: {{x}}; height: 14px"></div><div class="sk" style="width: 70%; height: 12px"></div></div><div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end"><div class="sk" style="width: 44px; height: 14px"></div><div class="sk" style="width: 60px; height: 12px"></div></div></div></sc-for></div>
+</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{empty}}">
+<section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<span class="ico" style="background: #3a2212; color: #ff8a3d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="1.8"/><path d="m9 20 3-5.5 3 2.5v4M7 10l3.5-3 3.5 2 2 3h3M12 14.5 10 11"/></svg></span>
+<div><div style="font-size: 17px; font-weight: 600">No workouts yet</div><div class="sub" style="margin-top: 4px; font-size: 15px; line-height: 22px">Runs, rides, swims and strength sessions show up here, newest first, from your Garmin, your phone’s health data or MacroFactor.</div></div>
+<a href="Connect.dc.html" class="btn secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>Connect a source</a>
+</section>
+</sc-if>
+
+<sc-for list="{{days}}" as="d">
+<div class="day rise">
+<div class="dayhead"><div class="ov">{{d.label}}</div><span class="sub num">{{d.total}}</span></div>
+<div class="card">
+<sc-for list="{{d.rows}}" as="w">
+<a href="{{w.href}}" class="row">
+<span class="ico" style="background: {{w.bg}}; color: {{w.fg}}">
+<sc-if value="{{w.k === 'run'}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="1.8"/><path d="m9 20 3-5.5 3 2.5v4M7 10l3.5-3 3.5 2 2 3h3M12 14.5 10 11"/></svg></sc-if>
+<sc-if value="{{w.k === 'bike'}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l3.5-7h5.5L18 16M9.5 9l3 7H6M13.5 5.5h2.5"/></svg></sc-if>
+<sc-if value="{{w.k === 'swim'}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16.5" cy="6.5" r="1.8"/><path d="m4 12 4.5-3 3 2.5L8 14M3 17c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1M3 20.5c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/></svg></sc-if>
+<sc-if value="{{w.k === 'strength'}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></sc-if>
+<sc-if value="{{w.k === 'other'}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2.2-4.8.3 1.6 1.2 2.6 2.3 2.6 0-3 0-5.3-1.5-7.8z"/></svg></sc-if>
+</span>
+<div style="min-width: 0"><div class="t">{{w.name}}</div><div class="sub">{{w.sub}}</div></div>
+<div class="r"><div class="num" style="font-weight: 600">{{w.time}}</div><div class="sub">{{w.hr}}</div></div>
+</a>
+</sc-for>
+</div>
+</div>
+</sc-for>
+
+<sc-if value="{{more}}"><div class="foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/></svg>Loading earlier workouts</div></sc-if>
+<sc-if value="{{offline}}"><div class="foot">Earlier workouts load when you’re back online</div></sc-if>
+</section>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center">
+<dc-import name="TabBarFitness" active="fitness" hint-size="358px,72px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ view: 'default' }, this.state || {});
+    const view = s.view;
+    const tint = {
+      run: ['#3a2212', '#ff8a3d', 'Activity.dc.html'],
+      bike: ['#3a2212', '#ff8a3d', 'Ride.dc.html'],
+      swim: ['#3a2212', '#ff8a3d', 'Swim.dc.html'],
+      walk: ['#3a2212', '#ff8a3d', 'Walk.dc.html'],
+      strength: ['#3a1820', '#ff6b7d', 'Strength.dc.html'],
+      other: ['#1f2321', '#a3aba6', 'OtherWorkout.dc.html']
+    };
+    const W = (kind, name, sub, time, hr) => {
+      const [bg, fg, href] = tint[kind];
+      return { k: kind === 'walk' ? 'run' : kind, name, sub, time, hr, bg, fg, href };
+    };
+    const all = [
+      { label: 'Today', total: '34 min', rows: [
+        W('walk', 'Easy walk', '12:40 pm · 2.6 km', '34 min', 'avg 104 bpm')
+      ] },
+      { label: 'Yesterday', total: '1 h 40 min', rows: [
+        W('run', 'Tempo run', '6:10 pm · 8.2 km · 5:51 /km', '48 min', 'avg 152 bpm'),
+        W('strength', 'Pull B', '7:05 am · Strength', '52 min', 'avg 112 bpm')
+      ] },
+      { label: 'Wednesday 16 December', total: '1 h 57 min', rows: [
+        W('strength', 'Legs A', '6:00 pm · Strength', '55 min', 'avg 118 bpm'),
+        W('bike', 'Indoor ride', '7:00 am · 32.4 km · 182 W', '62 min', 'avg 138 bpm')
+      ] },
+      { label: 'Monday 14 December', total: '1 h 50 min', rows: [
+        W('other', 'Ice hockey', '8:30 pm · Other', '72 min', 'avg 147 bpm'),
+        W('swim', 'Pool swim', '12:15 pm · 1,800 m', '38 min', 'avg 131 bpm')
+      ] },
+      { label: 'Sunday 13 December', total: '1 h 34 min', rows: [
+        W('run', 'Long run', '9:00 am · 16.4 km · 5:44 /km', '1 h 34 min', 'avg 144 bpm')
+      ] }
+    ];
+    const runs = [
+      { label: 'Yesterday', total: '48 min', rows: [all[1].rows[0]] },
+      { label: 'Sunday 13 December', total: '1 h 34 min', rows: [all[4].rows[0]] },
+      { label: 'Thursday 10 December', total: '41 min', rows: [W('run', 'Easy run', '6:20 pm · 7.0 km · 5:52 /km', '41 min', 'avg 139 bpm')] },
+      { label: 'Tuesday 8 December', total: '52 min', rows: [W('run', 'Intervals', '6:05 pm · 9.1 km · 5:43 /km', '52 min', 'avg 156 bpm')] },
+      { label: 'Sunday 6 December', total: '1 h 28 min', rows: [W('run', 'Long run', '9:10 am · 15.2 km · 5:47 /km', '1 h 28 min', 'avg 143 bpm')] }
+    ];
+    const pick = view === 'run' ? 'Run' : 'All';
+    const chips = ['All', 'Run', 'Ride', 'Swim', 'Strength', 'Other'].map((label) => ({ label, cls: label === pick ? 'chip on' : 'chip' }));
+    const loading = view === 'loading';
+    const empty = view === 'empty';
+    const offline = view === 'offline';
+    const days = loading || empty ? [] : view === 'run' ? runs : offline ? all.slice(0, 3) : all;
+    return {
+      overline: empty ? 'Your workouts' : loading ? 'Your workouts' : 'This week · 7 workouts · 6 h 1 min',
+      loading, empty, offline,
+      more: view === 'default' || view === 'run',
+      chips, days,
+      skDays: [{ w: '64px', rows: ['50%'] }, { w: '84px', rows: ['42%', '58%'] }, { w: '150px', rows: ['46%', '38%'] }],
+      ring: empty ? 0 : 36,
+      readiness: empty ? '100' : '64',
+      readinessTitle: empty ? 'Every muscle is fresh' : 'Legs need rest',
+      readinessSub: empty ? 'No strength sessions in the last 10 days.' : 'Glutes, quads and hamstrings are ready Sunday. Upper body is ready.'
+    };
+  }
+}
+</script>
+</body>
+</html>

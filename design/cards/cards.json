@@ -23,6 +23,28 @@
       ]
     },
     {
+      "id": "today-days",
+      "title": "Today, any day",
+      "screen": "Today: stepping back through past days",
+      "artboard": "TodayDay.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1748,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "The today card with the day stepper in its header, decided by the owner on 2026-12-20; the rest of the today card is unchanged. The header's date becomes the control: the previous-day and next-day buttons on each side, and the date between them opens the system date picker (platform chrome) for any past day. Swiping the screen left or right steps a day as a shortcut. The header grows 28 pixels: the stepper gets its own line above the title and the buttons.",
+        "Future days aren't offered: on today the next-day button is disabled (`ink-faint`), and the picker ends at today.",
+        "A day that isn't today shows its date in the stepper and its weekday as the title (Yesterday for the day before), and Today with a chevron in place of the sync time and button takes it back to today. Its scores are that day's as they were final; For you and Log workout are today's only, so a past day has neither, and its timeline is that day's.",
+        "The recovery hero, the strain tile and the sleep tile open the recovery, strain and sleep details at that day (the screens take a date). The fuel and muscles tiles show that day's values and open Fuel and Train as they are today.",
+        "The tab bar is tab-bar-fitness, the Fitness tab's bar. Without the stepper, Today is the today card; while a plan is active, the stepper goes on today-plan the same way."
+      ],
+      "states": [
+        {"id": "today", "title": "Today", "description": "Today, with the next-day button disabled.", "state": {"day": "today"}},
+        {"id": "past", "title": "A past day", "description": "Wednesday, two days back: a yellow recovery, the day's final scores and its timeline, and a way back to Today.", "state": {"day": "past"}}
+      ]
+    },
+    {
       "id": "recovery",
       "title": "Recovery detail",
       "screen": "Recovery detail",
@@ -194,6 +216,54 @@
         {"id": "fuel", "title": "Fuel", "description": "Fuel is the current tab.", "props": {"active": "fuel"}},
         {"id": "sleep", "title": "Sleep", "description": "Sleep is the current tab.", "props": {"active": "sleep"}},
         {"id": "trends", "title": "Trends", "description": "Trends is the current tab.", "props": {"active": "trends"}}
+      ]
+    },
+    {
+      "id": "tab-bar-fitness",
+      "title": "Tab bar with Fitness",
+      "screen": "The floating tab bar, with Fitness in place of Train",
+      "artboard": "TabBarFitness.dc.html",
+      "drafted": true,
+      "kind": "component",
+      "width": 358,
+      "height": 72,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "The tab-bar card with Train renamed Fitness, decided by the owner on 2026-12-20: Fitness keeps Train's place and its dumbbell icon, and opens fitness. Nothing else changes. Once it's approved and built, it replaces the tab-bar card."
+      ],
+      "states": [
+        {"id": "today", "title": "Today", "description": "Today is the current tab.", "props": {"active": "today"}},
+        {"id": "fitness", "title": "Fitness", "description": "Fitness is the current tab.", "props": {"active": "fitness"}},
+        {"id": "fuel", "title": "Fuel", "description": "Fuel is the current tab.", "props": {"active": "fuel"}},
+        {"id": "sleep", "title": "Sleep", "description": "Sleep is the current tab.", "props": {"active": "sleep"}},
+        {"id": "trends", "title": "Trends", "description": "Trends is the current tab.", "props": {"active": "trends"}}
+      ]
+    },
+    {
+      "id": "fitness",
+      "title": "Fitness",
+      "screen": "Fitness: the activity history, with Train as a section",
+      "artboard": "Fitness.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 1480,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "The Fitness tab replaces Train in the tab bar (tab-bar-fitness), decided by the owner on 2026-12-20. It holds the activity history, and Train becomes its first section.",
+        "Where Train sits: a Train section at the top of Fitness, not a segmented control. It shows the muscle readiness (the lowest muscles and when they're ready; it opens the train screen, as Muscle map does), the next routine in the program with Log a routine (opens log-routine) and a Routines row (opens routines). The muscle map, the full readiness list and the weekly sets stay on the train screen, which Fitness opens like any detail, with a back link to Fitness in the style of the other details. A segmented control was weighed and left out: it would hide either the readiness or the history behind a tap, and split one scroll into two screens.",
+        "History: every workout from `GET /api/v1/workouts` (merged across sources), grouped by local date with Today and Yesterday named, newest first. Each day shows its total time; each row shows the workout's name, its start time and the values the list carries for its sport (distance, pace or power for cardio; Strength or Other otherwise), its duration and its average heart rate. A row opens its workout detail: run-detail, ride-detail, swim-detail, walk-detail, strength-detail or other-detail. A value the workout doesn't have is left out of its row.",
+        "The history loads 92 days at a time (the endpoint's limit) and the next 92 as the list nears its end, with Loading earlier workouts as its foot. The sport filter (All, Run, Ride, Swim, Strength, Other) scrolls sideways and filters by `sport`; walks and hikes are Other, drawn with the run icon as on Today's timeline. A filter with nothing loaded keeps loading earlier days until it finds one or reaches the account's first workout.",
+        "Cardio rows take the strain hue and strength rows the muscle hue, as on Today and the plans screens; Other is neutral. The swim icon (a swimmer over two waves) was drawn here in the system's style; it isn't in design/icons yet.",
+        "Offline: the cached history with the banner, and the foot says earlier workouts load once the phone is back online. Loading: skeletons on `surface-3` until the first page arrives. Empty: a new account, or one with no source connected; Connect a source opens connect, and the Train section offers Add a routine (opens routine-edit).",
+        "The Fitness trend (hidden on Strain in v1) may move here in v2, as a section between Train and History."
+      ],
+      "states": [
+        {"id": "default", "title": "History", "description": "Train at the top, then this week's workouts by day, newest first, loading more as it scrolls."},
+        {"id": "filtered", "title": "Runs only", "description": "The sport filter set to Run.", "state": {"view": "run"}},
+        {"id": "loading", "title": "Loading", "description": "The first page of workouts is on its way.", "state": {"view": "loading"}},
+        {"id": "empty", "title": "No workouts yet", "description": "A new account with no workouts and no routines.", "state": {"view": "empty"}},
+        {"id": "offline", "title": "Offline", "description": "No connection: the cached days with a banner.", "state": {"view": "offline"}}
       ]
     },
     {

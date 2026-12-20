@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tab bar with Fitness</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<!-- Drafted by an agent: the canvas's TabBar.dc.html with Fitness in place of Train (same icon, same place).
+     Not on the screens canvas. See design/drafts/README.md. -->
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Main" style="width: 358px; height: 72px; box-sizing: border-box; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 6px 10px; background: #151817; border-radius: 28px; box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.5); font-family: Inter, system-ui, sans-serif; color: #a3aba6">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+<a href="{{t.href}}" aria-current="{{t.current}}" style="display: grid; justify-items: center; align-content: start; gap: 2px; padding-top: 2px; text-decoration: none; font-size: 11px; line-height: 14px; font-weight: {{t.weight}}; color: {{t.color}}">
+<span style="width: 52px; height: 32px; border-radius: 999px; display: grid; place-items: center; transition: background 200ms cubic-bezier(0.2, 0, 0, 1); background: {{t.bg}}">
+<sc-if value="{{t.isToday}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/></svg></sc-if>
+<sc-if value="{{t.isFitness}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></sc-if>
+<sc-if value="{{t.isFuel}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9.5 7.5c0-1.5 1-2 1-3.5M14 7.5c0-1.5 1-2 1-3.5"/></svg></sc-if>
+<sc-if value="{{t.isSleep}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></sc-if>
+<sc-if value="{{t.isTrends}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M5 15l4-5 4 3 6-7"/></svg></sc-if>
+</span>
+<span>{{t.label}}</span>
+</a>
+</sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["today","fitness","fuel","sleep","trends"],"default":"today"},"$preview":{"width":358,"height":72}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'today';
+    const defs = [
+      ['today', 'Today', 'Main.dc.html'],
+      ['fitness', 'Fitness', 'Fitness.dc.html'],
+      ['fuel', 'Fuel', 'Fuel.dc.html'],
+      ['sleep', 'Sleep', 'Sleep.dc.html'],
+      ['trends', 'Trends', 'Trends.dc.html']
+    ];
+    const tabs = defs.map(([id, label, href]) => {
+      const on = id === active;
+      return {
+        label, href,
+        current: on ? 'page' : 'false',
+        isToday: id === 'today', isFitness: id === 'fitness', isFuel: id === 'fuel', isSleep: id === 'sleep', isTrends: id === 'trends',
+        weight: on ? 600 : 500,
+        color: on ? '#f2f4f1' : '#a3aba6',
+        bg: on ? '#2a2f2c' : 'transparent'
+      };
+    });
+    return { tabs };
+  }
+}
+</script>
+</body>
+</html>

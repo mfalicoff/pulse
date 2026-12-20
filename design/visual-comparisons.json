@@ -26,6 +26,14 @@
       ],
       "deviations": []
     },
+    "today-days": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
     "recovery": {
       "verdict": {
         "android": "matches",
@@ -352,6 +360,22 @@
           "date": "2026-12-19"
         }
       ],
+      "deviations": []
+    },
+    "tab-bar-fitness": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
+    "fitness": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
       "deviations": []
     },
     "run-detail": {

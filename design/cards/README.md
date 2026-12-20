@@ -97,6 +97,7 @@ A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-s
 | Card | Screen | Artboard | States |
 | --- | --- | --- | --- |
 | [today](today/README.md) | Today | `Main.dc.html` | default |
+| [today-days](today-days/README.md) | Today, any day | `TodayDay.dc.html` | today, past |
 | [recovery](recovery/README.md) | Recovery detail | `Recovery.dc.html` | default |
 | [strain](strain/README.md) | Strain detail | `Strain.dc.html` | default |
 | [sleep](sleep/README.md) | Sleep | `Sleep.dc.html` | default |
@@ -109,6 +110,8 @@ A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-s
 | [welcome](welcome/README.md) | Welcome | `Onboarding.dc.html` | default |
 | [connect](connect/README.md) | Connect data sources | `Connect.dc.html` | default |
 | [tab-bar](tab-bar/README.md) | Tab bar | `TabBar.dc.html` | today, train, fuel, sleep, trends |
+| [tab-bar-fitness](tab-bar-fitness/README.md) | Tab bar with Fitness | `TabBarFitness.dc.html` | today, fitness, fuel, sleep, trends |
+| [fitness](fitness/README.md) | Fitness | `Fitness.dc.html` | default, filtered, loading, empty, offline |
 | [run-detail](run-detail/README.md) | Run detail | `Activity.dc.html` | default, pace, elevation |
 | [ride-detail](ride-detail/README.md) | Ride detail | `Ride.dc.html` | default |
 | [zones](zones/README.md) | Training zones | `Zones.dc.html` | default, hr-cycling, hr-reserve, pace, power, power-accepted, swim, auto-off |

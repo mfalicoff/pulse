@@ -79,6 +79,8 @@ class PulseHealthPlugin :
                     (call.argument<Number>("since_ms") ?: 0).toLong(),
                 )
             }
+            // Health Connect keeps no index of its own to prune (see `anchorSaved` in pulse_health.dart).
+            "anchorSaved" -> result.success(null)
             else -> result.notImplemented()
         }
     }

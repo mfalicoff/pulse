@@ -45,6 +45,7 @@ pub fn registered() -> Vec<Arc<dyn Job>> {
     vec![
         Arc::new(crate::garmin::sync::GarminSync),
         Arc::new(crate::plans::job::WeekSolve),
+        Arc::new(crate::plans::adapt::PlanAdapt),
         Arc::new(crate::muscle_calibration::MuscleCalibration),
     ]
 }

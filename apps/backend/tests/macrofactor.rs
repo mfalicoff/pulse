@@ -1,7 +1,7 @@
 //! `src/macrofactor.rs` against the golden cases tri-planner's `macrofactor.py` gave (`contracts/fixtures/macrofactor`).
 //! Every case of every function must match; a function folder without a runner here fails the test, so none is
 //! skipped. `save` runs through the repository on SQLite, and on Postgres when `PULSE_TEST_POSTGRES_URL` is set, one
-//! invented user per case.
+//! invented user per case. An import with workouts asks for the adaptation rules (`plan_adapt`).
 
 mod common;
 
@@ -234,4 +234,30 @@ async fn every_fixture_matches_the_python() {
     }
     assert!(ran > 0, "no fixtures ran");
     assert!(failures.is_empty(), "{} of {ran} cases differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+#[tokio::test]
+async fn an_import_with_workouts_asks_for_the_adaptation_rules() {
+    for db in common::databases().await {
+        let kind = db.kind;
+        let app = common::app(&db.pool);
+        let session = common::sign_up(&app, "imports@example.com", None).await;
+        let token = common::text(&session, "access_token");
+        let scope = UserScope::system(common::text(&session["account"], "id"));
+        let requested = || async {
+            let now = pulse_api::db::now_ms();
+            let states = pulse_api::jobs::repo::states(&db.pool, &scope, now).await.unwrap();
+            states.iter().any(|j| j.kind == pulse_api::plans::adapt::KIND && j.next_run_at <= now)
+        };
+        assert!(!requested().await, "{kind}");
+        let csv = "Date;Exercise name;Sets;Repetitions;Weight (kg);Workout name;Minutes\n\
+                   2026-03-06;Bench Press;2;8;60;Invented Bench Day;40\n";
+        let import = json!({ "time_zone": "Europe/Paris", "file_base64": STANDARD.encode(csv) });
+        let (status, body) =
+            common::call(&app, "POST", "/api/v1/imports/macrofactor", Some(&token), Some(import)).await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{kind}: {body}");
+        assert_eq!(body["workouts"], 1, "{kind}: {body}");
+        assert!(requested().await, "{kind}");
+        db.close().await;
+    }
 }

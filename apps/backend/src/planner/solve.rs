@@ -29,6 +29,7 @@ use crate::readiness::Level;
 use crate::scope::UserScope;
 use crate::solved_weeks::{self, SolvedWeek, SolvedWeekError};
 use crate::user_settings::{self, SettingsError};
+use crate::zones::repo::Version;
 use crate::zones::{Setup, ThresholdName, ZoneKind};
 
 /// How many days of training stress a solve sends.
@@ -186,21 +187,7 @@ pub async fn request(pool: &AnyPool, user: &UserScope, input: &WeekInput) -> Res
         d += TimeDelta::days(1);
     }
 
-    let units = user_settings::settings(pool, user).await?.units;
-    let mut settings = input.planning.clone();
-    settings.insert("timezone".into(), json!(input.zone.name()));
-    settings.insert("distance_unit".into(), serde_json::to_value(units.distance).unwrap_or(Value::Null));
-    settings.insert("temperature_unit".into(), serde_json::to_value(units.temperature).unwrap_or(Value::Null));
-    settings.insert("week_start".into(), serde_json::to_value(units.week_start).unwrap_or(Value::Null));
-    // tri-planner's default other activities are one person's; a user has none until they add theirs.
-    settings.entry("activities").or_insert_with(|| json!([]));
-    let setups = days::setups_on(&inputs.zones, &ymd(today));
-    for (field, value) in thresholds(&setups) {
-        match value {
-            Some(v) => settings.insert(field.to_owned(), json!(v)),
-            None => settings.remove(field),
-        };
-    }
+    let settings = planner_settings(pool, user, &input.planning, &input.zone, &inputs.zones, today).await?;
 
     let previous = solved_weeks::get(pool, user, &ymd(week_start)).await?.map(|w| w.solution.placements);
     let day_before = solved_weeks::get(pool, user, &ymd(week_start - TimeDelta::days(7)))
@@ -225,7 +212,37 @@ pub async fn request(pool: &AnyPool, user: &UserScope, input: &WeekInput) -> Res
     })
 }
 
-fn level_name(level: Level) -> &'static str {
+/// tri-planner's `Settings` for `user` on `today`: their planning settings with what Pulse already knows written over
+/// them (the time zone, the units, and the thresholds in force today from `zones`), and no other activities unless
+/// they added theirs.
+pub async fn planner_settings(
+    pool: &AnyPool,
+    user: &UserScope,
+    planning: &Map<String, Value>,
+    zone: &Zone,
+    zones: &[Version],
+    today: NaiveDate,
+) -> Result<Map<String, Value>, SolveError> {
+    let units = user_settings::settings(pool, user).await?.units;
+    let mut settings = planning.clone();
+    settings.insert("timezone".into(), json!(zone.name()));
+    settings.insert("distance_unit".into(), serde_json::to_value(units.distance).unwrap_or(Value::Null));
+    settings.insert("temperature_unit".into(), serde_json::to_value(units.temperature).unwrap_or(Value::Null));
+    settings.insert("week_start".into(), serde_json::to_value(units.week_start).unwrap_or(Value::Null));
+    // tri-planner's default other activities are one person's; a user has none until they add theirs.
+    settings.entry("activities").or_insert_with(|| json!([]));
+    let setups = days::setups_on(zones, &ymd(today));
+    for (field, value) in thresholds(&setups) {
+        match value {
+            Some(v) => settings.insert(field.to_owned(), json!(v)),
+            None => settings.remove(field),
+        };
+    }
+    Ok(settings)
+}
+
+/// The planner's name for a readiness verdict.
+pub fn level_name(level: Level) -> &'static str {
     match level {
         Level::Green => "green",
         Level::Yellow => "yellow",

@@ -193,9 +193,12 @@ async fn the_key_decides_whether_a_run_calls_garmin() {
         assert!(fake(&garmin).seen.is_empty(), "{kind}");
         assert_eq!(store::state(pool, &alice()).await.unwrap().key_expires_at, Some(now() - DAY_MS), "{kind}");
 
-        // An expiring key still syncs.
+        assert!(!adapt_requested(pool, &alice()).await, "{kind}: no sync, no adaptation rules");
+
+        // An expiring key still syncs, and the adaptation rules are asked for after it.
         save_key(pool, &alice(), &key_expiring_in(10, "a")).await;
         assert_eq!(sync::run_at(&state, &alice(), now()).await, Ok(Outcome::Done), "{kind}");
+        assert!(adapt_requested(pool, &alice()).await, "{kind}");
 
         // A key Garmin refuses fails with its code, and the sync doesn't move on.
         save_key(pool, &bob(), "invented-garmin-key-b-2222").await;
@@ -203,6 +206,7 @@ async fn the_key_decides_whether_a_run_calls_garmin() {
         assert_eq!(sync::run_at(&state, &bob(), now()).await, Err(JobError::new("key_rejected")), "{kind}");
         let progress = store::state(pool, &bob()).await.unwrap();
         assert_eq!((progress.synced_through, progress.key_expires_at), (None, None), "{kind}");
+        assert!(!adapt_requested(pool, &bob()).await, "{kind}: a failed sync asks for nothing");
 
         // Without the server key, a saved key can't be read.
         let mut keyless = state.clone();
@@ -210,6 +214,12 @@ async fn the_key_decides_whether_a_run_calls_garmin() {
         assert_eq!(sync::run_at(&keyless, &bob(), now()).await, Err(JobError::new("server_key_missing")), "{kind}");
         test_db.close().await;
     }
+}
+
+/// Whether the adaptation rules are due for `user` at [`now`] (`plan_adapt`).
+async fn adapt_requested(pool: &AnyPool, user: &UserScope) -> bool {
+    let states = pulse_api::jobs::repo::states(pool, user, now()).await.unwrap();
+    states.iter().any(|j| j.kind == pulse_api::plans::adapt::KIND && j.next_run_at <= now())
 }
 
 /// The `garmin` notifications `user` has, oldest first: (title, body).
@@ -293,14 +303,14 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         // A key that is no JWT: its expiry is unknown, and it syncs.
         save_key(pool, &alice(), "invented-garmin-key-a-1111").await;
 
-        let scheduler = Scheduler::new(state, pulse_api::jobs::registered());
+        // Only the sync is under test: the other jobs, first scheduled in 1970 too, would be due as well and race it
+        // for the user's lock.
+        let scheduler = Scheduler::new(state, vec![std::sync::Arc::new(GarminSync)]);
         assert!(scheduler.run_due(0).await.unwrap().is_empty(), "{kind}: scheduled, not due yet");
         let now = pulse_api::db::now_ms();
         jobs::request_run(pool, &alice(), KIND, now).await.unwrap();
         jobs::request_run(pool, &bob(), KIND, now).await.unwrap();
         let mut reports = scheduler.run_due(now).await.unwrap();
-        // The other jobs, first scheduled in 1970 too, are due as well; only the sync is under test.
-        reports.retain(|r| r.kind == KIND);
         reports.sort_by(|a, b| a.user.user_id().cmp(b.user.user_id()));
         let outcomes: Vec<_> = reports.iter().map(|r| (r.user.user_id().to_owned(), r.kind, r.status)).collect();
         assert_eq!(
@@ -311,7 +321,9 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         assert!(store::state(pool, &alice()).await.unwrap().synced_through.is_some(), "{kind}");
         assert_eq!(GarminSync.every(), std::time::Duration::from_secs(3600));
         let registered: Vec<&str> = pulse_api::jobs::registered().iter().map(|j| j.kind()).collect();
-        assert_eq!(registered, [KIND, pulse_api::plans::job::KIND, pulse_api::muscle_calibration::KIND], "{kind}");
+        let expected =
+            [KIND, pulse_api::plans::job::KIND, pulse_api::plans::adapt::KIND, pulse_api::muscle_calibration::KIND];
+        assert_eq!(registered, expected, "{kind}");
         test_db.close().await;
     }
 }

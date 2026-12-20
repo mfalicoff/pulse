@@ -1,5 +1,6 @@
 //! `POST /api/v1/health/samples` and the health samples repository, on SQLite and Postgres: idempotent uploads, edits,
-//! deletions, the "time unknown" food rule, local dates and rejected samples. Every user and value is invented.
+//! deletions, the "time unknown" food rule, local dates, rejected samples, and the adaptation rules asked for when a
+//! workout arrives or a record goes. Every user and value is invented.
 
 mod common;
 
@@ -214,6 +215,44 @@ async fn a_wrong_envelope_refuses_the_whole_batch() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: no source or samples");
         let (status, _) = call(&s.app, "POST", "/api/v1/health/samples", None, Some(batch(vec![], &[]))).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+        s.db.close().await;
+    }
+}
+
+/// Whether the adaptation rules are due for the user now (`plan_adapt`).
+async fn adapt_requested(s: &Setup) -> bool {
+    let now = pulse_api::db::now_ms();
+    let states = pulse_api::jobs::repo::states(&s.db.pool, &s.scope, now).await.unwrap();
+    states.iter().any(|j| j.kind == pulse_api::plans::adapt::KIND && j.next_run_at <= now)
+}
+
+#[tokio::test]
+async fn a_workout_or_a_deletion_asks_for_the_adaptation_rules() {
+    for s in setups().await {
+        let kind = s.db.kind;
+        let weight = json!({
+            "record_id": "w-1", "kind": "weight", "start": "2026-03-02T06:15:00Z", "utc_offset_min": 0,
+            "weight": { "kg": 70.0 },
+        });
+        s.upload(batch(vec![weight], &[])).await;
+        assert!(!adapt_requested(&s).await, "{kind}: a weight doesn't change the plan");
+
+        let run = json!({
+            "record_id": "run-1", "kind": "workout", "start": "2026-03-04T08:00:00Z", "end": "2026-03-04T09:00:00Z",
+            "utc_offset_min": 0, "workout": { "activity_type": "running", "title": "Invented run" },
+        });
+        s.upload(batch(vec![run], &[])).await;
+        assert!(adapt_requested(&s).await, "{kind}: a workout may");
+        s.db.close().await;
+    }
+    for s in setups().await {
+        let kind = s.db.kind;
+        s.upload(batch(vec![], &["never-sent"])).await;
+        assert!(!adapt_requested(&s).await, "{kind}: nothing deleted");
+        let food = food("f-1", "2026-03-04T08:00:00Z", "breakfast", 400.0);
+        s.upload(batch(vec![food], &[])).await;
+        s.upload(batch(vec![], &["f-1"])).await;
+        assert!(adapt_requested(&s).await, "{kind}: a record deleted may have been a workout");
         s.db.close().await;
     }
 }

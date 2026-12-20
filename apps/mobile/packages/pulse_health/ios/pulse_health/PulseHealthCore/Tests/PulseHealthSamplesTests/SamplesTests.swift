@@ -177,6 +177,8 @@ private func phoneOffset(at date: Date = start) -> Int { TimeZone.current.second
     #expect(try name(workout(type)) == expected)
   }
 
+  // The multisport types are iOS 16's, like their names in `activityTypes`.
+  @available(iOS 16.0, *)
   @Test func multisportTypes() throws {
     #expect(try name(workout(.swimBikeRun)) == "swim_bike_run")
     #expect(try name(workout(.transition)) == "transition")

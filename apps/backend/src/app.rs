@@ -33,6 +33,7 @@ use crate::plans::handlers as plans;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
+use crate::send_workouts::handlers as intervals;
 use crate::strength::handlers as strength;
 use crate::user_settings::handlers as user_settings;
 use crate::workouts::handlers as workouts;
@@ -51,6 +52,8 @@ pub struct AppState {
     pub secret_key: Option<ServerKey>,
     /// The Garmin Personal API client, with the bearer tokens it holds in memory.
     pub garmin: Garmin,
+    /// intervals.icu's base URL (`PULSE_INTERVALS_URL`), where planned workouts are sent.
+    pub intervals_url: String,
     /// The limits on sign-up, sign-in and refresh, per client address and per account (`src/auth/limits.rs`).
     pub auth_limiter: Arc<AuthLimiter>,
 }
@@ -69,6 +72,7 @@ impl AppState {
             files_dir: config.files_dir.clone(),
             secret_key: config.secret_key.clone(),
             garmin: Garmin::new(&config.garmin_url).map_err(|_| StateError::Http)?,
+            intervals_url: config.intervals_url.clone(),
             auth_limiter: AuthLimiter::new(config.auth_limits.clone()),
         })
     }
@@ -137,6 +141,10 @@ pub fn routes() -> Routes {
         .put("/api/v1/garmin/key", garmin::put_garmin_key)
         .delete("/api/v1/garmin/key", garmin::delete_garmin_key)
         .post("/api/v1/garmin/sync", garmin::request_garmin_sync)
+        .get("/api/v1/intervals", intervals::get_intervals)
+        .put("/api/v1/intervals/key", intervals::put_intervals_key)
+        .delete("/api/v1/intervals/key", intervals::delete_intervals_key)
+        .post("/api/v1/intervals/send", intervals::request_intervals_send)
         .get("/api/v1/imports/macrofactor", macrofactor::last_import)
         .post("/api/v1/imports/macrofactor", macrofactor::import)
         .get("/api/v1/zones", zones::get_zones)

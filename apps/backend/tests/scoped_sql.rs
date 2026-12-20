@@ -46,6 +46,7 @@ const REPOSITORIES: &[&str] = &[
     "solved_weeks.rs",
     "plans.rs",
     "muscle_calibration.rs",
+    "send_workouts/repo.rs",
 ];
 
 /// Where `UserScope::authenticated` may be called: where authentication proves who the user is.

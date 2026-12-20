@@ -146,6 +146,7 @@ pub fn app_with_limits(pool: &AnyPool, limits: pulse_api::auth::limits::AuthLimi
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        intervals_url: "http://127.0.0.1:9".into(),
         auth_limiter: pulse_api::auth::limits::AuthLimiter::new(limits),
     })
 }

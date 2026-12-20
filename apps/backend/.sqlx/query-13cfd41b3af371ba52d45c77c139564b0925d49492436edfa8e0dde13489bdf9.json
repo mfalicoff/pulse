@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO watch_sends (user_id, sent_at, workouts, sent, error, first_day, last_day)\n         VALUES ($1, $2, $3, $4, $5, $6, $7)\n         ON CONFLICT (user_id) DO UPDATE SET\n            sent_at = excluded.sent_at, workouts = excluded.workouts, sent = excluded.sent, error = excluded.error,\n            first_day = excluded.first_day, last_day = excluded.last_day",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "13cfd41b3af371ba52d45c77c139564b0925d49492436edfa8e0dde13489bdf9"
+}

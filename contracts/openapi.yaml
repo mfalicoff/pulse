@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.19.0
+  version: 0.20.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -70,6 +70,13 @@ tags:
       only by its last 4 characters. The `garmin_sync` job (`GET /api/v1/jobs`) syncs every hour: 8 weeks back the
       first time, then from 2 days before the last date reached. A key that is a JWT carries its expiry, and the app
       warns 14 days before. See `docs/pulse/data-sources.md`, "Garmin".
+  - name: intervals
+    description: |
+      Sending planned workouts to the watch through intervals.icu: one API key per user, stored encrypted and shown
+      only by its last 4 characters. The `workout_send` job (`GET /api/v1/jobs`) runs every day and after every
+      re-plan: it creates on the user's intervals.icu calendar the swim, bike and run sessions planned for the next 7
+      days, updates the ones that moved or changed and removes the ones the plan dropped; intervals.icu passes them on
+      to the watch. See `docs/pulse/data-sources.md`, "intervals.icu".
   - name: imports
     description: |
       History imported from files: MacroFactor's `.xlsx` export (daily nutrition, workouts with their sets, leg sets
@@ -1430,6 +1437,113 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "409":
           description: No Garmin key is saved (`garmin_not_connected`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/intervals:
+    get:
+      operationId: getIntervals
+      summary: The account's intervals.icu connection.
+      description: |
+        Whether an intervals.icu key is saved, its last 4 characters, and the last daily send. Whether the send is
+        running or failing is in `GET /api/v1/jobs` (`workout_send`).
+      tags: [intervals]
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntervalsStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/intervals/key:
+    put:
+      operationId: putIntervalsKey
+      summary: Save or replace the account's intervals.icu key.
+      description: |
+        Stores the intervals.icu API key encrypted, replacing any earlier one, and asks for a send now. The key is
+        never returned: only its last 4 characters. intervals.icu checks it on the first send: a refused key fails
+        the `workout_send` job with `intervals_key_rejected`.
+      tags: [intervals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntervalsKeyRequest"
+      responses:
+        "200":
+          description: The key was saved; the connection as it is now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntervalsStatus"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: |
+            The server has no key to encrypt secrets with (`server_key_missing`): its admin sets
+            `PULSE_SECRET_KEY_FILE`. Nothing was saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteIntervalsKey
+      summary: Disconnect intervals.icu.
+      description: |
+        Removes the workouts sent for today on from the intervals.icu calendar (and so the watch), since nothing
+        would keep them up to date any more, then deletes the key. A send already running finishes first. Workouts of
+        past days stay on the calendar.
+      tags: [intervals]
+      responses:
+        "200":
+          description: The key was deleted; what was removed from intervals.icu.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntervalsDisconnected"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/intervals/send:
+    post:
+      operationId: requestIntervalsSend
+      summary: Send workouts to intervals.icu now.
+      description: |
+        Asks for a send as soon as the scheduler has a free slot. Follow it in `GET /api/v1/jobs` (`workout_send`)
+        and `GET /api/v1/intervals` (`last_send`).
+      tags: [intervals]
+      responses:
+        "202":
+          description: The send is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: No intervals.icu key is saved (`intervals_not_connected`).
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -3267,6 +3381,74 @@ components:
         key:
           type: string
           description: The Personal API key, 8 to 512 characters with no spaces (surrounding whitespace is removed).
+    IntervalsStatus:
+      type: object
+      description: The account's intervals.icu connection. `last_send` is left out until a daily send finishes.
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+          description: Whether a key is saved.
+        key:
+          $ref: "#/components/schemas/IntervalsKey"
+        last_send:
+          $ref: "#/components/schemas/IntervalsLastSend"
+    IntervalsKey:
+      type: object
+      description: The saved key, as far as it is shown. Absent when no key is saved.
+      required: [last4, saved_at]
+      properties:
+        last4:
+          type: string
+          description: The key's last 4 characters.
+        saved_at:
+          type: string
+          format: date-time
+    IntervalsLastSend:
+      type: object
+      description: |
+        The last daily send: how many of the workouts planned from `first` to `last` are on the intervals.icu calendar
+        as planned, and the first failure, worded for the user, when one failed.
+      required: [at, workouts, sent, first, last]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When the send ran.
+        workouts:
+          type: integer
+          description: The watch workouts planned from `first` to `last` (two for a brick).
+        sent:
+          type: integer
+          description: How many of them are on the intervals.icu calendar as planned.
+        error:
+          type: string
+          description: The send's first failure, worded for the user. Absent when nothing failed.
+        first:
+          $ref: "#/components/schemas/LocalDate"
+        last:
+          $ref: "#/components/schemas/LocalDate"
+    IntervalsKeyRequest:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          description: The intervals.icu API key, 8 to 512 characters with no spaces (surrounding whitespace is removed).
+    IntervalsDisconnected:
+      type: object
+      description: What disconnecting removed from intervals.icu.
+      required: [removed, left]
+      properties:
+        removed:
+          type: integer
+          description: Workouts removed from the intervals.icu calendar.
+        left:
+          type: integer
+          description: Workouts that couldn't be removed; the user deletes them on intervals.icu.
+        message:
+          type: string
+          description: A sentence for the user about the workouts removed or left. Absent when none had been sent.
     MacroFactorImportRequest:
       type: object
       required: [time_zone, file_base64]

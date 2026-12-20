@@ -9,7 +9,7 @@ Every source is optional. With none, Pulse still works from check-ins and routin
 | MacroFactor Workouts | Session through Health Connect / HealthKit; muscles and sets from a **routine tap** | See "Strength workouts" below |
 | MacroFactor exports | Upload of the `.xlsx` export or the Workout Log CSV in the app (`POST /api/v1/imports/macrofactor`, ported from tri-planner's `macrofactor.py`) | History backfill: nutrition days, real sets with weight, reps and RIR, leg sets per day. Re-importing replaces the days the file covers. Never required |
 | Check-in | The app | Soreness by region, energy, alcohol, illness, cycle symptoms |
-| intervals.icu | `pulse-api` with the user's key (tri-planner's `send_workouts.py`) | Sends planned workouts to the Garmin watch (v2) |
+| intervals.icu | `pulse-api` with the user's key (ported from tri-planner's `send_workouts.py`) | Sends planned workouts to the Garmin watch (v2). See "intervals.icu" below |
 
 ## Garmin
 
@@ -20,6 +20,15 @@ Every source is optional. With none, Pulse still works from check-ins and routin
 - A key that is a JWT carries its expiry: Pulse records it on each sync and the Connect screen warns 14 days before (`GET /api/v1/garmin`). An expired key stops the sync (`key_expired`) without calling Garmin.
 - FIT files are parsed in Rust (`fitparser`) for streams, laps and the workout views (scoring.md): sessions (one per sport in a multisport file), laps, per-second streams (heart rate, power, speed and pace, GPS, cadence, altitude, temperature, running dynamics) and timer pauses. Cadence is steps per minute on foot and revolutions per minute on a bike. The raw file is kept in the user's files folder and parsed again when the parser changes; the device's own NP, IF and TSS are kept for comparison only, since Pulse computes its own.
 - Recovery heart rate needs the HR stream after the last effort: the best data is a recording kept running for 2 minutes after the effort. Otherwise Pulse uses the all-day heart rate after the activity, sampled less often, and marks the value approximate.
+
+## intervals.icu
+
+Pulse doesn't read from intervals.icu: it writes the plan to it, and intervals.icu passes each workout on to a Garmin watch connected there.
+
+- One intervals.icu API key per user (intervals.icu, Settings, Developer settings), saved with `PUT /api/v1/intervals/key`, stored encrypted and shown only by its last 4 characters. intervals.icu checks it on the first send: a refused key fails the send (`intervals_key_rejected`) and the last send says so.
+- The send (`workout_send`) runs daily per user, at once after every week solve (so after every re-plan) and after the key is saved, and when the app asks (`POST /api/v1/intervals/send`). It creates on the intervals.icu calendar every swim, bike, run and brick placed in the next 7 days (a brick as two workouts, a session on the commute as one per leg), updates the ones that moved or changed and any later one already sent, removes the ones the re-plan dropped, and leaves the rest alone. Strength isn't sent. Each workout's steps are held to power, pace or heart rate by the thresholds in force today, race-pace steps to the race effort the planner gave the session, and long sessions carry the fuelling sentence at today's body weight. The forecast doesn't reach the solves yet, so no session is treated as hot.
+- A refused key or an unreachable server stops the send and marks the rest failed; any other failure marks only its workout, and the next send tries again. `GET /api/v1/intervals` shows the last daily send: how many of the next 7 days' workouts are on the calendar as planned, and the first failure.
+- Disconnecting (`DELETE /api/v1/intervals/key`) first removes the workouts sent for today on, since nothing would keep them up to date any more; past days stay as the record of what was planned. What couldn't be removed is named, for the user to delete on intervals.icu.
 
 ## Health Connect and HealthKit
 

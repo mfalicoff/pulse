@@ -371,6 +371,8 @@ def placement_json(
         "plan_id": plan_id,
         "place": place.value if place else None,
         "workout": _workout(settings, week_start, p, effort),
+        # Race-pace steps' effort on its day, for the watch workouts `pulse-api` sends (`send_workouts.planned`).
+        "race_effort": to_json(effort(week_start + timedelta(days=p.day))),
     }
 
 

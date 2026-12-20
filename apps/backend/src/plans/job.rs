@@ -185,6 +185,12 @@ pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Repo
         }
     }
     tracing::info!(built = built.len(), solved = solved.len(), "weeks solved");
+    // The watch follows the solved weeks: the send runs next (it has nothing to do without intervals.icu).
+    if !solved.is_empty() {
+        crate::jobs::repo::request_run(pool, user, crate::send_workouts::job::KIND, now)
+            .await
+            .map_err(|_| JobError::DATABASE)?;
+    }
     match failure {
         Some(e) => Err(e),
         None => Ok(Report { outcome: Outcome::Done, built, solved }),

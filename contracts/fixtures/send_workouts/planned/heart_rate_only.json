@@ -1,6 +1,11 @@
 {
   "description": "Only a threshold heart rate: the event's target is HR.",
   "input": {
+    "effort": {
+      "bike_ftp": 0.77,
+      "run_threshold": 0.9,
+      "swim_css_plus_s": 9
+    },
     "hot": false,
     "placement": {
       "day": 1,

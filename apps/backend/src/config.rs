@@ -26,6 +26,8 @@ pub const DEFAULT_READY_TIMEOUT_MS: u64 = 2000;
 pub const DEFAULT_FILES_DIR: &str = "files";
 /// The default Garmin Personal API address.
 pub const DEFAULT_GARMIN_URL: &str = crate::garmin::DEFAULT_URL;
+/// The default intervals.icu address.
+pub const DEFAULT_INTERVALS_URL: &str = crate::send_workouts::DEFAULT_URL;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -46,6 +48,8 @@ pub struct Config {
     pub secret_key: Option<ServerKey>,
     /// `PULSE_GARMIN_URL`: the Garmin Personal API's base URL, without a trailing slash. Only tests change it.
     pub garmin_url: String,
+    /// `PULSE_INTERVALS_URL`: intervals.icu's base URL, without a trailing slash. Only tests change it.
+    pub intervals_url: String,
     /// `PULSE_AUTH_ADDRESS_BURST`, `PULSE_AUTH_ADDRESS_PER_MINUTE`, `PULSE_AUTH_ACCOUNT_FAILURES`,
     /// `PULSE_AUTH_ACCOUNT_LOCKOUT_MINUTES` and `PULSE_TRUSTED_PROXIES`: the limits on sign-up, sign-in and refresh
     /// (`src/auth/limits.rs`).
@@ -112,6 +116,12 @@ impl Config {
         }
         let garmin_url = garmin_url.trim_end_matches('/').to_owned();
 
+        let intervals_url = get("PULSE_INTERVALS_URL")?.unwrap_or_else(|| DEFAULT_INTERVALS_URL.to_owned());
+        if !(intervals_url.starts_with("http://") || intervals_url.starts_with("https://")) {
+            return Err(invalid("PULSE_INTERVALS_URL", "an http:// or https:// URL"));
+        }
+        let intervals_url = intervals_url.trim_end_matches('/').to_owned();
+
         let auth_limits = auth_limits(&get)?;
 
         Ok(Config {
@@ -123,6 +133,7 @@ impl Config {
             files_dir,
             secret_key,
             garmin_url,
+            intervals_url,
             auth_limits,
         })
     }
@@ -247,6 +258,7 @@ mod tests {
         assert_eq!(config.files_dir, PathBuf::from(DEFAULT_FILES_DIR));
         assert_eq!(config.secret_key, None);
         assert_eq!(config.garmin_url, DEFAULT_GARMIN_URL);
+        assert_eq!(config.intervals_url, DEFAULT_INTERVALS_URL);
         assert_eq!(config.auth_limits, AuthLimits::default());
         assert!(config.auth_limits.trusted_proxies.is_empty());
     }
@@ -261,6 +273,7 @@ mod tests {
             ("PULSE_READY_TIMEOUT_MS", "500"),
             ("PULSE_FILES_DIR", "/data/files"),
             ("PULSE_GARMIN_URL", "http://127.0.0.1:9100/"),
+            ("PULSE_INTERVALS_URL", "http://127.0.0.1:9200/"),
             ("PULSE_AUTH_ADDRESS_BURST", "5"),
             ("PULSE_AUTH_ADDRESS_PER_MINUTE", "2"),
             ("PULSE_AUTH_ACCOUNT_FAILURES", "3"),
@@ -275,6 +288,7 @@ mod tests {
         assert_eq!(config.ready_timeout, Duration::from_millis(500));
         assert_eq!(config.files_dir, PathBuf::from("/data/files"));
         assert_eq!(config.garmin_url, "http://127.0.0.1:9100");
+        assert_eq!(config.intervals_url, "http://127.0.0.1:9200");
         let limits = &config.auth_limits;
         assert_eq!((limits.address_burst, limits.address_per_minute, limits.account_failures), (5, 2, 3));
         assert_eq!(limits.account_lockout, Duration::from_secs(3600));

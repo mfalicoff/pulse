@@ -45,6 +45,7 @@ fn app(pool: &AnyPool, files: &Path) -> Router {
         files_dir: files.to_path_buf(),
         secret_key: Some(key()),
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        intervals_url: "http://127.0.0.1:9".into(),
         auth_limiter: pulse_api::auth::limits::AuthLimiter::new(Default::default()),
     })
 }
@@ -203,6 +204,35 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
         solved_at: 4_000,
     };
     pulse_api::solved_weeks::save(pool, &scope, &week).await.unwrap();
+
+    // A workout sent to intervals.icu, and the last send's summary.
+    {
+        use pulse_api::send_workouts::{LastSend, Rows, Sent, repo};
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 3, 4).unwrap();
+        let sent = Sent {
+            key: "2026-03-02/run-1".into(),
+            week_start: day - chrono::TimeDelta::days(2),
+            session_id: "run-1".into(),
+            part: String::new(),
+            day,
+            event_id: Some(format!("invented-event-{n}")),
+            fingerprint: Some("0".repeat(32)),
+            sent_at: chrono::DateTime::from_timestamp_millis(4_000),
+            updated_at: None,
+            error: None,
+            failed_at: None,
+        };
+        repo::DbRows { pool, user: &scope }.save(&sent).await.unwrap();
+        let last = LastSend {
+            at: chrono::DateTime::from_timestamp_millis(4_000).unwrap(),
+            workouts: 1,
+            sent: 1,
+            error: None,
+            first: day,
+            last: day + chrono::TimeDelta::days(6),
+        };
+        repo::set_last_send(pool, &scope, &last).await.unwrap();
+    }
 
     // A training plan and the planning settings, through the endpoints.
     let plan = json!({

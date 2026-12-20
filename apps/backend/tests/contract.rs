@@ -720,6 +720,37 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send_as(&g, admin_auth, "post", "/api/v1/garmin/sync", None).await);
         all.push(send_as(&g, admin_auth, "delete", "/api/v1/garmin/key", None).await);
     }
+    // intervals.icu: the server without a server key refuses to store a key; on one with a key, every answer before
+    // and after connecting, with a last send (intervals.icu itself isn't reached: nothing was sent).
+    let intervals_key = json!({ "key": "inventedIntervalsKey42" });
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/intervals/key", Some(intervals_key.clone())).await);
+    {
+        let intervals_files = tempfile::tempdir().unwrap();
+        let i = common::fake_garmin::app(&up_db, intervals_files.path(), "http://127.0.0.1:9");
+        all.push(send_as(&i, admin_auth, "get", "/api/v1/intervals", None).await);
+        all.push(send(&i, "get", "/api/v1/intervals", None).await);
+        all.push(send_as(&i, admin_auth, "post", "/api/v1/intervals/send", None).await);
+        all.push(send(&i, "post", "/api/v1/intervals/send", None).await);
+        all.push(send_as(&i, admin_auth, "delete", "/api/v1/intervals/key", None).await);
+        all.push(send(&i, "delete", "/api/v1/intervals/key", None).await);
+        all.push(send_as(&i, admin_auth, "put", "/api/v1/intervals/key", Some(json!({ "key": "short" }))).await);
+        all.push(send(&i, "put", "/api/v1/intervals/key", Some(intervals_key.clone())).await);
+        all.push(send_as(&i, admin_auth, "put", "/api/v1/intervals/key", Some(intervals_key)).await);
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let last = pulse_api::send_workouts::LastSend {
+            at: chrono::DateTime::from_timestamp_millis(1_800_000_000_000).unwrap(),
+            workouts: 4,
+            sent: 3,
+            error: Some("intervals.icu is busy. The next send tries again.".into()),
+            first: day,
+            last: day + chrono::TimeDelta::days(6),
+        };
+        pulse_api::send_workouts::repo::set_last_send(&up_db, &scope, &last).await.unwrap();
+        all.push(send_as(&i, admin_auth, "get", "/api/v1/intervals", None).await);
+        all.push(send_as(&i, admin_auth, "post", "/api/v1/intervals/send", None).await);
+        all.push(send_as(&i, admin_auth, "delete", "/api/v1/intervals/key", None).await);
+    }
     // Imports: none yet, a CSV, the last import, a rejected file, a bad time zone, a file too large, and no token.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/imports/macrofactor", None).await);
     let csv = base64::engine::general_purpose::STANDARD

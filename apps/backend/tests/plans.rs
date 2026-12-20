@@ -84,6 +84,7 @@ async fn state(pool: &sqlx::AnyPool) -> (AppState, Seen) {
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        intervals_url: "http://127.0.0.1:9".into(),
         auth_limiter: pulse_api::auth::limits::AuthLimiter::new(Default::default()),
     };
     (state, seen)

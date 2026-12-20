@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth.dart';
+import '../notifications/inbox_data.dart';
+import '../notifications/inbox_screen.dart';
 import '../routines/routines_data.dart' show problemMessage;
 import '../scores/score_routes.dart';
 import '../settings/routes.dart';
@@ -39,13 +41,21 @@ class TodayRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(todayProvider);
     Future<void> refresh() async {
-      ref.invalidate(todayProvider);
+      ref
+        ..invalidate(todayProvider)
+        ..invalidate(inboxUnreadProvider);
       await ref.read(todayProvider.future).then((_) {}, onError: (_) {});
     }
 
     return TodayScreen(
       view: value.value,
       now: ref.watch(clockProvider)(),
+      unread: ref.watch(inboxUnreadProvider).value ?? false,
+      onInbox: () async {
+        await GoRouter.maybeOf(context)?.push<void>(InboxRoutes.inbox);
+        // Opened or marked read there: read the dot again.
+        ref.invalidate(inboxUnreadProvider);
+      },
       error: value.hasError && !value.isLoading ? value.error : null,
       onRetry: () => ref.invalidate(todayProvider),
       onRefresh: refresh,
@@ -74,9 +84,17 @@ class TodayScreen extends StatelessWidget {
     this.onRetry,
     this.onRefresh,
     this.onSync,
+    this.unread = false,
+    this.onInbox,
   });
 
   final TodayView? view;
+
+  /// Whether a notification is unread: the dot on the bell.
+  final bool unread;
+
+  /// The bell: opens the inbox.
+  final VoidCallback? onInbox;
 
   /// The phone's time, for the date above the title while nothing has loaded.
   final DateTime? now;
@@ -99,6 +117,9 @@ class TodayScreen extends StatelessWidget {
         date: date == null ? null : longDate(date),
         syncLabel: view?.syncLabel,
         onSync: onSync,
+        unread: unread,
+        onInbox:
+            onInbox ?? () => GoRouter.maybeOf(context)?.push(InboxRoutes.inbox),
       ),
       if (view != null) ..._content(context, view),
       if (view == null && error != null) ...[
@@ -207,21 +228,30 @@ class TodayScreen extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({this.date, this.syncLabel, this.onSync});
+  const _Header({
+    this.date,
+    this.syncLabel,
+    this.onSync,
+    this.unread = false,
+    this.onInbox,
+  });
 
   final String? date;
   final String? syncLabel;
   final Future<void> Function()? onSync;
+  final bool unread;
+  final VoidCallback? onInbox;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.pulseColors;
     final date = this.date;
     final syncLabel = this.syncLabel;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    // The buttons sit at the bottom right, beside the title: the date above runs the full width under none of them.
+    return Stack(
       children: [
-        Expanded(
+        SizedBox(
+          width: double.infinity,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -239,21 +269,55 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        Row(
-          children: [
-            if (syncLabel != null) ...[
-              Text(syncLabel, style: sansStyle(colors.inkMuted, size: 13)),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Row(
+            children: [
+              if (syncLabel != null) ...[
+                Text(syncLabel, style: sansStyle(colors.inkMuted, size: 13)),
+                const SizedBox(width: PulseSpacing.space2),
+              ],
+              _SyncButton(onSync: onSync),
               const SizedBox(width: PulseSpacing.space2),
+              _SquareButton(
+                label: unread ? 'Inbox, unread notifications' : 'Inbox',
+                onTap: onInbox,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const DraftIconView(DraftIcon.bell, size: 20),
+                    if (unread)
+                      // An 8-point dot 10 points from the button's top and 11 from its right, in a 2-point ring of
+                      // the button's fill; the icon sits 12 points in on each side.
+                      Positioned(
+                        top: -4,
+                        right: -3,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: context.pulseColors.ink,
+                            border: Border.all(
+                              color: context.pulseColors.surface2,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: PulseSpacing.space2),
+              _SquareButton(
+                label: 'Settings',
+                onTap: () =>
+                    GoRouter.maybeOf(context)?.push(SettingsRoutes.settings),
+                child: const DraftIconView(DraftIcon.gear, size: 20),
+              ),
             ],
-            _SyncButton(onSync: onSync),
-            const SizedBox(width: PulseSpacing.space2),
-            _SquareButton(
-              label: 'Settings',
-              onTap: () =>
-                  GoRouter.maybeOf(context)?.push(SettingsRoutes.settings),
-              child: const DraftIconView(DraftIcon.gear, size: 20),
-            ),
-          ],
+          ),
         ),
       ],
     );

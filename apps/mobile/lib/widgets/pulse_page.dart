@@ -18,6 +18,7 @@ class PulsePage extends StatelessWidget {
     this.lede,
     required this.children,
     this.footer,
+    this.action,
   });
 
   /// The back link's label: where it goes.
@@ -31,6 +32,9 @@ class PulsePage extends StatelessWidget {
 
   /// The actions at the bottom of the screen, under a spacer that takes the room the content leaves.
   final Widget? footer;
+
+  /// An action at the right of the back link, such as "Mark all read".
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +64,17 @@ class PulsePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BackLink(label: back, onTap: onBack),
+                  if (action case final action?)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: BackLink(label: back, onTap: onBack),
+                        ),
+                        action,
+                      ],
+                    )
+                  else
+                    BackLink(label: back, onTap: onBack),
                   const SizedBox(height: PulseSpacing.space1),
                   Semantics(
                     header: true,

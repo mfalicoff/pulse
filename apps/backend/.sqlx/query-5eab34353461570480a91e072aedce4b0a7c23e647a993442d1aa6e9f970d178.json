@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO notification_settings\n            (user_id, which_routine, morning_recovery, check_in_reminder, check_in_time, garmin, quiet_hours, quiet_from,\n             quiet_to, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n         ON CONFLICT (user_id) DO UPDATE SET\n            which_routine = excluded.which_routine, morning_recovery = excluded.morning_recovery,\n            check_in_reminder = excluded.check_in_reminder, check_in_time = excluded.check_in_time,\n            garmin = excluded.garmin, quiet_hours = excluded.quiet_hours, quiet_from = excluded.quiet_from,\n            quiet_to = excluded.quiet_to, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "5eab34353461570480a91e072aedce4b0a7c23e647a993442d1aa6e9f970d178"
+}

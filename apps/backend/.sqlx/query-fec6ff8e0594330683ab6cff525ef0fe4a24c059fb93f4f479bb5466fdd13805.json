@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE notifications SET opened_at = $3 WHERE id = $1 AND user_id = $2 AND opened_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "fec6ff8e0594330683ab6cff525ef0fe4a24c059fb93f4f479bb5466fdd13805"
+}

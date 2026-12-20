@@ -1,5 +1,6 @@
 /// The background upload: a periodic task (WorkManager on Android, BGTaskScheduler on iOS, both through the
-/// `workmanager` package) that runs [HealthSync] every few hours, in its own isolate, even when the app is closed.
+/// `workmanager` package) that runs [HealthSync] every few hours, in its own isolate, even when the app is closed,
+/// then shows the server's pending notifications ([ServerNotifications]).
 /// Opening the app runs it too (`app.dart`), so a phone that rarely runs background tasks still catches up.
 library;
 
@@ -11,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:workmanager/workmanager.dart';
 
+import '../notifications/server_notifications.dart';
 import 'health_sync.dart';
 
 /// The task's unique name and its task name. On iOS this is also the BGTaskScheduler identifier, listed under
@@ -48,12 +50,14 @@ void healthSyncDispatcher() {
   Workmanager().executeTask((task, _) => runBackgroundSync());
 }
 
-/// One background run, with its own providers (the app's may not exist). Returns whether the task succeeded; false
-/// asks the system to retry it later.
+/// One background run, with its own providers (the app's may not exist): the upload, then the server's pending
+/// notifications shown on the phone. Returns whether the task succeeded; false asks the system to retry it later.
 Future<bool> runBackgroundSync({List<Override> overrides = const []}) async {
   final container = ProviderContainer(overrides: overrides);
   try {
-    return switch (await container.read(healthSyncProvider).run()) {
+    final outcome = await container.read(healthSyncProvider).run();
+    await container.read(serverNotificationsProvider).deliver();
+    return switch (outcome) {
       HealthSyncOutcome.done ||
       HealthSyncOutcome.idle ||
       HealthSyncOutcome.busy => true,

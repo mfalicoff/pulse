@@ -558,9 +558,11 @@ void main() {
       expect((body! as Map)['routine_id'], 'r-push-a');
       // Dated in the phone's own zone, as is every read.
       expect((body as Map)['time_zone'], _zone);
+      // The routines and the user's settings aren't dated, so they carry no zone.
+      const undated = {'/api/v1/routines', '/api/v1/settings'};
       final zoned = [
         for (final r in server.requests)
-          if (r.path != '/api/v1/routines') r.query['time_zone'],
+          if (!undated.contains(r.path)) r.query['time_zone'],
       ];
       expect(zoned, isNotEmpty);
       expect(zoned, everyElement(_zone));

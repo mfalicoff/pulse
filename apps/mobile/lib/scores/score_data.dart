@@ -9,7 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api.g.dart';
 import '../auth/auth.dart';
-import '../train/train_data.dart' show isoDate, timeZoneOf;
+import '../time_zone.dart';
+import '../train/train_data.dart' show isoDate;
 import 'score_widgets.dart';
 
 // --- Wording ----------------------------------------------------------------------------------------------------
@@ -458,7 +459,7 @@ final recoveryProvider = FutureProvider.autoDispose
       final now = ref.watch(clockProvider)();
       final day = await api.getRecoveryDay(
         date ?? isoDate(now),
-        timeZone: timeZoneOf(now),
+        timeZone: await ref.watch(timeZoneProvider).at(now),
       );
       return recoveryView(day, now);
     });
@@ -466,7 +467,7 @@ final recoveryProvider = FutureProvider.autoDispose
 // --- Strain ---------------------------------------------------------------------------------------------------
 
 /// What an activity row's icon shows.
-enum ActivityKind { run, walk, ride, swim, strength, other, steps, stress }
+enum ActivityKind { run, walk, ride, swim, strength, other, steps }
 
 /// A row of Strain's activities.
 class ActivityView {
@@ -483,7 +484,7 @@ class ActivityView {
   final String note;
   final String? strain;
 
-  /// The activity's id, to open its workout view; null for steps and stress.
+  /// The activity's id, to open its workout view; null for steps.
   final String? id;
 }
 
@@ -503,7 +504,7 @@ class LoadView {
   final String form;
   final bool formPositive;
 
-  /// "Building", "Maintaining", "Detraining" or "Overreaching", once the server sends it.
+  /// "Building", "Maintaining", "Detraining" or "Overreaching"; null while the server has none (no fitness yet).
   final String? state;
 
   /// The acute:chronic ratio, left out while fitness is 0.
@@ -686,6 +687,13 @@ StrainView strainView(StrainDay day, DateTime now) {
       fatigue: load.fatigue.round().toString(),
       form: signed(load.form),
       formPositive: load.form.round() >= 0,
+      state: switch (load.state) {
+        TrainingLoadState.building => 'Building',
+        TrainingLoadState.maintaining => 'Maintaining',
+        TrainingLoadState.detraining => 'Detraining',
+        TrainingLoadState.overreaching => 'Overreaching',
+        null => null,
+      },
       ratio: load.acuteChronic,
     ),
     week: [
@@ -706,7 +714,7 @@ final strainProvider = FutureProvider.autoDispose.family<StrainView, String?>((
   final now = ref.watch(clockProvider)();
   final day = await api.getStrainDay(
     date ?? isoDate(now),
-    timeZone: timeZoneOf(now),
+    timeZone: await ref.watch(timeZoneProvider).at(now),
   );
   return strainView(day, now);
 });
@@ -1003,7 +1011,7 @@ final sleepProvider = FutureProvider.autoDispose.family<SleepView, String?>((
   final now = ref.watch(clockProvider)();
   final day = await api.getSleepDay(
     date ?? isoDate(now),
-    timeZone: timeZoneOf(now),
+    timeZone: await ref.watch(timeZoneProvider).at(now),
   );
   return sleepView(day);
 });

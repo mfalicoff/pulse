@@ -8,9 +8,13 @@ import 'package:pulse/api/api_client.dart';
 import 'package:pulse/auth/auth.dart';
 import 'package:pulse/routines/muscles.dart';
 import 'package:pulse/routines/routes.dart';
+import 'package:pulse/routines/routine_edit_screen.dart';
+import 'package:pulse/routines/routines_data.dart';
 import 'package:pulse/routines/routines_screen.dart';
 import 'package:pulse/theme/pulse_theme.dart';
+import 'package:pulse/time_zone.dart';
 
+import '../support/time_zone.dart';
 import 'fake_routines_api.dart';
 import 'samples.dart';
 
@@ -34,7 +38,11 @@ Future<GoRouter> pumpRoutines(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [apiProvider.overrideWithValue(PulseApi(server))],
+      overrides: [
+        apiProvider.overrideWithValue(PulseApi(server)),
+        clockProvider.overrideWithValue(() => now),
+        timeZoneProvider.overrideWithValue(const FixedTimeZone(zone)),
+      ],
       child: MaterialApp.router(
         theme: pulseTheme(Brightness.dark),
         routerConfig: router,
@@ -44,6 +52,33 @@ Future<GoRouter> pumpRoutines(
   await tester.pumpAndSettle();
   return router;
 }
+
+/// The day the tests run on: Saturday 19 December 2026.
+final now = DateTime(2026, 12, 19, 9);
+
+/// The phone's time zone in these tests (invented).
+const zone = 'America/Toronto';
+
+/// [r] at [position] in the rotation, last done on [lastDone].
+Routine placed(Routine r, int? position, [String? lastDone]) => Routine(
+  id: r.id,
+  name: r.name,
+  usualMinutes: r.usualMinutes,
+  rotationPosition: position,
+  lastDoneOn: lastDone,
+  exercises: r.exercises,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt,
+);
+
+/// The sample routines with Push A, Pull B, Legs A and Upper C in the rotation, as the routines card has them.
+List<Routine> rotatedRoutines() => [
+  placed(sampleRoutines[0], 1, '2026-12-16'),
+  placed(sampleRoutines[1], 2, '2026-12-14'),
+  placed(sampleRoutines[2], 3, '2026-12-18'),
+  placed(sampleRoutines[3], 4),
+  placed(sampleRoutines[4], null, '2026-11-09'),
+];
 
 Map<String, dynamic> lastBody(FakeRoutinesTransport server, String method) =>
     server.requests.lastWhere((r) => r.method == method).body!
@@ -82,6 +117,57 @@ void main() {
       expect(routineSummary(sampleRoutines.first), '5 exercises · 50 min');
     });
 
+    test('when a routine was last done reads as the list says it', () {
+      expect(lastDoneWords('2026-12-19', now), 'Today');
+      expect(lastDoneWords('2026-12-18', now), 'Yesterday');
+      expect(lastDoneWords('2026-12-16', now), '3 days ago');
+      expect(lastDoneWords('2026-12-06', now), '13 days ago');
+      expect(lastDoneWords('2026-12-05', now), '5 Dec');
+      expect(lastDoneWords('2025-11-09', now), '9 Nov 2025');
+    });
+
+    test("a routine's place in the rotation reads between its neighbours", () {
+      const others = ['Push A', 'Legs A', 'Upper C'];
+      String where(int? at, {bool on = true}) =>
+          rotationWhere(others: others, position: at, inRotation: on);
+      expect(where(1), 'After Push A, before Legs A');
+      expect(where(0), 'After Upper C, before Push A');
+      expect(where(null), 'After Upper C, before Push A', reason: 'joins last');
+      expect(where(1, on: false), 'Not in the rotation');
+      expect(
+        rotationWhere(others: const [], position: null, inRotation: true),
+        'The only routine in it',
+      );
+      expect(
+        rotationWhere(others: const ['Push A'], position: 0, inRotation: true),
+        'Alternates with Push A',
+      );
+      final row = rotationRowOf(rotatedRoutines(), 'r-pull-b');
+      expect(row.others, ['Push A', 'Legs A', 'Upper C']);
+      expect(row.position, 1);
+      expect(rotationRowOf(rotatedRoutines(), 'r-full-body').position, isNull);
+    });
+
+    test("the server's list becomes the rotation the screen draws", () {
+      final rotation = RoutinesRotation.of(
+        RoutineList(routines: rotatedRoutines(), nextRoutineId: 'r-legs-a'),
+        now,
+      );
+      expect(rotation.program, [
+        'r-push-a',
+        'r-pull-b',
+        'r-legs-a',
+        'r-upper-c',
+      ]);
+      expect(rotation.next, 'r-legs-a');
+      expect(rotation.lastDone, {
+        'r-push-a': '3 days ago',
+        'r-pull-b': '5 days ago',
+        'r-legs-a': 'Yesterday',
+        'r-full-body': '9 Nov',
+      });
+    });
+
     test('the banner names every unmapped exercise and where it is', () {
       final routines = [
         ...sampleRoutines,
@@ -108,13 +194,83 @@ void main() {
     await pumpRoutines(tester, server);
     expect(find.text('1 exercise has no muscles yet'), findsOneWidget);
     expect(find.text('1 to map'), findsOneWidget);
-    // No rotation from the API yet: no program sections.
+    // No rotation: one card, no program sections.
     expect(find.text('PROGRAM · IN ROTATION'), findsNothing);
+    expect(find.text('OTHER ROUTINES'), findsNothing);
 
     await tester.tap(find.text('Legs A'));
     await tester.pumpAndSettle();
     expect(find.text('Back squat'), findsOneWidget);
     expect(find.text('Delete routine'), findsOneWidget);
+  });
+
+  testWidgets('the rotation, the next routine and when each was last done', (
+    tester,
+  ) async {
+    final server = FakeRoutinesTransport(
+      routines: rotatedRoutines(),
+      exercises: sampleCatalogue,
+    )..nextRoutineId = 'r-legs-a';
+    await pumpRoutines(tester, server);
+    expect(server.requests.first.query, {'time_zone': zone});
+    expect(find.text('PROGRAM · IN ROTATION'), findsOneWidget);
+    expect(find.text('OTHER ROUTINES'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('5 exercises · 50 min · 3 days ago'), findsOneWidget);
+    expect(find.text('4 exercises · 60 min · Yesterday'), findsOneWidget);
+    expect(find.text('6 exercises · 50 min'), findsOneWidget);
+    expect(find.text('4 exercises · 40 min · 9 Nov'), findsOneWidget);
+    // In the rotation's order, not by name: Push A, Pull B, Legs A, Upper C, then Full body.
+    final rows = [
+      'Push A',
+      'Pull B',
+      'Legs A',
+      'Upper C',
+      'Full body',
+    ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
+    expect(rows, [...rows]..sort());
+  });
+
+  testWidgets('a routine goes in and out of the rotation', (tester) async {
+    final server = FakeRoutinesTransport(
+      routines: rotatedRoutines(),
+      exercises: sampleCatalogue,
+    );
+    await pumpRoutines(
+      tester,
+      server,
+      location: RoutineRoutes.edit('r-pull-b'),
+    );
+    expect(find.text('In the rotation'), findsWidgets);
+    expect(find.text('After Push A, before Legs A'), findsOneWidget);
+
+    // Saving without touching the switch leaves the rotation as it is.
+    await tester.tap(find.text('Save routine'));
+    await tester.pumpAndSettle();
+    expect(lastBody(server, 'PUT').containsKey('in_rotation'), isFalse);
+
+    // Taken out: the others close up.
+    await tester.tap(find.text('Pull B'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('In the rotation').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Not in the rotation'), findsOneWidget);
+    await tester.tap(find.text('Save routine'));
+    await tester.pumpAndSettle();
+    expect(lastBody(server, 'PUT')['in_rotation'], false);
+    expect(server.routines[1].rotationPosition, isNull);
+    expect(server.routines[2].rotationPosition, 2, reason: 'Legs A moved up');
+
+    // Put back in: it goes last.
+    await tester.tap(find.text('Pull B'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('In the rotation').last);
+    await tester.pumpAndSettle();
+    expect(find.text('After Upper C, before Push A'), findsOneWidget);
+    await tester.tap(find.text('Save routine'));
+    await tester.pumpAndSettle();
+    expect(lastBody(server, 'PUT')['in_rotation'], true);
+    expect(server.routines[1].rotationPosition, 4);
   });
 
   testWidgets('an empty account offers its first routine', (tester) async {

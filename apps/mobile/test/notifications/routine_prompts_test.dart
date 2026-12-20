@@ -13,9 +13,14 @@ import 'package:pulse/notifications/server_notifications.dart';
 import 'package:pulse/settings/preferences.dart';
 import 'package:pulse/storage/isolate_lock.dart';
 import 'package:pulse/storage/json_store.dart';
+import 'package:pulse/time_zone.dart';
 import 'package:pulse_health/pulse_health.dart';
 
 import '../support/fake_server.dart';
+import '../support/time_zone.dart';
+
+/// The phone's (invented) time zone, which a pick is sent with.
+const _zone = 'Europe/Paris';
 
 typedef Shown = ({
   int id,
@@ -131,6 +136,7 @@ void main() {
       sessionLockProvider.overrideWithValue(_OpenLock()),
       localNotifierProvider.overrideWithValue(notifier),
       routinePromptsLockProvider.overrideWithValue(_OpenLock()),
+      timeZoneProvider.overrideWithValue(const FixedTimeZone(_zone)),
     ],
   );
 
@@ -392,7 +398,7 @@ void main() {
       expect(await prompts().answer(payload, 'r-b'), isTrue);
       expect(picks, hasLength(1));
       expect(picks.single.$1, 'health_connect:w-1');
-      expect(picks.single.$2, {'routine_id': 'r-b'});
+      expect(picks.single.$2, {'routine_id': 'r-b', 'time_zone': _zone});
       expect(picks.single.$3, isNotNull);
       // Nothing left to send.
       await prompts().prompt();
@@ -412,7 +418,7 @@ void main() {
         server.offline = false;
         await prompts().prompt();
         expect(picks.single.$1, 'health_connect:w-1');
-        expect(picks.single.$2, {'routine_id': 'r-a'});
+        expect(picks.single.$2, {'routine_id': 'r-a', 'time_zone': _zone});
         final key = picks.single.$3;
 
         // Retried after a server error with the same key; dropped when refused for good.
@@ -458,11 +464,12 @@ void main() {
             sessionLockProvider.overrideWithValue(_OpenLock()),
             localNotifierProvider.overrideWithValue(notifier),
             routinePromptsLockProvider.overrideWithValue(_OpenLock()),
+            timeZoneProvider.overrideWithValue(const FixedTimeZone(_zone)),
           ],
         ),
         isTrue,
       );
-      expect(picks.single.$2, {'routine_id': 'r-a'});
+      expect(picks.single.$2, {'routine_id': 'r-a', 'time_zone': _zone});
     });
   });
 

@@ -9,6 +9,7 @@ import '../routines/routes.dart';
 import '../routines/routines_data.dart';
 import '../theme/motion.dart';
 import '../theme/pulse_theme.dart';
+import '../time_zone.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import '../widgets/pulse_list.dart';
@@ -40,7 +41,9 @@ class LogRoutineRoute extends ConsumerWidget {
                 '/api/v1/strength-sessions/${Uri.encodeComponent(value.sessionId)}/routine',
                 body: StrengthRoutinePick(
                   routineId: option.id,
-                  timeZone: timeZoneOf(ref.read(clockProvider)()),
+                  timeZone: await ref
+                      .read(timeZoneProvider)
+                      .at(ref.read(clockProvider)()),
                 ).toJson(),
               );
           ref.invalidate(trainProvider);

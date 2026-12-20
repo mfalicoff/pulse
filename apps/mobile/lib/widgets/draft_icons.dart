@@ -30,7 +30,12 @@ enum DraftIcon {
   ),
 
   /// A meal in Today's timeline: the fuel bowl without its steam.
-  bowl('M4 11h16a8 8 0 0 1-16 0z');
+  bowl('M4 11h16a8 8 0 0 1-16 0z'),
+
+  /// The link button over a run's map (the run-detail card).
+  link(
+    'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  );
 
   const DraftIcon(this.path);
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.12.0
+  version: 0.13.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -655,7 +655,19 @@ paths:
     get:
       operationId: listRoutines
       summary: The account's routines.
+      description: |
+        Every routine with its place in the program's rotation and the local date it was last done (a strength session
+        linked to it in the last 365 days), and the routine likeliest next (ranked as Train's next routine).
       tags: [strength]
+      parameters:
+        - name: time_zone
+          in: query
+          required: false
+          description: |
+            The user's IANA time zone (`Europe/Paris`): what today is, and the local date of a recording that doesn't
+            carry its own UTC offset. UTC when left out.
+          schema:
+            type: string
       responses:
         "200":
           description: Every routine of the account, by name.
@@ -666,6 +678,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RoutineList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
@@ -733,7 +747,9 @@ paths:
     put:
       operationId: replaceRoutine
       summary: Replace one of the account's routines.
-      description: Its name, usual length and exercises are replaced as a whole.
+      description: |
+        Its name, usual length and exercises are replaced as a whole. Its place in the rotation changes only when
+        `in_rotation` is given.
       tags: [strength]
       parameters:
         - name: id
@@ -2101,6 +2117,9 @@ components:
           type: string
         usual_minutes:
           type: integer
+        rotation_position:
+          type: integer
+          description: Its place in the program's rotation, 1 for the first. Left out outside it.
         exercises:
           type: array
           items:
@@ -4202,13 +4221,17 @@ components:
       description: |
         A routine. `name` is 1 to 100 characters (spaces trimmed and collapsed), unique in the account ignoring case.
         `usual_minutes`, how long it usually takes (1 to 600), scales its template sets by a session's real length.
-        1 to 50 exercises, in order.
+        `in_rotation` puts it in the program's rotation (last, unless it is already in it) or takes it out, closing
+        the gap; left out, a new routine is outside the rotation and a replaced one keeps its place. 1 to 50
+        exercises, in order.
       required: [name, exercises]
       properties:
         name:
           type: string
         usual_minutes:
           type: integer
+        in_rotation:
+          type: boolean
         exercises:
           type: array
           items:
@@ -4242,6 +4265,17 @@ components:
         usual_minutes:
           type: integer
           description: Left out when not given.
+        rotation_position:
+          type: integer
+          description: |
+            Its place in the program's rotation, the routines done in turn: 1 for the first, numbered without gaps.
+            Left out for a routine outside the rotation.
+        last_done_on:
+          type: string
+          format: date
+          description: |
+            The local date of the latest strength session linked to it, in the last 365 days. Only in the list
+            (`listRoutines`); left out when it wasn't done.
         exercises:
           type: array
           items:
@@ -4283,6 +4317,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Routine"
+        next_routine_id:
+          type: string
+          description: |
+            The routine likeliest next today, as Train's next routine: the one due in the rotation first. Left out
+            without routines.
     RecoveryStatus:
       type: string
       description: |
@@ -4797,7 +4836,7 @@ components:
           minimum: 0
     TrainingLoad:
       type: object
-      description: Fitness (CTL), fatigue (ATL) and form (TSB) at the end of the date, with the acute:chronic ratio and the weekly ramp.
+      description: Fitness (CTL), fatigue (ATL) and form (TSB) at the end of the date, with the acute:chronic ratio, the weekly ramp and the training-load state.
       required: [fitness, fatigue, form]
       properties:
         fitness:
@@ -4812,6 +4851,14 @@ components:
         ramp:
           type: number
           description: Fitness on the date minus 7 days before.
+        state:
+          type: string
+          description: >-
+            Where the training load is heading: `overreaching` with form below −30 or fitness rising more than 8 a
+            week, `building` rising 2 to 8, `maintaining` changing by less than 2 either way, `detraining` falling more
+            than 2 (the default thresholds, docs/pulse/scoring.md, "Fitness trend"). Left out while fitness is 0, and
+            with under 8 days of history unless form alone says `overreaching`.
+          enum: [building, maintaining, detraining, overreaching]
     StrainDay:
       type: object
       required: [date, strain, tss, steps_tss, missing, activities, through_day, heart_rate_zones, load, history]
@@ -5042,7 +5089,9 @@ components:
           description: When it reaches 80 at the current recovery rate. Left out when it already has.
     NextRoutine:
       type: object
-      description: The routine likeliest next, ranked as the strength sessions' suggestions are. Left out without routines.
+      description: |
+        The routine likeliest next, ranked as the strength sessions' suggestions are (the one due in the program's
+        rotation first). Left out without routines.
       required: [routine_id, name]
       properties:
         routine_id:

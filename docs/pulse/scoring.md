@@ -15,6 +15,8 @@ Strain = 21 × (1 − e^(−TSS_day / k)), with k = 90 by default: 50 TSS ≈ 9,
 
 Today's strain target comes from recovery: green 14–18, yellow 10–14, red 0–10, by the band the recovery score falls in (so a score capped by illness or an energy deficit gets the lower target), then narrowed by the plan's session for the day when there is one (v2). While recovery has no score (calibrating) there is no target.
 
+Garmin's all-day stress doesn't count toward strain: strain is training load (TSS) and steps only, and the Strain screen has no day-stress row.
+
 Every constant (the 21, k, steps per TSS, each target) is a setting with a default.
 
 ## Recovery (0–100, each morning)
@@ -78,7 +80,7 @@ As in the model doc: fatigue per muscle F = Σ w_m × E(RIR) × K(%1RM) × X_ex 
 - **Fuel's targets** take the day's recorded activities as its training until Pulse plans training (v2); the bedtime is the next night's. Intake is the phone's food entries, else MacroFactor's daily totals.
 - **Muscle readiness** is computed at the end of a past date, or now. Each day's recovery rate takes its recovery score, the night's sleep, and the energy balance and protein of a day that is over. A run's descent and a ride's minutes at zone 3 or above come from its recording (power zones with power, else the sport's heart rate zones). A muscle's **ready time** is when its fatigue decays to readiness 80 at today's rate. **Last trained** is the last local date a set trained it as a primary or secondary muscle, or cardio loaded it; its sets that day count 1 where primary and 0.5 where secondary.
 - **Weekly hard sets** run from Monday to the date, 1 per set where the muscle is primary and 0.5 where secondary; a group (chest; back: lats, upper and lower back; shoulders: the three delts; arms: biceps, triceps, forearms; quads; hamstrings; glutes) shows its most-trained muscle, so one row isn't counted twice. The growth range is 10–20 sets a week.
-- **The next routine** is the likeliest, ranked as a strength session's suggestions (rotation, weekday, longest ago), for the date, or for the day after once a linked session is done on it. Its estimated strain is its usual length at a moderate effort. **A routine's preview** is its primary muscles' readiness if its template sets (unscaled, RIR 2, with the RIR 1–3 range) were done now.
+- **The next routine** is the likeliest, ranked as a strength session's suggestions (the routine due in the user's rotation, the order followed, weekday, longest ago), for the date, or for the day after once a linked session is done on it. Its estimated strain is its usual length at a moderate effort. **A routine's preview** is its primary muscles' readiness if its template sets (unscaled, RIR 2, with the RIR 1–3 range) were done now.
 - **Tonight's bedtime** is the usual wake time (the circular mean of the week's nights, from 3 of them) less tonight's need divided by the last night's efficiency.
 
 ## Insights
@@ -102,7 +104,16 @@ The sentences the day screens show are worded on the server by a fixed set of v1
 
 ## Fitness trend
 
-Fitness, fatigue and form with VO2max and aerobic efficiency; the state is Building, Maintaining, Detraining or Overreaching (model doc, "Score definitions").
+Fitness, fatigue and form with VO2max and aerobic efficiency (model doc, "Score definitions").
+
+The **training-load state** (`TrainingLoad.state`, the badge on Strain's training load card) comes from the weekly ramp (fitness on the date minus 7 days before) and the date's form, checked in this order:
+
+- **Overreaching:** form below −30, or fitness rising more than 8 a week.
+- **Building:** fitness rising 2 to 8 a week.
+- **Maintaining:** fitness changing by less than 2 a week either way (−2 itself counts here).
+- **Detraining:** fitness falling more than 2 a week.
+
+No state while fitness is 0, and none with under 8 days of history unless form alone says Overreaching. Every threshold (−30, 8, 2, −2) is a setting with a default. Computed in `apps/backend/src/load_state.rs`. Why these thresholds: [training-science.md, Training load](../training-science.md#training-load).
 
 ## Zones
 

@@ -563,12 +563,53 @@ async fn a_user_cannot_delete_another_users_exercise(app: Router, users: TwoUser
 
 async fn routines_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
     let TwoUsers { a, b } = users;
-    create_routine(&app, &a, "Upper A", "Bench Press").await;
-    create_routine(&app, &b, "Upper B", "Bench Press").await;
+    let a_upper = create_routine(&app, &a, "Upper A", "Bench Press").await;
+    let b_upper = create_routine(&app, &b, "Upper B", "Bench Press").await;
     // The same name for two users is two routines.
-    create_routine(&app, &b, "Upper A", "Bench Press").await;
+    let b_same = create_routine(&app, &b, "Upper A", "Bench Press").await;
     assert_eq!(routine_names(&app, &a).await, ["Upper A"], "{kind}");
     assert_eq!(routine_names(&app, &b).await, ["Upper A", "Upper B"], "{kind}");
+
+    // Each user's rotation is their own: B's routines in it don't move A's place, and taking one out closes only B's
+    // gap.
+    for (user, id, name) in [(&b, &b_upper, "Upper B"), (&b, &b_same, "Upper A"), (&a, &a_upper, "Upper A")] {
+        let mut body = routine_body(name, "Bench Press");
+        body["in_rotation"] = json!(true);
+        let (status, routine) = call(&app, "PUT", &format!("/api/v1/routines/{id}"), token(user), Some(body)).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {routine}");
+    }
+    let mut out = routine_body("Upper B", "Bench Press");
+    out["in_rotation"] = json!(false);
+    let (status, _) = call(&app, "PUT", &format!("/api/v1/routines/{b_upper}"), token(&b), Some(out)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    let list_of = |user: &TestUser| {
+        let (app, token) = (app.clone(), user.access_token.clone());
+        async move {
+            let (status, list) = call(&app, "GET", "/api/v1/routines", Some(&token), None).await;
+            assert_eq!(status, StatusCode::OK, "{list}");
+            list
+        }
+    };
+    assert_eq!(list_of(&a).await["routines"][0]["rotation_position"], json!(1), "{kind}");
+    assert_eq!(list_of(&b).await["routines"][0]["rotation_position"], json!(1), "{kind}: B's Upper A");
+
+    // B's session titled "Upper A" was done with B's routine: A's list neither dates it nor moves A's next.
+    let yesterday = (chrono::Utc::now() - chrono::TimeDelta::days(1)).date_naive();
+    let batch = json!({
+        "source": "health_connect",
+        "samples": [{
+            "record_id": "b-upper", "kind": "workout", "start": format!("{yesterday}T12:00:00Z"),
+            "end": format!("{yesterday}T12:50:00Z"), "utc_offset_min": 0,
+            "workout": { "activity_type": "strength_training", "title": "Upper A" },
+        }],
+    });
+    let (status, result) = call(&app, "POST", "/api/v1/health/samples", token(&b), Some(batch)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {result}");
+    let a_list = list_of(&a).await;
+    assert!(a_list["routines"][0].get("last_done_on").is_none(), "{kind}: {a_list}");
+    assert_eq!(a_list["next_routine_id"], json!(a_upper), "{kind}");
+    let b_list = list_of(&b).await;
+    assert_eq!(b_list["routines"][0]["last_done_on"], json!(yesterday.to_string()), "{kind}");
 }
 
 async fn a_routine_cannot_pick_another_users_exercise(app: Router, users: TwoUsers, kind: &'static str) {

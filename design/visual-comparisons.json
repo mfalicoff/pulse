@@ -3,7 +3,7 @@
   "cards": {
     "today": {
       "verdict": {
-        "android": "deviates",
+        "android": "matches",
         "ios": "not-built"
       },
       "comparisons": [
@@ -13,7 +13,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/today/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -21,20 +21,10 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/today/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
-      "deviations": [
-        {
-          "description": "The inbox bell button between sync and the settings gear, with its unread dot, isn't built: it comes with the notification inbox screen it opens.",
-          "platforms": [
-            "android",
-            "ios"
-          ],
-          "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-574/add-the-inbox-bell-to-todays-header#comment-d357f1b6"
-        }
-      ]
+      "deviations": []
     },
     "recovery": {
       "verdict": {
@@ -73,7 +63,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strain/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -81,7 +71,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strain/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": []
@@ -366,19 +356,105 @@
     },
     "run-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/default.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/default.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "pace",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/pace.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "pace",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/pace.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "elevation",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/elevation.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "elevation",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/run-detail/elevation.light.png",
+          "date": "2026-12-20"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (states default, pace, elevation): the workout API serves no wind, recovery history, sensor names or Garmin's primary benefit, so the meta line ends at the temperature, the recovery card has no trend sparkline, running dynamics has no \"from <sensor>\" note, and the training effect shows its level instead of the benefit's words. The screen draws them when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-529/workout-details-run-with-gps-map-ride-with-power#comment-550ff06b"
+        }
+      ]
     },
     "ride-detail": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/ride-detail/default.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/ride-detail/default.light.png",
+          "date": "2026-12-20"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (state default): the workout API serves no 90-day power best, device names, weight, recovery history or decoupling per block, so the power curve has no 90-day line, mark or note, the power chart has no device line, there is no W/kg, the recovery card has no trend sparkline and the decoupling note leaves out \"of the tempo block\". The screen draws them when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-529/workout-details-run-with-gps-map-ride-with-power#comment-550ff06b"
+        }
+      ]
     },
     "zones": {
       "verdict": {
@@ -752,7 +828,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -760,7 +836,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -768,7 +844,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/imported.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -776,7 +852,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/imported.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -784,7 +860,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/unlinked.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -792,7 +868,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/strength-detail/unlinked.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": []
@@ -809,7 +885,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -817,7 +893,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -825,7 +901,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/no-map.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -833,7 +909,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/walk-detail/no-map.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [
@@ -860,7 +936,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -868,7 +944,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -876,7 +952,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/open-water.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -884,7 +960,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/swim-detail/open-water.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [
@@ -911,7 +987,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -919,7 +995,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -927,7 +1003,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/no-heart-rate.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -935,7 +1011,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/other-detail/no-heart-rate.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [
@@ -952,7 +1028,7 @@
     },
     "routines": {
       "verdict": {
-        "android": "deviates",
+        "android": "matches",
         "ios": "not-built"
       },
       "comparisons": [
@@ -962,7 +1038,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routines/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -970,7 +1046,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routines/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -978,7 +1054,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routines/empty.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -986,24 +1062,14 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routines/empty.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
-      "deviations": [
-        {
-          "description": "No rotation from the API yet (states default): the routines API has no program rotation, next routine or last-done date, so the app lists every routine in one card without the \"Program · in rotation\" and \"Other routines\" sections, the \"Next\" badge and the last-done date (\"5 exercises · 55 min\"). The screen draws them when given the rotation; the goldens pass with the card's data.",
-          "platforms": [
-            "android",
-            "ios"
-          ],
-          "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-532/routines-editor#comment-3c01fd80"
-        }
-      ]
+      "deviations": []
     },
     "routine-edit": {
       "verdict": {
-        "android": "deviates",
+        "android": "matches",
         "ios": "not-built"
       },
       "comparisons": [
@@ -1013,7 +1079,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1021,7 +1087,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1029,7 +1095,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/unmapped.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1037,20 +1103,10 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/routine-edit/unmapped.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
-      "deviations": [
-        {
-          "description": "No \"In the rotation\" row (states default, unmapped): the routines API has no rotation to turn on or off, so the settings card ends after Usual length and everything below sits 65 points higher. The screen draws the row when given the rotation; the goldens pass with the card's data.",
-          "platforms": [
-            "android",
-            "ios"
-          ],
-          "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-532/routines-editor#comment-3c01fd80"
-        }
-      ]
+      "deviations": []
     },
     "exercise-muscles": {
       "verdict": {
@@ -1560,10 +1616,59 @@
     },
     "inbox": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/default.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/default.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "answered",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/answered.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "answered",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/answered.light.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "empty",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/empty.dark.png",
+          "date": "2026-12-20"
+        },
+        {
+          "platform": "android",
+          "state": "empty",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/inbox/empty.light.png",
+          "date": "2026-12-20"
+        }
+      ],
       "deviations": []
     }
   }

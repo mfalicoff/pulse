@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT rotation_position FROM routines WHERE user_id = $1 AND rotation_position IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "rotation_position",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routines",
+            "name": "rotation_position"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "1ea5720aa051606cdabd41c4f642c4a7df0b01a3fed9ef42dc32e93561dccb0a"
+}

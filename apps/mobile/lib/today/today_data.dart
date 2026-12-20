@@ -13,7 +13,8 @@ import '../routines/muscles.dart';
 import '../scores/score_routes.dart';
 import '../settings/preferences.dart';
 import '../theme/tokens.g.dart';
-import '../train/train_data.dart' show isoDate, timeZoneOf;
+import '../time_zone.dart';
+import '../train/train_data.dart' show isoDate;
 import '../train/train_routes.dart';
 
 const _weekdays = [
@@ -157,6 +158,7 @@ class TimelineEntry {
     required this.subtitle,
     this.value,
     this.unit,
+    this.activityId,
   });
 
   final TimelineKind kind;
@@ -166,6 +168,9 @@ class TimelineEntry {
   /// The figure at the right ("88", "1,840") over its [unit] ("sleep", "kcal").
   final String? value;
   final String? unit;
+
+  /// The workout a row opens (`<source>:<source_id>`), for an activity.
+  final String? activityId;
 }
 
 /// The whole of Today.
@@ -396,6 +401,7 @@ TimelineEntry? _entry(TimelineItem item, {required bool clock12h}) {
         ].join(' · '),
         value: a.strain.toStringAsFixed(1),
         unit: 'strain',
+        activityId: a.id,
       );
   }
 }
@@ -480,7 +486,7 @@ final todayProvider = FutureProvider.autoDispose<TodayView>((ref) async {
   final units = await ref.watch(unitSettingsProvider.future);
   final account = (await ref.read(authProvider.future)).account;
   final date = isoDate(now);
-  final zone = timeZoneOf(now);
+  final zone = await ref.watch(timeZoneProvider).at(now);
   Future<Map<String, dynamic>> load() async =>
       (await api.getDay(date, timeZone: zone)).toJson();
   // Signed out, the router is leaving for onboarding: keep loading rather than ask the server.

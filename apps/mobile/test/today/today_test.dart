@@ -9,11 +9,13 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse/api/api.g.dart';
 import 'package:pulse/auth/auth.dart';
+import 'package:pulse/notifications/inbox_screen.dart';
 import 'package:pulse/scores/score_routes.dart';
 import 'package:pulse/storage/json_store.dart';
 import 'package:pulse/theme/pulse_theme.dart';
 import 'package:pulse/today/today_data.dart';
 import 'package:pulse/today/today_screen.dart';
+import 'package:pulse/workouts/workout_routes.dart';
 
 import '../support/fake_server.dart';
 import 'samples.dart';
@@ -309,6 +311,60 @@ void main() {
       expect(asked.url.path, '/api/v1/days/2026-03-02');
     });
 
+    testWidgets('the bell shows unread notifications and opens the inbox', (
+      tester,
+    ) async {
+      var opened = false;
+      final dayRoute = server.route!;
+      server.route = (request, account) {
+        if (request.url.path != '/api/v1/notifications') {
+          return dayRoute(request, account);
+        }
+        return http.Response(
+          jsonEncode({
+            'notifications': [
+              {
+                'id': 'n1',
+                'kind': 'garmin',
+                'title': 'Invented title',
+                'body': 'Invented body',
+                'created_at': '2026-03-02T05:00:00Z',
+                if (opened) 'opened_at': '2026-03-02T06:00:00Z',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      };
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (context, state) => const TodayRoute()),
+          GoRoute(
+            path: InboxRoutes.inbox,
+            builder: (context, state) => const Text('inbox'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await pump(tester, router: router);
+
+      expect(find.bySemanticsLabel('Inbox, unread notifications'), findsOne);
+      await tester.tap(find.bySemanticsLabel('Inbox, unread notifications'));
+      await tester.pumpAndSettle();
+      expect(find.text('inbox'), findsOneWidget);
+
+      // Read in the inbox: back on Today the dot is gone.
+      opened = true;
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Inbox'), findsOne);
+      expect(
+        find.bySemanticsLabel('Inbox, unread notifications'),
+        findsNothing,
+      );
+    });
+
     testWidgets(
       'the recovery card and the strain and sleep tiles open their details for the day',
       (tester) async {
@@ -342,6 +398,29 @@ void main() {
         }
       },
     );
+
+    testWidgets('an activity on the timeline opens its workout for the day', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (context, state) => const TodayRoute()),
+          GoRoute(
+            path: '/workouts/:id',
+            builder: (context, state) => Text('opened ${state.uri}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await pump(tester, router: router);
+      await tester.ensureVisible(find.text('Easy walk'));
+      await tester.tap(find.text('Easy walk'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('opened ${WorkoutRoutes.detail('garmin:1001', day.date)}'),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('offline, shows the cached day with when it was fetched', (
       tester,

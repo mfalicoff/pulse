@@ -26,9 +26,13 @@
 ///
 /// Errors are `PlatformException`s with the codes in [HealthStoreException]: `anchor_expired` (the platform forgot
 /// the anchor; read again without one), `permission_denied` and `unavailable`. They never carry health values.
+///
+/// The same plugin answers `pulse/time_zone`, the phone's IANA time zone ([PhoneTimeZone]).
 library;
 
 import 'package:flutter/services.dart';
+
+export 'phone_time_zone.dart';
 
 /// What Pulse reads, one per `HealthSampleKind` in the API contract.
 enum HealthDataType {

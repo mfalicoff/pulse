@@ -130,6 +130,7 @@ pub struct RoutineRow {
     pub id: String,
     pub name: String,
     pub usual_minutes: Option<i64>,
+    pub rotation_position: Option<i64>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -301,7 +302,8 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     .await?;
     let routines = crate::query_as!(
         RoutineRow,
-        "SELECT id, name, usual_minutes, created_at, updated_at FROM routines WHERE user_id = $1 ORDER BY created_at, id",
+        "SELECT id, name, usual_minutes, rotation_position, created_at, updated_at FROM routines
+         WHERE user_id = $1 ORDER BY created_at, id",
         user_id
     )
     .fetch_all(&mut *tx)

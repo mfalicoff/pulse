@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE routines SET rotation_position = $1 WHERE user_id = $2 AND id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "66ae84cb0bea0d4b50653d7863a49eb3001fa4220cbe0978cb193bf88782b316"
+}

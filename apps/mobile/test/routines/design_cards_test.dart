@@ -37,7 +37,7 @@ void main() {
     (state) => _scoped(
       RoutineEditScreen(
         initial: samplePullB(unmapped: state.state == 'unmapped'),
-        rotation: (inRotation: true, where: 'After Push A, before Legs A'),
+        rotation: (others: ['Push A', 'Legs A', 'Upper C'], position: 1),
       ),
     ),
   );

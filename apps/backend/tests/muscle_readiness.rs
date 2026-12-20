@@ -51,6 +51,7 @@ fn upper() -> Routine {
         id: "r-upper".to_owned(),
         name: "Upper".to_owned(),
         usual_minutes: Some(60),
+        rotation_position: None,
         exercises: vec![
             RoutineExercise { name: "Bench Press".to_owned(), exercise_id: None, sets: 4, reps_min: 6, reps_max: 8 },
             RoutineExercise {

@@ -249,7 +249,7 @@ void main() {
       expect(muscleLine(day.muscles[0], _now), 'Wed · 9 sets · ready Sun');
       expect(muscleLine(day.muscles[1], _now), 'Wed · RDL · ready Tomorrow');
       expect(muscleLine(day.muscles[2], _now), 'Run Thu · ready Tonight');
-      expect(muscleLine(day.muscles[3], _now), 'Mon · 8 sets · ready Ready');
+      expect(muscleLine(day.muscles[3], _now), 'Mon · 8 sets · Ready');
     });
 
     test('routine rows say when they were last done', () {

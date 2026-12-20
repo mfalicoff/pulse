@@ -43,8 +43,8 @@ pub struct Config {
     pub ready_timeout: Duration,
     /// `PULSE_FILES_DIR`: the folder for raw files (FIT files, imports), one folder per user inside it.
     pub files_dir: PathBuf,
-    /// `PULSE_SECRET_KEY_FILE`: the server key that encrypts each user's secrets, or `None` when the variable is unset
-    /// or names a file that doesn't exist. Without it the server runs, but storing or reading a secret is refused.
+    /// `PULSE_SECRET_KEY` or `PULSE_SECRET_KEY_FILE`: the server key that encrypts each user's secrets, or `None` when
+    /// neither is set or the file doesn't exist. Without it the server runs, but storing or reading a secret is refused.
     pub secret_key: Option<ServerKey>,
     /// `PULSE_GARMIN_URL`: the Garmin Personal API's base URL, without a trailing slash. Only tests change it.
     pub garmin_url: String,
@@ -197,24 +197,30 @@ fn auth_limits(get: &impl Fn(&str) -> Result<Option<String>, ConfigError>) -> Re
     })
 }
 
-/// The server key, from the file `PULSE_SECRET_KEY_FILE` names (`docs/pulse/architecture.md`, "Secrets per user"): 32
-/// bytes as base64. A file that doesn't exist leaves the key unset; one that exists but can't be read or doesn't hold
-/// a key stops start-up. The key is never taken from `PULSE_SECRET_KEY` itself, which would put it in the environment.
+/// The server key (`docs/pulse/architecture.md`, "Server key"): 32 random bytes as base64, from the variable
+/// `PULSE_SECRET_KEY` or from the file `PULSE_SECRET_KEY_FILE` names (the recommended way). Setting both stops start-up,
+/// so there is never a doubt about which key is in use. A malformed value stops start-up, and so does a file that exists
+/// but can't be read or doesn't hold a key; a file that doesn't exist leaves the key unset. Errors never echo the value.
 fn secret_key(var: &impl Fn(&str) -> Option<String>) -> Result<Option<ServerKey>, ConfigError> {
     const NAME: &str = "PULSE_SECRET_KEY";
-    if var(NAME).is_some_and(|value| !value.trim().is_empty()) {
-        return Err(invalid(NAME, "unset; put the key in a file and name it with PULSE_SECRET_KEY_FILE"));
+    const EXPECTED: &str = "32 random bytes as base64 (openssl rand -base64 32)";
+    let value = var(NAME).filter(|value| !value.trim().is_empty());
+    let path = var(&format!("{NAME}_FILE")).filter(|path| !path.trim().is_empty());
+    match (value, path) {
+        (Some(_), Some(_)) => Err(ConfigError::Both { name: NAME.to_owned() }),
+        (Some(value), None) => ServerKey::from_base64(&value).map(Some).map_err(|_| invalid(NAME, EXPECTED)),
+        (None, Some(path)) => {
+            let text = match std::fs::read_to_string(PathBuf::from(path)) {
+                Ok(text) => text,
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(_) => return Err(ConfigError::File { name: NAME.to_owned() }),
+            };
+            ServerKey::from_base64(&text)
+                .map(Some)
+                .map_err(|_| ConfigError::InvalidFile { name: NAME.to_owned(), expected: EXPECTED })
+        }
+        (None, None) => Ok(None),
     }
-    let Some(path) = var(&format!("{NAME}_FILE")).filter(|path| !path.trim().is_empty()) else { return Ok(None) };
-    let text = match std::fs::read_to_string(PathBuf::from(path)) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(ConfigError::File { name: NAME.to_owned() }),
-    };
-    ServerKey::from_base64(&text).map(Some).map_err(|_| ConfigError::InvalidFile {
-        name: NAME.to_owned(),
-        expected: "32 random bytes as base64 (openssl rand -base64 32)",
-    })
 }
 
 /// One setting: `name`, or the contents of the file `name_FILE` names, with surrounding whitespace removed. An empty
@@ -388,10 +394,43 @@ mod tests {
         }
     }
 
+    fn invented_key(byte: u8) -> String {
+        use base64::Engine;
+        base64::engine::general_purpose::STANDARD.encode([byte; 32])
+    }
+
     #[test]
-    fn the_server_key_is_never_read_from_the_environment() {
-        let err = load(&[("PULSE_SECRET_KEY", "aW52ZW50ZWQtaW52ZW50ZWQtaW52ZW50ZWQtaW52ZW4=")]).unwrap_err();
-        assert!(matches!(err, ConfigError::Invalid { ref name, .. } if name == "PULSE_SECRET_KEY"));
-        assert!(!err.to_string().contains("aW52"), "{err}");
+    fn reads_the_server_key_from_its_variable() {
+        let config = load(&[("PULSE_SECRET_KEY", &format!(" {}\n", invented_key(7)))]).unwrap();
+        assert_eq!(config.secret_key, Some(ServerKey::from_bytes([7u8; 32])));
+    }
+
+    #[test]
+    fn refuses_the_server_key_variable_and_its_file_together() {
+        let (dir, path) = temp_file(&invented_key(9));
+        let err = load(&[("PULSE_SECRET_KEY", &invented_key(7)), ("PULSE_SECRET_KEY_FILE", path.to_str().unwrap())])
+            .unwrap_err();
+        assert_eq!(err, ConfigError::Both { name: "PULSE_SECRET_KEY".to_owned() });
+        // Even when the file doesn't exist: both being set is the mistake.
+        let err =
+            load(&[("PULSE_SECRET_KEY", &invented_key(7)), ("PULSE_SECRET_KEY_FILE", "/nowhere/pulse-secret-key")])
+                .unwrap_err();
+        assert_eq!(err, ConfigError::Both { name: "PULSE_SECRET_KEY".to_owned() });
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_malformed_server_key_variable_is_refused_without_its_value() {
+        for value in ["invented-not-base64", "aW52ZW50ZWQ=", "aW52ZW50ZWQtaW52ZW50ZWQtaW52ZW50ZWQtaW52ZW4"] {
+            let err = load(&[("PULSE_SECRET_KEY", value)]).unwrap_err();
+            assert!(matches!(err, ConfigError::Invalid { ref name, .. } if name == "PULSE_SECRET_KEY"), "{value:?}");
+            assert!(!err.to_string().contains("invented") && !err.to_string().contains("aW52"), "{err}");
+        }
+    }
+
+    #[test]
+    fn an_empty_server_key_variable_counts_as_unset() {
+        let config = load(&[("PULSE_SECRET_KEY", "  ")]).unwrap();
+        assert_eq!(config.secret_key, None);
     }
 }

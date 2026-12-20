@@ -5,8 +5,10 @@ use pulse_api::config::Config;
 use pulse_api::{db, jobs, logging};
 
 /// `pulse-api` serves the API; `pulse-api migrate` applies the migrations and exits.
-#[tokio::main]
-async fn main() -> ExitCode {
+///
+/// The configuration is read before the async runtime starts, while the process has one thread, so the server key can
+/// be removed from the environment safely: nothing started later (a child process, a crash report) sees it.
+fn main() -> ExitCode {
     let migrate_only = match std::env::args().nth(1).as_deref() {
         None => false,
         Some("migrate") => true,
@@ -26,6 +28,24 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if std::env::var_os("PULSE_SECRET_KEY").is_some() {
+        // SAFETY: no other thread exists yet (the runtime is built below), so nothing reads the environment meanwhile.
+        unsafe { std::env::remove_var("PULSE_SECRET_KEY") };
+    }
+    let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+        Ok(runtime) => runtime,
+        Err(err) => {
+            eprintln!(
+                "{}",
+                serde_json::json!({ "level": "ERROR", "message": "cannot start the runtime", "error": err.to_string() })
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    runtime.block_on(serve(config, migrate_only))
+}
+
+async fn serve(config: Config, migrate_only: bool) -> ExitCode {
     logging::init(&config.log);
 
     let state = match AppState::from_config(&config) {

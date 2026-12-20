@@ -1,7 +1,8 @@
 //! The server key and the encryption of each user's secrets (`docs/pulse/architecture.md`, "Multi-user", "Secrets per
 //! user"). The scheme is a human decision; change it only through that doc.
 //!
-//! - **Server key:** 32 random bytes, base64, from the file `PULSE_SECRET_KEY_FILE` names ([`ServerKey::from_base64`]).
+//! - **Server key:** 32 random bytes, base64, from `PULSE_SECRET_KEY` or the file `PULSE_SECRET_KEY_FILE` names
+//!   ([`ServerKey::from_base64`]).
 //! - **Cipher:** XChaCha20-Poly1305 with a random 24-byte nonce per encryption. The user id and the secret's kind are
 //!   the associated data, so a ciphertext decrypts only for the user and the kind it was written for.
 //! - **Stored format:** `v1:<key id>:<base64 of nonce then ciphertext>`. The key id names the server key that wrote it
@@ -43,7 +44,7 @@ pub enum KeyError {
 }
 
 impl ServerKey {
-    /// The key from the contents of its file: 32 bytes as standard base64 (`openssl rand -base64 32`), surrounding
+    /// The key from its variable or the contents of its file: 32 bytes as standard base64 (`openssl rand -base64 32`), surrounding
     /// whitespace ignored.
     pub fn from_base64(text: &str) -> Result<Self, KeyError> {
         let decoded = STANDARD.decode(text.trim()).map_err(|_| KeyError::Malformed)?;

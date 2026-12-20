@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,\n                merged_into, weeks, created_at, updated_at\n         FROM plans WHERE user_id = $1 ORDER BY created_at, id",
+  "query": "SELECT id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,\n                merged_into, weeks, weeks_stale, goal_check, created_at, updated_at\n         FROM plans WHERE user_id = $1 ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -147,8 +147,30 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "weeks_stale",
         "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "plans",
+            "name": "weeks_stale"
+          }
+        }
+      },
+      {
+        "name": "goal_check",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plans",
+            "name": "goal_check"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 15,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -159,7 +181,7 @@
       },
       {
         "name": "updated_at",
-        "ordinal": 14,
+        "ordinal": 16,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -187,8 +209,10 @@
       true,
       true,
       false,
+      true,
+      false,
       false
     ]
   },
-  "hash": "b7b28b30f688623c91a81baf6f8f567aa3ebf94f85600ae3eddb49cd0daed6fb"
+  "hash": "e5ac501af65998f124eb489cc82592b394903b71ccdfb8aec6110ad1ea3c7308"
 }

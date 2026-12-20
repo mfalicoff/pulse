@@ -246,6 +246,7 @@
     "today": "2027-04-12"
   },
   "output": {
+    "goal_check": null,
     "phase_notes": [],
     "weeks": [
       {

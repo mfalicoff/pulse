@@ -30,6 +30,8 @@ GOAL = {
     "plan_start": "2027-02-01",
 }
 TODAY = "2027-02-01"
+# Invented thresholds, for the goal time's realism check.
+THRESHOLDS = {"ftp_w": 230, "run_threshold_s_per_km": 290, "swim_css_s_per_100m": 115}
 # A secondary plan's goal, for the solve over several plans.
 SECOND_GOAL = {
     "kind": "race",
@@ -100,6 +102,19 @@ def build_plan_cases() -> dict[str, tuple[str, dict]]:
                 "finished_weeks": [{"start": "2027-04-05", "phase": "Base", "hours": 8.0}],
                 "starting_volume": {"hours": 7.5, "weeks": 6, "run_hours": 2.0, "before": "2027-04-05"},
             },
+        ),
+        "goal_time_realistic": (
+            "A goal time the invented thresholds can reach by race day: the realism check says realistic.",
+            {"today": TODAY, "settings": settings(**THRESHOLDS), "goal": {**GOAL, "goal_seconds": 9400}},
+        ),
+        "goal_time_out_of_reach": (
+            "A goal time faster than the weeks left can bring the invented thresholds: out of reach, with a "
+            "realistic time.",
+            {"today": TODAY, "settings": settings(**THRESHOLDS), "goal": {**GOAL, "goal_seconds": 8400}},
+        ),
+        "goal_time_without_thresholds": (
+            "A goal time with no thresholds to judge it by: the check can't tell (unknown), every sport missing.",
+            {"today": TODAY, "settings": settings(), "goal": {**GOAL, "goal_seconds": 9400}},
         ),
         "race_too_soon": (
             "A race two weeks after the plan starts is too soon for a plan: 422 invalid_goal.",

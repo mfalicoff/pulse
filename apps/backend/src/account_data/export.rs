@@ -511,6 +511,8 @@ pub struct ExportedPlan {
     pub merged_into: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub weeks: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goal_check: Option<Value>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -858,6 +860,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 ended_on: p.ended_on.clone(),
                 merged_into: p.merged_into.clone(),
                 weeks: p.weeks.as_deref().map(|w| stored_json(w, Value::is_array)),
+                goal_check: p.goal_check.as_deref().map(|c| stored_json(c, Value::is_object)),
                 created_at: rfc3339(p.created_at),
                 updated_at: rfc3339(p.updated_at),
             })

@@ -256,6 +256,7 @@ pub struct PlanRow {
     pub ended_on: Option<String>,
     pub merged_into: Option<String>,
     pub weeks: Option<String>,
+    pub goal_check: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -480,7 +481,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     let plans = crate::query_as!(
         PlanRow,
         "SELECT id, name, sport, goal_type, goal, targets, start_date, end_date, priority, status, ended_on,
-                merged_into, weeks, created_at, updated_at
+                merged_into, weeks, goal_check, created_at, updated_at
          FROM plans WHERE user_id = $1 ORDER BY created_at, id",
         user_id
     )

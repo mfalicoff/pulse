@@ -1090,6 +1090,33 @@ class GoalCheck:
         return [g for g in self.legs if g.from_threshold and not g.reachable]
 
     @property
+    def goal_seconds(self) -> int:
+        return sum(g.goal_seconds for g in self.legs)
+
+    @property
+    def now_seconds(self) -> int:
+        """The whole race's estimate from today's thresholds (the typical pace for a leg without one)."""
+        return sum(g.now_seconds for g in self.legs)
+
+    @property
+    def reachable_seconds(self) -> int:
+        """The whole race's estimate from the thresholds improved over the weeks left."""
+        return sum(g.reachable_seconds for g in self.legs)
+
+    @property
+    def verdict(self) -> str:
+        """The realism check in one word: `unknown` with no threshold to judge a leg by, `out_of_reach` when a leg's
+        goal needs more than the weeks left can reasonably bring, `ahead` when today's estimate already makes the goal,
+        and `realistic` otherwise."""
+        if not any(g.from_threshold for g in self.legs):
+            return "unknown"
+        if self.out_of_reach():
+            return "out_of_reach"
+        if self.now_seconds <= self.goal_seconds:
+            return "ahead"
+        return "realistic"
+
+    @property
     def realistic_seconds(self) -> int:
         """A goal every leg can reach: each leg's goal, or its reachable time where that is slower, to the minute."""
         total = sum(g.target_seconds for g in self.legs)

@@ -39,7 +39,7 @@ from .multi_plan import Combined, PlanPart, combine, plan_name, report
 from .nutrition import LowIntake
 from .plan import Session, Sport, Week, is_past, phase_notes, season
 from .planner import WeekEdits, day_before, plan_week, week_sessions
-from .races import CUSTOM, REGISTRY, race_pace
+from .races import CUSTOM, REGISTRY, goal_check, race_pace, race_type
 from .readiness import Level
 from .scheduler import DayBefore, Leg, Pin, Placement, Schedule, blocking_event, placement_place
 from .settings import DAY_FULL, FinishedWeek, Settings, StartingVolume
@@ -343,6 +343,34 @@ def plan_week_json(settings: Settings, week: Week, today: date) -> dict:
     }
 
 
+def goal_check_json(settings: Settings, weeks: list[Week], today: date) -> dict | None:
+    """The goal time's realism check (`races.goal_check`) as `/build-plan` returns it; None without a goal time."""
+    check = goal_check(race_type(settings), settings, weeks, today)
+    if check is None:
+        return None
+    return {
+        "verdict": check.verdict,
+        "goal_seconds": check.goal_seconds,
+        "estimate_seconds": check.now_seconds,
+        "reachable_seconds": check.reachable_seconds,
+        "realistic_seconds": check.realistic_seconds,
+        "weeks_left": check.weeks_left,
+        "missing": sorted({g.leg.sport.value for g in check.legs if g.leg.sport is not None and not g.from_threshold}),
+        "legs": [
+            {
+                "name": g.leg.name,
+                "sport": to_json(g.leg.sport),
+                "goal_seconds": g.goal_seconds,
+                "estimate_seconds": g.now_seconds,
+                "reachable_seconds": g.reachable_seconds,
+                "from_threshold": g.from_threshold,
+                "out_of_reach": g.from_threshold and not g.reachable,
+            }
+            for g in check.legs
+        ],
+    }
+
+
 def _workout(settings: Settings, week_start: date, p: Placement, effort: Callable[[date], Any]) -> dict:
     """The session's workout at its placed length, in the user's numbers (`workouts.describe`)."""
     s = p.session
@@ -568,6 +596,7 @@ def build_plan(body: Any) -> dict:
     return {
         "weeks": [plan_week_json(settings, w, req.today) for w in weeks],
         "phase_notes": phase_notes(settings, weeks),
+        "goal_check": goal_check_json(settings, weeks, req.today),
     }
 
 

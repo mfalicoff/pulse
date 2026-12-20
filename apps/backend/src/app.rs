@@ -154,6 +154,7 @@ pub fn routes() -> Routes {
         .put("/api/v1/settings/units", user_settings::put_units)
         .get("/api/v1/plans", plans::list_plans)
         .post("/api/v1/plans", plans::create_plan)
+        .post("/api/v1/plans/preview", plans::preview_plan)
         .get("/api/v1/plans/{id}", plans::get_plan)
         .patch("/api/v1/plans/{id}", plans::change_plan)
         .get("/api/v1/planning-settings", plans::get_planning_settings)

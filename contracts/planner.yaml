@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse planner (internal)
-  version: 0.4.0
+  version: 0.5.0
   summary: The internal contract between pulse-api and pulse-planner.
   description: |
     `pulse-api` (`apps/backend`) calls `pulse-planner` (`apps/planner`) with JSON over HTTP, on localhost or the
@@ -777,6 +777,75 @@ components:
           description: Why the phases are as they are after a change, in plain words.
           items:
             type: string
+        goal_check:
+          description: |
+            The goal time's realism check (`races.goal_check`; docs/training-science.md, "Goal time"), from the
+            thresholds in `settings` (`ftp_w`, `run_threshold_s_per_km`, `swim_css_s_per_100m`, `body_weight_kg`) and
+            the weeks after `today`. Null, or absent from an older planner, without a goal time.
+          oneOf:
+            - $ref: "#/components/schemas/GoalCheck"
+            - type: "null"
+    GoalCheck:
+      type: object
+      description: A goal time against today's estimate and the best the weeks left can reasonably reach.
+      required: [verdict, goal_seconds, estimate_seconds, reachable_seconds, realistic_seconds, weeks_left, missing, legs]
+      properties:
+        verdict:
+          type: string
+          enum: [ahead, realistic, out_of_reach, unknown]
+          description: |
+            `unknown` with no threshold to judge any leg by; `out_of_reach` when a leg's goal needs more than the
+            weeks left can bring; `ahead` when today's estimate already makes the goal; `realistic` otherwise.
+        goal_seconds:
+          type: integer
+          minimum: 0
+        estimate_seconds:
+          type: integer
+          minimum: 0
+          description: The race from today's thresholds (the typical pace for a leg without one).
+        reachable_seconds:
+          type: integer
+          minimum: 0
+          description: The race from the thresholds improved over the weeks left.
+        realistic_seconds:
+          type: integer
+          minimum: 0
+          description: A goal every leg can reach, to the minute, the one to suggest when the goal is out of reach.
+        weeks_left:
+          type: integer
+          minimum: 0
+          description: The weeks after `today`, race week left out, that the improvement is counted over.
+        missing:
+          type: array
+          description: The sports (`swim`, `bike`, `run`) without a threshold, estimated at the typical pace.
+          items:
+            type: string
+        legs:
+          type: array
+          description: Each leg and transition, in race order.
+          items:
+            type: object
+            required: [name, goal_seconds, estimate_seconds, reachable_seconds, from_threshold, out_of_reach]
+            properties:
+              name:
+                type: string
+              sport:
+                type: [string, "null"]
+                description: Null for a transition.
+              goal_seconds:
+                type: integer
+                minimum: 0
+                description: The leg's share of the goal.
+              estimate_seconds:
+                type: integer
+                minimum: 0
+              reachable_seconds:
+                type: integer
+                minimum: 0
+              from_threshold:
+                type: boolean
+              out_of_reach:
+                type: boolean
     AdaptWeek:
       type: object
       description: A week as solved, with what was done.

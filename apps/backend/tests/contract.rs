@@ -604,6 +604,15 @@ async fn exchanges() -> Vec<Exchange> {
         );
         all.push(send(&up, "get", &uri, None).await);
     }
+    for part in ["/recovery/range", "/strain/range", "/sleep/range"] {
+        for range in ["week", "month", "six_months"] {
+            let uri = format!("/api/v1/days/2026-03-04{part}?range={range}&time_zone=Europe/Paris");
+            all.push(send_as(&up, admin_auth, "get", &uri, None).await);
+        }
+        all.push(send_as(&up, admin_auth, "get", &format!("/api/v1/days/2026-03-04{part}?range=year"), None).await);
+        all.push(send_as(&up, admin_auth, "get", &format!("/api/v1/days/2026-03-04{part}"), None).await);
+        all.push(send(&up, "get", &format!("/api/v1/days/2026-03-04{part}?range=week"), None).await);
+    }
 
     // Deletes last: the routine, the exercise, each again (not found), and no token.
     all.push(send_as(&up, admin_auth, "delete", &path, None).await);

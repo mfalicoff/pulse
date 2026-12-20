@@ -18,24 +18,37 @@ Color levelColor(PulseColors colors, RecoveryLevel? level) => switch (level) {
   null => colors.inkMuted,
 };
 
-/// The Recovery detail for [date] (today when null), loaded from the server.
-class RecoveryRoute extends ConsumerWidget {
+/// The Recovery detail for [date] (today when null), loaded from the server, over the day or the range picked.
+class RecoveryRoute extends ConsumerStatefulWidget {
   const RecoveryRoute({super.key, this.date});
 
   final String? date;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(recoveryProvider(date));
+  ConsumerState<RecoveryRoute> createState() => _RecoveryRouteState();
+}
+
+class _RecoveryRouteState extends ConsumerState<RecoveryRoute> {
+  /// The range picked: 0 for the day, then Week, Month and 6M ([scoreRanges]).
+  var _range = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = widget.date;
+    final range = scoreRanges[_range];
+    final provider = range == null
+        ? recoveryProvider(date)
+        : recoveryRangeProvider((date: date, range: range));
+    final value = ref.watch(provider);
     return RecoveryScreen(
       view: value.value,
       error: value.hasError && !value.isLoading ? value.error : null,
-      onRetry: () => ref.invalidate(recoveryProvider(date)),
+      range: _range,
+      onRange: (i) => setState(() => _range = i),
+      onRetry: () => ref.invalidate(provider),
       onRefresh: () async {
-        ref.invalidate(recoveryProvider(date));
-        await ref
-            .read(recoveryProvider(date).future)
-            .then((_) {}, onError: (_) {});
+        ref.invalidate(provider);
+        await ref.read(provider.future).then((_) {}, onError: (_) {});
       },
     );
   }
@@ -48,11 +61,17 @@ class RecoveryScreen extends StatelessWidget {
     super.key,
     required this.view,
     this.error,
+    this.range = 0,
+    this.onRange,
     this.onRetry,
     this.onRefresh,
   });
 
   final RecoveryView? view;
+
+  /// The range shown, and how to pick another ([ScorePage]).
+  final int range;
+  final ValueChanged<int>? onRange;
   final Object? error;
   final VoidCallback? onRetry;
   final Future<void> Function()? onRefresh;
@@ -64,6 +83,8 @@ class RecoveryScreen extends StatelessWidget {
       title: 'Recovery',
       tab: PulseTab.today,
       firstRange: 'Day',
+      range: range,
+      onRange: onRange,
       // The card has the button; the sheet it opens has no card yet.
       info: () {},
       onBack: () => goBack(context, '/'),
@@ -85,7 +106,7 @@ class RecoveryScreen extends StatelessWidget {
       if (view.components.isNotEmpty) _Components(view: view),
       if (hrv != null)
         _SeriesCard(
-          title: 'HRV · 14 days',
+          title: view.hrvTitle,
           series: hrv,
           height: 120,
           color: colors.recovery,
@@ -93,7 +114,7 @@ class RecoveryScreen extends StatelessWidget {
         ),
       if (restingHr != null)
         _SeriesCard(
-          title: 'Resting HR · 14 days',
+          title: view.restingHrTitle,
           series: restingHr,
           height: 100,
           color: colors.strain,
@@ -102,7 +123,7 @@ class RecoveryScreen extends StatelessWidget {
       if (view.week.isNotEmpty)
         ScoreCard(
           children: [
-            const CardHeader('Last 7 days'),
+            CardHeader(view.weekTitle),
             WeekBars(
               days: view.week,
               max: 100,
@@ -234,7 +255,7 @@ class _Components extends StatelessWidget {
     return ScoreCard(
       children: [
         CardHeader(
-          'What made today’s score',
+          view.componentsTitle,
           trailing: note == null ? null : HeaderNote(note),
         ),
         for (final c in view.components) _ComponentRow(component: c),

@@ -1,6 +1,7 @@
 //! `/api/v1/days/{date}…` through the router, on SQLite and Postgres: an invented user with 40 days of invented Garmin
 //! days, a night, steps, a run, meals, a weigh-in and a strength session from the phone, routines and a check-in;
-//! each screen's scores and generated sentences, and a user with no data at all. Every value is invented.
+//! each screen's scores and generated sentences, the Week, Month and 6M ranges, and a user with no data at all. Every
+//! value is invented.
 
 mod common;
 
@@ -319,6 +320,127 @@ async fn train_shows_muscles_the_week_and_the_routines() {
         let after_chest = push["after"].as_array().unwrap().iter().find(|a| a["muscle"] == json!("chest")).unwrap();
         assert!(num(&after_chest["readiness"]) < num(&chest["readiness"]), "{kind}: pushing again tires the chest");
         assert_eq!(t["unmapped"], json!([]), "{kind}");
+        s.db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn week_month_and_six_month_ranges() {
+    for s in setups().await {
+        s.seed_garmin().await;
+        s.seed_day().await;
+        let kind = s.db.kind;
+        let range = |part: &str, range: &str| format!("/api/v1/days/{DATE}/{part}/range?range={range}&{ZONE}");
+        let values = |points: &Value| -> Vec<Option<f64>> {
+            points.as_array().unwrap().iter().map(|p| p["value"].as_f64()).collect()
+        };
+
+        // Recovery: each point's score is the morning's; the mean, its band and the levels over the range.
+        let day = s.get(&format!("/api/v1/days/{DATE}/recovery?{ZONE}")).await;
+        let week = s.get(&range("recovery", "week")).await;
+        assert_eq!((&week["range"], &week["from"], &week["to"]), (&json!("week"), &json!("2026-02-26"), &json!(DATE)));
+        let history = values(&week["history"]);
+        assert_eq!(history.len(), 7, "{kind}");
+        let day_scores: Vec<Option<f64>> =
+            day["history"].as_array().unwrap().iter().map(|d| d["score"].as_f64()).collect();
+        assert_eq!(history, day_scores, "{kind}: the week's points are the Day tab's last 7 days");
+        let mean = history.iter().flatten().sum::<f64>() / history.iter().flatten().count() as f64;
+        assert_eq!(num(&week["score"]), mean.round(), "{kind}: {week}");
+        assert_eq!(week["scored"], json!(7), "{kind}");
+        let levels = &week["levels"];
+        assert_eq!(num(&levels["green"]) + num(&levels["yellow"]) + num(&levels["red"]), 7.0, "{kind}: {levels}");
+        let inputs: Vec<&str> =
+            week["components"].as_array().unwrap().iter().map(|c| c["input"].as_str().unwrap()).collect();
+        assert_eq!(inputs, ["hrv", "resting_hr", "sleep", "stress"], "{kind}");
+        assert!(week["components"][0].get("baseline").is_none(), "{kind}");
+        assert_eq!(week["hrv"]["points"][6], json!({ "from": DATE, "to": DATE, "value": 68.0 }), "{kind}");
+        assert!((num(&week["hrv"]["mean"]) - 430.0 / 7.0).abs() < 1e-9, "{kind}: {}", week["hrv"]);
+        assert_eq!((&week["hrv"]["low"], &week["hrv"]["high"]), (&day["hrv"]["low"], &day["hrv"]["high"]), "{kind}");
+        let month = s.get(&range("recovery", "month")).await;
+        assert_eq!(month["history"].as_array().unwrap().len(), 30, "{kind}");
+        assert_eq!(month["resting_hr"]["points"].as_array().unwrap().len(), 30, "{kind}");
+        let six = s.get(&range("recovery", "six_months")).await;
+        let points = six["hrv"]["points"].as_array().unwrap();
+        assert_eq!(points.len(), 26, "{kind}");
+        assert_eq!(points[25]["from"], json!("2026-02-26"), "{kind}: a week a point");
+        let last_week = [68.0, 59.0, 61.0, 56.0, 65.0, 58.0, 63.0];
+        let expected = last_week.iter().sum::<f64>() / 7.0;
+        assert!((num(&points[25]["value"]) - expected).abs() < 1e-9, "{kind}: the week's mean: {}", points[25]);
+        assert!(points[0].get("value").is_none(), "{kind}: no nights that far back");
+        assert_eq!(six["from"], json!("2025-09-04"), "{kind}");
+
+        // Strain: the mean day, the activities by type, and the same training load as the Day tab.
+        let st_day = s.get(&format!("/api/v1/days/{DATE}/strain?{ZONE}")).await;
+        let st = s.get(&range("strain", "week")).await;
+        let history = values(&st["history"]);
+        assert_eq!(history.len(), 7, "{kind}");
+        assert_eq!(history[6], st_day["strain"].as_f64(), "{kind}");
+        let mean = history.iter().flatten().sum::<f64>() / 7.0;
+        assert!((num(&st["strain"]) - mean).abs() < 1e-9, "{kind}: {st}");
+        let totals = st["activities"].as_array().unwrap();
+        assert_eq!(totals.len(), 2, "{kind}: {totals:?}");
+        assert!(num(&totals[0]["tss"]) >= num(&totals[1]["tss"]), "{kind}: the most stress first: {totals:?}");
+        let run = totals.iter().find(|t| t["sport"] == json!("run")).unwrap();
+        assert_eq!((&run["count"], &run["duration_s"]), (&json!(1), &json!(3600.0)), "{kind}");
+        assert_eq!(run["strain"], st_day["activities"][0]["strain"], "{kind}");
+        assert_eq!(st["load"], st_day["load"], "{kind}: training load doesn't move with the range");
+        // Garmin's 8,000 steps on the other days, the phone's 4,500 outside the run on the date.
+        assert!((num(&st["steps"]) - (6.0 * 8_000.0 + 4_500.0) / 7.0).abs() < 1e-9, "{kind}: {st}");
+        assert_eq!(st["missing"], json!([]), "{kind}");
+        let six = s.get(&range("strain", "six_months")).await;
+        assert_eq!(six["history"].as_array().unwrap().len(), 26, "{kind}");
+        assert_eq!(six["load"], st_day["load"], "{kind}");
+
+        // Sleep: the mean night, the usual times, and each point's.
+        let sl = s.get(&range("sleep", "week")).await;
+        assert_eq!((&sl["nights"], &sl["scored"]), (&json!(7), &json!(7)), "{kind}: {sl}");
+        let asleep = 27_000.0 + 120.0 * [0.0, 3.0, -2.0, 5.0, -4.0, 1.0, -1.0].iter().sum::<f64>() / 7.0;
+        assert!((num(&sl["asleep_s"]) - asleep).abs() < 1e-9, "{kind}: {sl}");
+        assert_eq!((&sl["deep_s"], &sl["awake_s"]), (&json!(5_400.0), &json!(1_200.0)), "{kind}");
+        assert!(sl["bed"].as_str().unwrap().starts_with("23:"), "{kind}: {sl}");
+        assert!(sl["wake"].as_str().unwrap().starts_with("06:"), "{kind}: {sl}");
+        assert!(num(&sl["drift_min"]) < 10.0, "{kind}: a regular week");
+        let nights = sl["consistency"].as_array().unwrap();
+        assert_eq!(nights.len(), 7, "{kind}");
+        assert_eq!(nights[6]["from"], json!(DATE), "{kind}");
+        assert_eq!(nights[6]["bed"], json!("23:00"), "{kind}: {}", nights[6]);
+        assert!(num(&sl["need_s"]) > 0.0 && num(&sl["efficiency"]) < 1.0, "{kind}");
+        let month = s.get(&range("sleep", "month")).await;
+        assert_eq!(month["nights"], json!(30), "{kind}");
+        let six = s.get(&range("sleep", "six_months")).await;
+        assert_eq!(six["nights"], json!(40), "{kind}");
+        let weeks = six["consistency"].as_array().unwrap();
+        assert_eq!(weeks.len(), 26, "{kind}");
+        assert!(weeks[0].get("bed").is_none() && weeks[25]["bed"].is_string(), "{kind}");
+        s.db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn ranges_with_no_data_and_refused_ranges() {
+    for s in setups().await {
+        let kind = s.db.kind;
+        let r = s.get(&format!("/api/v1/days/{DATE}/recovery/range?range=month")).await;
+        assert_eq!((&r["scored"], &r["components"]), (&json!(0), &json!([])), "{kind}: {r}");
+        assert!(r.get("score").is_none() && r.get("level").is_none(), "{kind}");
+        assert!(r["history"].as_array().unwrap().iter().all(|p| p.get("value").is_none()), "{kind}");
+        let st = s.get(&format!("/api/v1/days/{DATE}/strain/range?range=week")).await;
+        assert_eq!((&st["strain"], &st["missing"]), (&json!(0.0), &json!(["steps"])), "{kind}: {st}");
+        assert!(st.get("steps").is_none() && st["activities"] == json!([]), "{kind}");
+        let sl = s.get(&format!("/api/v1/days/{DATE}/sleep/range?range=six_months")).await;
+        assert_eq!(sl["nights"], json!(0), "{kind}: {sl}");
+        assert!(sl.get("asleep_s").is_none() && sl.get("bed").is_none() && sl.get("drift_min").is_none(), "{kind}");
+
+        for (uri, field) in [
+            ("/api/v1/days/2026-03-04/recovery/range", "range"),
+            ("/api/v1/days/2026-03-04/strain/range?range=year", "range"),
+            ("/api/v1/days/2026-03-04/sleep/range?range=week&time_zone=Nowhere/Land", "time_zone"),
+            ("/api/v1/days/1999-12-31/sleep/range?range=week", "date"),
+        ] {
+            let (status, err) = call(&s.app, "GET", uri, Some(&s.token), None).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: {uri}: {err}");
+            assert_eq!(err["fields"][0]["field"], json!(field), "{kind}: {uri}");
+        }
         s.db.close().await;
     }
 }

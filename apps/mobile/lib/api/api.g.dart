@@ -9553,6 +9553,626 @@ class TrainDay {
   };
 }
 
+/// A detail screen's range beyond the day: `week` the 7 days ending on the date, `month` the 30, `six_months`
+/// the 26 weeks (182 days), one point a week.
+enum ScoreRange {
+  week('week'),
+  month('month'),
+  sixMonths('six_months');
+
+  const ScoreRange(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ScoreRange fromJson(Object? json, [String where = 'ScoreRange']) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// One point of a range, a day (`from` and `to` the same) or a week.
+class RangeValue {
+  const RangeValue({required this.from, required this.to, this.value});
+
+  factory RangeValue.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RangeValue',
+  ]) => RangeValue(
+    from: _as<String>(json['from'], '$where.from'),
+    to: _as<String>(json['to'], '$where.to'),
+    value: json['value'] == null
+        ? null
+        : _as<num>(json['value'], '$where.value').toDouble(),
+  );
+
+  final String from;
+
+  final String to;
+
+  /// The mean over the point's days that have one. Left out when none has.
+  final double? value;
+
+  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'value': ?value};
+}
+
+/// A value over a range's points, oldest first, with its normal range on the date.
+class RangeSeries {
+  const RangeSeries({
+    required this.points,
+    this.mean,
+    this.low,
+    this.high,
+    this.baseline,
+  });
+
+  factory RangeSeries.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RangeSeries',
+  ]) => RangeSeries(
+    points: _list(
+      json['points'],
+      '$where.points',
+      (v, w) => RangeValue.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    mean: json['mean'] == null
+        ? null
+        : _as<num>(json['mean'], '$where.mean').toDouble(),
+    low: json['low'] == null
+        ? null
+        : _as<num>(json['low'], '$where.low').toDouble(),
+    high: json['high'] == null
+        ? null
+        : _as<num>(json['high'], '$where.high').toDouble(),
+    baseline: json['baseline'] == null
+        ? null
+        : _as<num>(json['baseline'], '$where.baseline').toDouble(),
+  );
+
+  final List<RangeValue> points;
+
+  /// The mean over every day of the range that has a value. Left out when none has.
+  final double? mean;
+
+  final double? low;
+
+  final double? high;
+
+  final double? baseline;
+
+  Map<String, dynamic> toJson() => {
+    'points': [for (final v in points) v.toJson()],
+    'mean': ?mean,
+    'low': ?low,
+    'high': ?high,
+    'baseline': ?baseline,
+  };
+}
+
+/// How many scored mornings were each level.
+class LevelCounts {
+  const LevelCounts({
+    required this.green,
+    required this.yellow,
+    required this.red,
+  });
+
+  factory LevelCounts.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'LevelCounts',
+  ]) => LevelCounts(
+    green: _as<int>(json['green'], '$where.green'),
+    yellow: _as<int>(json['yellow'], '$where.yellow'),
+    red: _as<int>(json['red'], '$where.red'),
+  );
+
+  final int green;
+
+  final int yellow;
+
+  final int red;
+
+  Map<String, dynamic> toJson() => {
+    'green': green,
+    'yellow': yellow,
+    'red': red,
+  };
+}
+
+class RecoveryRange {
+  const RecoveryRange({
+    required this.date,
+    required this.range,
+    required this.from,
+    required this.to,
+    required this.scored,
+    this.score,
+    this.level,
+    required this.levels,
+    required this.components,
+    required this.hrv,
+    required this.restingHr,
+    required this.history,
+  });
+
+  factory RecoveryRange.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RecoveryRange',
+  ]) => RecoveryRange(
+    date: _as<String>(json['date'], '$where.date'),
+    range: ScoreRange.fromJson(json['range'], '$where.range'),
+    from: _as<String>(json['from'], '$where.from'),
+    to: _as<String>(json['to'], '$where.to'),
+    scored: _as<int>(json['scored'], '$where.scored'),
+    score: json['score'] == null
+        ? null
+        : _as<int>(json['score'], '$where.score'),
+    level: json['level'] == null
+        ? null
+        : RecoveryLevel.fromJson(json['level'], '$where.level'),
+    levels: LevelCounts.fromJson(
+      _as<Map<String, dynamic>>(json['levels'], '$where.levels'),
+      '$where.levels',
+    ),
+    components: _list(
+      json['components'],
+      '$where.components',
+      (v, w) => RecoveryComponent.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    hrv: RangeSeries.fromJson(
+      _as<Map<String, dynamic>>(json['hrv'], '$where.hrv'),
+      '$where.hrv',
+    ),
+    restingHr: RangeSeries.fromJson(
+      _as<Map<String, dynamic>>(json['resting_hr'], '$where.resting_hr'),
+      '$where.resting_hr',
+    ),
+    history: _list(
+      json['history'],
+      '$where.history',
+      (v, w) => RangeValue.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final String date;
+
+  final ScoreRange range;
+
+  final String from;
+
+  final String to;
+
+  /// Mornings with a score.
+  final int scored;
+
+  /// The mean of the scored mornings, rounded. Left out without one.
+  final int? score;
+
+  final RecoveryLevel? level;
+
+  final LevelCounts levels;
+
+  /// Each input that counted on a morning in the range: its mean z-score and weight over those mornings, and
+  /// its mean value. `baseline` is left out.
+  final List<RecoveryComponent> components;
+
+  final RangeSeries hrv;
+
+  final RangeSeries restingHr;
+
+  /// The mean score of each point, oldest first.
+  final List<RangeValue> history;
+
+  Map<String, dynamic> toJson() => {
+    'date': date,
+    'range': range.value,
+    'from': from,
+    'to': to,
+    'scored': scored,
+    'score': ?score,
+    if (level case final value?) 'level': value.value,
+    'levels': levels.toJson(),
+    'components': [for (final v in components) v.toJson()],
+    'hrv': hrv.toJson(),
+    'resting_hr': restingHr.toJson(),
+    'history': [for (final v in history) v.toJson()],
+  };
+}
+
+enum ActivityTotalSport {
+  swim('swim'),
+  bike('bike'),
+  run('run'),
+  strength('strength'),
+  other('other');
+
+  const ActivityTotalSport(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static ActivityTotalSport fromJson(
+    Object? json, [
+    String where = 'ActivityTotalSport',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+/// The activities of one sport and type over a range.
+class ActivityTotal {
+  const ActivityTotal({
+    required this.sport,
+    required this.typeKey,
+    required this.count,
+    required this.durationS,
+    this.distanceM,
+    required this.tss,
+    required this.strain,
+  });
+
+  factory ActivityTotal.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'ActivityTotal',
+  ]) => ActivityTotal(
+    sport: ActivityTotalSport.fromJson(json['sport'], '$where.sport'),
+    typeKey: _as<String>(json['type_key'], '$where.type_key'),
+    count: _as<int>(json['count'], '$where.count'),
+    durationS: _as<num>(json['duration_s'], '$where.duration_s').toDouble(),
+    distanceM: json['distance_m'] == null
+        ? null
+        : _as<num>(json['distance_m'], '$where.distance_m').toDouble(),
+    tss: _as<num>(json['tss'], '$where.tss').toDouble(),
+    strain: _as<num>(json['strain'], '$where.strain').toDouble(),
+  );
+
+  final ActivityTotalSport sport;
+
+  final String typeKey;
+
+  final int count;
+
+  final double durationS;
+
+  /// Left out when none of them has a distance.
+  final double? distanceM;
+
+  final double tss;
+
+  /// The mean of each session's own strain.
+  final double strain;
+
+  Map<String, dynamic> toJson() => {
+    'sport': sport.value,
+    'type_key': typeKey,
+    'count': count,
+    'duration_s': durationS,
+    'distance_m': ?distanceM,
+    'tss': tss,
+    'strain': strain,
+  };
+}
+
+enum StrainRangeMissingItem {
+  steps('steps');
+
+  const StrainRangeMissingItem(this.value);
+
+  /// The value on the wire.
+  final String value;
+
+  static StrainRangeMissingItem fromJson(
+    Object? json, [
+    String where = 'StrainRangeMissingItem',
+  ]) {
+    for (final v in values) {
+      if (v.value == json) return v;
+    }
+    throw FormatException('Unexpected value at $where');
+  }
+
+  String toJson() => value;
+}
+
+class StrainRange {
+  const StrainRange({
+    required this.date,
+    required this.range,
+    required this.from,
+    required this.to,
+    required this.strain,
+    required this.tss,
+    this.steps,
+    required this.missing,
+    required this.activities,
+    required this.heartRateZones,
+    required this.load,
+    required this.history,
+  });
+
+  factory StrainRange.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'StrainRange',
+  ]) => StrainRange(
+    date: _as<String>(json['date'], '$where.date'),
+    range: ScoreRange.fromJson(json['range'], '$where.range'),
+    from: _as<String>(json['from'], '$where.from'),
+    to: _as<String>(json['to'], '$where.to'),
+    strain: _as<num>(json['strain'], '$where.strain').toDouble(),
+    tss: _as<num>(json['tss'], '$where.tss').toDouble(),
+    steps: json['steps'] == null
+        ? null
+        : _as<num>(json['steps'], '$where.steps').toDouble(),
+    missing: _list(
+      json['missing'],
+      '$where.missing',
+      (v, w) => StrainRangeMissingItem.fromJson(v, w),
+    ),
+    activities: _list(
+      json['activities'],
+      '$where.activities',
+      (v, w) => ActivityTotal.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    heartRateZones: _list(
+      json['heart_rate_zones'],
+      '$where.heart_rate_zones',
+      (v, w) => ZoneSeconds.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    load: TrainingLoad.fromJson(
+      _as<Map<String, dynamic>>(json['load'], '$where.load'),
+      '$where.load',
+    ),
+    history: _list(
+      json['history'],
+      '$where.history',
+      (v, w) => RangeValue.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+  );
+
+  final String date;
+
+  final ScoreRange range;
+
+  final String from;
+
+  final String to;
+
+  /// The mean day's strain.
+  final double strain;
+
+  /// The range's training stress, the activities' and the steps'.
+  final double tss;
+
+  /// The mean steps outside the activities, over the days with steps. Left out without any.
+  final double? steps;
+
+  final List<StrainRangeMissingItem> missing;
+
+  /// By sport and type, the most training stress first.
+  final List<ActivityTotal> activities;
+
+  /// Time in each heart rate zone over the range's activities with a recording.
+  final List<ZoneSeconds> heartRateZones;
+
+  final TrainingLoad load;
+
+  /// The mean day's strain of each point, oldest first.
+  final List<RangeValue> history;
+
+  Map<String, dynamic> toJson() => {
+    'date': date,
+    'range': range.value,
+    'from': from,
+    'to': to,
+    'strain': strain,
+    'tss': tss,
+    'steps': ?steps,
+    'missing': [for (final v in missing) v.value],
+    'activities': [for (final v in activities) v.toJson()],
+    'heart_rate_zones': [for (final v in heartRateZones) v.toJson()],
+    'load': load.toJson(),
+    'history': [for (final v in history) v.toJson()],
+  };
+}
+
+/// The usual (circular mean) bed and wake times over a point's nights.
+class RangeTimes {
+  const RangeTimes({required this.from, required this.to, this.bed, this.wake});
+
+  factory RangeTimes.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'RangeTimes',
+  ]) => RangeTimes(
+    from: _as<String>(json['from'], '$where.from'),
+    to: _as<String>(json['to'], '$where.to'),
+    bed: json['bed'] == null ? null : _as<String>(json['bed'], '$where.bed'),
+    wake: json['wake'] == null
+        ? null
+        : _as<String>(json['wake'], '$where.wake'),
+  );
+
+  final String from;
+
+  final String to;
+
+  final String? bed;
+
+  final String? wake;
+
+  Map<String, dynamic> toJson() => {
+    'from': from,
+    'to': to,
+    'bed': ?bed,
+    'wake': ?wake,
+  };
+}
+
+class SleepRange {
+  const SleepRange({
+    required this.date,
+    required this.range,
+    required this.from,
+    required this.to,
+    required this.nights,
+    required this.scored,
+    this.score,
+    this.asleepS,
+    this.needS,
+    this.inBedS,
+    this.efficiency,
+    this.deepS,
+    this.remS,
+    this.lightS,
+    this.awakeS,
+    this.bed,
+    this.wake,
+    required this.consistency,
+    this.driftMin,
+    this.hrvMs,
+    this.restingHr,
+  });
+
+  factory SleepRange.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'SleepRange',
+  ]) => SleepRange(
+    date: _as<String>(json['date'], '$where.date'),
+    range: ScoreRange.fromJson(json['range'], '$where.range'),
+    from: _as<String>(json['from'], '$where.from'),
+    to: _as<String>(json['to'], '$where.to'),
+    nights: _as<int>(json['nights'], '$where.nights'),
+    scored: _as<int>(json['scored'], '$where.scored'),
+    score: json['score'] == null
+        ? null
+        : _as<int>(json['score'], '$where.score'),
+    asleepS: json['asleep_s'] == null
+        ? null
+        : _as<num>(json['asleep_s'], '$where.asleep_s').toDouble(),
+    needS: json['need_s'] == null
+        ? null
+        : _as<num>(json['need_s'], '$where.need_s').toDouble(),
+    inBedS: json['in_bed_s'] == null
+        ? null
+        : _as<num>(json['in_bed_s'], '$where.in_bed_s').toDouble(),
+    efficiency: json['efficiency'] == null
+        ? null
+        : _as<num>(json['efficiency'], '$where.efficiency').toDouble(),
+    deepS: json['deep_s'] == null
+        ? null
+        : _as<num>(json['deep_s'], '$where.deep_s').toDouble(),
+    remS: json['rem_s'] == null
+        ? null
+        : _as<num>(json['rem_s'], '$where.rem_s').toDouble(),
+    lightS: json['light_s'] == null
+        ? null
+        : _as<num>(json['light_s'], '$where.light_s').toDouble(),
+    awakeS: json['awake_s'] == null
+        ? null
+        : _as<num>(json['awake_s'], '$where.awake_s').toDouble(),
+    bed: json['bed'] == null ? null : _as<String>(json['bed'], '$where.bed'),
+    wake: json['wake'] == null
+        ? null
+        : _as<String>(json['wake'], '$where.wake'),
+    consistency: _list(
+      json['consistency'],
+      '$where.consistency',
+      (v, w) => RangeTimes.fromJson(_as<Map<String, dynamic>>(v, w), w),
+    ),
+    driftMin: json['drift_min'] == null
+        ? null
+        : _as<num>(json['drift_min'], '$where.drift_min').toDouble(),
+    hrvMs: json['hrv_ms'] == null
+        ? null
+        : _as<num>(json['hrv_ms'], '$where.hrv_ms').toDouble(),
+    restingHr: json['resting_hr'] == null
+        ? null
+        : _as<num>(json['resting_hr'], '$where.resting_hr').toDouble(),
+  );
+
+  final String date;
+
+  final ScoreRange range;
+
+  final String from;
+
+  final String to;
+
+  /// Nights recorded.
+  final int nights;
+
+  /// Nights with a score.
+  final int scored;
+
+  /// The mean of the scored nights, rounded.
+  final int? score;
+
+  final double? asleepS;
+
+  /// The mean need of the nights recorded.
+  final double? needS;
+
+  final double? inBedS;
+
+  /// Asleep over in bed, 0 to 1.
+  final double? efficiency;
+
+  final double? deepS;
+
+  final double? remS;
+
+  final double? lightS;
+
+  final double? awakeS;
+
+  /// The usual bedtime, local `HH:MM`. Left out with under 3 nights.
+  final String? bed;
+
+  final String? wake;
+
+  /// Each point's usual bed and wake times, oldest first.
+  final List<RangeTimes> consistency;
+
+  /// The nights' mean drift of bed and wake from the usual times, in minutes. Left out with under 3.
+  final double? driftMin;
+
+  final double? hrvMs;
+
+  final double? restingHr;
+
+  Map<String, dynamic> toJson() => {
+    'date': date,
+    'range': range.value,
+    'from': from,
+    'to': to,
+    'nights': nights,
+    'scored': scored,
+    'score': ?score,
+    'asleep_s': ?asleepS,
+    'need_s': ?needS,
+    'in_bed_s': ?inBedS,
+    'efficiency': ?efficiency,
+    'deep_s': ?deepS,
+    'rem_s': ?remS,
+    'light_s': ?lightS,
+    'awake_s': ?awakeS,
+    'bed': ?bed,
+    'wake': ?wake,
+    'consistency': [for (final v in consistency) v.toJson()],
+    'drift_min': ?driftMin,
+    'hrv_ms': ?hrvMs,
+    'resting_hr': ?restingHr,
+  };
+}
+
 class Health {
   const Health({required this.status});
 
@@ -10976,6 +11596,103 @@ class PulseApi {
     return TrainDay.fromJson(
       _as<Map<String, dynamic>>(response.json, 'getTrainDay'),
       'getTrainDay',
+    );
+  }
+
+  /// Recovery over the week, month or 6 months ending on the date.
+  ///
+  /// The Week, Month and 6M tabs of the Recovery detail: the mean score of the scored mornings in the range with
+  /// the level of its band and how many mornings were each level, each input's mean part over the mornings it
+  /// counted in, HRV and resting heart rate with their normal range on the date, and the score of each point. A
+  /// point is a day for `week` and `month`, and a week (the mean of its days) for `six_months`. See
+  /// `docs/pulse/scoring.md`, "The day endpoints".
+  /// `date`: The user's local date.
+  /// `range`: The range, ending on the date.
+  /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which places a recording without its own UTC offset on a local
+  /// date and tells whether the date is over. UTC when left out.
+  ///
+  /// `GET /api/v1/days/{date}/recovery/range`.
+  Future<RecoveryRange> getRecoveryRange(
+    String date, {
+    required ScoreRange range,
+    String? timeZone,
+  }) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/days/${Uri.encodeComponent(date)}/recovery/range',
+        query: {'range': range.value, 'time_zone': ?timeZone},
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return RecoveryRange.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getRecoveryRange'),
+      'getRecoveryRange',
+    );
+  }
+
+  /// Strain over the week, month or 6 months ending on the date.
+  ///
+  /// The Week, Month and 6M tabs of the Strain detail: the mean day's strain, the range's training stress, the
+  /// mean steps outside the activities on the days with steps, the activities by sport and type, time in heart
+  /// rate zones over every recorded activity in the range, training load at the end of the date, and the mean
+  /// day's strain of each point (a day, or a week for `six_months`).
+  /// `date`: The user's local date.
+  /// `range`: The range, ending on the date.
+  /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which places a recording without its own UTC offset on a local
+  /// date and tells whether the date is over. UTC when left out.
+  ///
+  /// `GET /api/v1/days/{date}/strain/range`.
+  Future<StrainRange> getStrainRange(
+    String date, {
+    required ScoreRange range,
+    String? timeZone,
+  }) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/days/${Uri.encodeComponent(date)}/strain/range',
+        query: {'range': range.value, 'time_zone': ?timeZone},
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return StrainRange.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getStrainRange'),
+      'getStrainRange',
+    );
+  }
+
+  /// Sleep over the week, month or 6 months ending on the date.
+  ///
+  /// The Week, Month and 6M tabs of the Sleep detail, over the nights ending in the range: the mean score of the
+  /// scored nights, the mean night (asleep, need, in bed, efficiency and stages, each over the nights that have
+  /// it), the usual bed and wake times with the mean drift from them, each point's usual bed and wake times (a
+  /// night, or a week for `six_months`), and the mean overnight HRV and resting heart rate.
+  /// `date`: The user's local date.
+  /// `range`: The range, ending on the date.
+  /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which places a recording without its own UTC offset on a local
+  /// date and tells whether the date is over. UTC when left out.
+  ///
+  /// `GET /api/v1/days/{date}/sleep/range`.
+  Future<SleepRange> getSleepRange(
+    String date, {
+    required ScoreRange range,
+    String? timeZone,
+  }) async {
+    final response = await _transport.send(
+      ApiRequest(
+        'GET',
+        '/api/v1/days/${Uri.encodeComponent(date)}/sleep/range',
+        query: {'range': range.value, 'time_zone': ?timeZone},
+        authenticated: true,
+      ),
+    );
+    if (response.statusCode != 200) throw ApiException.fromResponse(response);
+    return SleepRange.fromJson(
+      _as<Map<String, dynamic>>(response.json, 'getSleepRange'),
+      'getSleepRange',
     );
   }
 }

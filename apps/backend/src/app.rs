@@ -16,6 +16,7 @@ use crate::auth::limits::AuthLimiter;
 use crate::check_ins::handlers as check_ins;
 use crate::config::Config;
 use crate::days::handlers as days;
+use crate::days::ranges as day_ranges;
 use crate::db;
 use crate::error::ApiError;
 use crate::exercises::handlers as exercises;
@@ -117,6 +118,9 @@ pub fn routes() -> Routes {
         .get("/api/v1/days/{date}/strain", days::get_strain_day)
         .get("/api/v1/days/{date}/sleep", days::get_sleep_day)
         .get("/api/v1/days/{date}/train", days::get_train_day)
+        .get("/api/v1/days/{date}/recovery/range", day_ranges::get_recovery_range)
+        .get("/api/v1/days/{date}/strain/range", day_ranges::get_strain_range)
+        .get("/api/v1/days/{date}/sleep/range", day_ranges::get_sleep_range)
         .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
         .get("/api/v1/garmin", garmin::get_garmin)
         .put("/api/v1/garmin/key", garmin::put_garmin_key)

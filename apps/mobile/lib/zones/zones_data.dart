@@ -315,15 +315,23 @@ const _metresPerYard = 0.9144;
 /// How paces are shown: per km or mile, per 100 m or 100 yd.
 @immutable
 class PaceUnits {
-  const PaceUnits({this.miles = false, this.yards = false});
+  const PaceUnits({
+    this.miles = false,
+    this.yards = false,
+    this.pounds = false,
+  });
 
   factory PaceUnits.of(UnitSettings units) => PaceUnits(
     miles: units.distance == UnitPair.imperial,
     yards: units.pool == UnitPair.imperial,
+    pounds: units.weight == UnitPair.imperial,
   );
 
   final bool miles;
   final bool yards;
+
+  /// Body weight in pounds rather than kilograms.
+  final bool pounds;
 
   String get run => miles ? '/mi' : '/km';
   String get swim => yards ? '/100 yd' : '/100 m';
@@ -631,13 +639,74 @@ SuggestionView suggestionView(
   );
 }
 
-/// What the screen shows of [k], with [suggestions] pending.
+const _kgPerLb = 0.45359237;
+
+/// Where a weight comes from: `From MacroFactor`, `From Health Connect`.
+String weightSource(api.ZoneBodyWeight w) => switch (w.source) {
+  'macrofactor' => 'From MacroFactor',
+  'health_connect' => 'From Health Connect',
+  'healthkit' => 'From Apple Health',
+  _ => 'From your weigh-ins',
+};
+
+/// The rows the thresholds card adds for [kind] from [e]: weight and W/kg under FTP, critical speed under threshold
+/// pace. None without estimates (an earlier server) or for other kinds.
+List<ThresholdRow> estimateRows(
+  api.ZoneKind kind,
+  api.ZoneEstimates? e,
+  PaceUnits units,
+) {
+  if (e == null) return const [];
+  switch (kind) {
+    case api.ZoneKind.power:
+      final w = e.weight;
+      final wPerKg = e.wPerKg;
+      return [
+        ThresholdRow(
+          title: 'Weight',
+          value: w == null
+              ? 'Not set'
+              : units.pounds
+              ? '${(w.kg / _kgPerLb).toStringAsFixed(1)} lb'
+              : '${w.kg.toStringAsFixed(1)} kg',
+          source: w == null ? 'Weigh in to see your W/kg' : weightSource(w),
+        ),
+        ThresholdRow(
+          title: 'W/kg',
+          value: wPerKg == null ? 'Not set' : wPerKg.toStringAsFixed(2),
+          source: wPerKg != null
+              ? 'FTP per kg'
+              : e.missing.contains('ftp_w')
+              ? 'Needs your FTP'
+              : 'Needs your weight',
+        ),
+      ];
+    case api.ZoneKind.runPace:
+      final cs = e.criticalSpeed;
+      return [
+        ThresholdRow(
+          title: 'Critical speed',
+          value: cs == null
+              ? 'Not enough runs'
+              : '${cs.mPerS.toStringAsFixed(1)} m/s',
+          source: cs == null
+              ? 'Needs 400 m to 5 km bests from the last 90 days'
+              : 'Estimated from runs, ${cs.days} days',
+        ),
+      ];
+    default:
+      return const [];
+  }
+}
+
+/// What the screen shows of [k], with [suggestions] pending and the [estimates] beside the thresholds.
 KindView kindView(
   api.KindZones k,
   List<api.ZoneSuggestion> suggestions,
   PaceUnits units,
-  DateTime today,
-) {
+  DateTime today, {
+  api.ZoneEstimates? estimates,
+}) {
   final rows = <ThresholdRow>[];
   for (final name in kindThresholds(k.kind)) {
     final t = thresholdOf(k.thresholds, name);
@@ -693,6 +762,7 @@ KindView kindView(
       );
     }
   }
+  rows.addAll(estimateRows(k.kind, estimates, units));
   final pending = [
     for (final s in suggestions)
       if (s.kind == k.kind) s,

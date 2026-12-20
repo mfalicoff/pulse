@@ -385,10 +385,12 @@ fn failed(e: WorkoutsError, what: &'static str, id: &RequestId) -> ApiError {
     ApiError::internal(id)
 }
 
-fn unit_of(name: Option<&str>) -> Result<DistanceUnit, FieldError> {
+/// The unit a request names, or `None` when it names none.
+fn unit_of(name: Option<&str>) -> Result<Option<DistanceUnit>, FieldError> {
     match name {
-        None | Some("km") => Ok(DistanceUnit::Km),
-        Some("mi") => Ok(DistanceUnit::Miles),
+        None => Ok(None),
+        Some("km") => Ok(Some(DistanceUnit::Km)),
+        Some("mi") => Ok(Some(DistanceUnit::Miles)),
         Some(_) => Err(FieldError::new("distance_unit", "Use km or mi.")),
     }
 }
@@ -437,6 +439,17 @@ pub async fn get_workout(
         return Err(ApiError::invalid_request(fields, &id));
     };
     let (pool, user) = (&state.db, &auth.scope);
+    // Without one in the request, the user's own unit.
+    let unit = match unit {
+        Some(unit) => unit,
+        None => match crate::user_settings::settings(pool, user).await {
+            Ok(settings) => settings.units.distance,
+            Err(_) => {
+                tracing::error!("reading unit settings failed");
+                return Err(ApiError::internal(&id));
+            }
+        },
+    };
     // Another user's workout is as unknown as one that doesn't exist.
     let activity = super::find(pool, user, &workout_id, &zone)
         .await

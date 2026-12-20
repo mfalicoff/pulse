@@ -16,6 +16,7 @@ use crate::auth::limits::AuthLimiter;
 use crate::check_ins::handlers as check_ins;
 use crate::config::Config;
 use crate::days::handlers as days;
+use crate::days::ranges as day_ranges;
 use crate::db;
 use crate::error::ApiError;
 use crate::exercises::handlers as exercises;
@@ -30,6 +31,7 @@ use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
 use crate::strength::handlers as strength;
+use crate::user_settings::handlers as user_settings;
 use crate::workouts::handlers as workouts;
 use crate::zones::handlers as zones;
 
@@ -117,6 +119,9 @@ pub fn routes() -> Routes {
         .get("/api/v1/days/{date}/strain", days::get_strain_day)
         .get("/api/v1/days/{date}/sleep", days::get_sleep_day)
         .get("/api/v1/days/{date}/train", days::get_train_day)
+        .get("/api/v1/days/{date}/recovery/range", day_ranges::get_recovery_range)
+        .get("/api/v1/days/{date}/strain/range", day_ranges::get_strain_range)
+        .get("/api/v1/days/{date}/sleep/range", day_ranges::get_sleep_range)
         .put("/api/v1/check-ins/{date}", check_ins::put_check_in)
         .get("/api/v1/garmin", garmin::get_garmin)
         .put("/api/v1/garmin/key", garmin::put_garmin_key)
@@ -135,6 +140,8 @@ pub fn routes() -> Routes {
         .post("/api/v1/notifications/{id}/opened", notifications::opened)
         .get("/api/v1/notification-settings", notifications::get_settings)
         .put("/api/v1/notification-settings", notifications::put_settings)
+        .get("/api/v1/settings", user_settings::get_settings)
+        .put("/api/v1/settings/units", user_settings::put_units)
 }
 
 pub fn router(state: AppState) -> Router {

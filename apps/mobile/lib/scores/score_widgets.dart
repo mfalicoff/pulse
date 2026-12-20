@@ -27,6 +27,8 @@ class ScorePage extends StatelessWidget {
     required this.firstRange,
     required this.children,
     required this.onBack,
+    this.range = 0,
+    this.onRange,
     this.info,
     this.loading = false,
     this.error,
@@ -45,6 +47,12 @@ class ScorePage extends StatelessWidget {
 
   final List<Widget> children;
   final VoidCallback onBack;
+
+  /// The selected range: 0 for the first, then Week, Month and 6M.
+  final int range;
+
+  /// Picks a range by its index; without it the control only shows [range].
+  final ValueChanged<int>? onRange;
 
   /// What the info button at the top right does; without it there is no button.
   final VoidCallback? info;
@@ -85,7 +93,11 @@ class ScorePage extends StatelessWidget {
           ),
         ],
       ),
-      RangeControl(labels: [firstRange, 'Week', 'Month', '6M']),
+      RangeControl(
+        labels: [firstRange, 'Week', 'Month', '6M'],
+        selected: range,
+        onSelected: onRange,
+      ),
       if (error != null && children.isEmpty) ...[
         PulseBanner.error(
           title: errorTitle ?? "Couldn't load it",
@@ -183,13 +195,20 @@ class _InfoButton extends StatelessWidget {
   }
 }
 
-/// The Day (or Night), Week, Month and 6M control. Only the first range is served yet, so the others are shown and
-/// do nothing.
+/// The Day (or Night), Week, Month and 6M control.
 class RangeControl extends StatelessWidget {
-  const RangeControl({super.key, required this.labels, this.selected = 0});
+  const RangeControl({
+    super.key,
+    required this.labels,
+    this.selected = 0,
+    this.onSelected,
+  });
 
   final List<String> labels;
   final int selected;
+
+  /// Picks a range by its index; without it only [selected] is enabled.
+  final ValueChanged<int>? onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -210,26 +229,35 @@ class RangeControl extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   selected: i == selected,
-                  enabled: i == selected,
+                  enabled: i == selected || onSelected != null,
                   label: label,
                   excludeSemantics: true,
-                  child: Container(
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i == selected
-                          ? colors.surface3
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: sansStyle(
-                        i == selected ? colors.ink : colors.inkMuted,
-                        size: 13,
-                        height: 18,
-                        weight: i == selected ? 600 : 500,
+                  onTap: onSelected == null || i == selected
+                      ? null
+                      : () => onSelected!(i),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onSelected == null || i == selected
+                        ? null
+                        : () => onSelected!(i),
+                    child: Container(
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: i == selected
+                            ? colors.surface3
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: sansStyle(
+                          i == selected ? colors.ink : colors.inkMuted,
+                          size: 13,
+                          height: 18,
+                          weight: i == selected ? 600 : 500,
+                        ),
                       ),
                     ),
                   ),
@@ -771,23 +799,21 @@ class _BarsPainter extends CustomPainter {
     }
     final n = days.length;
     if (n == 0) return;
-    final width = (size.width - _gap * (n - 1)) / n;
+    // A week's 7 bars are the card's; a month's or 6 months' narrow their gaps and corners to fit.
+    final gap = n <= 7 ? _gap : 2.0;
+    final width = (size.width - gap * (n - 1)) / n;
+    final radius = Radius.circular(math.min(6, width / 2));
     for (final (i, day) in days.indexed) {
-      final x = i * (width + _gap);
+      final x = i * (width + gap);
       final last = i == n - 1;
       if (day.value case final value? when value > 0) {
         paint.color = last ? color : color.withValues(alpha: 0.4);
         canvas.drawRRect(
-          RRect.fromLTRBR(
-            x,
-            y(value),
-            x + width,
-            _base,
-            const Radius.circular(6),
-          ),
+          RRect.fromLTRBR(x, y(value), x + width, _base, radius),
           paint,
         );
       }
+      if (day.label.isEmpty) continue;
       paintText(
         canvas,
         day.label,

@@ -332,8 +332,8 @@ void main() {
     await signIn();
     await store.write(NotificationSettingsController.key, {
       ...const NotificationSettings(whichRoutine: false).toJson(),
-      NotificationSettingsController.accountField: 'acct-1',
-      NotificationSettingsController.unsentField: true,
+      ServerCopyController.accountField: 'acct-1',
+      ServerCopyController.unsentField: true,
     });
     await upload([workout('w-1')]);
     expect(await prompts().prompt(), 0);

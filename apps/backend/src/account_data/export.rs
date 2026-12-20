@@ -48,6 +48,8 @@ pub struct ExportJson {
     pub strength_links: Vec<StrengthLink>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notification_settings: Option<NotificationSettings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit_settings: Option<UnitSettings>,
 }
 
 #[derive(Debug, Serialize)]
@@ -443,6 +445,17 @@ pub struct NotificationSettings {
     pub updated_at: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct UnitSettings {
+    pub distance: String,
+    pub weight: String,
+    pub temperature: String,
+    pub pool: String,
+    pub week_start: String,
+    pub clock: String,
+    pub updated_at: String,
+}
+
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
 pub fn file_name(now: i64) -> String {
     format!("pulse-export-{}.zip", &rfc3339(now)[..10])
@@ -718,6 +731,15 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             quiet_from: n.quiet_from.clone(),
             quiet_to: n.quiet_to.clone(),
             updated_at: rfc3339(n.updated_at),
+        }),
+        unit_settings: data.unit_settings.as_ref().map(|u| UnitSettings {
+            distance: u.distance_unit.clone(),
+            weight: u.weight_unit.clone(),
+            temperature: u.temperature_unit.clone(),
+            pool: u.pool_unit.clone(),
+            week_start: u.week_start.clone(),
+            clock: u.clock.clone(),
+            updated_at: rfc3339(u.updated_at),
         }),
     }
 }

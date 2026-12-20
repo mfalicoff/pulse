@@ -2,12 +2,17 @@
 /// this only words and orders what it sent.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api.g.dart';
 import '../auth/auth.dart';
+import '../offline/day_cache.dart';
 import '../routines/muscles.dart';
 import '../routines/routines_data.dart';
+import '../settings/preferences.dart';
+import '../today/today_data.dart' as today_data show clockTime;
 import '../time_zone.dart';
 
 /// A local date as the API writes it: `2026-12-18`.
@@ -152,7 +157,12 @@ class TrainView {
     this.next,
     this.weekly,
     this.routineCount = 0,
+    this.offlineLabel,
   });
+
+  /// Beside the title when the server couldn't be reached: when the cached day shown was fetched, "Offline · 6:58 am",
+  /// or "Offline · Wed 6:58 am" from an earlier day. Null online.
+  final String? offlineLabel;
 
   /// Every muscle the server sent, lowest readiness first.
   final List<MuscleReading> muscles;
@@ -185,11 +195,12 @@ String joinAnd(List<String> words) => switch (words.length) {
   _ => '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}',
 };
 
-/// A muscle's line in the list: "Wed · 9 sets · ready Sun", "Wed · RDL · ready Tomorrow", "Run Thu · ready Tonight".
+/// A muscle's line in the list: "Wed · 9 sets · ready Sun", "Wed · RDL · ready Tomorrow", "Run Thu · ready Tonight", "Mon · 8 sets · Ready".
 String muscleLine(MuscleReadinessEntry entry, DateTime now) {
   final day = shortDay(_date(entry.lastTrained!), now);
   final activity = entry.lastActivity;
-  final ready = 'ready ${readyWhen(entry.readyAt, now)}';
+  final when = readyWhen(entry.readyAt, now);
+  final ready = when == 'Ready' ? when : 'ready $when';
   if (entry.lastSets == null) {
     final what = switch (activity) {
       'run' => 'Run',
@@ -210,6 +221,7 @@ TrainView trainView(
   List<Routine> routines,
   DateTime now, {
   int listDays = 14,
+  String? offlineLabel,
 }) {
   final today = _date(day.date);
   final next = day.nextRoutine;
@@ -257,19 +269,68 @@ TrainView trainView(
             note: day.weeklySets.note?.text,
           ),
     routineCount: routines.length,
+    offlineLabel: offlineLabel,
   );
 }
 
-/// Today's train day and the routines, as the Train screen shows them.
+/// What Train says beside its title offline: "Offline · 6:58 am" for a day fetched today, "Offline · Wed 6:58 am"
+/// for one fetched earlier.
+String offlineLabel(
+  DateTime fetchedAt,
+  DateTime now, {
+  required bool clock12h,
+}) {
+  final local = fetchedAt.toLocal();
+  final time = today_data.clockTime(local, clock12h: clock12h);
+  final sameDay =
+      local.year == now.year &&
+      local.month == now.month &&
+      local.day == now.day;
+  return sameDay
+      ? 'Offline · $time'
+      : 'Offline · ${shortDay(local, now)} $time';
+}
+
+/// Today's train day and the routines, as the Train screen shows them. Read through the [DayCache], so offline it is
+/// the last one fetched, with when.
 final trainProvider = FutureProvider.autoDispose<TrainView>((ref) async {
   final api = ref.watch(apiProvider);
   final now = ref.watch(clockProvider)();
+  final units = await ref.watch(unitSettingsProvider.future);
+  final account = (await ref.read(authProvider.future)).account;
+  final date = isoDate(now);
   final zone = await ref.watch(timeZoneProvider).at(now);
-  final results = await (
-    api.getTrainDay(isoDate(now), timeZone: zone),
-    ref.watch(routinesProvider.future),
-  ).wait;
-  return trainView(results.$1, results.$2, now);
+  // Signed out, the router is leaving for onboarding: keep loading rather than ask the server.
+  if (account == null) return Completer<TrainView>().future;
+  final routines = ref.watch(routinesProvider.future);
+  final cached = await ref
+      .watch(dayCacheProvider)
+      .fetch(
+        view: CachedView.train,
+        accountId: account.id,
+        day: date,
+        load: () async {
+          // Future.wait rethrows the first error as it is, so the cache sees a network error as one.
+          final results = await Future.wait<Object>([
+            api.getTrainDay(date, timeZone: zone),
+            routines,
+          ]);
+          return {
+            'train': (results[0] as TrainDay).toJson(),
+            'routines': RoutineList(routines: results[1] as List<Routine>)
+                .toJson(),
+          };
+        },
+      );
+  return trainView(
+    TrainDay.fromJson(cached.data['train'] as Map<String, dynamic>),
+    RoutineList.fromJson(cached.data['routines'] as Map<String, dynamic>)
+        .routines,
+    now,
+    offlineLabel: cached.fromCache
+        ? offlineLabel(cached.fetchedAt, now, clock12h: units.clock12h)
+        : null,
+  );
 });
 
 // --- Log a routine -------------------------------------------------------------------------------------------------

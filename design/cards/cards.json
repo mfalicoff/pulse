@@ -83,11 +83,12 @@
       "artboard": "Train.dc.html",
       "kind": "screen",
       "width": 390,
-      "height": 2172,
+      "height": 2179,
       "notes": [
         "v1 shows the next routine from the user's program, not a plan. v2 adds the plan's session of the day and a Plans row while a plan is active: see train-plan.",
         "Log as done opens log-routine.",
-    "The Routines row below the weekly sets (icon, the number of routines, chevron) opens the routines list. Routines also opens from Settings. Added on 2026-12-18 by a human's decision, which made the card 92 pixels taller; the rest of the card is unchanged."
+    "The Routines row below the weekly sets (icon, the number of routines, chevron) opens the routines list. Routines also opens from Settings. Added on 2026-12-18 by a human's decision, which made the card 92 pixels taller; the rest of the card is unchanged.",
+    "Grown 7 more pixels on 2026-12-20 by a human's decision, so the muscle list's last row keeps its 10-point foot; a ready muscle's line reads \"Mon · 8 sets · Ready\"."
       ],
       "states": [
         {"id": "default", "title": "Default", "description": "Upper body ready, legs recovering."}
@@ -100,7 +101,7 @@
       "artboard": "Workout.dc.html",
       "kind": "screen",
       "width": 390,
-      "height": 1380,
+      "height": 1387,
       "states": [
         {"id": "default", "title": "Likely routine picked", "description": "The most likely routine is picked; readiness after it is estimated."},
         {"id": "legs-not-ready", "title": "Routine with a warning", "description": "A routine whose muscles aren't ready is picked.", "state": {"pick": 2}},

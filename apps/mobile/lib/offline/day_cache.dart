@@ -1,5 +1,5 @@
-/// The last fetched day, kept so the app can show it with its timestamp when the server can't be reached. Only the
-/// server computes scores; offline, the app shows what it last received and when.
+/// The last fetched day of each screen, kept so the app can show it with its timestamp when the server can't be
+/// reached. Only the server computes scores; offline, the app shows what it last received and when.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +11,20 @@ import '../storage/json_store.dart';
 final dayCacheProvider = Provider<DayCache>(
   (ref) => DayCache(ref.watch(jsonStoreProvider), ref.watch(clockProvider)),
 );
+
+/// A screen whose day is cached, one day each: the last one fetched.
+enum CachedView {
+  /// Today (`GET /days/{date}`). Its file is the one the cache used before it kept a day per screen.
+  today('last_day'),
+
+  /// Train: the train day and the routines.
+  train('last_day.train');
+
+  const CachedView(this.storeKey);
+
+  /// The [JsonStore] key the view's day is kept under.
+  final String storeKey;
+}
 
 /// A day's data, fresh from the server or from the cache.
 class CachedDay {
@@ -34,18 +48,17 @@ class CachedDay {
   final bool fromCache;
 }
 
-/// Keeps one day: the last one fetched, for the signed-in account.
+/// Keeps one day per [CachedView]: the last one fetched, for the signed-in account.
 class DayCache {
   DayCache(this._store, this._now);
-
-  static const key = 'last_day';
 
   final JsonStore _store;
   final DateTime Function() _now;
 
-  /// Fetches [day] with [load] and caches it. When the server can't be reached, or answers that it is unavailable,
+  /// Fetches [view]'s [day] with [load] and caches it. When the server can't be reached, or answers that it is unavailable,
   /// returns the cached day instead (which may be an earlier one); with nothing cached, rethrows.
   Future<CachedDay> fetch({
+    required CachedView view,
     required String accountId,
     required String day,
     required Future<Map<String, dynamic>> Function() load,
@@ -58,7 +71,7 @@ class DayCache {
         fetchedAt: _now().toUtc(),
         fromCache: false,
       );
-      await _store.write(key, {
+      await _store.write(view.storeKey, {
         'account_id': accountId,
         'day': day,
         'fetched_at': fetched.fetchedAt.toIso8601String(),
@@ -66,20 +79,20 @@ class DayCache {
       });
       return fetched;
     } on NetworkException {
-      final cached = await read(accountId);
+      final cached = await read(view, accountId);
       if (cached == null) rethrow;
       return cached;
     } on ApiException catch (e) {
       if (!e.isTransient) rethrow;
-      final cached = await read(accountId);
+      final cached = await read(view, accountId);
       if (cached == null) rethrow;
       return cached;
     }
   }
 
-  /// The cached day of [accountId], if any.
-  Future<CachedDay?> read(String accountId) async {
-    final raw = await _store.read(key);
+  /// [view]'s cached day for [accountId], if any.
+  Future<CachedDay?> read(CachedView view, String accountId) async {
+    final raw = await _store.read(view.storeKey);
     if (raw is! Map<String, dynamic> || raw['account_id'] != accountId) {
       return null;
     }
@@ -97,13 +110,15 @@ class DayCache {
     );
   }
 
-  /// Forgets the cached day unless it belongs to [accountId]; with null, forgets it in any case.
+  /// Forgets every cached day unless it belongs to [accountId]; with null, forgets them all.
   Future<void> retainOnly(String? accountId) async {
-    final raw = await _store.read(key);
-    if (raw == null) return;
-    if (accountId != null && raw is Map && raw['account_id'] == accountId) {
-      return;
+    for (final view in CachedView.values) {
+      final raw = await _store.read(view.storeKey);
+      if (raw == null) continue;
+      if (accountId != null && raw is Map && raw['account_id'] == accountId) {
+        continue;
+      }
+      await _store.write(view.storeKey, null);
     }
-    await _store.write(key, null);
   }
 }

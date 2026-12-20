@@ -16,6 +16,7 @@
 //! (HealthKit's SDNN) is on another scale, so it isn't mixed into that baseline. Nothing is logged here but what ran.
 
 pub mod handlers;
+pub mod ranges;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -193,10 +194,24 @@ pub async fn load(
     zone: Zone,
     now_ms: i64,
 ) -> Result<Inputs, DaysError> {
+    load_span(pool, user, date, zone, now_ms, 1).await
+}
+
+/// Reads everything the scores of the `days` days ending on `date` need: [`LOOKBACK_DAYS`] behind the oldest of them,
+/// and the recordings of every activity among them (their time in heart rate zones).
+pub async fn load_span(
+    pool: &AnyPool,
+    user: &UserScope,
+    date: NaiveDate,
+    zone: Zone,
+    now_ms: i64,
+    days: i64,
+) -> Result<Inputs, DaysError> {
     let today = local_date(&zone, now_ms);
     let end_of_date = day_start(&zone, date + TimeDelta::days(1));
     let now = now_ms.min(end_of_date);
-    let from = date - TimeDelta::days(LOOKBACK_DAYS);
+    let shown_from = date - TimeDelta::days(days.max(1) - 1);
+    let from = shown_from - TimeDelta::days(LOOKBACK_DAYS);
 
     let garmin = garmin_store::days(pool, user, &ymd(from), &ymd(date)).await?;
     // Samples by their start: a night ending on `from` starts the day before; two days of slack either way cover any
@@ -231,8 +246,8 @@ pub async fn load(
 
     let mut recorded = BTreeMap::new();
     for a in &activities {
-        let wanted =
-            a.local_date == date || (a.local_date >= muscle_from && matches!(a.sport.as_str(), "run" | "bike"));
+        let wanted = (a.local_date >= shown_from && a.local_date <= date)
+            || (a.local_date >= muscle_from && matches!(a.sport.as_str(), "run" | "bike"));
         let Some((source, source_id)) = a.streams.as_ref().filter(|_| wanted) else { continue };
         let Some(stored) = activity_files::get(pool, user, &format!("{source}:{source_id}")).await? else { continue };
         let setups = setups_on(&zones, &workout_metrics::zones_date(&stored.parsed));
@@ -709,13 +724,15 @@ impl<'a> Model<'a> {
         mr::readiness(at, sets, cardio, &self.day_contexts(), &self.muscle_settings)
     }
 
-    /// Fitness, fatigue and form for each day read, through the date.
+    /// Fitness, fatigue and form for each day from [`LOOKBACK_DAYS`] before the date, through the date: the same
+    /// series however far back the inputs were read.
     pub fn load_series(&self) -> Vec<LoadDay> {
+        let from = (self.inputs.date - TimeDelta::days(LOOKBACK_DAYS)).max(self.inputs.from);
         let mut tss: BTreeMap<NaiveDate, f64> = BTreeMap::new();
-        for s in &self.scored {
+        for s in self.scored.iter().filter(|s| s.activity.local_date >= from) {
             *tss.entry(s.activity.local_date).or_insert(0.0) += s.stress.tss;
         }
-        load::load_series(&tss, self.inputs.from, self.inputs.date, self.inputs.date, 0.0)
+        load::load_series(&tss, from, self.inputs.date, self.inputs.date, 0.0)
     }
 }
 

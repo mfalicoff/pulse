@@ -108,12 +108,25 @@ class TrainScreen extends StatelessWidget {
         children: [
           const PulseOverline('Muscle readiness'),
           const SizedBox(height: PulseSpacing.space1),
-          Semantics(
-            header: true,
-            child: Text(
-              'Train',
-              style: PulseTextStyle.titleL.style.copyWith(color: colors.ink),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Train',
+                    style: PulseTextStyle.titleL.style.copyWith(
+                      color: colors.ink,
+                    ),
+                  ),
+                ),
+              ),
+              // Offline, when the cached readiness shown is from, as Today says it beside its sync button.
+              if (view?.offlineLabel case final label?)
+                Text(label, style: sansStyle(colors.inkMuted, size: 13)),
+            ],
           ),
         ],
       ),
@@ -413,13 +426,9 @@ class _MuscleList extends StatelessWidget {
                   '${muscleName(m.muscle)}, readiness ${m.readiness}. ${m.line}',
               excludeSemantics: true,
               child: Padding(
-                // The card's screen is a little taller than its artboard, which clips the list's foot: the last
-                // row keeps 3 of its 10 points under it.
-                padding: EdgeInsets.fromLTRB(
-                  PulseSpacing.space4,
-                  10,
-                  PulseSpacing.space4,
-                  i == muscles.length - 1 ? 3 : 10,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PulseSpacing.space4,
+                  vertical: 10,
                 ),
                 child: Row(
                   children: [

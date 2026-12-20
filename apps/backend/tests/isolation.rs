@@ -107,6 +107,9 @@ fn cases() -> Vec<Case> {
         isolated!("get", "/api/v1/days/{date}/strain", strain_counts_only_the_users_own_activities),
         isolated!("get", "/api/v1/days/{date}/sleep", sleep_reads_only_the_users_own_nights),
         isolated!("get", "/api/v1/days/{date}/train", train_loads_only_the_users_own_sessions),
+        isolated!("get", "/api/v1/days/{date}/recovery/range", recovery_ranges_read_only_the_users_own_nights),
+        isolated!("get", "/api/v1/days/{date}/strain/range", strain_ranges_count_only_the_users_own_activities),
+        isolated!("get", "/api/v1/days/{date}/sleep/range", sleep_ranges_read_only_the_users_own_nights),
         isolated_with_db!("get", "/api/v1/workouts", workout_lists_show_only_the_users_own),
         isolated_with_db!("get", "/api/v1/workouts/{id}", a_workout_is_read_only_by_its_user),
         isolated_with_db!("get", "/api/v1/workouts/{id}/streams", a_workouts_streams_are_read_only_by_its_user),
@@ -142,6 +145,8 @@ fn cases() -> Vec<Case> {
         isolated_with_db!("post", "/api/v1/notifications/{id}/opened", a_user_cannot_open_another_users_notification),
         isolated!("get", "/api/v1/notification-settings", notification_settings_read_are_each_users_own),
         isolated!("put", "/api/v1/notification-settings", notification_settings_saved_are_each_users_own),
+        isolated!("get", "/api/v1/settings", settings_read_are_each_users_own),
+        isolated!("put", "/api/v1/settings/units", units_saved_are_each_users_own),
     ]
 }
 
@@ -1199,6 +1204,31 @@ async fn notification_settings_saved_are_each_users_own(app: Router, users: TwoU
     assert_eq!(settings["garmin"], json!(false), "{kind}: B's save left A's alone");
 }
 
+async fn put_units(app: &Router, user: &TestUser, distance: &str) {
+    let units = json!({
+        "distance": distance, "weight": "kg", "temperature": "c", "pool": "m", "week_start": "monday", "clock": "24h",
+    });
+    let (status, saved) = call(app, "PUT", "/api/v1/settings/units", token(user), Some(units)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+async fn settings_read_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_units(&app, &b, "mi").await;
+    for (user, distance) in [(&a, "km"), (&b, "mi")] {
+        let (status, settings) = call(&app, "GET", "/api/v1/settings", token(user), None).await;
+        assert_eq!((status, &settings["units"]["distance"]), (StatusCode::OK, &json!(distance)), "{kind}");
+    }
+}
+
+async fn units_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_units(&app, &a, "mi").await;
+    put_units(&app, &b, "km").await;
+    let (_, settings) = call(&app, "GET", "/api/v1/settings", token(&a), None).await;
+    assert_eq!(settings["units"]["distance"], json!("mi"), "{kind}: B's save left A's alone");
+}
+
 /// Uploads `user`'s invented day on 2026-03-02: a night, a run and a strength session titled with their routine.
 async fn upload_day(app: &Router, user: &TestUser, title: &str) {
     let batch = json!({
@@ -1219,7 +1249,9 @@ async fn upload_day(app: &Router, user: &TestUser, title: &str) {
 }
 
 async fn day_part(app: &Router, user: &TestUser, part: &str) -> Value {
-    let uri = format!("/api/v1/days/2026-03-02{part}?time_zone=Europe/Paris");
+    // A part with its own query ends with `&`, and the time zone joins it.
+    let joiner = if part.ends_with('&') { "" } else { "?" };
+    let uri = format!("/api/v1/days/2026-03-02{part}{joiner}time_zone=Europe/Paris");
     let (status, body) = call(app, "GET", &uri, token(user), None).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     body
@@ -1285,6 +1317,48 @@ async fn sleep_reads_only_the_users_own_nights(app: Router, users: TwoUsers, kin
     let mine = day_part(&app, &a, "/sleep").await;
     assert_eq!(mine["status"], json!("no_sleep"), "{kind}: {mine}");
     assert!(mine.get("night").is_none(), "{kind}");
+}
+
+async fn recovery_ranges_read_only_the_users_own_nights(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    upload_day(&app, &a, "A's run").await;
+    for range in ["week", "month", "six_months"] {
+        let part = format!("/recovery/range?range={range}&");
+        let mine = day_part(&app, &a, &part).await;
+        let sleep = |r: &Value| r["components"].as_array().unwrap().iter().any(|c| c["input"] == json!("sleep"));
+        // A single night is too few to score, but it is A's night either way: B's range has none of it.
+        let theirs = day_part(&app, &b, &part).await;
+        assert!(!sleep(&theirs), "{kind}: {theirs}");
+        assert_eq!(theirs["scored"], json!(0), "{kind}");
+        assert_eq!(mine["range"], json!(range), "{kind}");
+    }
+}
+
+async fn strain_ranges_count_only_the_users_own_activities(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    upload_day(&app, &b, "B's run").await;
+    for range in ["week", "month", "six_months"] {
+        let part = format!("/strain/range?range={range}&");
+        let theirs = day_part(&app, &b, &part).await;
+        let count: i64 = theirs["activities"].as_array().unwrap().iter().map(|t| t["count"].as_i64().unwrap()).sum();
+        assert_eq!(count, 2, "{kind}: {theirs}");
+        let mine = day_part(&app, &a, &part).await;
+        assert_eq!(mine["activities"], json!([]), "{kind}: the admin sees none of B's: {mine}");
+        assert_eq!(mine["tss"], json!(0.0), "{kind}");
+    }
+}
+
+async fn sleep_ranges_read_only_the_users_own_nights(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    upload_day(&app, &b, "B's run").await;
+    for range in ["week", "month", "six_months"] {
+        let part = format!("/sleep/range?range={range}&");
+        let theirs = day_part(&app, &b, &part).await;
+        assert_eq!((&theirs["nights"], &theirs["asleep_s"]), (&json!(1), &json!(28_800.0)), "{kind}: {theirs}");
+        let mine = day_part(&app, &a, &part).await;
+        assert_eq!(mine["nights"], json!(0), "{kind}: {mine}");
+        assert!(mine.get("asleep_s").is_none(), "{kind}");
+    }
 }
 
 async fn train_loads_only_the_users_own_sessions(app: Router, users: TwoUsers, kind: &'static str) {

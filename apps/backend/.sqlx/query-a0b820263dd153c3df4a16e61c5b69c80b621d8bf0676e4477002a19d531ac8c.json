@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, updated_at\n         FROM user_settings WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "distance_unit",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "distance_unit"
+          }
+        }
+      },
+      {
+        "name": "weight_unit",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "weight_unit"
+          }
+        }
+      },
+      {
+        "name": "temperature_unit",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "temperature_unit"
+          }
+        }
+      },
+      {
+        "name": "pool_unit",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "pool_unit"
+          }
+        }
+      },
+      {
+        "name": "week_start",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "week_start"
+          }
+        }
+      },
+      {
+        "name": "clock",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "clock"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a0b820263dd153c3df4a16e61c5b69c80b621d8bf0676e4477002a19d531ac8c"
+}

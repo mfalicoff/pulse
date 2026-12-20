@@ -4,7 +4,7 @@
 
 **Screen:** Log a routine: match a detected strength session to a routine  
 **Artboard:** [`Workout.dc.html`](../../source/screens/Workout.dc.html) on the screens canvas  
-**Size:** 390 × 1380 logical pixels, the whole scrolling content  
+**Size:** 390 × 1387 logical pixels, the whole scrolling content  
 **Kind:** screen
 
 ## States

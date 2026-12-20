@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.13.0
+  version: 0.14.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -32,6 +32,11 @@ tags:
       refresh uses the refresh token up and returns new ones; presenting a used one again revokes the device.
   - name: account
     description: The signed-in account and its devices.
+  - name: settings
+    description: |
+      The account's settings, held on the server so each of the user's phones, and what the server writes for them,
+      read the same ones. One section per area (units first); each section is saved on its own, so an app that
+      doesn't know a later section never overwrites it. The phone keeps a copy for offline use.
   - name: admin
     description: The admin's tools. Never anyone's health data.
   - name: jobs
@@ -977,7 +982,7 @@ paths:
         - name: distance_unit
           in: query
           required: false
-          description: The unit the splits are counted in (1 km or 1 mile). `km` when left out.
+          description: The unit the splits are counted in (1 km or 1 mile). The account's distance unit when left out.
           schema:
             $ref: "#/components/schemas/DistanceUnit"
       responses:
@@ -1645,6 +1650,50 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/settings:
+    get:
+      operationId: getSettings
+      summary: Every section of the account's settings.
+      description: Each section holds its defaults until the account saves its own.
+      tags: [settings]
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/settings/units:
+    put:
+      operationId: putUnitSettings
+      summary: Save the account's units.
+      description: |
+        Replaces the units, and leaves every other section as it is. Units change how values are shown, never how
+        they are stored (always metric).
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitSettings"
+      responses:
+        "200":
+          description: The units as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/days/{date}:
     get:
       operationId: getDay
@@ -1775,6 +1824,91 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrainDay"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}/recovery/range:
+    get:
+      operationId: getRecoveryRange
+      summary: Recovery over the week, month or 6 months ending on the date.
+      description: |
+        The Week, Month and 6M tabs of the Recovery detail: the mean score of the scored mornings in the range with
+        the level of its band and how many mornings were each level, each input's mean part over the mornings it
+        counted in, HRV and resting heart rate with their normal range on the date, and the score of each point. A
+        point is a day for `week` and `month`, and a week (the mean of its days) for `six_months`. See
+        `docs/pulse/scoring.md`, "The day endpoints".
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/ScoreRangeParam"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: Recovery over the range.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryRange"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}/strain/range:
+    get:
+      operationId: getStrainRange
+      summary: Strain over the week, month or 6 months ending on the date.
+      description: |
+        The Week, Month and 6M tabs of the Strain detail: the mean day's strain, the range's training stress, the
+        mean steps outside the activities on the days with steps, the activities by sport and type, time in heart
+        rate zones over every recorded activity in the range, training load at the end of the date, and the mean
+        day's strain of each point (a day, or a week for `six_months`).
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/ScoreRangeParam"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: Strain over the range.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StrainRange"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}/sleep/range:
+    get:
+      operationId: getSleepRange
+      summary: Sleep over the week, month or 6 months ending on the date.
+      description: |
+        The Week, Month and 6M tabs of the Sleep detail, over the nights ending in the range: the mean score of the
+        scored nights, the mean night (asleep, need, in bed, efficiency and stages, each over the nights that have
+        it), the usual bed and wake times with the mean drift from them, each point's usual bed and wake times (a
+        night, or a week for `six_months`), and the mean overnight HRV and resting heart rate.
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/ScoreRangeParam"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: Sleep over the range.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SleepRange"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -1982,6 +2116,9 @@ components:
             $ref: "#/components/schemas/ExportedStrengthLink"
         notification_settings:
           $ref: "#/components/schemas/ExportedNotificationSettings"
+          description: Absent when the account never changed them.
+        unit_settings:
+          $ref: "#/components/schemas/ExportedUnitSettings"
           description: Absent when the account never changed them.
     ExportedDevice:
       type: object
@@ -3856,6 +3993,87 @@ components:
         update_from_garmin:
           type: boolean
           description: Whether a new max HR, LTHR or FTP the watch detects is suggested.
+        estimates:
+          $ref: "#/components/schemas/ZoneEstimates"
+          description: |
+            The body weight, W/kg and critical speed on the date asked for (without one, up to today). Always sent;
+            optional for responses of earlier servers.
+    ZoneEstimates:
+      type: object
+      required: [missing]
+      description: |
+        What the Training zones screen shows beside the thresholds. See `docs/pulse/scoring.md`, "Zones", Estimates.
+        Each value is left out when its data is missing, and `missing` says what it lacks.
+      properties:
+        weight:
+          $ref: "#/components/schemas/ZoneBodyWeight"
+        w_per_kg:
+          type: number
+          description: The FTP in effect on the date over `weight`, two decimals.
+        critical_speed:
+          $ref: "#/components/schemas/CriticalSpeed"
+        missing:
+          type: array
+          description: |
+            What the estimates lack: `weight` (no weigh-in in the 14 days up to the date: no weight or W/kg), `ftp_w`
+            (no FTP on the date: no W/kg), `run_bests` (fewer than three of the 400 m, 1 km, mile and 5 km bests in the
+            last 90 days' runs, or bests that don't fit the model: no critical speed). Values may be added.
+          items:
+            type: string
+    ZoneBodyWeight:
+      type: object
+      required: [kg, measured_on, source]
+      description: The trend weight in use on the date, as the fuel targets use it.
+      properties:
+        kg:
+          type: number
+          description: One decimal.
+        measured_on:
+          $ref: "#/components/schemas/LocalDate"
+          description: The latest weigh-in the trend reads.
+        source:
+          type: string
+          description: |
+            Where that weigh-in comes from: `macrofactor` (its trend weight or weight), `health_connect` or
+            `healthkit`. Values may be added.
+        origin:
+          type: string
+          description: The app that wrote a phone weigh-in, as the platform names it (an Android package, an iOS bundle id).
+    CriticalSpeed:
+      type: object
+      required: [m_per_s, pace_s_per_km, d_prime_m, days, efforts]
+      description: |
+        Critical speed and D′ fitted to the user's best efforts from 400 m to 5 km in the runs of the last `days` days
+        (`distance = CS × time + D′`).
+      properties:
+        m_per_s:
+          type: number
+          description: Two decimals.
+        pace_s_per_km:
+          type: integer
+          description: The same speed as a pace per km, whole seconds.
+        d_prime_m:
+          type: integer
+          description: The distance that can be run above critical speed, in metres.
+        days:
+          type: integer
+          description: How many days of runs were read, up to the date.
+        efforts:
+          type: array
+          description: The bests it was fitted to, shortest first.
+          items:
+            $ref: "#/components/schemas/CriticalSpeedEffort"
+    CriticalSpeedEffort:
+      type: object
+      required: [distance_m, time_s, local_date]
+      properties:
+        distance_m:
+          type: number
+        time_s:
+          type: number
+          description: Seconds of training.
+        local_date:
+          $ref: "#/components/schemas/LocalDate"
     ZoneSetupRequest:
       type: object
       required: [effective_from, method]
@@ -4065,6 +4283,69 @@ components:
         quiet_from:
           type: string
         quiet_to:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+    UserSettings:
+      type: object
+      description: |
+        Every section of the account's settings. Later sections (cycle tracking, the notification types) are added as
+        new properties, so a client ignores the ones it doesn't know.
+      required: [units]
+      properties:
+        units:
+          $ref: "#/components/schemas/UnitSettings"
+    UnitSettings:
+      type: object
+      description: The units values are shown in. The defaults are metric, weeks from Monday and the 24-hour clock.
+      required: [distance, weight, temperature, pool, week_start, clock]
+      properties:
+        distance:
+          $ref: "#/components/schemas/DistanceUnit"
+        weight:
+          $ref: "#/components/schemas/WeightUnit"
+        temperature:
+          $ref: "#/components/schemas/TemperatureUnit"
+        pool:
+          $ref: "#/components/schemas/PoolUnit"
+        week_start:
+          $ref: "#/components/schemas/WeekStart"
+        clock:
+          $ref: "#/components/schemas/ClockFormat"
+    WeightUnit:
+      type: string
+      enum: [kg, lb]
+    TemperatureUnit:
+      type: string
+      description: Degrees Celsius (`c`) or Fahrenheit (`f`).
+      enum: [c, f]
+    PoolUnit:
+      type: string
+      description: A pool's length in metres (`m`) or yards (`yd`).
+      enum: [m, yd]
+    WeekStart:
+      type: string
+      description: The first day of the week.
+      enum: [monday, sunday]
+    ClockFormat:
+      type: string
+      enum: [24h, 12h]
+    ExportedUnitSettings:
+      type: object
+      required: [distance, weight, temperature, pool, week_start, clock, updated_at]
+      properties:
+        distance:
+          type: string
+        weight:
+          type: string
+        temperature:
+          type: string
+        pool:
+          type: string
+        week_start:
+          type: string
+        clock:
           type: string
         updated_at:
           type: string
@@ -5197,6 +5478,242 @@ components:
           description: The exercises not mapped to muscles, whose sets add nothing.
           items:
             type: string
+    ScoreRange:
+      type: string
+      description: |
+        A detail screen's range beyond the day: `week` the 7 days ending on the date, `month` the 30, `six_months`
+        the 26 weeks (182 days), one point a week.
+      enum: [week, month, six_months]
+    RangeValue:
+      type: object
+      description: One point of a range, a day (`from` and `to` the same) or a week.
+      required: [from, to]
+      properties:
+        from:
+          $ref: "#/components/schemas/LocalDate"
+        to:
+          $ref: "#/components/schemas/LocalDate"
+        value:
+          type: number
+          description: The mean over the point's days that have one. Left out when none has.
+    RangeSeries:
+      type: object
+      description: A value over a range's points, oldest first, with its normal range on the date.
+      required: [points]
+      properties:
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/RangeValue"
+        mean:
+          type: number
+          description: The mean over every day of the range that has a value. Left out when none has.
+        low:
+          type: number
+        high:
+          type: number
+        baseline:
+          type: number
+    LevelCounts:
+      type: object
+      description: How many scored mornings were each level.
+      required: [green, yellow, red]
+      properties:
+        green:
+          type: integer
+          minimum: 0
+        yellow:
+          type: integer
+          minimum: 0
+        red:
+          type: integer
+          minimum: 0
+    RecoveryRange:
+      type: object
+      required: [date, range, from, to, scored, levels, components, hrv, resting_hr, history]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        range:
+          $ref: "#/components/schemas/ScoreRange"
+        from:
+          $ref: "#/components/schemas/LocalDate"
+        to:
+          $ref: "#/components/schemas/LocalDate"
+        scored:
+          type: integer
+          minimum: 0
+          description: Mornings with a score.
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: The mean of the scored mornings, rounded. Left out without one.
+        level:
+          $ref: "#/components/schemas/RecoveryLevel"
+        levels:
+          $ref: "#/components/schemas/LevelCounts"
+        components:
+          type: array
+          description: |
+            Each input that counted on a morning in the range: its mean z-score and weight over those mornings, and
+            its mean value. `baseline` is left out.
+          items:
+            $ref: "#/components/schemas/RecoveryComponent"
+        hrv:
+          $ref: "#/components/schemas/RangeSeries"
+        resting_hr:
+          $ref: "#/components/schemas/RangeSeries"
+        history:
+          type: array
+          description: The mean score of each point, oldest first.
+          items:
+            $ref: "#/components/schemas/RangeValue"
+    ActivityTotal:
+      type: object
+      description: The activities of one sport and type over a range.
+      required: [sport, type_key, count, duration_s, tss, strain]
+      properties:
+        sport:
+          type: string
+          enum: [swim, bike, run, strength, other]
+        type_key:
+          type: string
+        count:
+          type: integer
+          minimum: 1
+        duration_s:
+          type: number
+        distance_m:
+          type: number
+          description: Left out when none of them has a distance.
+        tss:
+          type: number
+        strain:
+          type: number
+          description: The mean of each session's own strain.
+    StrainRange:
+      type: object
+      required: [date, range, from, to, strain, tss, missing, activities, heart_rate_zones, load, history]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        range:
+          $ref: "#/components/schemas/ScoreRange"
+        from:
+          $ref: "#/components/schemas/LocalDate"
+        to:
+          $ref: "#/components/schemas/LocalDate"
+        strain:
+          type: number
+          minimum: 0
+          maximum: 21
+          description: The mean day's strain.
+        tss:
+          type: number
+          description: The range's training stress, the activities' and the steps'.
+        steps:
+          type: number
+          description: The mean steps outside the activities, over the days with steps. Left out without any.
+        missing:
+          type: array
+          items:
+            type: string
+            enum: [steps]
+        activities:
+          type: array
+          description: By sport and type, the most training stress first.
+          items:
+            $ref: "#/components/schemas/ActivityTotal"
+        heart_rate_zones:
+          type: array
+          description: Time in each heart rate zone over the range's activities with a recording.
+          items:
+            $ref: "#/components/schemas/ZoneSeconds"
+        load:
+          $ref: "#/components/schemas/TrainingLoad"
+        history:
+          type: array
+          description: The mean day's strain of each point, oldest first.
+          items:
+            $ref: "#/components/schemas/RangeValue"
+    RangeTimes:
+      type: object
+      description: The usual (circular mean) bed and wake times over a point's nights.
+      required: [from, to]
+      properties:
+        from:
+          $ref: "#/components/schemas/LocalDate"
+        to:
+          $ref: "#/components/schemas/LocalDate"
+        bed:
+          type: string
+          pattern: "^[0-9]{2}:[0-9]{2}$"
+        wake:
+          type: string
+          pattern: "^[0-9]{2}:[0-9]{2}$"
+    SleepRange:
+      type: object
+      required: [date, range, from, to, nights, scored, consistency]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        range:
+          $ref: "#/components/schemas/ScoreRange"
+        from:
+          $ref: "#/components/schemas/LocalDate"
+        to:
+          $ref: "#/components/schemas/LocalDate"
+        nights:
+          type: integer
+          minimum: 0
+          description: Nights recorded.
+        scored:
+          type: integer
+          minimum: 0
+          description: Nights with a score.
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: The mean of the scored nights, rounded.
+        asleep_s:
+          type: number
+        need_s:
+          type: number
+          description: The mean need of the nights recorded.
+        in_bed_s:
+          type: number
+        efficiency:
+          type: number
+          description: Asleep over in bed, 0 to 1.
+        deep_s:
+          type: number
+        rem_s:
+          type: number
+        light_s:
+          type: number
+        awake_s:
+          type: number
+        bed:
+          type: string
+          pattern: "^[0-9]{2}:[0-9]{2}$"
+          description: The usual bedtime, local `HH:MM`. Left out with under 3 nights.
+        wake:
+          type: string
+          pattern: "^[0-9]{2}:[0-9]{2}$"
+        consistency:
+          type: array
+          description: Each point's usual bed and wake times, oldest first.
+          items:
+            $ref: "#/components/schemas/RangeTimes"
+        drift_min:
+          type: number
+          description: The nights' mean drift of bed and wake from the usual times, in minutes. Left out with under 3.
+        hrv_ms:
+          type: number
+        resting_hr:
+          type: number
     Health:
       type: object
       required: [status]
@@ -5273,6 +5790,13 @@ components:
         date and tells whether the date is over. UTC when left out.
       schema:
         type: string
+    ScoreRangeParam:
+      name: range
+      in: query
+      required: true
+      description: The range, ending on the date.
+      schema:
+        $ref: "#/components/schemas/ScoreRange"
     IdempotencyKey:
       name: Idempotency-Key
       in: header

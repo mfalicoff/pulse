@@ -91,10 +91,10 @@
       }
     },
     "connect": {
-      "source": "28509fcbb7ce46cbb403d953582e5d835f874f93c6b562fd3b434789ff7ee10b",
+      "source": "dd3e88be6cb111be0c473eb96047fd50926c57dbce699da3881a52ce9933c6b9",
       "renders": {
-        "default.dark.png": "a0cac737709e1e516224190c0845cb00f356ca9dcb7e72d7f150b98e66e11339",
-        "default.light.png": "9eb51b87c111de095c1e72b754af8db49a222fefb104dc084b8635de70c7cd66"
+        "default.dark.png": "1da5f41f914bb0a73c9dcd93b0f458b1120157c1c096c1d4294c46077f08d2ce",
+        "default.light.png": "346fdd7db53a132d0f588d36ce39fab24b8e358127eca664a6abf29168bef7f1"
       }
     },
     "tab-bar": {

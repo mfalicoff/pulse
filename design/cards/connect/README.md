@@ -10,6 +10,7 @@
 ## Notes
 
 - The Garmin Connect row opens the Garmin key sheet: the connect-garmin-key card.
+- The health permission rows list what the app asks the phone for, Steps first: Pulse reads no heart rate or HRV from the phone. The calibration line says recovery and sleep are calibrating, since the phone can't know they're live. The owner decided both on 2026-12-19; the artboard carries them as a hand edit (design/source/README.md).
 
 ## States
 

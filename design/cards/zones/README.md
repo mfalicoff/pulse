@@ -7,6 +7,10 @@
 **Size:** 390 × 1760 logical pixels, the whole scrolling content  
 **Kind:** screen
 
+## Notes
+
+- The zone numbers follow the rules in docs/pulse/scoring.md (Zones) that the backend computes, by the owner's decision on 2026-12-19: heart-rate zone 1 by % of LTHR has no floor (shown as below zone 2's start), boundaries round half to even (50% of a 141 bpm reserve is 70, so zone 1 starts at 120), and swim zones are CSS + 18, + 7, + 3 and − 2 s per 100 m, with zone 1 slower than the first and zone 5 faster than the last. The canvas drew a % of LTHR floor at 81%, rounded half up and used other swim offsets; the artboard was edited to match the rules.
+
 ## States
 
 ### Heart rate, running

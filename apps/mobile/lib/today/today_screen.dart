@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/api_client.dart';
 import '../auth/auth.dart';
 import '../routines/routines_data.dart' show problemMessage;
+import '../scores/score_routes.dart';
 import '../settings/routes.dart';
 import '../theme/motion.dart';
 import '../theme/pulse_theme.dart';
@@ -165,10 +166,20 @@ class TodayScreen extends StatelessWidget {
 
   List<Widget> _content(BuildContext context, TodayView view) {
     void open(String route) => GoRouter.maybeOf(context)?.push(route);
+    // The score details open on the day shown, which offline can be an earlier day.
+    final d = view.date;
+    final day =
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    void score(String path) => open(ScoreRoutes.on(path, day));
     return [
-      _RecoveryCard(hero: view.recovery),
+      _RecoveryCard(
+        hero: view.recovery,
+        onTap: () => score(ScoreRoutes.recovery),
+      ),
       _Tiles(
         view: view,
+        onStrain: () => score(ScoreRoutes.strain),
+        onSleep: () => score(ScoreRoutes.sleep),
         onMuscles: () => GoRouter.maybeOf(context)?.go(TrainRoutes.train),
       ),
       if (view.insights.isNotEmpty)
@@ -435,9 +446,10 @@ class _RingPainter extends CustomPainter {
 }
 
 class _RecoveryCard extends StatelessWidget {
-  const _RecoveryCard({required this.hero});
+  const _RecoveryCard({required this.hero, this.onTap});
 
   final RecoveryHero hero;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -448,65 +460,73 @@ class _RecoveryCard extends StatelessWidget {
           ? 'Recovery: ${hero.title}'
           : 'Recovery $score. ${hero.title}',
       container: true,
-      child: PulseCard(
-        radius: PulseRadius.xl,
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-        child: Column(
-          children: [
-            SizedBox.square(
-              dimension: 220,
-              child: Stack(
-                children: [
-                  if (score != null)
-                    Positioned.fill(child: _Glow(color: colors.recovery)),
-                  ScoreRing(
-                    size: 220,
-                    radius: 102,
-                    stroke: 16,
-                    fill: (score ?? 0) / 100,
-                    color: colors.recovery,
-                  ),
-                  Positioned.fill(
-                    child: ExcludeSemantics(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const PulseOverline('Recovery'),
-                          Text(
-                            score?.toString() ?? '–',
-                            style: numStyle(
-                              score == null ? colors.inkMuted : colors.recovery,
-                              size: 64,
-                              height: 64,
-                              semibold: true,
-                            ).copyWith(letterSpacing: -64 * 0.03),
-                          ),
-                          Text(
-                            hero.title,
-                            style: sansStyle(
-                              colors.inkMuted,
-                              size: 13,
-                              height: 22,
-                              weight: 500,
+      button: onTap != null,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: PulseCard(
+          radius: PulseRadius.xl,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            children: [
+              SizedBox.square(
+                dimension: 220,
+                child: Stack(
+                  children: [
+                    if (score != null)
+                      Positioned.fill(child: _Glow(color: colors.recovery)),
+                    ScoreRing(
+                      size: 220,
+                      radius: 102,
+                      stroke: 16,
+                      fill: (score ?? 0) / 100,
+                      color: colors.recovery,
+                    ),
+                    Positioned.fill(
+                      child: ExcludeSemantics(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const PulseOverline('Recovery'),
+                            Text(
+                              score?.toString() ?? '–',
+                              style: numStyle(
+                                score == null
+                                    ? colors.inkMuted
+                                    : colors.recovery,
+                                size: 64,
+                                height: 64,
+                                semibold: true,
+                              ).copyWith(letterSpacing: -64 * 0.03),
                             ),
-                          ),
-                        ],
+                            Text(
+                              hero.title,
+                              style: sansStyle(
+                                colors.inkMuted,
+                                size: 13,
+                                height: 22,
+                                weight: 500,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: PulseSpacing.space5),
+              Row(
+                children: [
+                  for (final (i, stat) in hero.stats.indexed) ...[
+                    if (i > 0) const SizedBox(width: PulseSpacing.space2),
+                    Expanded(child: _Stat(stat: stat)),
+                  ],
                 ],
               ),
-            ),
-            const SizedBox(height: PulseSpacing.space5),
-            Row(
-              children: [
-                for (final (i, stat) in hero.stats.indexed) ...[
-                  if (i > 0) const SizedBox(width: PulseSpacing.space2),
-                  Expanded(child: _Stat(stat: stat)),
-                ],
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -622,9 +642,16 @@ class _Stat extends StatelessWidget {
 }
 
 class _Tiles extends StatelessWidget {
-  const _Tiles({required this.view, this.onMuscles});
+  const _Tiles({
+    required this.view,
+    this.onStrain,
+    this.onSleep,
+    this.onMuscles,
+  });
 
   final TodayView view;
+  final VoidCallback? onStrain;
+  final VoidCallback? onSleep;
   final VoidCallback? onMuscles;
 
   @override
@@ -645,8 +672,14 @@ class _Tiles extends StatelessWidget {
             tile: view.strain,
             color: colors.strain,
             gauge: true,
+            onTap: onStrain,
           ),
-          _Tile(title: 'Sleep', tile: view.sleep, color: colors.sleep),
+          _Tile(
+            title: 'Sleep',
+            tile: view.sleep,
+            color: colors.sleep,
+            onTap: onSleep,
+          ),
         ),
         const SizedBox(height: PulseSpacing.space3),
         row(

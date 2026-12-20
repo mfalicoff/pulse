@@ -4,10 +4,12 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse/api/api.g.dart';
 import 'package:pulse/auth/auth.dart';
+import 'package:pulse/scores/score_routes.dart';
 import 'package:pulse/storage/json_store.dart';
 import 'package:pulse/theme/pulse_theme.dart';
 import 'package:pulse/today/today_data.dart';
@@ -185,7 +187,10 @@ void main() {
           : null;
     });
 
-    Future<ProviderContainer> pump(WidgetTester tester) async {
+    Future<ProviderContainer> pump(
+      WidgetTester tester, {
+      GoRouter? router,
+    }) async {
       tester.view
         ..physicalSize = const Size(390, 1800)
         ..devicePixelRatio = 1;
@@ -212,10 +217,15 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
-            theme: pulseTheme(Brightness.dark),
-            home: const TodayRoute(),
-          ),
+          child: router == null
+              ? MaterialApp(
+                  theme: pulseTheme(Brightness.dark),
+                  home: const TodayRoute(),
+                )
+              : MaterialApp.router(
+                  theme: pulseTheme(Brightness.dark),
+                  routerConfig: router,
+                ),
         ),
       );
       await tester.pumpAndSettle();
@@ -235,6 +245,40 @@ void main() {
       );
       expect(asked.url.path, '/api/v1/days/2026-03-02');
     });
+
+    testWidgets(
+      'the recovery card and the strain and sleep tiles open their details for the day',
+      (tester) async {
+        final router = GoRouter(
+          routes: [
+            GoRoute(path: '/', builder: (context, state) => const TodayRoute()),
+            for (final path in [
+              ScoreRoutes.recovery,
+              ScoreRoutes.strain,
+              ScoreRoutes.sleep,
+            ])
+              GoRoute(
+                path: path,
+                builder: (context, state) => Text('opened ${state.uri}'),
+              ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await pump(tester, router: router);
+
+        for (final (label, path) in [
+          ('Recovery 82', ScoreRoutes.recovery),
+          ('Strain', ScoreRoutes.strain),
+          ('Sleep', ScoreRoutes.sleep),
+        ]) {
+          await tester.tap(find.bySemanticsLabel(RegExp('^$label')).first);
+          await tester.pumpAndSettle();
+          expect(find.text('opened $path?date=${day.date}'), findsOneWidget);
+          router.pop();
+          await tester.pumpAndSettle();
+        }
+      },
+    );
 
     testWidgets('offline, shows the cached day with when it was fetched', (
       tester,

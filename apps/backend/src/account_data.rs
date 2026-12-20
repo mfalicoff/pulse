@@ -69,6 +69,7 @@ pub const USER_TABLES: &[(&str, Exported)] = &[
     ("notification_deliveries", Exported::No("which of the user's devices showed which notification")),
     ("notification_settings", Exported::As("notification_settings")),
     ("user_settings", Exported::As("unit_settings")),
+    ("solved_weeks", Exported::As("solved_weeks")),
 ];
 
 /// An invite the user created (only the admin creates invites). Its code is stored as a hash only, so it isn't in it.
@@ -146,6 +147,7 @@ pub struct RoutineExerciseRow {
     pub sets: i64,
     pub reps_min: i64,
     pub reps_max: i64,
+    pub rir: Option<i64>,
 }
 
 /// A check-in as stored, its soreness and cycle answers as JSON text.
@@ -222,6 +224,19 @@ pub struct UnitSettingsRow {
     pub updated_at: i64,
 }
 
+/// A solved week as stored (`solved_weeks`), its JSON columns as text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct SolvedWeekRow {
+    pub week_start: String,
+    pub plans: String,
+    pub edits: Option<String>,
+    pub pins: String,
+    pub solution: String,
+    pub solved_today: String,
+    pub solved_now: String,
+    pub solved_at: i64,
+}
+
 /// Every row of the user's that the export carries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserData {
@@ -245,6 +260,8 @@ pub struct UserData {
     pub strength_links: Vec<crate::strength::Link>,
     pub notification_settings: Option<NotificationSettingsRow>,
     pub unit_settings: Option<UnitSettingsRow>,
+    /// The planner's answers for the user's weeks.
+    pub solved_weeks: Vec<SolvedWeekRow>,
 }
 
 /// Why the export or the delete failed. No variant carries a value, a path or an id, so each can be logged as it is.
@@ -324,7 +341,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     .await?;
     let routine_exercises = crate::query_as!(
         RoutineExerciseRow,
-        "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max
+        "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max, rir
          FROM routine_exercises WHERE user_id = $1 ORDER BY routine_id, position",
         user_id
     )
@@ -351,6 +368,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         GarminDay,
         "SELECT local_date, hrv_ms, sleep_seconds, sleep_score, sleep_deep_seconds, sleep_light_seconds,
                 sleep_rem_seconds, sleep_awake_seconds, sleep_start_at, sleep_end_at, sleep_utc_offset_min, nap_seconds,
+                sleep_stages, sleep_lowest_hr, sleep_lowest_hr_at, sleep_respiration_avg, sleep_awake_count,
                 resting_hr, body_battery_high, body_battery_low, stress_avg, steps, spo2_avg, vo2max_run, vo2max_bike
          FROM garmin_days WHERE user_id = $1 ORDER BY local_date",
         user_id
@@ -406,6 +424,14 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
     )
     .fetch_optional(&mut *tx)
     .await?;
+    let solved_weeks = crate::query_as!(
+        SolvedWeekRow,
+        "SELECT week_start, plans, edits, pins, solution, solved_today, solved_now, solved_at
+         FROM solved_weeks WHERE user_id = $1 ORDER BY week_start",
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(UserData {
         user: account,
@@ -426,6 +452,7 @@ pub async fn read(pool: &AnyPool, user: &UserScope) -> Result<UserData, AccountD
         strength_links,
         notification_settings,
         unit_settings,
+        solved_weeks,
     })
 }
 
@@ -460,6 +487,7 @@ pub async fn delete_account(pool: &AnyPool, files_dir: &Path, user: &UserScope) 
     crate::query!("DELETE FROM notifications WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM notification_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM user_settings WHERE user_id = $1", user_id).execute(&mut *tx).await?;
+    crate::query!("DELETE FROM solved_weeks WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM access_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM refresh_tokens WHERE user_id = $1", user_id).execute(&mut *tx).await?;
     crate::query!("DELETE FROM devices WHERE user_id = $1", user_id).execute(&mut *tx).await?;

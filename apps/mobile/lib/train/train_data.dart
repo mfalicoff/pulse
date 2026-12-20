@@ -15,6 +15,13 @@ import '../settings/preferences.dart';
 import '../today/today_data.dart' as today_data show clockTime;
 import '../time_zone.dart';
 
+/// The reps in reserve the server assumes a routine exercise's sets end with when the routine sets none.
+const assumedRir = 2;
+
+/// "4 × 6 · RIR 2": a routine exercise's template sets and reps with the reps in reserve they are counted at.
+String templateLine(RoutineExercise e) =>
+    '${setsAndReps(e.sets, e.repsMin, e.repsMax)} · RIR ${e.rir ?? assumedRir}';
+
 /// A local date as the API writes it: `2026-12-18`.
 String isoDate(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-'
@@ -251,10 +258,7 @@ TrainView trainView(
             note: next.advice?.text,
             exercises: [
               for (final e in routine?.exercises ?? const <RoutineExercise>[])
-                (
-                  e.name,
-                  '${setsAndReps(e.sets, e.repsMin, e.repsMax)} · RIR 2',
-                ),
+                (e.name, templateLine(e)),
             ],
           ),
     weekly: day.weeklySets.groups.isEmpty
@@ -357,7 +361,9 @@ class RoutineOption {
     this.tag,
     this.tagKind = RoutineTagKind.neutral,
     this.exercises = const [],
+    this.rirNote = 'RIR assumed $assumedRir',
     this.usualMinutes,
+    this.scale,
     this.after = const [],
   });
 
@@ -369,9 +375,16 @@ class RoutineOption {
   final String? tag;
   final RoutineTagKind tagKind;
 
-  /// Each exercise and its template sets: ("Weighted pull-up", "4 × 6").
+  /// Each exercise and its template sets: ("Weighted pull-up", "4 × 6"), with its RIR ("4 × 6 · RIR 1") when the
+  /// exercises don't all share one.
   final List<(String, String)> exercises;
+
+  /// The template card's note on reps in reserve: "RIR assumed 2", or "RIR per exercise" when they differ.
+  final String rirNote;
   final int? usualMinutes;
+
+  /// The share the session's sets count at against the usual length, in percent (95), when it scales them.
+  final int? scale;
 
   /// Its muscles' readiness after it, lowest first.
   final List<AfterReading> after;
@@ -398,7 +411,7 @@ class LogRoutineView {
   /// "Strength training · 6:10–7:02 pm".
   final String title;
 
-  /// "52 min · avg HR 118 · 310 kcal".
+  /// "52 min · avg HR 118 · 310 kcal", each part the session has.
   final String detail;
   final int minutes;
   final List<RoutineOption> options;
@@ -452,9 +465,10 @@ String notReadyTag(List<Muscle> muscles) {
       : 'Muscles not ready';
 }
 
-/// The Log a routine screen's content for [session], from the routines, the train day's previews and the sessions
-/// before it (for when each routine was last done). The session's suggestions come first; a routine whose primary
-/// muscles aren't ready is tagged with a warning; one not done in four weeks is "Rare".
+/// The Log a routine screen's content for [session], from the routines, the train day's previews of the session as
+/// each routine, and the sessions before it (for when each routine was last done). The session's suggestions come
+/// first; a routine whose primary muscles aren't ready is tagged with a warning; one not done in four weeks is
+/// "Rare".
 LogRoutineView logRoutineView(
   StrengthSession session,
   List<Routine> routines,
@@ -486,7 +500,11 @@ LogRoutineView logRoutineView(
     title:
         '${session.name ?? 'Strength training'} · '
         '${timeRange(session.startAt, session.startAt.add(Duration(seconds: session.durationS.round())))}',
-    detail: '$minutes min',
+    detail: [
+      '$minutes min',
+      if (session.avgHrBpm case final hr?) 'avg HR ${hr.round()}',
+      if (session.energyKcal case final kcal?) '${kcal.round()} kcal',
+    ].join(' · '),
     minutes: minutes,
     picked: session.routine?.id,
     options: [
@@ -497,6 +515,7 @@ LogRoutineView logRoutineView(
           lastDone[r.id],
           suggested.indexOf(r.id),
           today,
+          minutes,
         ),
     ],
   );
@@ -508,6 +527,7 @@ RoutineOption _option(
   DateTime? lastDone,
   int rank,
   DateTime today,
+  int minutes,
 ) {
   final notReady = preview?.notReady ?? const <Muscle>[];
   final rare = lastDone == null || today.difference(lastDone).inDays > 28;
@@ -522,6 +542,9 @@ RoutineOption _option(
       : (null, RoutineTagKind.neutral);
   final after = [...?preview?.after]
     ..sort((a, b) => a.readiness.compareTo(b.readiness));
+  final rirs = {for (final e in r.exercises) e.rir ?? assumedRir};
+  final sameRir = rirs.length <= 1;
+  final rir = rirs.firstOrNull ?? assumedRir;
   return RoutineOption(
     id: r.id,
     name: r.name,
@@ -534,9 +557,17 @@ RoutineOption _option(
     tag: tag,
     tagKind: kind,
     usualMinutes: r.usualMinutes,
+    scale: switch (preview?.scale) {
+      final scale? => (scale * 100).round(),
+      null => setsScale(minutes, r.usualMinutes),
+    },
+    rirNote: sameRir ? 'RIR assumed $rir' : 'RIR per exercise',
     exercises: [
       for (final e in r.exercises)
-        (e.name, setsAndReps(e.sets, e.repsMin, e.repsMax)),
+        (
+          e.name,
+          sameRir ? setsAndReps(e.sets, e.repsMin, e.repsMax) : templateLine(e),
+        ),
     ],
     after: [
       for (final a in after.take(3))
@@ -584,7 +615,6 @@ final logRoutineProvider = FutureProvider.autoDispose
           timeZone: zone,
         ),
         ref.watch(routinesProvider.future),
-        api.getTrainDay(today, timeZone: zone),
       ).wait;
       final sessions = results.$1.sessions;
       final recent = sessionId != null
@@ -598,5 +628,11 @@ final logRoutineProvider = FutureProvider.autoDispose
             ];
       final session = sessionToLog(recent, sessionId);
       if (session == null) return null;
-      return logRoutineView(session, results.$2, results.$3, sessions, now);
+      // Each routine's preview is this session done as it: scaled by its length, its own sets not counted twice.
+      final day = await api.getTrainDay(
+        today,
+        timeZone: zone,
+        sessionId: session.id,
+      );
+      return logRoutineView(session, results.$2, day, sessions, now);
     });

@@ -97,7 +97,7 @@ fn state(pool: &AnyPool) -> AppState {
     AppState {
         db: pool.clone(),
         http: reqwest::Client::new(),
-        planner_url: "http://127.0.0.1:9".to_owned(),
+        planner: pulse_api::planner::Planner::new("http://127.0.0.1:9").unwrap(),
         ready_timeout: Duration::from_millis(500),
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,

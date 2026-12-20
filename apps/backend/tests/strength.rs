@@ -13,6 +13,7 @@ use pulse_api::activities::{Activity, Recording, merge};
 use pulse_api::exercises::Resolver;
 use pulse_api::macrofactor::{SetRow, Zone};
 use pulse_api::routines::{Routine, RoutineExercise};
+use pulse_api::strength::handlers::SessionView;
 use pulse_api::strength::{
     Link, LinkedBy, MAX_SCALE, MIN_SCALE, due, last_done, likeliest, linked, next_routine, routine_of, scale, sessions,
     template,
@@ -59,13 +60,21 @@ fn routine(id: &str, name: &str, usual_minutes: Option<i64>) -> Routine {
         usual_minutes,
         rotation_position: None,
         exercises: vec![
-            RoutineExercise { name: "Bench Press".to_owned(), exercise_id: None, sets: 3, reps_min: 6, reps_max: 8 },
+            RoutineExercise {
+                name: "Bench Press".to_owned(),
+                exercise_id: None,
+                sets: 3,
+                reps_min: 6,
+                reps_max: 8,
+                rir: None,
+            },
             RoutineExercise {
                 name: "Invented Mystery Row".to_owned(),
                 exercise_id: None,
                 sets: 2,
                 reps_min: 10,
                 reps_max: 12,
+                rir: None,
             },
         ],
         created_at: 0,
@@ -145,6 +154,30 @@ fn template_sets_are_hard_sets_at_two_reps_in_reserve() {
 
     let unscaled = template(&routine("r", "Upper", None), 40.0 * 60.0, &resolver);
     assert_eq!((unscaled.scale, unscaled.scaled, unscaled.exercises[0].sets), (1.0, false, 3.0));
+}
+
+#[test]
+fn an_exercise_with_its_own_rir_keeps_it() {
+    let resolver = Resolver::new(Vec::new());
+    let mut r = routine("r", "Upper", Some(50));
+    r.exercises[0].rir = Some(0);
+    let t = template(&r, 50.0 * 60.0, &resolver);
+    assert_eq!(t.exercises[0].rir, 0.0, "the routine's own");
+    assert_eq!(t.exercises[1].rir, 2.0, "the default without one");
+}
+
+#[test]
+fn a_session_carries_its_heart_rate_and_energy() {
+    let resolver = Resolver::new(Vec::new());
+    let mut watch = lift("garmin", "21", None, "2026-03-02T17:00:00Z", 52.0);
+    watch.avg_hr = Some(118.0);
+    watch.calories = Some(310.0);
+    let activities = [one(&[watch]), one(&[lift("health_connect", "hc-9", None, "2026-03-03T17:00:00Z", 40.0)])];
+    let found = sessions(&activities, date("2026-03-02"), date("2026-03-03"), &[], &[], &[], &resolver);
+    let views: Vec<Value> =
+        found.into_iter().map(|s| serde_json::to_value(SessionView::from(s)).expect("serialises")).collect();
+    assert_eq!((&views[0]["avg_hr_bpm"], &views[0]["energy_kcal"]), (&json!(118.0), &json!(310.0)));
+    assert!(views[1].get("avg_hr_bpm").is_none() && views[1].get("energy_kcal").is_none(), "{}", views[1]);
 }
 
 #[test]

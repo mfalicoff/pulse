@@ -11,6 +11,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use base64::Engine;
 use chrono::NaiveDate;
+use pulse_api::garmin::parse::{SleepLevel, SleepSpan};
 use pulse_api::garmin::{
     self, ActivityStart, DailyMetrics, Garmin, GarminError, HeartRateZones, Sport, ZoneSport, parse,
 };
@@ -463,6 +464,114 @@ async fn reads_every_daily_metric() {
 }
 
 #[tokio::test]
+async fn reads_each_nights_detail_for_the_days_with_sleep() {
+    let (fake, garmin) = fake_garmin().await;
+    let (a, b) = ("2027-02-01", "2027-02-03");
+    daily_answers(&fake, a, b);
+    // One invented night, Garmin Connect's shape; its summary carries no date, so each asked date keeps it.
+    set(
+        &fake,
+        "/sleep-service/sleep/dailySleepData",
+        200,
+        json!({
+            "dailySleepDTO": { "averageRespirationValue": 14.2, "awakeCount": 2 },
+            "sleepLevels": [
+                { "startGMT": "2027-01-31T23:00:00.0", "endGMT": "2027-01-31T23:40:00.0", "activityLevel": 1.0 },
+                { "startGMT": "2027-01-31T23:40:00.0", "endGMT": "2027-02-01T00:30:00.0", "activityLevel": 0.0 },
+                { "startGMT": "2027-02-01T00:30:00.0", "endGMT": "2027-02-01T00:35:00.0", "activityLevel": 3.0 },
+                { "startGMT": "2027-02-01T00:35:00.0", "endGMT": "2027-02-01T01:20:00.0", "activityLevel": 2.0 },
+                { "startGMT": "2027-02-01T01:20:00.0", "endGMT": "2027-02-01T01:20:00.0", "activityLevel": 1.0 },
+                { "startGMT": "2027-02-01T01:20:00.0", "endGMT": "2027-02-01T01:30:00.0", "activityLevel": 7.0 },
+            ],
+            "sleepHeartRate": [
+                { "value": 52, "startGMT": 1801530000000_i64 },
+                { "value": 47, "startGMT": 1801533600000_i64 },
+                { "value": 47, "startGMT": 1801537200000_i64 },
+                { "value": 5, "startGMT": 1801540800000_i64 },
+            ],
+        }),
+    );
+
+    let session = garmin.connect_at(&key(), NOW).await.unwrap();
+    let days = session.daily_metrics(date(a), date(b)).await.unwrap();
+    let ms = |text: &str| {
+        chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M").unwrap().and_utc().timestamp_millis()
+    };
+    let span = |stage, from: &str, to: &str| SleepSpan { stage, start_at: ms(from), end_at: ms(to) };
+    let first = &days[&date(a)];
+    assert_eq!(
+        first.sleep_stages,
+        Some(vec![
+            span(SleepLevel::Light, "2027-01-31 23:00", "2027-01-31 23:40"),
+            span(SleepLevel::Deep, "2027-01-31 23:40", "2027-02-01 00:30"),
+            span(SleepLevel::Awake, "2027-02-01 00:30", "2027-02-01 00:35"),
+            span(SleepLevel::Rem, "2027-02-01 00:35", "2027-02-01 01:20"),
+        ]),
+        "empty spans and unknown levels are left out"
+    );
+    assert_eq!((first.sleep_lowest_hr, first.sleep_lowest_hr_at), (Some(47), Some(1801533600000)));
+    assert_eq!(first.sleep_respiration_avg, Some(14.2));
+    assert_eq!(first.sleep_awake_count, Some(2));
+    // The summaries' own figures stay as they were.
+    assert_eq!((first.sleep_seconds, first.sleep_score), (Some(27000), Some(81)));
+    assert!(days[&date(b)].sleep_stages.is_some());
+
+    // Asked once a night, only for the days with sleep.
+    let nights: Vec<String> =
+        seen(&fake).into_iter().filter(|s| s.path.ends_with("dailySleepData")).map(|s| s.query).collect();
+    assert_eq!(nights, vec![format!("date={a}"), format!("date={b}")]);
+}
+
+#[tokio::test]
+async fn a_night_without_detail_keeps_the_summary() {
+    let (fake, garmin) = fake_garmin().await;
+    let (a, b) = ("2027-02-01", "2027-02-03");
+    daily_answers(&fake, a, b);
+    // No dailySleepData answer: 404.
+    let session = garmin.connect_at(&key(), NOW).await.unwrap();
+    let days = session.daily_metrics(date(a), date(b)).await.unwrap();
+    let first = &days[&date(a)];
+    assert_eq!(first.sleep_seconds, Some(27000));
+    assert_eq!((first.sleep_stages.as_ref(), first.sleep_lowest_hr, first.sleep_respiration_avg), (None, None, None));
+}
+
+#[test]
+fn reads_the_personal_apis_night() {
+    let night = parse::sleep_night(
+        date("2027-03-02"),
+        Some(&json!({
+            "calendarDate": "2027-03-02", "durationInSeconds": 3000, "startTimeInSeconds": 1803942000,
+            "sleepLevelsMap": {
+                "deep": [{ "startTimeInSeconds": 1803942600, "endTimeInSeconds": 1803943800 }],
+                "light": [{ "startTimeInSeconds": 1803942000, "endTimeInSeconds": 1803942600 },
+                          { "startTimeInSeconds": 1803944100, "endTimeInSeconds": 1803945000 }],
+                "awake": [{ "startTimeInSeconds": 1803943800, "endTimeInSeconds": 1803944100 }],
+            },
+            "timeOffsetSleepRespiration": { "0": 13.0, "60": 15.0, "120": 0.0 },
+        })),
+    )
+    .unwrap();
+    assert_eq!(night.date, date("2027-03-02"));
+    let stages: Vec<(SleepLevel, i64)> =
+        night.sleep_stages.unwrap().iter().map(|s| (s.stage, s.start_at / 1000)).collect();
+    assert_eq!(
+        stages,
+        vec![
+            (SleepLevel::Light, 1803942000),
+            (SleepLevel::Deep, 1803942600),
+            (SleepLevel::Awake, 1803943800),
+            (SleepLevel::Light, 1803944100),
+        ]
+    );
+    assert_eq!(night.sleep_respiration_avg, Some(14.0), "readings out of range are left out");
+    assert_eq!(night.sleep_lowest_hr, None);
+
+    assert_eq!(parse::sleep_night(date("2027-03-02"), None), None);
+    assert_eq!(parse::sleep_night(date("2027-03-02"), Some(&json!({}))), None);
+    assert_eq!(parse::sleep_night(date("2027-03-02"), Some(&json!([1, 2]))), None);
+}
+
+#[tokio::test]
 async fn asks_for_daily_data_fourteen_days_at_a_time() {
     let (fake, garmin) = fake_garmin().await;
     for (a, b) in [("2027-01-01", "2027-01-14"), ("2027-01-15", "2027-01-20")] {
@@ -495,7 +604,7 @@ async fn reads_heart_rate_zones() {
         200,
         json!([
             { "sport": "DEFAULT", "lactateThresholdHeartRateUsed": 165, "maxHeartRateUsed": 190, "restingHeartRateUsed": 50 },
-            { "sport": "RUNNING", "zone5Floor": 172 },
+            { "sport": "RUNNING", "zone2Floor": 131, "zone3Floor": 148, "zone4Floor": 160, "zone5Floor": 172 },
             { "sport": "CYCLING", "maxHeartRateUsed": 0 },
             { "sport": "HOCKEY", "maxHeartRateUsed": 185 },
         ]),
@@ -505,9 +614,12 @@ async fn reads_heart_rate_zones() {
     assert_eq!(zones.len(), 2);
     assert_eq!(
         zones[&ZoneSport::Default],
-        HeartRateZones { threshold_hr: Some(165.0), max_hr: Some(190.0), resting_hr: Some(50.0), zone5_floor: None }
+        HeartRateZones { threshold_hr: Some(165.0), max_hr: Some(190.0), resting_hr: Some(50.0), floors: [None; 4] }
     );
-    assert_eq!(zones[&ZoneSport::Run], HeartRateZones { zone5_floor: Some(172.0), ..HeartRateZones::default() });
+    let run = zones[&ZoneSport::Run];
+    assert_eq!(run, HeartRateZones { floors: [Some(131.0), Some(148.0), Some(160.0), Some(172.0)], ..run });
+    assert_eq!(run.bounds(), Some(vec![131, 148, 160, 172]));
+    assert_eq!(zones[&ZoneSport::Default].bounds(), None, "no floors");
 
     set(&fake, "/biometric-service/heartRateZones/v2", 404, json!({}));
     assert!(session.heart_rate_zones().await.unwrap().is_empty());

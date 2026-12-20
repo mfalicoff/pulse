@@ -424,7 +424,7 @@ class _Template extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.pulseColors;
-    final scale = setsScale(minutes, option.usualMinutes);
+    final scale = option.scale;
     return PulseCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -434,10 +434,7 @@ class _Template extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               const Expanded(child: PulseOverline('From the template')),
-              Text(
-                'RIR assumed 2',
-                style: sansStyle(colors.inkFaint, size: 12),
-              ),
+              Text(option.rirNote, style: sansStyle(colors.inkFaint, size: 12)),
             ],
           ),
           for (final (name, sets) in option.exercises) ...[

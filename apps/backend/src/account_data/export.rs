@@ -50,6 +50,7 @@ pub struct ExportJson {
     pub notification_settings: Option<NotificationSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_settings: Option<UnitSettings>,
+    pub solved_weeks: Vec<SolvedWeek>,
 }
 
 #[derive(Debug, Serialize)]
@@ -149,6 +150,8 @@ pub struct RoutineExercise {
     pub sets: i64,
     pub reps_min: i64,
     pub reps_max: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rir: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -225,6 +228,16 @@ pub struct GarminDay {
     pub sleep_utc_offset_min: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nap_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_stages: Option<Vec<crate::sleep::SpanView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_lowest_hr: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_lowest_hr_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_respiration_avg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_awake_count: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -456,6 +469,20 @@ pub struct UnitSettings {
     pub updated_at: String,
 }
 
+/// A solved week: the planner's answer and what it was solved with, as the planner contract's JSON.
+#[derive(Debug, Serialize)]
+pub struct SolvedWeek {
+    pub week_start: String,
+    pub plans: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edits: Option<Value>,
+    pub pins: Value,
+    pub solution: Value,
+    pub solved_today: String,
+    pub solved_now: String,
+    pub solved_at: String,
+}
+
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
 pub fn file_name(now: i64) -> String {
     format!("pulse-export-{}.zip", &rfc3339(now)[..10])
@@ -609,6 +636,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                         sets: e.sets,
                         reps_min: e.reps_min,
                         reps_max: e.reps_max,
+                        rir: e.rir,
                     })
                     .collect(),
                 created_at: rfc3339(r.created_at),
@@ -667,6 +695,13 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 sleep_end: d.sleep_end_at.map(rfc3339),
                 sleep_utc_offset_min: d.sleep_utc_offset_min,
                 nap_seconds: d.nap_seconds,
+                sleep_stages: d
+                    .sleep_spans()
+                    .map(|spans| spans.iter().map(|s| crate::sleep::SpanView::of(&(*s).into())).collect()),
+                sleep_lowest_hr: d.sleep_lowest_hr,
+                sleep_lowest_hr_at: d.sleep_lowest_hr_at.map(rfc3339),
+                sleep_respiration_avg: d.sleep_respiration_avg,
+                sleep_awake_count: d.sleep_awake_count,
                 resting_hr: d.resting_hr,
                 body_battery_high: d.body_battery_high,
                 body_battery_low: d.body_battery_low,
@@ -741,6 +776,20 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             clock: u.clock.clone(),
             updated_at: rfc3339(u.updated_at),
         }),
+        solved_weeks: data
+            .solved_weeks
+            .iter()
+            .map(|w| SolvedWeek {
+                week_start: w.week_start.clone(),
+                plans: stored_json(&w.plans, Value::is_array),
+                edits: w.edits.as_deref().map(|e| stored_json(e, Value::is_object)),
+                pins: stored_json(&w.pins, Value::is_array),
+                solution: stored_json(&w.solution, Value::is_object),
+                solved_today: w.solved_today.clone(),
+                solved_now: w.solved_now.clone(),
+                solved_at: rfc3339(w.solved_at),
+            })
+            .collect(),
     }
 }
 

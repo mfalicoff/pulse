@@ -76,6 +76,8 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 - `POST /adapt`: signals (missed key sessions, red days, ramp, under-fuelling) → week changes with their reasons.
 - Stateless and deterministic (fixed solver seed and worker count), so the same request gives the same answer and fixtures can capture it.
 
+`pulse-api`'s planner client (`apps/backend/src/planner.rs`) builds each request from the user's data: the time zone, units and thresholds Pulse holds written over the user's planning settings, readiness per day, the week's done activities and the recent load. It stores each user's solved weeks (`solved_weeks`, one per user and week) with their explanation and what they were solved with, sends a week's last placements back as `previous` and the week before's Sunday as `day_before`, and carries them in the account export. `/readyz` calls the planner's `/healthz`.
+
 ## The app
 
 - Flutter, one codebase, iOS and Android from day one. State with Riverpod; navigation with go_router; API client generated from `contracts/openapi.yaml`.

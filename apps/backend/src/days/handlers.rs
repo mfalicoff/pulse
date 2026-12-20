@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     DaysError, GROUPS, GROWTH_SETS, Inputs, LastTrained, Model, REST, Scored, day_start, days_ending, last_trained,
-    local_date, next_routine, primary_muscles, ready_at, routine_sets, weekly_sets,
+    local_date, next_routine, primary_muscles, ready_at, routine_sets, template_sets, weekly_sets,
 };
 use crate::app::AppState;
 use crate::auth::AuthUser;
@@ -32,6 +32,7 @@ use crate::recovery::{self, Cap, Input, Recovery};
 use crate::request_id::RequestId;
 use crate::sleep::{self, Missing as SleepMissingReason, Need, Part, SleepScore};
 use crate::strain::{self, Target};
+use crate::strength::{self, StrengthSession};
 
 /// The earliest date the endpoints answer for.
 pub const FIRST_DATE: &str = "2000-01-01";
@@ -40,6 +41,14 @@ pub const FIRST_DATE: &str = "2000-01-01";
 pub struct DayParams {
     #[serde(default)]
     pub time_zone: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TrainParams {
+    #[serde(default)]
+    pub time_zone: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
 }
 
 // Shared parts
@@ -908,6 +917,12 @@ pub struct SleepDay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub lowest_hr: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lowest_hr_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub breathing_rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub overnight_note: Option<Note>,
 }
 
@@ -945,6 +960,16 @@ pub struct SleepNight {
     pub wake_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub utc_offset_min: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stages: Option<Vec<sleep::SpanView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub awake_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deep_usual: Option<sleep::Usual>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rem_usual: Option<sleep::Usual>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub light_usual: Option<sleep::Usual>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1014,17 +1039,23 @@ fn sleep_day(m: &Model) -> SleepDay {
     let score = m.sleep(date);
     let ds = date.format("%Y-%m-%d").to_string();
     let garmin = i.garmin.iter().find(|g| g.local_date == ds);
+    let stage_usual = sleep::stage_usual(date, &m.history, &m.sleep_settings);
     let night = score.night.map(|n| SleepNight {
         asleep_s: n.asleep_s,
         in_bed_s: n.in_bed_s,
         deep_s: n.deep_s,
         rem_s: n.rem_s,
-        light_s: garmin.and_then(|g| g.sleep_light_seconds).map(|v| v as f64),
-        awake_s: garmin.and_then(|g| g.sleep_awake_seconds).map(|v| v as f64),
+        light_s: n.light_s,
+        awake_s: n.awake_s,
         efficiency: n.in_bed_s.filter(|b| *b > 0.0).map(|b| (n.asleep_s / b).min(1.0)),
         bed_at: n.bed_at.map(rfc3339),
         wake_at: n.wake_at.map(rfc3339),
         utc_offset_min: n.utc_offset_min,
+        stages: m.history.stages.get(&date).map(|spans| spans.iter().map(sleep::SpanView::of).collect()),
+        awake_count: n.awake_count,
+        deep_usual: stage_usual.deep,
+        rem_usual: stage_usual.rem,
+        light_usual: stage_usual.light,
     });
     let strain_before = |d: NaiveDate| m.history.strain.get(&(d - TimeDelta::days(1))).copied();
 
@@ -1121,6 +1152,9 @@ fn sleep_day(m: &Model) -> SleepDay {
         consistency_note: insights::sleep_consistency(date, &nights),
         hrv_ms: garmin.and_then(|g| g.hrv_ms),
         resting_hr: garmin.and_then(|g| g.resting_hr).map(|v| v as f64),
+        lowest_hr: garmin.and_then(|g| g.sleep_lowest_hr).map(|v| v as f64),
+        lowest_hr_at: garmin.and_then(|g| g.sleep_lowest_hr.and(g.sleep_lowest_hr_at)).map(rfc3339),
+        breathing_rate: garmin.and_then(|g| g.sleep_respiration_avg),
         overnight_note: insights::overnight(against(SignalName::RestingHr), against(SignalName::Hrv)),
     }
 }
@@ -1191,6 +1225,8 @@ pub struct GroupSets {
 pub struct RoutinePreview {
     pub routine_id: String,
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
     pub not_ready: Vec<Muscle>,
     pub after: Vec<MuscleAfter>,
 }
@@ -1216,7 +1252,10 @@ fn mr_missing(x: mr::Missing) -> &'static str {
     }
 }
 
-fn train_day(m: &Model) -> TrainDay {
+/// Train for the model's date. With `session`, a strength session, each routine's preview is that session done as
+/// the routine: its template scaled by the session's length, landing at the session's end, the session's own sets
+/// left out (so a linked session doesn't count twice), and the muscles not ready taken without it.
+fn train_day(m: &Model, session: Option<&StrengthSession>) -> TrainDay {
     let i = m.inputs;
     let date = i.date;
     let s = &m.muscle_settings;
@@ -1274,23 +1313,45 @@ fn train_day(m: &Model) -> TrainDay {
         date,
     );
 
+    let (base_sets, before) = match session {
+        Some(session) => {
+            let others: Vec<StrengthSession> =
+                sessions.iter().filter(|s| s.activity.id != session.activity.id).cloned().collect();
+            let base = mr::work_sets(&others, &i.resolver);
+            let before = m.muscles(&base, &cardio);
+            (base, Some(before))
+        }
+        None => (sets.clone(), None),
+    };
+    let before = before.as_ref().unwrap_or(&now);
     let routines = i
         .routines
         .iter()
         .map(|r| {
-            let added = routine_sets(r, &i.resolver, i.now);
+            let (added, scale) = match session {
+                Some(session) => {
+                    let a = &session.activity;
+                    let duration_s = a.duration_s.value.max(0.0);
+                    let template = strength::template(r, duration_s, &i.resolver);
+                    let end = a.start_at.value + (duration_s * 1000.0) as i64;
+                    let scale = template.scaled.then_some(template.scale);
+                    (template_sets(&template, &i.resolver, end), scale)
+                }
+                None => (routine_sets(r, &i.resolver, i.now), None),
+            };
             let primary = primary_muscles(&added);
-            let mut all = sets.clone();
+            let mut all = base_sets.clone();
             all.extend(added);
             let after = m.muscles(&all, &cardio);
             let state = |r: &MuscleReadiness, mu: Muscle| r.muscles.iter().find(|x| x.muscle == mu).cloned();
             RoutinePreview {
                 routine_id: r.id.clone(),
                 name: r.name.clone(),
+                scale,
                 not_ready: primary
                     .iter()
                     .copied()
-                    .filter(|mu| state(&now, *mu).is_some_and(|x| x.readiness < REST))
+                    .filter(|mu| state(before, *mu).is_some_and(|x| x.readiness < REST))
                     .collect(),
                 after: primary
                     .iter()
@@ -1452,11 +1513,20 @@ pub async fn get_train_day(
     Extension(id): Extension<RequestId>,
     auth: AuthUser,
     Path(date): Path<String>,
-    params: Result<Query<DayParams>, QueryRejection>,
+    params: Result<Query<TrainParams>, QueryRejection>,
 ) -> Result<Json<TrainDay>, ApiError> {
+    let (params, session_id) = match params {
+        Ok(Query(p)) => (Ok(Query(DayParams { time_zone: p.time_zone })), p.session_id),
+        Err(e) => (Err(e), None),
+    };
     let (date, zone) = request(&date, params, &id)?;
     let inputs = inputs(&state, &auth, date, zone, &id).await?;
-    Ok(Json(train_day(&Model::new(&inputs))))
+    let model = Model::new(&inputs);
+    let session = match session_id {
+        Some(session_id) => Some(model.strength_session(&session_id).ok_or_else(|| ApiError::not_found(&id))?),
+        None => None,
+    };
+    Ok(Json(train_day(&model, session.as_ref())))
 }
 
 #[cfg(test)]

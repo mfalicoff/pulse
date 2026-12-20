@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max\n         FROM routine_exercises WHERE user_id = $1 ORDER BY routine_id, position",
+  "query": "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max, rir\n         FROM routine_exercises WHERE user_id = $1 ORDER BY routine_id, position",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,17 @@
             "name": "reps_max"
           }
         }
+      },
+      {
+        "name": "rir",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "rir"
+          }
+        }
       }
     ],
     "parameters": {
@@ -91,8 +102,9 @@
       true,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "96c431db4f888e5b5860d63fbbb90bb2ea6c63828c2ecb123696fb1adc2bf4e8"
+  "hash": "dd43640b7bfd322854a5b8f9f490a50512f15e429ee1eff0f5fce65e50b5b61d"
 }

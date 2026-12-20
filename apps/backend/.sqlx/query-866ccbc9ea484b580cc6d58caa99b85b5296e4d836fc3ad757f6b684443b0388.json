@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM solved_weeks WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "866ccbc9ea484b580cc6d58caa99b85b5296e4d836fc3ad757f6b684443b0388"
+}

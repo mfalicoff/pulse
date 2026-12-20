@@ -1375,4 +1375,11 @@ async fn train_loads_only_the_users_own_sessions(app: Router, users: TwoUsers, k
     assert_eq!(chest(&theirs)["readiness"], json!(100.0), "{kind}: A's session leaves B's muscles: {theirs}");
     assert_ne!(theirs["routines"][0]["routine_id"], json!(a_routine), "{kind}");
     assert_eq!(theirs["routines"].as_array().unwrap().len(), 1, "{kind}");
+    // A's session previews for A, and is no session of B's.
+    let session = "/train?session_id=health_connect:invented-lift&";
+    let mine = day_part(&app, &a, session).await;
+    assert_eq!(mine["routines"][0]["routine_id"], json!(a_routine), "{kind}");
+    let uri = "/api/v1/days/2026-03-02/train?session_id=health_connect:invented-lift&time_zone=Europe/Paris";
+    let (status, body) = call(&app, "GET", uri, token(&b), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {body}");
 }

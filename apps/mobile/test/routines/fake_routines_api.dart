@@ -13,6 +13,9 @@ class FakeRoutinesTransport implements ApiTransport {
   final List<Exercise> exercises;
   final requests = <ApiRequest>[];
 
+  /// The routine the list says is next.
+  String? nextRoutineId;
+
   /// When set, every request fails as if the network were down.
   bool offline = false;
   var _next = 0;
@@ -26,11 +29,17 @@ class FakeRoutinesTransport implements ApiTransport {
     final id = parts.length > 4 ? Uri.decodeComponent(parts[4]) : null;
     switch ((request.method, parts[3], id)) {
       case ('GET', 'routines', null):
-        return _json(200, RoutineList(routines: routines).toJson());
+        return _json(
+          200,
+          RoutineList(
+            routines: routines,
+            nextRoutineId: nextRoutineId,
+          ).toJson(),
+        );
       case ('POST', 'routines', null):
         final r = RoutineRequest.fromJson(body!);
         if (_nameTaken(r.name, null)) return _error(409, 'routine_name_taken');
-        final routine = _routine('r-${_next++}', r);
+        final routine = _routine('r-${_next++}', r, null);
         routines.add(routine);
         return _json(201, routine.toJson());
       case ('GET', 'routines', final id?):
@@ -41,9 +50,10 @@ class FakeRoutinesTransport implements ApiTransport {
         if (i < 0) return _error(404, 'not_found');
         final r = RoutineRequest.fromJson(body!);
         if (_nameTaken(r.name, id)) return _error(409, 'routine_name_taken');
-        routines[i] = _routine(id, r);
+        routines[i] = _routine(id, r, routines[i]);
         return _json(200, routines[i].toJson());
       case ('DELETE', 'routines', final id?):
+        _leaveRotation(id);
         routines.removeWhere((r) => r.id == id);
         return ApiResponse(204, '');
       case ('GET', 'exercises', null):
@@ -76,10 +86,49 @@ class FakeRoutinesTransport implements ApiTransport {
         .firstOrNull;
   }
 
-  Routine _routine(String id, RoutineRequest r) => Routine(
+  /// Takes the routine [id] out of the rotation, closing the gap, as the server does.
+  void _leaveRotation(String id) {
+    final at = routines.where((r) => r.id == id).firstOrNull?.rotationPosition;
+    if (at == null) return;
+    for (final (i, r) in routines.indexed) {
+      final p = r.rotationPosition;
+      if (p == null) continue;
+      routines[i] = _withPosition(r, r.id == id ? null : (p > at ? p - 1 : p));
+    }
+  }
+
+  static Routine _withPosition(Routine r, int? position) => Routine(
+    id: r.id,
+    name: r.name,
+    usualMinutes: r.usualMinutes,
+    rotationPosition: position,
+    lastDoneOn: r.lastDoneOn,
+    exercises: r.exercises,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  );
+
+  /// The rotation place a routine gets from [r]: last when put in, none when taken out, else as it was.
+  int? _place(String id, RoutineRequest r, Routine? before) {
+    final current = before?.rotationPosition;
+    switch (r.inRotation) {
+      case true when current == null:
+        final taken = [for (final x in routines) ?x.rotationPosition];
+        return taken.fold<int>(0, (a, b) => a > b ? a : b) + 1;
+      case false when current != null:
+        _leaveRotation(id);
+        return null;
+      default:
+        return current;
+    }
+  }
+
+  Routine _routine(String id, RoutineRequest r, Routine? before) => Routine(
     id: id,
     name: r.name,
     usualMinutes: r.usualMinutes,
+    rotationPosition: _place(id, r, before),
+    lastDoneOn: before?.lastDoneOn,
     exercises: [
       for (final e in r.exercises)
         if (_resolve(e) case final x)

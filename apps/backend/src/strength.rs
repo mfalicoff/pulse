@@ -175,12 +175,23 @@ pub fn logged(activity: &Activity, sets: &[SetRow], resolver: &Resolver) -> Opti
     })
 }
 
+/// The routine due next in the program's rotation ([`crate::routines::rotation`]), from `history` (the linked
+/// sessions, oldest first): the one after the routine of the latest session that was in the rotation (after the last,
+/// the first), or the first when none was. `None` without a rotation.
+pub fn due<'a>(history: &[(NaiveDate, &str)], routines: &'a [Routine]) -> Option<&'a Routine> {
+    let rotation = crate::routines::rotation(routines);
+    let first = *rotation.first()?;
+    let latest = history.iter().rev().find_map(|(_, id)| rotation.iter().position(|r| r.id == *id));
+    Some(latest.map_or(first, |i| rotation[(i + 1) % rotation.len()]))
+}
+
 /// The [`SUGGESTIONS`] routines a session on `date` most likely was, likeliest first, from `history`: the linked
 /// sessions before it (date and routine id, oldest first). Each routine is ranked by
 ///
-/// 1. the program's rotation: how often it followed the routine of the latest linked session;
-/// 2. the weekday: how often it was done on `date`'s weekday;
-/// 3. how long since it was done, in linked sessions (a routine done long ago is due, one never done more so; the
+/// 1. the program's rotation, when the user set one: the routine due in it ([`due`]) first;
+/// 2. the order the sessions follow: how often it followed the routine of the latest linked session;
+/// 3. the weekday: how often it was done on `date`'s weekday;
+/// 4. how long since it was done, in linked sessions (a routine done long ago is due, one never done more so; the
 ///    latest one isn't);
 ///
 /// then by name. Every routine can be offered, done before or not. The plan's strength session for the day joins the
@@ -204,9 +215,11 @@ pub fn likeliest<'a>(date: NaiveDate, history: &[(NaiveDate, &str)], routines: &
         since.entry(id).or_insert(n + 1);
     }
     let never = history.len() + 1;
+    let due = due(history, routines).map(|r| r.id.as_str());
     let rank = |r: &Routine| {
         let id = r.id.as_str();
         (
+            due == Some(id),
             rotation.get(id).copied().unwrap_or(0),
             weekday.get(id).copied().unwrap_or(0),
             since.get(id).copied().unwrap_or(never),
@@ -218,6 +231,37 @@ pub fn likeliest<'a>(date: NaiveDate, history: &[(NaiveDate, &str)], routines: &
     });
     ranked.truncate(SUGGESTIONS);
     ranked
+}
+
+/// The linked sessions among `activities` (in start order): each strength session's local date and routine id,
+/// oldest first.
+pub fn linked<'a>(activities: &[Activity], links: &[Link], routines: &'a [Routine]) -> Vec<(NaiveDate, &'a str)> {
+    activities
+        .iter()
+        .filter(|a| a.sport == macrofactor::SPORT)
+        .filter_map(|a| routine_of(a, links, routines).map(|(r, _)| (a.local_date, r.id.as_str())))
+        .collect()
+}
+
+/// The routine likeliest next on `date`, from `history` (the linked sessions up to it, oldest first): the first of
+/// [`likeliest`], for `date`, or for the day after once a linked session is done on it.
+pub fn next_routine<'a>(
+    history: &[(NaiveDate, &str)],
+    routines: &'a [Routine],
+    date: NaiveDate,
+) -> Option<&'a Routine> {
+    let on = if history.iter().any(|(d, _)| *d == date) { date + TimeDelta::days(1) } else { date };
+    likeliest(on, history, routines).into_iter().next()
+}
+
+/// The local date each routine was last done, by routine id, from `history` (the linked sessions).
+pub fn last_done<'a>(history: &[(NaiveDate, &'a str)]) -> HashMap<&'a str, NaiveDate> {
+    let mut last: HashMap<&str, NaiveDate> = HashMap::new();
+    for (d, id) in history {
+        let entry = last.entry(id).or_insert(*d);
+        *entry = (*entry).max(*d);
+    }
+    last
 }
 
 /// One strength session, with its routine and sets.

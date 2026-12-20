@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, name, usual_minutes, created_at, updated_at FROM routines WHERE user_id = $1 ORDER BY created_at, id",
+  "query": "SELECT id, name, usual_minutes, rotation_position, created_at, updated_at FROM routines\n         WHERE user_id = $1 AND id = $2",
   "describe": {
     "columns": [
       {
@@ -37,8 +37,19 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "rotation_position",
         "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routines",
+            "name": "rotation_position"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -49,7 +60,7 @@
       },
       {
         "name": "updated_at",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -60,15 +71,16 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
       false,
       true,
+      true,
       false,
       false
     ]
   },
-  "hash": "0e86d0ae9175553864a141c4fbc61b89cca0cff9b33f135f0970fb622f5b8c36"
+  "hash": "90090440318c318c3fcf985a99b8a783284d015cdfa4161a18067008853ea54a"
 }

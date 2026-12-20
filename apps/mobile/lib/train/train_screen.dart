@@ -70,7 +70,7 @@ class TrainRoute extends ConsumerWidget {
       onRetry: () => ref.invalidate(trainProvider),
       onRefresh: () async {
         ref
-          ..invalidate(routinesProvider)
+          ..invalidate(routineListProvider)
           ..invalidate(trainProvider);
         await ref.read(trainProvider.future).catchError((_) => _empty);
       },

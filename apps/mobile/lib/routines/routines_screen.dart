@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api.g.dart';
+import '../auth/auth.dart' show clockProvider;
 import '../theme/pulse_theme.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
@@ -14,13 +15,24 @@ import 'routines_data.dart';
 import 'routines_widgets.dart';
 
 /// Where the routines sit in the user's program: the rotation in order, the one due next, and when each was last
-/// done. The API doesn't have it yet; until it does the list shows every routine in one card.
+/// done.
 class RoutinesRotation {
   const RoutinesRotation({
     required this.program,
     this.next,
     this.lastDone = const {},
   });
+
+  /// The server's list, worded on [now].
+  factory RoutinesRotation.of(RoutineList list, DateTime now) =>
+      RoutinesRotation(
+        program: [for (final r in rotationOf(list.routines)) r.id],
+        next: list.nextRoutineId,
+        lastDone: {
+          for (final r in list.routines)
+            if (r.lastDoneOn case final date?) r.id: lastDoneWords(date, now),
+        },
+      );
 
   /// The ids of the routines in the rotation, in order.
   final List<String> program;
@@ -45,7 +57,7 @@ class RoutinesScreen extends ConsumerWidget {
   /// The back link's label: the screen this one was opened from.
   final String back;
 
-  /// The routines to show instead of the server's.
+  /// The routines to show instead of the server's, with [rotation].
   final List<Routine>? routines;
 
   final RoutinesRotation? rotation;
@@ -53,9 +65,16 @@ class RoutinesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final given = routines;
-    final AsyncValue<List<Routine>> value = given != null
-        ? AsyncData(given)
-        : ref.watch(routinesProvider);
+    final AsyncValue<(List<Routine>, RoutinesRotation?)> value = given != null
+        ? AsyncData((given, rotation))
+        : ref
+              .watch(routineListProvider)
+              .whenData(
+                (list) => (
+                  list.routines,
+                  RoutinesRotation.of(list, ref.read(clockProvider)()),
+                ),
+              );
     return PulsePage(
       back: back,
       onBack: () => goBack(context, '/'),
@@ -64,10 +83,14 @@ class RoutinesScreen extends ConsumerWidget {
           "The routines from your MacroFactor program. A strength session whose title matches a routine's name "
           'links to it by itself.',
       children: switch (value) {
-        AsyncData(:final value) when value.isEmpty => [
+        AsyncData(value: (final list, _)) when list.isEmpty => [
           _Empty(onAdd: () => _open(context, RoutineRoutes.create)),
         ],
-        AsyncData(:final value) => _list(context, value),
+        AsyncData(value: (final list, final rotation)) => _list(
+          context,
+          list,
+          rotation,
+        ),
         AsyncError(:final error) => [
           PulseBanner.error(
             title: "Couldn't load your routines",
@@ -76,7 +99,7 @@ class RoutinesScreen extends ConsumerWidget {
           PulseButton(
             label: 'Try again',
             kind: PulseButtonKind.secondary,
-            onPressed: () => ref.invalidate(routinesProvider),
+            onPressed: () => ref.invalidate(routineListProvider),
           ),
         ],
         _ => [
@@ -94,10 +117,13 @@ class RoutinesScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _list(BuildContext context, List<Routine> routines) {
+  List<Widget> _list(
+    BuildContext context,
+    List<Routine> routines,
+    RoutinesRotation? rotation,
+  ) {
     final colors = context.pulseColors;
     final unmapped = unmappedExercises(routines);
-    final rotation = this.rotation;
     final byId = {for (final r in routines) r.id: r};
     final program = rotation == null
         ? const <Routine>[]
@@ -132,11 +158,11 @@ class RoutinesScreen extends ConsumerWidget {
             ),
           ),
         ),
-      if (rotation == null)
+      // Without a rotation, every routine in one card.
+      if (program.isEmpty)
         card(others)
       else ...[
-        if (program.isNotEmpty)
-          PulseSection(title: 'Program · in rotation', child: card(program)),
+        PulseSection(title: 'Program · in rotation', child: card(program)),
         if (others.isNotEmpty)
           PulseSection(title: 'Other routines', child: card(others)),
       ],

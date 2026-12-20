@@ -1,13 +1,17 @@
 //! The routine endpoints of `contracts/openapi.yaml`: list, create, read, replace and delete the user's routines. Each
-//! exercise is answered with the exercise it resolved to and the muscles it trains, or as unmapped. Messages name the
-//! field, never its value.
+//! exercise is answered with the exercise it resolved to and the muscles it trains, or as unmapped. Each routine says
+//! its place in the program's rotation; the list also says when each was last done and which is next. Messages name
+//! the field, never its value.
 
 use axum::Json;
-use axum::extract::{Extension, Path, State};
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::StatusCode;
+use chrono::{NaiveDate, TimeDelta};
 use serde::{Deserialize, Serialize};
 
 use super::{NewRoutine, Routine, RoutineError, RoutineExercise};
+use crate::activities::{self, ActivitiesError};
 use crate::app::AppState;
 use crate::auth::AuthUser;
 use crate::error::{ApiError, FieldError};
@@ -16,6 +20,7 @@ use crate::exercises::{self, ExerciseError, MAX_NAME_CHARS, Resolver, exercise_k
 use crate::instant::rfc3339;
 use crate::json::ApiJson;
 use crate::request_id::RequestId;
+use crate::strength::{self, handlers::zone_of};
 
 /// The longest routine name accepted, in characters.
 pub const MAX_ROUTINE_NAME_CHARS: usize = 100;
@@ -27,12 +32,22 @@ pub const MAX_SETS: i64 = 20;
 pub const MAX_REPS: i64 = 100;
 /// The longest usual length of a routine, in minutes.
 pub const MAX_USUAL_MINUTES: i64 = 600;
+/// How far back the list looks for when each routine was last done.
+pub const LAST_DONE_DAYS: i64 = 365;
+
+#[derive(Debug, Deserialize)]
+pub struct ListParams {
+    #[serde(default)]
+    pub time_zone: Option<String>,
+}
 
 #[derive(Debug, Deserialize)]
 pub struct RoutineRequest {
     pub name: String,
     #[serde(default)]
     pub usual_minutes: Option<i64>,
+    #[serde(default)]
+    pub in_rotation: Option<bool>,
     pub exercises: Vec<RoutineExerciseRequest>,
 }
 
@@ -53,6 +68,10 @@ pub struct RoutineView {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usual_minutes: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rotation_position: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_done_on: Option<String>,
     pub exercises: Vec<RoutineExerciseView>,
     pub created_at: String,
     pub updated_at: String,
@@ -73,6 +92,8 @@ pub struct RoutineExerciseView {
 #[derive(Debug, Serialize)]
 pub struct RoutineList {
     pub routines: Vec<RoutineView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_routine_id: Option<String>,
 }
 
 fn view(routine: Routine, resolver: &Resolver) -> RoutineView {
@@ -96,6 +117,8 @@ fn view(routine: Routine, resolver: &Resolver) -> RoutineView {
         id: routine.id,
         name: routine.name,
         usual_minutes: routine.usual_minutes,
+        rotation_position: routine.rotation_position,
+        last_done_on: None,
         exercises,
         created_at: rfc3339(routine.created_at),
         updated_at: rfc3339(routine.updated_at),
@@ -167,18 +190,96 @@ pub fn check_request(req: RoutineRequest, resolver: &Resolver) -> Result<NewRout
             reps_max,
         });
     }
-    if errors.is_empty() { Ok(NewRoutine { name, usual_minutes: req.usual_minutes, exercises }) } else { Err(errors) }
+    if errors.is_empty() {
+        Ok(NewRoutine { name, usual_minutes: req.usual_minutes, in_rotation: req.in_rotation, exercises })
+    } else {
+        Err(errors)
+    }
 }
 
-/// `GET /api/v1/routines`: the user's routines, by name.
+/// When each routine was last done (by routine id) and the one likeliest next, on `today`.
+#[derive(Debug, Default, PartialEq)]
+pub struct Done {
+    pub last_done: std::collections::HashMap<String, NaiveDate>,
+    pub next: Option<String>,
+}
+
+/// When each of `routines` was last done in the [`LAST_DONE_DAYS`] up to `today`, from the linked sessions among
+/// `activities` (in start order, up to `today`), and the routine likeliest next
+/// ([`strength::next_routine`], from the linked sessions of the last [`strength::HISTORY_DAYS`], as Train ranks it).
+pub fn done(
+    activities: &[activities::Activity],
+    links: &[strength::Link],
+    routines: &[Routine],
+    today: NaiveDate,
+) -> Done {
+    let history = strength::linked(activities, links, routines);
+    let last_done = strength::last_done(&history).into_iter().map(|(id, d)| (id.to_owned(), d)).collect();
+    let earliest = today - TimeDelta::days(strength::HISTORY_DAYS);
+    let recent: Vec<(NaiveDate, &str)> = history.into_iter().filter(|(d, _)| *d >= earliest && *d <= today).collect();
+    let next = strength::next_routine(&recent, routines, today).map(|r| r.id.clone());
+    Done { last_done, next }
+}
+
+#[derive(Debug)]
+enum DoneFailure {
+    Database,
+    Corrupt,
+}
+
+impl From<ActivitiesError> for DoneFailure {
+    fn from(e: ActivitiesError) -> Self {
+        match e {
+            ActivitiesError::Database(_) => DoneFailure::Database,
+            ActivitiesError::Corrupt => DoneFailure::Corrupt,
+        }
+    }
+}
+
+impl From<sqlx::Error> for DoneFailure {
+    fn from(_: sqlx::Error) -> Self {
+        DoneFailure::Database
+    }
+}
+
+/// `GET /api/v1/routines?time_zone=`: the user's routines, by name, each with when it was last done, and the one
+/// likeliest next. Dates are local to `time_zone` (UTC without one).
 pub async fn list_routines(
     State(state): State<AppState>,
     Extension(id): Extension<RequestId>,
     auth: AuthUser,
+    params: Result<Query<ListParams>, QueryRejection>,
 ) -> Result<Json<RoutineList>, ApiError> {
-    let resolver = Resolver::load(&state.db, &auth.scope).await.map_err(exercise_internal(&id))?;
-    let routines = super::list(&state.db, &auth.scope).await.map_err(internal(&id))?;
-    Ok(Json(RoutineList { routines: routines.into_iter().map(|r| view(r, &resolver)).collect() }))
+    let Ok(Query(params)) = params else {
+        return Err(ApiError::invalid_request(vec![FieldError::new("time_zone", "Give one time zone.")], &id));
+    };
+    let zone = zone_of(params.time_zone.as_deref()).map_err(|f| ApiError::invalid_request(vec![f], &id))?;
+    let pool = &state.db;
+    let user = &auth.scope;
+    let resolver = Resolver::load(pool, user).await.map_err(exercise_internal(&id))?;
+    let routines = super::list(pool, user).await.map_err(internal(&id))?;
+    let today = crate::days::local_date(&zone, crate::db::now_ms());
+    let read = async {
+        let activities = activities::between(pool, user, today - TimeDelta::days(LAST_DONE_DAYS), today, &zone).await?;
+        let links = strength::links(pool, user).await?;
+        Ok::<_, DoneFailure>(done(&activities, &links, &routines, today))
+    };
+    let done = read.await.map_err(|e| {
+        let kind = match e {
+            DoneFailure::Database => "database",
+            DoneFailure::Corrupt => "corrupt",
+        };
+        tracing::error!(kind, "reading when routines were last done failed");
+        ApiError::internal(&id)
+    })?;
+    let views = routines
+        .into_iter()
+        .map(|r| {
+            let last = done.last_done.get(&r.id).map(|d| d.format("%Y-%m-%d").to_string());
+            RoutineView { last_done_on: last, ..view(r, &resolver) }
+        })
+        .collect();
+    Ok(Json(RoutineList { routines: views, next_routine_id: done.next }))
 }
 
 /// `POST /api/v1/routines`: adds a routine.

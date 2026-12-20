@@ -13,7 +13,10 @@ use pulse_api::activities::{Activity, Recording, merge};
 use pulse_api::exercises::Resolver;
 use pulse_api::macrofactor::{SetRow, Zone};
 use pulse_api::routines::{Routine, RoutineExercise};
-use pulse_api::strength::{Link, LinkedBy, MAX_SCALE, MIN_SCALE, likeliest, routine_of, scale, sessions, template};
+use pulse_api::strength::{
+    Link, LinkedBy, MAX_SCALE, MIN_SCALE, due, last_done, likeliest, linked, next_routine, routine_of, scale, sessions,
+    template,
+};
 use serde_json::{Value, json};
 
 fn ms(rfc3339: &str) -> i64 {
@@ -54,6 +57,7 @@ fn routine(id: &str, name: &str, usual_minutes: Option<i64>) -> Routine {
         id: id.to_owned(),
         name: name.to_owned(),
         usual_minutes,
+        rotation_position: None,
         exercises: vec![
             RoutineExercise { name: "Bench Press".to_owned(), exercise_id: None, sets: 3, reps_min: 6, reps_max: 8 },
             RoutineExercise {
@@ -172,6 +176,67 @@ fn the_likeliest_routines_follow_the_rotation_then_the_weekday() {
     // No history: by name.
     assert_eq!(ids(likeliest(date("2026-03-10"), &[], &routines)), ["d", "c"]);
     assert!(likeliest(date("2026-03-10"), &[], &[]).is_empty(), "no routines, nothing to offer");
+}
+
+fn in_rotation(mut r: Routine, position: i64) -> Routine {
+    r.rotation_position = Some(position);
+    r
+}
+
+#[test]
+fn the_routine_due_in_the_users_rotation_comes_first() {
+    // The rotation is Push, Legs, Pull (in that order, whatever the names); the extra routine is outside it.
+    let routines = [
+        in_rotation(routine("a", "Push", None), 1),
+        in_rotation(routine("b", "Pull", None), 3),
+        in_rotation(routine("c", "Legs", None), 2),
+        routine("d", "Invented Extra", None),
+    ];
+    let ids = |found: Vec<&Routine>| found.iter().map(|r| r.id.clone()).collect::<Vec<_>>();
+    let id = |found: Option<&Routine>| found.map(|r| r.id.clone());
+
+    // Nothing done yet: the first.
+    assert_eq!(id(due(&[], &routines)), Some("a".to_owned()));
+    // After push comes legs, even though the sessions so far went push, pull.
+    let history = [(date("2026-03-02"), "a"), (date("2026-03-03"), "b"), (date("2026-03-05"), "a")];
+    assert_eq!(id(due(&history, &routines)), Some("c".to_owned()));
+    assert_eq!(ids(likeliest(date("2026-03-06"), &history, &routines)), ["c", "b"], "due, then the order followed");
+    // After the last, the first; a routine outside the rotation doesn't move it.
+    let history = [(date("2026-03-02"), "b"), (date("2026-03-03"), "d")];
+    assert_eq!(id(due(&history, &routines)), Some("a".to_owned()));
+    assert_eq!(ids(likeliest(date("2026-03-04"), &history, &routines))[0], "a");
+
+    // Next: for the date, or the day after once a session is done on it.
+    assert_eq!(id(next_routine(&history, &routines, date("2026-03-04"))), Some("a".to_owned()));
+    let history = [(date("2026-03-04"), "a")];
+    assert_eq!(id(next_routine(&history, &routines, date("2026-03-04"))), Some("c".to_owned()));
+
+    // Without a rotation, nothing is due and the ranking is as before.
+    let plain = [routine("a", "Push", None), routine("b", "Pull", None)];
+    assert!(due(&history, &plain).is_none());
+}
+
+#[test]
+fn each_routine_was_last_done_on_its_latest_linked_session() {
+    let routines = [routine("a", "Invented Upper", None), routine("b", "Invented Lower", None)];
+    let sessions = merge(
+        &[
+            lift("health_connect", "1", Some("Invented Upper"), "2026-03-02T17:00:00Z", 50.0),
+            lift("health_connect", "2", Some("Invented Lower"), "2026-03-04T17:00:00Z", 50.0),
+            lift("health_connect", "3", None, "2026-03-05T17:00:00Z", 50.0),
+            lift("health_connect", "4", Some("invented upper"), "2026-03-06T17:00:00Z", 50.0),
+        ],
+        &zone(),
+    );
+    let picked = [link("health_connect", "3", "b", 0)];
+    let history = linked(&sessions, &picked, &routines);
+    assert_eq!(
+        history,
+        [(date("2026-03-02"), "a"), (date("2026-03-04"), "b"), (date("2026-03-05"), "b"), (date("2026-03-06"), "a")]
+    );
+    let last = last_done(&history);
+    assert_eq!((last["a"], last["b"]), (date("2026-03-06"), date("2026-03-05")));
+    assert_eq!(last_done(&[]).len(), 0);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! `/api/v1/days/{date}…` through the router, on SQLite and Postgres: an invented user with 40 days of invented Garmin
-//! days, a night, steps, a run, meals, a weigh-in and a strength session from the phone, and a routine; each screen's
-//! scores, and a user with no data at all. Every value is invented.
+//! days, a night, steps, a run, meals, a weigh-in and a strength session from the phone, routines and a check-in;
+//! each screen's scores and generated sentences, and a user with no data at all. Every value is invented.
 
 mod common;
 
@@ -105,6 +105,10 @@ impl Setup {
               "weight": { "kg": 72.0 } },
         ]))
         .await;
+        let check_in = json!({ "utc_offset_min": 60, "alcohol_drinks": 2, "ill": false });
+        let uri = format!("/api/v1/check-ins/{DATE}");
+        let (status, body) = call(&self.app, "PUT", &uri, Some(&self.token), Some(check_in)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
     }
 }
 
@@ -156,6 +160,15 @@ async fn today_assembles_every_score() {
         assert_eq!(meals["meals"], json!(2), "{kind}: lunch's two entries are one meal");
         assert_eq!(day["timeline"][0]["sources"], json!(["garmin"]), "{kind}");
         assert_eq!(day["timeline"][0]["score"], sleep["score"], "{kind}");
+
+        // "For you": the recovery card leads, with form from the training load; no fuel card on a day that is over.
+        let insights = day["insights"].as_array().unwrap();
+        assert_eq!(insights[0]["id"], json!("recovery_target"), "{kind}: {insights:?}");
+        assert_eq!(insights[0]["link"], json!("recovery"), "{kind}");
+        assert_eq!(insights[0]["based_on"], json!(["recovery", "training_load"]), "{kind}");
+        let text = insights[0]["text"].as_str().unwrap();
+        assert!(text.starts_with(&format!("Recovery is {score} and form is ")), "{kind}: {text}");
+        assert!(insights.iter().all(|i| i["id"] != json!("fuel_to_go")), "{kind}: {insights:?}");
         s.db.close().await;
     }
 }
@@ -185,6 +198,17 @@ async fn recovery_strain_and_sleep_details() {
         assert_eq!(history.len(), 7, "{kind}");
         assert_eq!(history[6]["score"], r["score"], "{kind}");
         assert!(history.iter().all(|d| d["status"] == json!("scored")), "{kind}: {r}");
+        let note = &r["history_note"];
+        assert!(note["text"].is_string() && note["based_on"][0] == json!("recovery"), "{kind}: {note}");
+        // Two drinks checked in: the alcohol row, from the check-in alone without earlier drinking mornings.
+        let factors = r["factors"].as_array().unwrap();
+        assert_eq!(factors.len(), 1, "{kind}: no meal before bed, no hard day: {factors:?}");
+        assert_eq!(
+            factors[0],
+            json!({ "kind": "alcohol", "title": "2 drinks", "text": "From this morning’s check-in", "effect": "neutral",
+                    "drinks": 2, "based_on": ["check_in"] }),
+            "{kind}"
+        );
 
         let st = s.get(&format!("/api/v1/days/{DATE}/strain?{ZONE}")).await;
         let activities = st["activities"].as_array().unwrap();
@@ -202,6 +226,9 @@ async fn recovery_strain_and_sleep_details() {
         assert!(num(&st["load"]["fitness"]) > 0.0 && st["load"]["ramp"].is_number(), "{kind}: {}", st["load"]);
         assert_eq!(st["history"].as_array().unwrap().len(), 7, "{kind}");
         assert_eq!(st["heart_rate_zones"], json!([]), "{kind}: no recording with heart rate");
+        let target = &st["target_note"];
+        assert!(target["text"].as_str().unwrap().contains("target"), "{kind}: {target}");
+        assert_eq!(target["based_on"], json!(["recovery", "strain"]), "{kind}");
 
         let sl = s.get(&format!("/api/v1/days/{DATE}/sleep?{ZONE}")).await;
         assert_eq!(sl["status"], json!("scored"), "{kind}: {sl}");
@@ -218,6 +245,14 @@ async fn recovery_strain_and_sleep_details() {
         assert_eq!(sl["consistency"].as_array().unwrap().len(), 7, "{kind}");
         assert!(num(&sl["drift_min"]) < 10.0, "{kind}: a regular week");
         assert_eq!(sl["hrv_ms"], json!(68.0), "{kind}");
+        let consistency = sl["consistency_note"]["text"].as_str().unwrap();
+        assert!(consistency.starts_with("Your bedtimes stayed within "), "{kind}: a regular week: {consistency}");
+        assert_eq!(sl["overnight_note"]["based_on"], json!(["hrv", "resting_hr"]), "{kind}: {}", sl["overnight_note"]);
+        let overnight = sl["overnight_note"]["text"].as_str().unwrap();
+        assert!(
+            overnight.contains("under your usual") && overnight.contains("above your usual"),
+            "{kind}: {overnight}"
+        );
         s.db.close().await;
     }
 }
@@ -258,11 +293,19 @@ async fn train_shows_muscles_the_week_and_the_routines() {
             t["next_routine"]
         );
         assert!(t.get("next_routine").unwrap().get("est_strain").is_none(), "{kind}: Legs has no usual length");
+        assert_eq!(
+            t["next_routine"]["advice"],
+            json!({ "text": "Every muscle it trains is ready.", "based_on": ["muscle_readiness", "routine"] }),
+            "{kind}: nothing trained the legs"
+        );
 
         let week = &t["weekly_sets"];
         assert_eq!((week["from"].as_str(), week["to"].as_str()), (Some("2026-03-02"), Some(DATE)), "{kind}");
         let chest_sets = week["groups"].as_array().unwrap().iter().find(|g| g["group"] == json!("chest")).unwrap();
         assert!(num(&chest_sets["sets"]) > 0.0, "{kind}: {week}");
+        let note = week["note"]["text"].as_str().unwrap();
+        assert!(note.contains("under the growth range of 10–20 hard sets this week"), "{kind}: {note}");
+        assert!(note.ends_with("by Sunday."), "{kind}: a Wednesday: {note}");
 
         let previews = t["routines"].as_array().unwrap();
         assert_eq!(previews.len(), 2, "{kind}");
@@ -286,15 +329,20 @@ async fn a_user_with_no_data_gets_every_score_with_what_it_lacks() {
         assert_eq!(day["fuel"]["missing"][0], json!("food"), "{kind}: {}", day["fuel"]);
         assert_eq!(day["muscles"], json!({ "rest": [] }), "{kind}");
         assert_eq!(day["timeline"], json!([]), "{kind}");
+        assert_eq!(day["insights"], json!([]), "{kind}: no sentence without its inputs");
         assert!(day.get("synced_at").is_none(), "{kind}");
 
         let t = s.get(&format!("/api/v1/days/{DATE}/train")).await;
         assert!(t["muscles"].as_array().unwrap().iter().all(|m| m["readiness"] == json!(100.0)), "{kind}");
         assert!(t.get("overall").is_none() && t.get("next_routine").is_none(), "{kind}");
         assert_eq!(t["missing"][0], json!("sets"), "{kind}");
-        for part in ["recovery", "strain", "sleep"] {
-            s.get(&format!("/api/v1/days/{DATE}/{part}")).await;
-        }
+        assert!(t["weekly_sets"].get("note").is_none(), "{kind}");
+        let r = s.get(&format!("/api/v1/days/{DATE}/recovery")).await;
+        assert!(r.get("history_note").is_none() && r["factors"] == json!([]), "{kind}: {r}");
+        let st = s.get(&format!("/api/v1/days/{DATE}/strain")).await;
+        assert!(st.get("target_note").is_none(), "{kind}");
+        let sl = s.get(&format!("/api/v1/days/{DATE}/sleep")).await;
+        assert!(sl.get("consistency_note").is_none() && sl.get("overnight_note").is_none(), "{kind}: {sl}");
         s.db.close().await;
     }
 }

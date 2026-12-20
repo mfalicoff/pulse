@@ -584,8 +584,9 @@ impl<'a> Model<'a> {
         nutrition::current_weight(&self.trend, &self.nutrition_settings, d)
     }
 
-    /// The day's Fuel score: the phone's food entries, or MacroFactor's daily totals without them.
-    pub fn fuel(&self, d: NaiveDate) -> (Fuel, Intake, Option<f64>) {
+    /// The day's Fuel score (the phone's food entries, or MacroFactor's daily totals without them), its intake, the
+    /// energy target and the carbohydrate and protein targets (with a weight).
+    pub fn fuel(&self, d: NaiveDate) -> (Fuel, Intake, Option<f64>, Option<nutrition::DayTargets>) {
         let entries: Vec<FoodEntry> = self.food_on(d).into_iter().map(|(e, _)| e).collect();
         let row = self.inputs.nutrition.iter().find(|r| parse_date(&r.local_date) == Some(d));
         let intake = if entries.is_empty() {
@@ -636,7 +637,7 @@ impl<'a> Model<'a> {
             bed_at,
             complete: d < self.inputs.today,
         });
-        (fuel, intake, target)
+        (fuel, intake, target, targets)
     }
 
     /// Each day's recovery context for muscle readiness, from `MUSCLE_DAYS` before the date.
@@ -697,7 +698,12 @@ impl<'a> Model<'a> {
 
     /// Muscle readiness now, from `sets` (the strength sessions' and any added) and the runs and rides.
     pub fn muscles(&self, sets: &[WorkSet], cardio: &[Cardio]) -> MuscleReadiness {
-        mr::readiness(self.inputs.now, sets, cardio, &self.day_contexts(), &self.muscle_settings)
+        self.muscles_at(self.inputs.now, sets, cardio)
+    }
+
+    /// Muscle readiness at `at` (Unix milliseconds, on or before the date), from `sets` and the runs and rides.
+    pub fn muscles_at(&self, at: i64, sets: &[WorkSet], cardio: &[Cardio]) -> MuscleReadiness {
+        mr::readiness(at, sets, cardio, &self.day_contexts(), &self.muscle_settings)
     }
 
     /// Fitness, fatigue and form for each day read, through the date.

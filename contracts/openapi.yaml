@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.10.0
+  version: 0.12.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -936,7 +936,9 @@ paths:
       summary: One workout with its metrics, for the workout detail screens.
       description: |
         The workout, and when one of its recordings has a FIT file with streams: its metrics (with splits in
-        `distance_unit`), the usual recovery heart-rate drop for its sport, and the values the watch recorded.
+        `distance_unit`), the usual recovery heart-rate drop for its sport, and the values the watch recorded. Then
+        what it did, scored as its day is now: the strain it added, its TRIMP, the readiness each muscle lost and the
+        fuel estimates.
       tags: [workouts]
       parameters:
         - name: id
@@ -3110,7 +3112,7 @@ components:
       enum: [km, mi]
     WorkoutDetail:
       type: object
-      required: [workout, distance_unit]
+      required: [workout, distance_unit, trimp, muscle_load, fuel]
       properties:
         workout:
           $ref: "#/components/schemas/Workout"
@@ -3125,6 +3127,133 @@ components:
         recorded:
           $ref: "#/components/schemas/WorkoutRecorded"
           description: Left out when no recording of the workout has a FIT file with streams.
+        strain:
+          $ref: "#/components/schemas/WorkoutStrain"
+          description: Left out only when the day's scores don't hold the workout.
+        trimp:
+          $ref: "#/components/schemas/WorkoutTrimp"
+        muscle_load:
+          $ref: "#/components/schemas/WorkoutMuscleLoad"
+        fuel:
+          $ref: "#/components/schemas/WorkoutFuel"
+    WorkoutStrain:
+      type: object
+      description: |
+        The workout's part in its day's strain (`docs/pulse/scoring.md`, "What a workout did"). Its own strain is its
+        TSS alone on the strain scale, as the day screens show each activity; `added` is the day's strain so far less
+        the day's strain without the workout's TSS.
+      required: [local_date, strain, tss, tss_method, day_strain, added]
+      properties:
+        local_date:
+          type: string
+          format: date
+          description: The local date its strain counts on.
+        strain:
+          type: number
+          minimum: 0
+        tss:
+          type: number
+          minimum: 0
+        tss_method:
+          $ref: "#/components/schemas/TssMethod"
+        day_strain:
+          type: number
+          minimum: 0
+          description: The day's strain so far, with the workout.
+        added:
+          type: number
+          minimum: 0
+    WorkoutTrimp:
+      type: object
+      description: |
+        Banister's TRIMP over the seconds of training, against the resting and max heart rate of the sport's heart rate
+        zones on the workout's date. Left out, with `missing` saying why, without heart rate or those thresholds.
+      required: [missing]
+      properties:
+        value:
+          type: number
+          minimum: 0
+        missing:
+          type: array
+          items:
+            type: string
+            enum: [heart_rate, resting_hr_bpm, max_hr_bpm]
+    WorkoutMuscleLoad:
+      type: object
+      description: |
+        The readiness each muscle lost to the workout: its readiness just before the workout started and at its end.
+        Only muscles that lost at least half a point, the largest drop first.
+      required: [muscles, missing]
+      properties:
+        muscles:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutMuscleHit"
+        missing:
+          type: array
+          description: |
+            Why the workout may have loaded nothing: a run without a distance, a ride without time in zone, an exercise
+            not mapped to muscles.
+          items:
+            type: string
+            enum: [run_distance, ride_intensity, exercise_mapping]
+    WorkoutMuscleHit:
+      type: object
+      required: [muscle, before, after, drop, band]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        before:
+          type: number
+          minimum: 0
+          maximum: 100
+        after:
+          type: number
+          minimum: 0
+          maximum: 100
+        drop:
+          type: number
+          minimum: 0
+          description: Readiness points lost, `before` − `after`.
+        band:
+          $ref: "#/components/schemas/MuscleBand"
+          description: The band the muscle is in at the workout's end.
+    WorkoutFuel:
+      type: object
+      description: |
+        Estimates (`docs/pulse/scoring.md`, "What a workout did"): the carbohydrate and fat the workout's energy came
+        from at its intensity, the glycogen left from full stores for the user's weight, and the sweat lost at the
+        recording's temperature. Each is left out when an input is missing, and `missing` names it.
+      required: [missing]
+      properties:
+        intensity_pct:
+          type: number
+          minimum: 0
+          description: The intensity read, as a percentage of VO2max (the heart rate reserve, else IF).
+        carbohydrate_g:
+          type: number
+          minimum: 0
+        fat_g:
+          type: number
+          minimum: 0
+        glycogen_after_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        fluid_l:
+          type: number
+          minimum: 0
+        temperature_c:
+          type: number
+          description: The recording's mean temperature, which the fluid estimate used. Left out without one.
+        missing:
+          type: array
+          description: |
+            `energy`: no energy from any recording, so no estimate. `intensity`: no heart rate reserve and no IF, so no
+            carbohydrate and fat or glycogen. `weight`: no glycogen. `temperature`: fluid estimated at 20 °C.
+          items:
+            type: string
+            enum: [energy, intensity, weight, temperature]
     WorkoutStreams:
       type: object
       required: [workout_id]
@@ -3519,6 +3648,26 @@ components:
           type: number
         max_cadence:
           type: number
+        performance_condition:
+          $ref: "#/components/schemas/PerformanceCondition"
+    PerformanceCondition:
+      type: object
+      description: |
+        Garmin's performance condition, −20 to +20: how the effort compares with the watch's estimate of the user's
+        fitness, from a few minutes in. Left out when the watch recorded none.
+      required: [first, first_at_s, last, last_at_s]
+      properties:
+        first:
+          type: number
+        first_at_s:
+          type: integer
+          minimum: 0
+          description: Seconds from the start of the recording.
+        last:
+          type: number
+        last_at_s:
+          type: integer
+          minimum: 0
     RunningDynamics:
       type: object
       description: The session's running dynamics averages. Left out without a sensor or watch that measures them.
@@ -4407,6 +4556,80 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TimelineItem"
+        insights:
+          type: array
+          description: |
+            The "For you" cards, in order: recovery and the strain target, the muscles to rest, the fuel still to go.
+            Each appears only when its inputs are there, so the list can be empty. Always sent; optional so a day cached
+            by an earlier app version still reads.
+          items:
+            $ref: "#/components/schemas/DayInsight"
+    InsightBasis:
+      type: string
+      description: What a generated sentence is based on.
+      enum: [recovery, training_load, strain, sleep, hrv, resting_hr, check_in, food, muscle_readiness, routine, weekly_sets]
+    Insight:
+      type: object
+      description: |
+        A sentence the server words from the day's scores and inputs (the v1 rules in scoring.md, "Insights"), with
+        what it is based on. Left out when an input it needs is missing.
+      required: [text, based_on]
+      properties:
+        text:
+          type: string
+        based_on:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsightBasis"
+    DayInsight:
+      type: object
+      description: A card under Today's "For you".
+      required: [id, domain, title, text, based_on]
+      properties:
+        id:
+          type: string
+          description: Which rule made it.
+          enum: [recovery_target, muscle_rest, fuel_to_go]
+        domain:
+          type: string
+          description: The score it is about, for its icon and colour.
+          enum: [recovery, strain, sleep, fuel, muscle]
+        title:
+          type: string
+        text:
+          type: string
+        based_on:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsightBasis"
+        link:
+          type: string
+          description: The screen its link opens ("See why", "Open muscle map"). Left out without one.
+          enum: [recovery, strain, sleep, fuel, train]
+    RecoveryFactor:
+      type: object
+      description: A row of "Things that moved it".
+      required: [kind, title, text, effect, based_on]
+      properties:
+        kind:
+          type: string
+          enum: [alcohol, meal, training]
+        title:
+          type: string
+        text:
+          type: string
+        effect:
+          type: string
+          description: How it moved the morning.
+          enum: [helped, hurt, neutral]
+        drinks:
+          type: integer
+          minimum: 0
+          description: The drinks of the night before, for `alcohol`.
+        based_on:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsightBasis"
     RecoveryComponent:
       type: object
       description: One input's part in the score.
@@ -4544,6 +4767,15 @@ components:
           description: The 7 days ending on the date, oldest first.
           items:
             $ref: "#/components/schemas/RecoveryHistoryDay"
+        history_note:
+          $ref: "#/components/schemas/Insight"
+        factors:
+          type: array
+          description: |
+            "Things that moved it": last night's drinks, the last meal before bed and a hard day in the 3 before, each
+            only when its inputs are there. Always sent.
+          items:
+            $ref: "#/components/schemas/RecoveryFactor"
     StrainPoint:
       type: object
       required: [at, strain]
@@ -4592,6 +4824,8 @@ components:
           maximum: 21
         target:
           $ref: "#/components/schemas/StrainTarget"
+        target_note:
+          $ref: "#/components/schemas/Insight"
         tss:
           type: number
           description: The day's training stress, the activities' and the steps'.
@@ -4764,12 +4998,16 @@ components:
         drift_min:
           type: number
           description: The night's bed and wake drift from the 7 nights before, in minutes. Left out with under 3 of them.
+        consistency_note:
+          $ref: "#/components/schemas/Insight"
         hrv_ms:
           type: number
           description: The night's HRV.
         resting_hr:
           type: number
           description: The night's resting heart rate.
+        overnight_note:
+          $ref: "#/components/schemas/Insight"
     MuscleReadinessEntry:
       type: object
       required: [muscle, readiness, band, estimated]
@@ -4814,6 +5052,8 @@ components:
         est_strain:
           type: number
           description: Its strain at the usual length and a moderate effort. Left out without a usual length.
+        advice:
+          $ref: "#/components/schemas/Insight"
     MuscleGroup:
       type: string
       enum: [chest, back, shoulders, arms, quads, hamstrings, glutes]
@@ -4843,6 +5083,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GroupSets"
+        note:
+          $ref: "#/components/schemas/Insight"
     MuscleAfter:
       type: object
       required: [muscle, readiness]

@@ -12,8 +12,8 @@ use chrono::{Datelike, NaiveDate, TimeDelta};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    DaysError, GROUPS, GROWTH_SETS, Inputs, Model, REST, Scored, day_start, days_ending, last_trained, next_routine,
-    primary_muscles, ready_at, routine_sets, weekly_sets,
+    DaysError, GROUPS, GROWTH_SETS, Inputs, LastTrained, Model, REST, Scored, day_start, days_ending, last_trained,
+    local_date, next_routine, primary_muscles, ready_at, routine_sets, weekly_sets,
 };
 use crate::app::AppState;
 use crate::auth::AuthUser;
@@ -21,6 +21,7 @@ use crate::db;
 use crate::error::{ApiError, FieldError};
 use crate::exercises::Muscle;
 use crate::fuel;
+use crate::insights::{self, Factor, Insight, MuscleNow, Note};
 use crate::instant::rfc3339;
 use crate::load::{self, Intensity, Method};
 use crate::macrofactor::Zone;
@@ -177,6 +178,7 @@ pub struct Day {
     pub fuel: FuelSummary,
     pub muscles: MuscleSummary,
     pub timeline: Vec<TimelineItem>,
+    pub insights: Vec<Insight>,
 }
 
 #[derive(Debug, Serialize)]
@@ -439,15 +441,60 @@ fn timeline(m: &Model) -> Vec<TimelineItem> {
     items
 }
 
+/// Each muscle as the insight rules read it: its readiness now, when it was last trained and the day it is ready.
+fn muscles_now(m: &Model, r: &MuscleReadiness, last: &BTreeMap<Muscle, LastTrained>) -> Vec<MuscleNow> {
+    let i = m.inputs;
+    r.muscles
+        .iter()
+        .map(|st| MuscleNow {
+            muscle: st.muscle,
+            readiness: st.readiness,
+            last_trained: last.get(&st.muscle).map(|l| l.date),
+            ready_on: ready_at(st.muscle, st.fatigue, r.rate, i.now, &m.muscle_settings)
+                .map(|t| local_date(&i.zone, t)),
+        })
+        .collect()
+}
+
+/// Today's "For you" cards, in the card's order: recovery and the strain target, the muscles to rest, the fuel to go.
+fn day_insights(
+    m: &Model,
+    muscles: &[MuscleNow],
+    intake: &fuel::Intake,
+    targets: Option<&crate::nutrition::DayTargets>,
+) -> Vec<Insight> {
+    let i = m.inputs;
+    let date = i.date;
+    let r = m.recovery(date);
+    let form = m.load_series().last().filter(|l| l.fitness > 0.0).map(|l| l.form());
+    [
+        insights::recovery_target(r.score, r.readiness.level, m.strain_target(date), form),
+        insights::muscle_rest(muscles, date),
+        insights::fuel_to_go(
+            date == i.today,
+            intake.carbohydrate_g,
+            targets.map(|t| t.carbs_g),
+            intake.protein_g,
+            targets.map(|t| t.protein_g),
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 fn day(m: &Model) -> Day {
     let i = m.inputs;
     let date = i.date;
     let strain = m.strain(date);
     let sleep = m.sleep(date);
-    let (fuel, intake, target) = m.fuel(date);
+    let (fuel, intake, target, targets) = m.fuel(date);
     let sessions = m.strength_sessions();
     let sets = mr::work_sets(&sessions, &i.resolver);
-    let muscles = m.muscles(&sets, &m.cardio());
+    let cardio = m.cardio();
+    let muscles = m.muscles(&sets, &cardio);
+    let last = last_trained(&sets, &cardio, &m.muscle_settings, &i.zone, i.now);
+    let now = muscles_now(m, &muscles, &last);
     Day {
         date: date.format("%Y-%m-%d").to_string(),
         synced_at: i.synced_at.map(rfc3339),
@@ -477,6 +524,7 @@ fn day(m: &Model) -> Day {
             rest: lowest_first(&muscles).into_iter().filter(|s| s.readiness < REST).map(|s| s.muscle).collect(),
         },
         timeline: timeline(m),
+        insights: day_insights(m, &now, &intake, targets.as_ref()),
     }
 }
 
@@ -503,6 +551,9 @@ pub struct RecoveryDay {
     pub hrv: DaySeries,
     pub resting_hr: DaySeries,
     pub history: Vec<RecoveryHistoryDay>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub history_note: Option<Note>,
+    pub factors: Vec<Factor>,
 }
 
 #[derive(Debug, Serialize)]
@@ -573,6 +624,63 @@ fn signal_name(n: SignalName) -> &'static str {
         SignalName::RestingHr => "resting_hr",
         SignalName::BodyBattery => "body_battery",
     }
+}
+
+/// The rows of "Things that moved it": last night's drinks, the last meal before bed and a hard day before.
+fn recovery_factors(m: &Model, r: &Recovery) -> Vec<Factor> {
+    let i = m.inputs;
+    let date = i.date;
+    let drinks = i.check_ins.get(&date).and_then(|c| c.check_in.alcohol_drinks);
+    let earlier: Vec<insights::Morning> = i
+        .check_ins
+        .iter()
+        .filter(|(d, _)| **d < date)
+        .map(|(d, c)| insights::Morning {
+            date: *d,
+            drinks: c.check_in.alcohol_drinks,
+            hrv: m.nights.get(d).and_then(|n| n.hrv),
+        })
+        .collect();
+    let bed_at = m.history.nights.get(&date).and_then(|n| n.bed_at);
+    let last_meal = [date - TimeDelta::days(1), date]
+        .into_iter()
+        .flat_map(|d| m.food_on(d))
+        .filter(|(e, _)| !e.time_unknown && bed_at.is_some_and(|b| e.at < b))
+        .map(|(e, _)| e.at)
+        .max();
+    let strain: Vec<(NaiveDate, f64)> =
+        (1..=insights::HARD_DAYS_BACK).map(|n| date - TimeDelta::days(n)).map(|d| (d, m.strain(d).strain)).collect();
+    [
+        insights::alcohol(drinks, &earlier),
+        insights::last_meal(last_meal, bed_at),
+        insights::hard_day(date, &strain, r.readiness.level),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The note under the last 7 days.
+fn recovery_week_note(m: &Model) -> Option<Note> {
+    let i = m.inputs;
+    let week: Vec<insights::RecoveryMorning> = days_ending(i.date, 7)
+        .into_iter()
+        .map(|d| {
+            let r = m.recovery(d);
+            let check_in = i.check_ins.get(&d).map(|c| &c.check_in);
+            insights::RecoveryMorning {
+                date: d,
+                score: r.score,
+                level: r.readiness.level,
+                asleep_s: m.history.nights.get(&d).map(|n| n.asleep_s),
+                need_s: Some(sleep::need(d, &m.history, &m.sleep_settings).total_s),
+                strain_before: (1..=2).map(|n| m.strain(d - TimeDelta::days(n)).strain).collect(),
+                drinks: check_in.and_then(|c| c.alcohol_drinks),
+                ill: check_in.is_some_and(|c| c.ill),
+            }
+        })
+        .collect();
+    insights::recovery_week(i.date, &week)
 }
 
 fn recovery_day(m: &Model) -> RecoveryDay {
@@ -660,6 +768,8 @@ fn recovery_day(m: &Model) -> RecoveryDay {
                 }
             })
             .collect(),
+        history_note: recovery_week_note(m),
+        factors: recovery_factors(m, &r),
     }
 }
 
@@ -671,6 +781,8 @@ pub struct StrainDay {
     pub strain: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<TargetView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_note: Option<Note>,
     pub tss: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<f64>,
@@ -741,6 +853,7 @@ fn strain_day(m: &Model) -> StrainDay {
         date: date.format("%Y-%m-%d").to_string(),
         strain: s.strain,
         target: m.strain_target(date).map(TargetView::from),
+        target_note: insights::strain_target(s.strain, m.strain_target(date), date == i.today),
         tss: s.tss,
         steps: s.steps,
         steps_tss: s.steps_tss,
@@ -780,9 +893,13 @@ pub struct SleepDay {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drift_min: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub consistency_note: Option<Note>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hrv_ms: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overnight_note: Option<Note>,
 }
 
 #[derive(Debug, Serialize)]
@@ -944,6 +1061,25 @@ fn sleep_day(m: &Model) -> SleepDay {
     let efficiency = night.as_ref().and_then(|n| n.efficiency).filter(|e| *e > 0.0).unwrap_or(1.0);
     let bed_by = wake.map(|w| clock_text(w - tonight_need.total_s / efficiency / 60.0));
 
+    let nights: Vec<insights::NightTimes> = week
+        .iter()
+        .map(|d| {
+            let n = m.history.nights.get(d);
+            insights::NightTimes {
+                date: *d,
+                bed_min: n.and_then(|n| n.clock()).map(|c| c.0),
+                asleep_s: n.map(|n| n.asleep_s),
+                need_s: Some(sleep::need(*d, &m.history, &m.sleep_settings).total_s),
+                recovery: m.recovery(*d).score,
+            }
+        })
+        .collect();
+    let r = m.recovery(date);
+    let against = |name: SignalName| {
+        let s = r.readiness.signal(name);
+        s.value.zip(s.baseline)
+    };
+
     SleepDay {
         date: ds,
         status: sleep_status(&score),
@@ -973,8 +1109,10 @@ fn sleep_day(m: &Model) -> SleepDay {
         },
         consistency,
         drift_min,
+        consistency_note: insights::sleep_consistency(date, &nights),
         hrv_ms: garmin.and_then(|g| g.hrv_ms),
         resting_hr: garmin.and_then(|g| g.resting_hr).map(|v| v as f64),
+        overnight_note: insights::overnight(against(SignalName::RestingHr), against(SignalName::Hrv)),
     }
 }
 
@@ -1019,6 +1157,8 @@ pub struct NextRoutine {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub est_strain: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advice: Option<Note>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1028,6 +1168,8 @@ pub struct WeeklySets {
     pub growth_low: f64,
     pub growth_high: f64,
     pub groups: Vec<GroupSets>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<Note>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1093,23 +1235,35 @@ fn train_day(m: &Model) -> TrainDay {
         })
         .collect();
 
-    let next_routine = next_routine(&sessions, &i.routines, date).map(|r| NextRoutine {
-        routine_id: r.id.clone(),
-        name: r.name.clone(),
-        est_strain: r.usual_minutes.filter(|m| *m > 0).map(|minutes| {
-            strain::from_tss(load::effort_tss(minutes as f64 * 60.0, Intensity::Moderate), &m.strain_settings)
-        }),
+    let readings = muscles_now(m, &now, &last);
+    let next_routine = next_routine(&sessions, &i.routines, date).map(|r| {
+        let primary = primary_muscles(&routine_sets(r, &i.resolver, i.now));
+        let trained: Vec<MuscleNow> = readings.iter().filter(|x| primary.contains(&x.muscle)).cloned().collect();
+        NextRoutine {
+            routine_id: r.id.clone(),
+            name: r.name.clone(),
+            est_strain: r.usual_minutes.filter(|m| *m > 0).map(|minutes| {
+                strain::from_tss(load::effort_tss(minutes as f64 * 60.0, Intensity::Moderate), &m.strain_settings)
+            }),
+            advice: insights::routine_advice(&trained, date),
+        }
     });
 
     let monday = date - TimeDelta::days(i64::from(date.weekday().num_days_from_monday()));
     let week = weekly_sets(&sets, &i.zone, monday, date, i.now);
-    let groups = GROUPS
+    let groups: Vec<GroupSets> = GROUPS
         .iter()
         .map(|(group, muscles)| GroupSets {
             group,
             sets: muscles.iter().map(|mu| week.get(mu).copied().unwrap_or(0.0)).fold(0.0, f64::max),
         })
         .collect();
+    let weekly_note = insights::weekly_sets(
+        &groups.iter().map(|g| (g.group, g.sets)).collect::<Vec<_>>(),
+        GROWTH_SETS.0,
+        GROWTH_SETS.1,
+        date,
+    );
 
     let routines = i
         .routines
@@ -1154,6 +1308,7 @@ fn train_day(m: &Model) -> TrainDay {
             growth_low: GROWTH_SETS.0,
             growth_high: GROWTH_SETS.1,
             groups,
+            note: weekly_note,
         },
         routines,
         missing: now.missing.iter().map(|x| mr_missing(*x)).collect(),

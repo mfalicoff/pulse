@@ -353,6 +353,53 @@ void main() {
       expect(view.moved, isEmpty);
     });
 
+    test('recovery: the server\'s week note and what moved it', () {
+      final view = recoveryView(
+        RecoveryDay.fromJson({
+          ...recoveryDay().toJson(),
+          'history_note': {
+            'text': 'Monday’s 38 followed two hard days.',
+            'based_on': ['recovery', 'strain'],
+          },
+          'factors': [
+            {
+              'kind': 'alcohol',
+              'title': 'No alcohol',
+              'text': 'Your last 4 drinking nights cut HRV 14%',
+              'effect': 'neutral',
+              'drinks': 0,
+              'based_on': ['hrv', 'check_in'],
+            },
+            {
+              'kind': 'meal',
+              'title': 'Last meal 3 h 10 m before bed',
+              'text': 'More than 2 h before bed',
+              'effect': 'helped',
+              'based_on': ['sleep', 'food'],
+            },
+            {
+              'kind': 'training',
+              'title': 'Hard session Wednesday',
+              'text': 'Strain 17.2, two days ago',
+              'effect': 'hurt',
+              'based_on': ['strain'],
+            },
+          ],
+        }),
+        _now,
+      );
+      expect(view.weekCaption, 'Monday’s 38 followed two hard days.');
+      expect(
+        [for (final m in view.moved) (m.kind, m.value, m.unit, m.tone)],
+        [
+          (MovedKind.alcohol, '0', 'drinks', MovedTone.neutral),
+          (MovedKind.meal, '+', 'helped', MovedTone.helped),
+          (MovedKind.training, '\u2212', 'still felt', MovedTone.hurt),
+        ],
+      );
+      expect(view.moved.first.note, 'Your last 4 drinking nights cut HRV 14%');
+    });
+
     test('recovery while calibrating has no score and says why', () {
       final view = recoveryView(
         recoveryDay(status: RecoveryStatus.calibrating),
@@ -379,6 +426,43 @@ void main() {
       expect(view.throughDay.labels.first.text, '6 am');
       expect(view.throughDay.labels.last.text, '10 pm');
       expect(strainView(strainDay(steps: null), _now).activities, hasLength(1));
+    });
+
+    test('strain and sleep: the server\'s notes', () {
+      final strain = strainView(
+        StrainDay.fromJson({
+          ...strainDay(steps: null).toJson(),
+          'target_note': {
+            'text': '7.2 more to reach your target of 14–18.',
+            'based_on': ['recovery', 'strain'],
+          },
+        }),
+        _now,
+      );
+      expect(
+        strain.summary,
+        '7.2 more to reach your target of 14–18. No steps today, so this is your activities alone.',
+      );
+      final sleep = sleepView(
+        SleepDay.fromJson({
+          ...sleepDay().toJson(),
+          'consistency_note': {
+            'text':
+                'Your bedtimes stayed within 12 min of your usual this week.',
+            'based_on': ['sleep'],
+          },
+          'overnight_note': {
+            'text': 'HRV was 6% above your usual.',
+            'based_on': ['hrv'],
+          },
+        }),
+      );
+      expect(
+        sleep.consistencyCaption,
+        'Your bedtimes stayed within 12 min of your usual this week.',
+      );
+      expect(sleep.overnightCaption, 'HRV was 6% above your usual.');
+      expect(sleepView(sleepDay()).consistencyCaption, isNull);
     });
 
     test('sleep: the night, its stages, tonight and the week', () {

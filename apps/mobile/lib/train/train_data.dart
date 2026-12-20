@@ -133,7 +133,7 @@ class NextRoutineView {
   /// The estimated strain, rounded: "7".
   final String? strain;
 
-  /// Advice on how to do it today. The server doesn't word any yet.
+  /// Advice on how to do it today, from the server.
   final String? note;
 
   /// Each exercise and its template: ("Weighted pull-up", "4 × 6 · RIR 2").
@@ -189,33 +189,12 @@ String groupLabel(MuscleGroup group) => switch (group) {
   MuscleGroup.glutes => 'Glutes',
 };
 
-String _groupName(MuscleGroup group) => switch (group) {
-  MuscleGroup.hamstrings => 'hamstrings',
-  _ => groupLabel(group).toLowerCase(),
-};
-
 /// "a", "a and b", "a, b and c".
 String joinAnd(List<String> words) => switch (words.length) {
   0 => '',
   1 => words.single,
   _ => '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}',
 };
-
-String _capitalised(String s) =>
-    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
-/// The chart's note: the groups under the growth range, or null when none is.
-String? weeklyNote(WeeklySets weekly) {
-  final under = [
-    for (final g in weekly.groups)
-      if (g.sets < weekly.growthLow) _groupName(g.group),
-  ];
-  if (under.isEmpty) return null;
-  final range =
-      '${formatSets(weekly.growthLow)}–${formatSets(weekly.growthHigh)}';
-  return '${_capitalised(joinAnd(under))} ${under.length == 1 ? 'is' : 'are'} under the growth range of $range hard '
-      'sets this week.';
-}
 
 /// A muscle's line in the list: "Wed · 9 sets · ready Sun", "Wed · RDL · ready Tomorrow", "Run Thu · ready Tonight".
 String muscleLine(MuscleReadinessEntry entry, DateTime now) {
@@ -268,6 +247,7 @@ TrainView trainView(
             id: next.routineId,
             name: next.name,
             strain: next.estStrain?.round().toString(),
+            note: next.advice?.text,
             exercises: [
               for (final e in routine?.exercises ?? const <RoutineExercise>[])
                 (
@@ -285,7 +265,7 @@ TrainView trainView(
             ],
             low: day.weeklySets.growthLow,
             high: day.weeklySets.growthHigh,
-            note: weeklyNote(day.weeklySets),
+            note: day.weeklySets.note?.text,
           ),
     routineCount: routines.length,
   );

@@ -33,6 +33,7 @@ fn run_samples(seconds: usize) -> Vec<Sample> {
                 stance_time_balance: Some(50.3),
                 step_length: Some(1230.0),
                 vertical_ratio: Some(7.1),
+                performance_condition: None,
                 heart_rate_dropout: false,
             }
         })
@@ -175,6 +176,27 @@ fn a_sensor_dropout_is_a_gap_in_the_stream() {
     assert_eq!(hr[4], None);
     assert_eq!(hr[5], None);
     assert_eq!(hr[6], Some(126.0));
+}
+
+#[test]
+fn garmins_performance_condition_is_read_from_the_records() {
+    let mut samples = run_samples(20);
+    for (i, s) in samples.iter_mut().enumerate().skip(10) {
+        s.performance_condition = Some(if i < 15 { 2 } else { -1 });
+    }
+    // The invalid signed byte is no reading.
+    samples[19].performance_condition = Some(i8::MAX);
+    let activity = Activity::new(START, vec![SessionSpec { sport: sport::RUNNING, samples, laps: vec![] }]);
+    let parsed = fit::parse(&activity.encode()).unwrap();
+
+    let pc = parsed.streams.performance_condition.unwrap();
+    assert_eq!(pc[9], None, "nothing before the watch gives one");
+    assert_eq!((pc[10], pc[14], pc[15]), (Some(2.0), Some(2.0), Some(-1.0)));
+    assert_eq!(pc[19], None);
+
+    let without =
+        Activity::new(START, vec![SessionSpec { sport: sport::RUNNING, samples: run_samples(5), laps: vec![] }]);
+    assert_eq!(fit::parse(&without.encode()).unwrap().streams.performance_condition, None);
 }
 
 #[test]

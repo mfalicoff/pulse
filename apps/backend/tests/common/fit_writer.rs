@@ -162,6 +162,8 @@ pub struct Sample {
     pub step_length: Option<f64>,
     /// percent
     pub vertical_ratio: Option<f64>,
+    /// Garmin's performance condition, written as the record's undocumented field 90 as a watch does.
+    pub performance_condition: Option<i8>,
     /// Write an invalid heart rate (a sensor dropout) instead of leaving it out.
     pub heart_rate_dropout: bool,
 }
@@ -315,6 +317,9 @@ fn record_fields(t: i64, s: &Sample) -> Vec<(u8, F)> {
     }
     if let Some(v) = s.vertical_ratio {
         f.push((83, F::U16((v * 100.0).round() as u16)));
+    }
+    if let Some(v) = s.performance_condition {
+        f.push((90, F::S8(v)));
     }
     f
 }

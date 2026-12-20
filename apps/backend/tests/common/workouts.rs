@@ -23,11 +23,13 @@ pub struct Run {
     pub after: Option<(u8, u8)>,
     /// Record a position each second, on an invented loop of about 1.2 km, and the altitude.
     pub gps: bool,
+    /// Garmin's performance condition, recorded from 6 minutes in: this value, then one less over the last minute.
+    pub performance_condition: Option<i8>,
 }
 
 impl Run {
     pub fn new(garmin_id: i64, start_s: i64) -> Self {
-        Run { garmin_id, start_s, seconds: 600, heart_rate: 160, after: None, gps: false }
+        Run { garmin_id, start_s, seconds: 600, heart_rate: 160, after: None, gps: false, performance_condition: None }
     }
 
     /// The FIT file: a steady run at 3 m/s with running dynamics (and a route when `gps` is set), then 121 s of heart rate after the timer
@@ -46,6 +48,10 @@ impl Run {
                     let angle = i as f64 / 400.0 * std::f64::consts::TAU;
                     (10.0 + 0.0015 * angle.sin(), 20.0 + 0.003 * angle.cos())
                 }),
+                performance_condition: self
+                    .performance_condition
+                    .filter(|_| i >= 360)
+                    .map(|v| if i + 60 >= self.seconds { v - 1 } else { v }),
                 ..Sample::default()
             })
             .collect();

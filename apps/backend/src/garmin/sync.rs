@@ -117,7 +117,8 @@ pub fn days_left(expires_at: i64, now: i64) -> i64 {
 
 /// One run for `user` at `now` (Unix milliseconds): nothing to do without a Garmin key, a failure with `key_expired`
 /// for an expired one, otherwise a [`sync`]. A key about to expire or expired raises a `garmin` notification once per
-/// key, and so does a sync that has been failing for [`FAILING_NOTIFY_MS`].
+/// key, and so does a sync that has been failing for [`FAILING_NOTIFY_MS`]. A sync that finished raises the morning
+/// recovery and "which routine?" ([`super::notify`]).
 pub async fn run_at(state: &AppState, user: &UserScope, now: i64) -> Result<Outcome, JobError> {
     let result = run_sync(state, user, now).await;
     if let Err(error) = &result
@@ -159,6 +160,7 @@ async fn run_sync(state: &AppState, user: &UserScope, now: i64) -> Result<Outcom
         days = report.days,
         "Garmin sync finished"
     );
+    super::notify::after_sync(pool, user, now).await;
     Ok(Outcome::Done)
 }
 

@@ -131,24 +131,24 @@
       }
     },
     "zones": {
-      "source": "e7a9d9e18f9195a4ef56fddcc03b592257eb20ce86c04820a771324b9e144144",
+      "source": "7101f58a79acd8f79818f6585f8ccd39ea1e2b7d11759f446dadc1d9ed360c48",
       "renders": {
-        "default.dark.png": "e2ec38a6781f18108a30c8fcbedab907bc49fa2a225cf3a4efe74e7b157dcea8",
-        "default.light.png": "feb7135396a3ad5a552df9ac7dff6f49392ff7d0e77931e0fea30be50cd17a56",
-        "hr-cycling.dark.png": "a36706fff5e9293e1f6d578026df761f1780799a2d5f880362c6f0470e64a017",
-        "hr-cycling.light.png": "cbdd1b7ea225697ea426c9a543b8d3b0d49ba462adcc0a16fbd55d4757e1dc50",
-        "hr-reserve.dark.png": "616448aa8fd3f0a7df3014f3e151415d5c5426e6c05663e309f50740941780a0",
-        "hr-reserve.light.png": "0ae93dd82c49de1f91b0404b1f8d68b623aeed92c0409a7a99de81fc62281bcd",
+        "default.dark.png": "2559a3503cc19e2fe0ba39984242292fc37e7975df3bf49fa7ab6010f3653fb0",
+        "default.light.png": "932c6bb0b8520fd243fe696cf90b058f42b6b8084e7bea5730296a7653ef9061",
+        "hr-cycling.dark.png": "6d90c10924301feac28746033ae1ec40dc8bff55500583d7e8be9a42975835cb",
+        "hr-cycling.light.png": "03fe0ae8f505842c94a3c6a0de23eafaf6b319ff2d669cadab4a8f0f6319c65a",
+        "hr-reserve.dark.png": "3374f3c6e7cf7ce6b39d591b434aea996ede94ead933241346324a7b00c0cf7f",
+        "hr-reserve.light.png": "a897afb13923fbe54f37fe7198bd1e14a0778298cf82a02ac0249ce7a6eda5d1",
         "pace.dark.png": "77f59002d02f7b30d437f766edf1923e08f781dc575fc71bb3163a09ca7e175e",
         "pace.light.png": "af1f026eb29869a5c9f573729e6437b368d8bea6b8e0e3b3a80a7d64c3faf248",
         "power.dark.png": "91bc650fd82cbd9c1f6b03d445478cd8a1e54b9faadf1f88975e866879ae5c4b",
         "power.light.png": "6b4c60c65378bc585bba3097e317c1bc301a2f55220a9f44af49906029df4dcf",
         "power-accepted.dark.png": "4280c02fe9d84a8a569d06e9122d030a16c50494c3eee74795399b1cb20b831e",
         "power-accepted.light.png": "ccea232addb5f82bac909a308d977579b4fd910e628fbf68d5b79ecfae4a00d5",
-        "swim.dark.png": "4342d2879a404ba0a20f5e0d13fa170511fc5b3c24d33dc42c12c31d5027d90c",
-        "swim.light.png": "7df35dd9aee8fe1d87558e1218b76dc61a1c547033f74d9c9139929e3772000f",
-        "auto-off.dark.png": "83a999afa6031eafc8295dc77e9641982c432610361834baa09da3ea949fa363",
-        "auto-off.light.png": "846d9eeace09b485edba931bace2ca82169628116c96389c65c027729fd09c57"
+        "swim.dark.png": "e4b3e62e53a1cbd9cc135466aeb40e064883f2498a9a1317c2fd8507e72faf15",
+        "swim.light.png": "74102cb61313b03c20d5055085daf37e598370de81337805cbbb4eccb2eda01b",
+        "auto-off.dark.png": "6063425e8cc9c5d139f0295d7ef53fad74d64120f89f13c849cc9d5472a8dae9",
+        "auto-off.light.png": "367056fad47f9877876e18ef02d62ef05441786e86dd52577bfc8531fdff2ec6"
       }
     },
     "sign-in": {

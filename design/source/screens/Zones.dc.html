@@ -143,14 +143,15 @@ class Component extends DCLogic {
       ['custom', 'Custom', 'Type each boundary yourself']];
     const methods = M.map(([k, t, d]) => { const on = k === s.method; return { t, d, checked: on ? 'true' : 'false', border: on ? '#f2f4f1' : 'transparent', ring: on ? '#f2f4f1' : '#757d78', dot: on ? '#f2f4f1' : 'transparent', pick: () => set({ method: k }) }; });
     const names5 = ['Recovery', 'Aerobic base', 'Tempo', 'Threshold', 'VO2max'];
+    const even = x => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 ? r - 1 : r; };
     let edges;
-    if (s.method === 'lthr') edges = [0.81, 0.85, 0.90, 0.95, 1.0, 1.06].map(f => Math.round(lthr * f));
-    else if (s.method === 'hrr') edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map(f => Math.round(rest + f * (maxHr - rest)));
-    else if (s.method === 'max' || s.method === 'garmin') edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map(f => Math.round(f * maxHr));
+    if (s.method === 'lthr') edges = [0.81, 0.85, 0.90, 0.95, 1.0, 1.06].map(f => even(lthr * f));
+    else if (s.method === 'hrr') edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map(f => rest + even(f * (maxHr - rest)));
+    else if (s.method === 'max' || s.method === 'garmin') edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map(f => even(f * maxHr));
     else edges = [120, 145, 156, 164, 172, 191];
     const mk = (n, i, lo, hi, txt, nm) => ({ z: 'Z' + (i + 1), c: Z[i], w: Math.max(1, hi - lo), range: txt, name: nm });
     let zones;
-    if (s.tab === 'hr') zones = names5.map((nm, i) => mk(5, i, edges[i], edges[i + 1], i === 4 ? edges[4] + '+' : edges[i] + '–' + (edges[i + 1] - 1), nm));
+    if (s.tab === 'hr') zones = names5.map((nm, i) => mk(5, i, edges[i], edges[i + 1], i === 4 ? edges[4] + '+' : i === 0 && s.method === 'lthr' ? '< ' + edges[1] : edges[i] + '–' + (edges[i + 1] - 1), nm));
     const fmt = x => Math.floor(x / 60) + ':' + String(Math.round(x % 60)).padStart(2, '0');
     if (s.tab === 'pace') {
       const tp = 260, f = [1.29, 1.14, 1.06, 0.99, 0.9];
@@ -163,8 +164,8 @@ class Component extends DCLogic {
       zones = nm7.map((nm, i) => mk(7, i, P[i], P[i + 1], i === 0 ? '< ' + P[1] : i === 6 ? P[6] + '+' : P[i] + '–' + (P[i + 1] - 1), nm));
     }
     if (s.tab === 'swim') {
-      const css = 105, off = [15, 8, 3, -2, -6];
-      zones = ['Easy', 'Aerobic', 'Tempo', 'CSS', 'Fast'].map((nm, i) => mk(5, i, 0, 10, i === 0 ? 'slower than ' + fmt(css + 10) : fmt(css + off[i] - 3) + '–' + fmt(css + off[i] + 2), nm));
+      const css = 105, b = [18, 7, 3, -2].map(o => css + o);
+      zones = ['Easy', 'Aerobic', 'Tempo', 'CSS', 'Fast'].map((nm, i) => mk(5, i, 0, 10, i === 0 ? 'slower than ' + fmt(b[0]) : i === 4 ? 'faster than ' + fmt(b[3]) : fmt(b[i]) + '–' + fmt(b[i - 1]), nm));
     }
     const rows = list => list.map((r, i) => ({ k: r[0], v: r[1], src: r[2], line: i ? '#2a2f2c' : 'transparent' }));
     return {

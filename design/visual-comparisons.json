@@ -43,18 +43,84 @@
     },
     "train": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/train/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/train/default.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "log-routine": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/log-routine/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/log-routine/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "legs-not-ready",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/log-routine/legs-not-ready.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "legs-not-ready",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/log-routine/legs-not-ready.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "logged",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/log-routine/logged.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "logged",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/log-routine/logged.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "trends": {
@@ -143,10 +209,91 @@
     },
     "tab-bar": {
       "verdict": {
-        "android": "not-built",
+        "android": "matches",
         "ios": "not-built"
       },
-      "comparisons": [],
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "today",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/today.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "today",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/today.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "train",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/train.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "train",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/train.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "fuel",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/fuel.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "fuel",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/fuel.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "sleep",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/sleep.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "sleep",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/sleep.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "trends",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/trends.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "trends",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/tab-bar/trends.light.png",
+          "date": "2026-12-19"
+        }
+      ],
       "deviations": []
     },
     "run-detail": {

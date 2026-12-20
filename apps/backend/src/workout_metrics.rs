@@ -158,7 +158,8 @@ pub struct TimeInZones {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ZonesMissing {
     pub kind: ZoneKind,
-    /// `None` when the user never set the kind up.
+    /// The thresholds the set-up lacks (`lthr_bpm`, `ftp_w`, …) or `bounds`; empty when the user never set the kind up.
+    #[serde(serialize_with = "missing_names")]
     pub missing: Vec<zones::Missing>,
 }
 
@@ -172,10 +173,15 @@ pub struct Split {
     pub time_s: i64,
     /// Seconds per split length (per km or per mile).
     pub pace_s: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_hr_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_power_w: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_cadence: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ascent_m: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub descent_m: Option<f64>,
 }
 
@@ -186,16 +192,25 @@ pub struct LapMetrics {
     pub number: usize,
     /// Seconds from the start of the recording.
     pub start_s: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub timer_s: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub distance_m: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_hr_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_hr_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_power_w: Option<f64>,
     /// Average power as a percentage of FTP, when both are known.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ftp_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_speed_mps: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_cadence: Option<f64>,
     /// `active`, `rest`, `warmup`, `cooldown`, … in a structured workout.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub intensity: Option<String>,
 }
 
@@ -203,7 +218,9 @@ pub struct LapMetrics {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct RecoveryHr {
     pub end_bpm: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub drop_60_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub drop_120_bpm: Option<f64>,
 }
 
@@ -215,22 +232,34 @@ pub struct WorkoutMetrics {
     pub duration_s: i64,
     /// Training at walking speed or faster; the timer time without a speed stream.
     pub moving_s: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub distance_m: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_hr_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_hr_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_power_w: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub normalized_power_w: Option<f64>,
     /// NP over average power.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub variability_index: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub intensity_factor: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tss: Option<f64>,
     /// How TSS and IF were scored: power, pace or heart rate.
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "method_name")]
     pub tss_method: Option<load::Method>,
     /// NP over average heart rate with power; else metres per minute (grade-adjusted on foot) over average heart rate.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub efficiency_factor: Option<f64>,
     /// Pace:HR, the first half's speed per beat against the second's, in percent. Positive when heart rate drifted up.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub aerobic_decoupling_pct: Option<f64>,
     /// Power:HR, the same with average power.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub power_hr_decoupling_pct: Option<f64>,
     pub power_curve: Vec<PowerPoint>,
     pub pace_curve: Vec<PacePoint>,
@@ -240,8 +269,24 @@ pub struct WorkoutMetrics {
     /// The split length in metres: 1 km or 1 mile, from the user's distance unit.
     pub split_m: f64,
     pub laps: Vec<LapMetrics>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery_hr: Option<RecoveryHr>,
     pub missing: Vec<Missing>,
+}
+
+fn missing_names<S: serde::Serializer>(missing: &[zones::Missing], s: S) -> Result<S::Ok, S::Error> {
+    s.collect_seq(missing.iter().map(|m| m.as_str()))
+}
+
+/// The API's name for how TSS was scored: `power`, `pace`, `heart_rate` or `effort`.
+fn method_name<S: serde::Serializer>(method: &Option<load::Method>, s: S) -> Result<S::Ok, S::Error> {
+    match method {
+        Some(load::Method::Power) => s.serialize_str("power"),
+        Some(load::Method::Pace) => s.serialize_str("pace"),
+        Some(load::Method::HeartRate) => s.serialize_str("heart_rate"),
+        Some(load::Method::Effort) => s.serialize_str("effort"),
+        None => s.serialize_none(),
+    }
 }
 
 /// One second of training, the streams' values held until the next record.
@@ -493,6 +538,16 @@ fn recovery(fit: &ParsedFit, end_s: i64) -> Option<RecoveryHr> {
     let drop = |after: i64| heart_rate_near(fit, end_s + after).map(|hr| end_bpm - hr);
     let (drop_60_bpm, drop_120_bpm) = (drop(RECOVERY_AFTER_S[0]), drop(RECOVERY_AFTER_S[1]));
     (drop_60_bpm.is_some() || drop_120_bpm.is_some()).then_some(RecoveryHr { end_bpm, drop_60_bpm, drop_120_bpm })
+}
+
+/// A recording's sport, from its main session (the one with the longest timer time), as [`compute`] gives it.
+pub fn sport_of(fit: &ParsedFit) -> Sport {
+    main_sport(fit)
+}
+
+/// A recording's recovery heart rate, as [`compute`] gives it, without the rest of the metrics.
+pub fn recovery_of(fit: &ParsedFit) -> Option<RecoveryHr> {
+    recovery(fit, workout_end_s(fit))
 }
 
 /// The usual recovery drop for a sport: the median of the same sport's earlier drops, once there are
@@ -829,11 +884,21 @@ pub async fn for_activity(
     let Some(stored) = activity_files::get(pool, user, activity_id).await? else {
         return Ok(None);
     };
-    let date = zones_date(&stored.parsed);
+    Ok(Some(for_fit(pool, user, &stored.parsed, unit).await?))
+}
+
+/// The metrics of a parsed recording of `user`'s, with the zones in force on its date.
+pub async fn for_fit(
+    pool: &AnyPool,
+    user: &UserScope,
+    fit: &ParsedFit,
+    unit: DistanceUnit,
+) -> Result<WorkoutMetrics, ZonesError> {
+    let date = zones_date(fit);
     let setups: BTreeMap<ZoneKind, Setup> = zones_repo::in_effect(pool, user, Some(&date))
         .await?
         .into_iter()
         .map(|(kind, version)| (kind, version.setup))
         .collect();
-    Ok(Some(compute(&stored.parsed, &setups, unit)))
+    Ok(compute(fit, &setups, unit))
 }

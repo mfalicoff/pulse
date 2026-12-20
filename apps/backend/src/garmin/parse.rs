@@ -192,7 +192,20 @@ pub struct HeartRateZones {
     pub threshold_hr: Option<f64>,
     pub max_hr: Option<f64>,
     pub resting_hr: Option<f64>,
-    pub zone5_floor: Option<f64>,
+    /// Where zones 2 to 5 start on the watch (`zone2Floor` to `zone5Floor`).
+    pub floors: [Option<f64>; 4],
+}
+
+impl HeartRateZones {
+    /// The watch's zone floors as Pulse's Garmin boundaries ([`crate::zones::Setup::bounds`]): where zones 2 to 5
+    /// start, whole beats, ascending, each in [`crate::zones::BOUND_RANGE`]. `None` unless all four are.
+    pub fn bounds(&self) -> Option<Vec<i64>> {
+        let (lo, hi) = crate::zones::BOUND_RANGE;
+        let bounds: Vec<i64> =
+            self.floors.iter().map(|f| f.map(|v| v.round_ties_even() as i64)).collect::<Option<_>>()?;
+        let fits = bounds.iter().all(|b| (lo..=hi).contains(b)) && bounds.windows(2).all(|w| w[0] < w[1]);
+        fits.then_some(bounds)
+    }
 }
 
 /// The objects in a list Garmin sent, bare or under the first of `keys` that holds a list.
@@ -515,7 +528,7 @@ pub fn heart_rate_zones(payload: Option<&Value>) -> BTreeMap<ZoneSport, HeartRat
             threshold_hr: positive("lactateThresholdHeartRateUsed"),
             max_hr: positive("maxHeartRateUsed"),
             resting_hr: positive("restingHeartRateUsed"),
-            zone5_floor: positive("zone5Floor"),
+            floors: ["zone2Floor", "zone3Floor", "zone4Floor", "zone5Floor"].map(positive),
         };
         if found != HeartRateZones::default() {
             zones.insert(sport, found);

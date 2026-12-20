@@ -20,6 +20,7 @@ pub mod notify;
 pub mod parse;
 pub mod store;
 pub mod sync;
+pub mod zones;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read};

@@ -495,7 +495,7 @@ async fn reads_heart_rate_zones() {
         200,
         json!([
             { "sport": "DEFAULT", "lactateThresholdHeartRateUsed": 165, "maxHeartRateUsed": 190, "restingHeartRateUsed": 50 },
-            { "sport": "RUNNING", "zone5Floor": 172 },
+            { "sport": "RUNNING", "zone2Floor": 131, "zone3Floor": 148, "zone4Floor": 160, "zone5Floor": 172 },
             { "sport": "CYCLING", "maxHeartRateUsed": 0 },
             { "sport": "HOCKEY", "maxHeartRateUsed": 185 },
         ]),
@@ -505,9 +505,12 @@ async fn reads_heart_rate_zones() {
     assert_eq!(zones.len(), 2);
     assert_eq!(
         zones[&ZoneSport::Default],
-        HeartRateZones { threshold_hr: Some(165.0), max_hr: Some(190.0), resting_hr: Some(50.0), zone5_floor: None }
+        HeartRateZones { threshold_hr: Some(165.0), max_hr: Some(190.0), resting_hr: Some(50.0), floors: [None; 4] }
     );
-    assert_eq!(zones[&ZoneSport::Run], HeartRateZones { zone5_floor: Some(172.0), ..HeartRateZones::default() });
+    let run = zones[&ZoneSport::Run];
+    assert_eq!(run, HeartRateZones { floors: [Some(131.0), Some(148.0), Some(160.0), Some(172.0)], ..run });
+    assert_eq!(run.bounds(), Some(vec![131, 148, 160, 172]));
+    assert_eq!(zones[&ZoneSport::Default].bounds(), None, "no floors");
 
     set(&fake, "/biometric-service/heartRateZones/v2", 404, json!({}));
     assert!(session.heart_rate_zones().await.unwrap().is_empty());

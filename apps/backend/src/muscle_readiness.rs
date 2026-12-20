@@ -6,8 +6,9 @@
 //!
 //! with `w_m` the muscle's weight in the exercise (1.0 primary, 0.5 secondary, 0.25 stabiliser), `E` the effort from
 //! the reps in reserve, `K` the load against the lift's estimated 1RM and `X` the exercise modifier
-//! ([`crate::exercises`]). A routine's template sets ([`crate::strength::Template`]) count at RIR 2 and K = 1, and are
-//! marked estimated: the muscles they reach get a range, from the same sets at RIR 1 and at RIR 3.
+//! ([`crate::exercises`]). A routine's template sets ([`crate::strength::Template`]) count at their exercise's RIR (2
+//! unless the routine sets one) and K = 1, and are marked estimated: the muscles they reach get a range, from the same
+//! sets at one RIR fewer and one more (RIR 1 and 3 by default).
 //!
 //! Cardio adds load at a lower weight, as hard-set equivalents: running per km (calves and quads, hamstrings and
 //! glutes less, more with descent), cycling per 10 minutes at zone 3 or above (quads and glutes, calves less).
@@ -82,7 +83,8 @@ pub struct Settings {
     pub effort_5_plus: f64,
     /// The RIR a set without one is taken at, and a template set's.
     pub default_rir: f64,
-    /// The RIRs a template set's range is computed at: the high fatigue end and the low one.
+    /// The RIRs a template set's range is computed at: the high fatigue end and the low one. A template set with its
+    /// own RIR moves its range by as much as its RIR differs from `default_rir`.
     pub range_rir_hard: f64,
     pub range_rir_easy: f64,
     /// `K`: below `low_pct` of 1RM, `low_load`, unless the set was at most `near_failure_rir` from failure; above
@@ -228,7 +230,7 @@ pub struct WorkSet {
     pub weight_kg: Option<f64>,
     pub reps: Option<f64>,
     pub rir: Option<f64>,
-    /// A template set: RIR [`Settings::default_rir`], K = 1, and a range.
+    /// A template set: its exercise's RIR, else [`Settings::default_rir`], K = 1, and a range.
     pub estimated: bool,
 }
 
@@ -530,8 +532,11 @@ fn strength_hits(sets: &[WorkSet], s: &Settings, unmapped: &mut Vec<String>) -> 
         }
         let x = mapping.modifier.factor();
         let (fatigue, hard, easy) = if w.estimated {
-            let rir = w.rir.unwrap_or(s.default_rir);
-            (s.effort(rir), s.effort(s.range_rir_hard), s.effort(s.range_rir_easy))
+            // The range sits around the set's own RIR as it sits around the default.
+            let rir = w.rir.filter(|r| r.is_finite()).unwrap_or(s.default_rir);
+            let hard = (rir - (s.default_rir - s.range_rir_hard)).max(0.0);
+            let easy = rir + (s.range_rir_easy - s.default_rir);
+            (s.effort(rir), s.effort(hard), s.effort(easy))
         } else {
             let rir = w.rir.filter(|r| r.is_finite()).unwrap_or(s.default_rir);
             let mut k = 1.0;

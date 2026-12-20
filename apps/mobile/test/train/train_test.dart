@@ -102,11 +102,15 @@ StrengthSession session(
   double minutes = 52,
   String? routineId,
   List<String> suggestions = const [],
+  double? avgHr,
+  double? kcal,
 }) => StrengthSession(
   id: id,
   localDate: date,
   startAt: start ?? DateTime.parse('${date}T18:10:00').toUtc(),
   durationS: minutes * 60,
+  avgHrBpm: avgHr,
+  energyKcal: kcal,
   sources: const ['garmin'],
   routine: routineId == null
       ? null
@@ -350,6 +354,36 @@ void main() {
       expect(view.next!.exercises.first, ('Weighted pull-up', '4 × 6 · RIR 2'));
     });
 
+    test('an exercise with its own RIR shows it', () {
+      final pull = sampleRoutines.firstWhere((r) => r.id == 'r-pull-b');
+      final own = [
+        routine('r-pull-b', 'Pull B', pull.usualMinutes, [
+          RoutineExercise.fromJson({...pull.exercises[0].toJson(), 'rir': 1}),
+          ...pull.exercises.skip(1),
+        ]),
+      ];
+      final view = trainView(
+        trainDay(
+          next: const NextRoutine(routineId: 'r-pull-b', name: 'Pull B'),
+        ),
+        own,
+        _now,
+      );
+      expect(view.next!.exercises.take(2), [
+        ('Weighted pull-up', '4 × 6 · RIR 1'),
+        ('Chest-supported row', '4 × 10 · RIR 2'),
+      ]);
+      final option = logRoutineView(
+        session('garmin:9', '2026-12-18'),
+        own,
+        null,
+        const [],
+        _now,
+      ).options.single;
+      expect(option.rirNote, 'RIR per exercise');
+      expect(option.exercises.first, ('Weighted pull-up', '4 × 6 · RIR 1'));
+    });
+
     test('shows the server\'s note on the growth range', () {
       final view = trainView(
         trainDay(
@@ -433,6 +467,40 @@ void main() {
       ]);
       expect(view.options[0].sub, 'Last done 5 days ago · usual 55 min');
       expect(view.options[3].sub, 'Not done yet · usual 50 min');
+      expect(view.options[0].rirNote, 'RIR assumed 2');
+      expect(view.options[0].exercises.first, ('Weighted pull-up', '4 × 6'));
+    });
+
+    test('words the session\'s heart rate and energy when it has them', () {
+      final watched = session(
+        'garmin:5',
+        '2026-12-18',
+        start: DateTime(2026, 12, 18, 18, 10),
+        avgHr: 117.6,
+        kcal: 310.2,
+      );
+      expect(
+        logRoutineView(watched, sampleRoutines, day, history, _now).detail,
+        '52 min · avg HR 118 · 310 kcal',
+      );
+    });
+
+    test('counts the sets at the server\'s scale for the session', () {
+      final scaled = trainDay(
+        previews: const [
+          RoutinePreview(
+            routineId: 'r-pull-b',
+            name: 'Pull B',
+            scale: 0.945,
+            notReady: [],
+            after: [],
+          ),
+        ],
+      );
+      final view = logRoutineView(now, sampleRoutines, scaled, history, _now);
+      expect(view.options[0].scale, 95, reason: 'the server\'s');
+      // Without the server's preview, the same rule on the phone.
+      expect(view.options[1].scale, setsScale(52, 50));
     });
 
     test('shows the three lowest muscles after the session', () {
@@ -566,6 +634,13 @@ void main() {
       ];
       expect(zoned, isNotEmpty);
       expect(zoned, everyElement(_zone));
+      // Log a routine's previews are of the session being logged (Train's own, beneath it, of none).
+      expect(
+        server.requests
+            .where((r) => r.path.endsWith('/train'))
+            .map((r) => r.query['session_id']),
+        contains('garmin:4'),
+      );
       expect(find.text('Push A logged · readiness updated'), findsOneWidget);
     });
 

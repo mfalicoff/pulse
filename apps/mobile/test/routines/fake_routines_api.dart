@@ -139,6 +139,7 @@ class FakeRoutinesTransport implements ApiTransport {
             sets: e.sets,
             repsMin: e.repsMin,
             repsMax: e.repsMax ?? e.repsMin,
+            rir: e.rir,
             muscles: x?.muscles ?? const [],
           ),
     ],

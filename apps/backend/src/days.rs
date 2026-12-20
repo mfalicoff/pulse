@@ -700,6 +700,25 @@ impl<'a> Model<'a> {
         )
     }
 
+    /// The strength session `id` (its own id or any of its recordings' `<source>:<source_id>`), among those of the
+    /// [`LOOKBACK_DAYS`] through the date.
+    pub fn strength_session(&self, id: &str) -> Option<StrengthSession> {
+        let i = self.inputs;
+        strength::sessions(
+            &i.activities,
+            i.date - TimeDelta::days(LOOKBACK_DAYS),
+            i.date,
+            &i.links,
+            &i.routines,
+            &i.sets,
+            &i.resolver,
+        )
+        .into_iter()
+        .find(|s| {
+            s.activity.id == id || s.activity.recordings.iter().any(|r| format!("{}:{}", r.source, r.source_id) == id)
+        })
+    }
+
     /// The runs and rides of the last `MUSCLE_DAYS`, with their descent and time in zone where recorded.
     pub fn cardio(&self) -> Vec<Cardio> {
         let from = self.inputs.date - TimeDelta::days(MUSCLE_DAYS);
@@ -867,7 +886,11 @@ pub fn next_routine<'r>(sessions: &[StrengthSession], routines: &'r [Routine], d
 
 /// The hard sets a routine's template adds if it is done at `at`, unscaled and estimated.
 pub fn routine_sets(routine: &Routine, resolver: &Resolver, at: i64) -> Vec<WorkSet> {
-    let template = strength::template(routine, 0.0, resolver);
+    template_sets(&strength::template(routine, 0.0, resolver), resolver, at)
+}
+
+/// The hard sets `template` adds if it is done at `at`, estimated.
+pub fn template_sets(template: &strength::Template, resolver: &Resolver, at: i64) -> Vec<WorkSet> {
     template
         .exercises
         .iter()

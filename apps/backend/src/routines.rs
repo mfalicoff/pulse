@@ -45,6 +45,9 @@ pub struct RoutineExercise {
     pub sets: i64,
     pub reps_min: i64,
     pub reps_max: i64,
+    /// The reps in reserve each template set is assumed to end with, 0 to 10; `None` for the model's default
+    /// ([`crate::strength::ASSUMED_RIR`]).
+    pub rir: Option<i64>,
 }
 
 /// A routine to store, already checked ([`handlers`]).
@@ -89,6 +92,7 @@ struct ExerciseRow {
     sets: i64,
     reps_min: i64,
     reps_max: i64,
+    rir: Option<i64>,
 }
 
 impl RoutineRow {
@@ -124,7 +128,7 @@ pub async fn list(pool: &AnyPool, user: &UserScope) -> Result<Vec<Routine>, Rout
     .await?;
     let rows = crate::query_as!(
         ExerciseRow,
-        "SELECT routine_id, name, exercise_id, sets, reps_min, reps_max FROM routine_exercises
+        "SELECT routine_id, name, exercise_id, sets, reps_min, reps_max, rir FROM routine_exercises
          WHERE user_id = $1 ORDER BY routine_id, position",
         user.user_id()
     )
@@ -166,7 +170,7 @@ pub async fn get(pool: &AnyPool, user: &UserScope, id: &str) -> Result<Option<Ro
     };
     let rows = crate::query_as!(
         ExerciseRow,
-        "SELECT routine_id, name, exercise_id, sets, reps_min, reps_max FROM routine_exercises
+        "SELECT routine_id, name, exercise_id, sets, reps_min, reps_max, rir FROM routine_exercises
          WHERE user_id = $1 AND routine_id = $2 ORDER BY position",
         user.user_id(),
         id
@@ -184,6 +188,7 @@ impl From<ExerciseRow> for RoutineExercise {
             sets: row.sets,
             reps_min: row.reps_min,
             reps_max: row.reps_max,
+            rir: row.rir,
         }
     }
 }
@@ -324,8 +329,8 @@ async fn insert_exercises(
 ) -> Result<(), RoutineError> {
     for (position, e) in exercises.iter().enumerate() {
         crate::query!(
-            "INSERT INTO routine_exercises (user_id, routine_id, position, name, exercise_id, sets, reps_min, reps_max)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            "INSERT INTO routine_exercises (user_id, routine_id, position, name, exercise_id, sets, reps_min, reps_max, rir)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             user.user_id(),
             routine_id,
             i64::try_from(position).unwrap_or(i64::MAX),
@@ -333,7 +338,8 @@ async fn insert_exercises(
             e.exercise_id.as_deref(),
             e.sets,
             e.reps_min,
-            e.reps_max
+            e.reps_max,
+            e.rir
         )
         .execute(&mut **tx)
         .await?;

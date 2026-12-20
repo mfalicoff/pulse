@@ -85,6 +85,7 @@ const sampleLogRoutine = LogRoutineView(
       tag: 'Likely',
       tagKind: RoutineTagKind.likely,
       usualMinutes: 55,
+      scale: 95,
       exercises: [
         ('Weighted pull-up', '4 × 6'),
         ('Chest-supported row', '4 × 10'),
@@ -104,6 +105,7 @@ const sampleLogRoutine = LogRoutineView(
       tag: 'Also likely',
       tagKind: RoutineTagKind.alsoLikely,
       usualMinutes: 50,
+      scale: 104,
       exercises: [
         ('Bench press', '4 × 6'),
         ('Overhead press', '3 × 8'),
@@ -118,6 +120,7 @@ const sampleLogRoutine = LogRoutineView(
       tag: 'Legs not ready',
       tagKind: RoutineTagKind.warning,
       usualMinutes: 60,
+      scale: 87,
       exercises: [
         ('Back squat', '4 × 5'),
         ('Romanian deadlift', '3 × 8'),
@@ -136,6 +139,7 @@ const sampleLogRoutine = LogRoutineView(
       sub: 'Travel routine · usual 40 min',
       tag: 'Rare',
       usualMinutes: 40,
+      scale: 130,
     ),
   ],
 );

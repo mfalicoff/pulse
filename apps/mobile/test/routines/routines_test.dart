@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pulse/api/api.g.dart';
 import 'package:pulse/api/api_client.dart';
 import 'package:pulse/auth/auth.dart';
 import 'package:pulse/routines/muscles.dart';
@@ -85,6 +86,15 @@ Map<String, dynamic> lastBody(FakeRoutinesTransport server, String method) =>
         as Map<String, dynamic>;
 
 void main() {
+  test('an exercise keeps its own RIR when the routine is saved again', () {
+    final own = RoutineExercise.fromJson({
+      ...ex('Face pull', 3, 15, const []).toJson(),
+      'rir': 1,
+    });
+    expect(DraftExercise.of(own).toRequest().rir, 1);
+    expect(DraftExercise.of(ex('Dip', 3, 8, const [])).toRequest().rir, null);
+  });
+
   group('the maths', () {
     test('hard sets weigh each muscle by its role, busiest first', () {
       final sets = hardSets([

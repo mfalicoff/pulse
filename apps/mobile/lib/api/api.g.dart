@@ -522,6 +522,7 @@ class ExportedRoutineExercise {
     required this.sets,
     required this.repsMin,
     required this.repsMax,
+    this.rir,
   });
 
   factory ExportedRoutineExercise.fromJson(
@@ -535,6 +536,7 @@ class ExportedRoutineExercise {
     sets: _as<int>(json['sets'], '$where.sets'),
     repsMin: _as<int>(json['reps_min'], '$where.reps_min'),
     repsMax: _as<int>(json['reps_max'], '$where.reps_max'),
+    rir: json['rir'] == null ? null : _as<int>(json['rir'], '$where.rir'),
   );
 
   final String name;
@@ -548,12 +550,16 @@ class ExportedRoutineExercise {
 
   final int repsMax;
 
+  /// The reps in reserve each set is assumed to end with. Left out for the default, 2.
+  final int? rir;
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'exercise_id': ?exerciseId,
     'sets': sets,
     'reps_min': repsMin,
     'reps_max': repsMax,
+    'rir': ?rir,
   };
 }
 
@@ -3719,7 +3725,7 @@ class StrengthTemplateExercise {
 
   final int repsMax;
 
-  /// The reps in reserve each set is assumed to end with.
+  /// The reps in reserve each set is assumed to end with, the routine exercise's or else 2.
   final double rir;
 
   Map<String, dynamic> toJson() => {
@@ -3734,7 +3740,7 @@ class StrengthTemplateExercise {
 }
 
 /// The routine's template sets for the session, when it has a routine and no real sets. Each template set counts
-/// as a hard set at an assumed 2 reps in reserve, multiplied by `scale`: the session's length over the routine's
+/// as a hard set at its exercise's reps in reserve (2 unless the routine sets one), multiplied by `scale`: the session's length over the routine's
 /// usual length, clamped to 0.7–1.3 (`scaled`), or 1 when the routine has no usual length.
 class StrengthTemplate {
   const StrengthTemplate({
@@ -3863,6 +3869,8 @@ class StrengthSession {
     required this.localDate,
     required this.startAt,
     required this.durationS,
+    this.avgHrBpm,
+    this.energyKcal,
     this.name,
     required this.sources,
     this.routine,
@@ -3880,6 +3888,12 @@ class StrengthSession {
     localDate: _as<String>(json['local_date'], '$where.local_date'),
     startAt: _dateTime(json['start_at'], '$where.start_at'),
     durationS: _as<num>(json['duration_s'], '$where.duration_s').toDouble(),
+    avgHrBpm: json['avg_hr_bpm'] == null
+        ? null
+        : _as<num>(json['avg_hr_bpm'], '$where.avg_hr_bpm').toDouble(),
+    energyKcal: json['energy_kcal'] == null
+        ? null
+        : _as<num>(json['energy_kcal'], '$where.energy_kcal').toDouble(),
     name: json['name'] == null
         ? null
         : _as<String>(json['name'], '$where.name'),
@@ -3923,6 +3937,12 @@ class StrengthSession {
 
   final double durationS;
 
+  /// Its average heart rate, from the first recording that has one. Left out when none has.
+  final double? avgHrBpm;
+
+  /// The energy it spent, as the first recording that has it recorded it. Left out when none has.
+  final double? energyKcal;
+
   /// The session's title, from the first recording that has one. Left out when none has.
   final String? name;
 
@@ -3946,6 +3966,8 @@ class StrengthSession {
     'local_date': localDate,
     'start_at': startAt.toUtc().toIso8601String(),
     'duration_s': durationS,
+    'avg_hr_bpm': ?avgHrBpm,
+    'energy_kcal': ?energyKcal,
     'name': ?name,
     'sources': sources,
     if (routine case final value?) 'routine': value.toJson(),
@@ -7264,8 +7286,9 @@ class UnmappedExerciseList {
 }
 
 /// One exercise of a routine: its name as the program writes it (1 to 100 characters), 1 to 20 template sets of
-/// `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `exercise_id` picks a
-/// catalogue exercise or one of the account's own for it; without one, the name is matched.
+/// `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `rir`, 0 to 10, is the reps
+/// in reserve each set is assumed to end with; left out, 2. `exercise_id` picks a catalogue exercise or one of
+/// the account's own for it; without one, the name is matched.
 class RoutineExerciseRequest {
   const RoutineExerciseRequest({
     required this.name,
@@ -7273,6 +7296,7 @@ class RoutineExerciseRequest {
     required this.sets,
     required this.repsMin,
     this.repsMax,
+    this.rir,
   });
 
   factory RoutineExerciseRequest.fromJson(
@@ -7288,6 +7312,7 @@ class RoutineExerciseRequest {
     repsMax: json['reps_max'] == null
         ? null
         : _as<int>(json['reps_max'], '$where.reps_max'),
+    rir: json['rir'] == null ? null : _as<int>(json['rir'], '$where.rir'),
   );
 
   final String name;
@@ -7300,12 +7325,15 @@ class RoutineExerciseRequest {
 
   final int? repsMax;
 
+  final int? rir;
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'exercise_id': ?exerciseId,
     'sets': sets,
     'reps_min': repsMin,
     'reps_max': ?repsMax,
+    'rir': ?rir,
   };
 }
 
@@ -7367,6 +7395,7 @@ class RoutineExercise {
     required this.sets,
     required this.repsMin,
     required this.repsMax,
+    this.rir,
     required this.muscles,
   });
 
@@ -7382,6 +7411,7 @@ class RoutineExercise {
     sets: _as<int>(json['sets'], '$where.sets'),
     repsMin: _as<int>(json['reps_min'], '$where.reps_min'),
     repsMax: _as<int>(json['reps_max'], '$where.reps_max'),
+    rir: json['rir'] == null ? null : _as<int>(json['rir'], '$where.rir'),
     muscles: _list(
       json['muscles'],
       '$where.muscles',
@@ -7401,6 +7431,9 @@ class RoutineExercise {
 
   final int repsMax;
 
+  /// The reps in reserve each set is assumed to end with. Left out when not given, for the default, 2.
+  final int? rir;
+
   final List<MuscleLoad> muscles;
 
   Map<String, dynamic> toJson() => {
@@ -7410,6 +7443,7 @@ class RoutineExercise {
     'sets': sets,
     'reps_min': repsMin,
     'reps_max': repsMax,
+    'rir': ?rir,
     'muscles': [for (final v in muscles) v.toJson()],
   };
 }
@@ -10098,6 +10132,7 @@ class RoutinePreview {
   const RoutinePreview({
     required this.routineId,
     required this.name,
+    this.scale,
     required this.notReady,
     required this.after,
   });
@@ -10108,6 +10143,9 @@ class RoutinePreview {
   ]) => RoutinePreview(
     routineId: _as<String>(json['routine_id'], '$where.routine_id'),
     name: _as<String>(json['name'], '$where.name'),
+    scale: json['scale'] == null
+        ? null
+        : _as<num>(json['scale'], '$where.scale').toDouble(),
     notReady: _list(
       json['not_ready'],
       '$where.not_ready',
@@ -10124,15 +10162,21 @@ class RoutinePreview {
 
   final String name;
 
-  /// Its primary muscles under 40 now.
+  /// With `session_id`, what its template sets were multiplied by for the session's length (as
+  /// `StrengthTemplate.scale`). Left out without `session_id`, or when the routine has no usual length.
+  final double? scale;
+
+  /// Its primary muscles under 40 now (without the session's sets, with `session_id`).
   final List<Muscle> notReady;
 
-  /// Its primary muscles' readiness if it were done now, at its template sets.
+  /// Its primary muscles' readiness if it were done now at its template sets, or with `session_id` as that
+  /// session (its template scaled by the session's length).
   final List<MuscleAfter> after;
 
   Map<String, dynamic> toJson() => {
     'routine_id': routineId,
     'name': name,
+    'scale': ?scale,
     'not_ready': [for (final v in notReady) v.value],
     'after': [for (final v in after) v.toJson()],
   };
@@ -12323,18 +12367,28 @@ class PulseApi {
   /// Each muscle's readiness now (the end of the date for a past date), lowest first, with when it was last
   /// trained and when it will be ready; the overall readiness; the routine likeliest next; the hard sets of the week
   /// so far by muscle group; and, for each of the user's routines, its primary muscles' readiness if it were done
-  /// now. See `docs/pulse/scoring.md`, "Muscle readiness".
+  /// now. With `session_id`, each routine's preview is that strength session done as the routine instead (Log a
+  /// routine). See `docs/pulse/scoring.md`, "Muscle readiness".
   /// `date`: The user's local date.
   /// `timeZone`: The user's IANA time zone (`Europe/Paris`), which places a recording without its own UTC offset on a local
   /// date and tells whether the date is over. UTC when left out.
   ///
+  /// `sessionId`: A strength session's id (`StrengthSession.id`) in the 120 days through the date. Each routine's preview
+  /// then counts its template sets scaled by the session's length, as the session's own template would be,
+  /// at the session's end, without the session's own sets; `not_ready` is then its primary muscles under 40
+  /// without them. A session the user doesn't have answers 404.
+  ///
   /// `GET /api/v1/days/{date}/train`.
-  Future<TrainDay> getTrainDay(String date, {String? timeZone}) async {
+  Future<TrainDay> getTrainDay(
+    String date, {
+    String? timeZone,
+    String? sessionId,
+  }) async {
     final response = await _transport.send(
       ApiRequest(
         'GET',
         '/api/v1/days/${Uri.encodeComponent(date)}/train',
-        query: {'time_zone': ?timeZone},
+        query: {'time_zone': ?timeZone, 'session_id': ?sessionId},
         authenticated: true,
       ),
     );

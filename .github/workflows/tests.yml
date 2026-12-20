@@ -272,6 +272,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      # The pulse_health plugin's pure Swift logic (grouping uncorrelated nutrient samples into foods, their record ids
+      # and the food index) is its own package, PulseHealthCore, with no HealthKit or Flutter in it, so its tests run on
+      # the runner itself without a simulator.
+      - name: Swift tests of the pulse_health plugin
+        run: swift test --package-path packages/pulse_health/ios/pulse_health/PulseHealthCore
+
       # A device build without signing: it proves the app compiles and links for iPhone without depending on signing
       # or provisioning, which are human-only changes.
       - name: Build for iOS

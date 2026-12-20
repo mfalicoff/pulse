@@ -13,13 +13,16 @@ let package = Package(
         .library(name: "pulse-health", targets: ["pulse_health"])
     ],
     dependencies: [
-        .package(name: "FlutterFramework", path: "../FlutterFramework")
+        .package(name: "FlutterFramework", path: "../FlutterFramework"),
+        // The pure logic, with its own tests (`swift test --package-path PulseHealthCore`).
+        .package(path: "PulseHealthCore"),
     ],
     targets: [
         .target(
             name: "pulse_health",
             dependencies: [
-                .product(name: "FlutterFramework", package: "FlutterFramework")
+                .product(name: "FlutterFramework", package: "FlutterFramework"),
+                .product(name: "PulseHealthCore", package: "PulseHealthCore"),
             ]
         )
     ]

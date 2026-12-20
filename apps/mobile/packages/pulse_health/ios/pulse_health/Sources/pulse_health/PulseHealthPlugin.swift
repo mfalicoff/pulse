@@ -1,5 +1,6 @@
 import Flutter
 import HealthKit
+import PulseHealthCore
 import UIKit
 
 /// The iOS side of the `pulse/health` channel (see `lib/pulse_health.dart`): reads HealthKit.
@@ -8,7 +9,8 @@ import UIKit
 /// Anchors are JSON: `{"anchor": the archived HKQueryAnchor, "v": its version}`, plus `"since"` while the first read is still paging
 /// through the records that start from `since_ms`. After that, reads take everything added after the anchor, whatever
 /// its date, so a back-dated record isn't missed. HealthKit has no edit: a changed record is a deletion and a new one.
-/// Food is read from food correlations and from nutrient samples written with no correlation (`FoodGroups.swift`).
+/// Food is read from food correlations and from nutrient samples written with no correlation (`FoodGroups.swift`, in
+/// `PulseHealthCore`).
 /// Nothing here logs values.
 public class PulseHealthPlugin: NSObject, FlutterPlugin {
   private let store = HKHealthStore()
@@ -146,8 +148,8 @@ public class PulseHealthPlugin: NSObject, FlutterPlugin {
     store.execute(query)
   }
 
-  /// The foods made of uncorrelated nutrient samples (`FoodGroups.swift`) that a page touched, each read again whole
-  /// from HealthKit: its entry, or its record id to delete once no member is left.
+  /// The foods made of uncorrelated nutrient samples (`FoodGroups.swift`, in `PulseHealthCore`) that a page touched,
+  /// each read again whole from HealthKit: its entry, or its record id to delete once no member is left.
   private func foods(
     changed: [NutrientPart],
     deleted ids: [String],

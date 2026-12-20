@@ -228,9 +228,21 @@ pub struct SolveWeekResponse {
     /// This week's Sunday, for the next week's `day_before`.
     #[serde(default)]
     pub day_after: Option<Value>,
+    /// The week's load budget (`LoadBudget`); `None` when the load before the week set none, or from an older
+    /// planner.
+    #[serde(default)]
+    pub budget: Option<LoadBudget>,
     /// Fields a later planner adds, kept so a stored week loses nothing.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// The week's load budget (`LoadBudget`): the most its training may add up to with acute:chronic at most 1.3 and
+/// fitness rising at most 7 a week, and the fitness going into the week.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LoadBudget {
+    pub fitness: f64,
+    pub tss: f64,
 }
 
 /// `POST /build-plan`'s body (`BuildPlanRequest`).

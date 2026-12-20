@@ -3702,6 +3702,40 @@ class PlanList {
   };
 }
 
+/// The most the week's training may add up to, from the last 42 days' load: acute:chronic at most 1.3 and fitness
+/// rising at most 7 a week, over the week's days in the primary plan.
+class PlanWeekBudget {
+  const PlanWeekBudget({
+    required this.tss,
+    required this.fitness,
+    required this.within,
+  });
+
+  factory PlanWeekBudget.fromJson(
+    Map<String, dynamic> json, [
+    String where = 'PlanWeekBudget',
+  ]) => PlanWeekBudget(
+    tss: _as<int>(json['tss'], '$where.tss'),
+    fitness: _as<int>(json['fitness'], '$where.fitness'),
+    within: _as<bool>(json['within'], '$where.within'),
+  );
+
+  /// The budget, TSS, rounded.
+  final int tss;
+
+  /// Fitness (42-day load) going into the week, rounded.
+  final int fitness;
+
+  /// Whether the week's planned load (`tss`) is at most the budget ("within your ramp").
+  final bool within;
+
+  Map<String, dynamic> toJson() => {
+    'tss': tss,
+    'fitness': fitness,
+    'within': within,
+  };
+}
+
 /// One plan the week was solved with, and its share of the week.
 class PlanWeekPlan {
   const PlanWeekPlan({
@@ -4207,6 +4241,7 @@ class PlanWeekView {
     required this.weekStart,
     required this.solvedAt,
     required this.tss,
+    this.budget,
     required this.plans,
     required this.sessions,
     required this.dropped,
@@ -4221,6 +4256,12 @@ class PlanWeekView {
     weekStart: _as<String>(json['week_start'], '$where.week_start'),
     solvedAt: _dateTime(json['solved_at'], '$where.solved_at'),
     tss: _as<int>(json['tss'], '$where.tss'),
+    budget: json['budget'] == null
+        ? null
+        : PlanWeekBudget.fromJson(
+            _as<Map<String, dynamic>>(json['budget'], '$where.budget'),
+            '$where.budget',
+          ),
     plans: _list(
       json['plans'],
       '$where.plans',
@@ -4257,6 +4298,10 @@ class PlanWeekView {
   /// The week's planned load, the sum of its sessions' TSS.
   final int tss;
 
+  /// The week's load budget (plans.md, "Several plans at once"), for "243 of 462 TSS". Absent when the load
+  /// before the week set none (too little of it), or the week was solved before the planner reported it.
+  final PlanWeekBudget? budget;
+
   /// The plans the week was solved with, the primary first.
   final List<PlanWeekPlan> plans;
 
@@ -4276,6 +4321,7 @@ class PlanWeekView {
     'week_start': weekStart,
     'solved_at': solvedAt.toUtc().toIso8601String(),
     'tss': tss,
+    if (budget case final value?) 'budget': value.toJson(),
     'plans': [for (final v in plans) v.toJson()],
     'sessions': [for (final v in sessions) v.toJson()],
     'dropped': [for (final v in dropped) v.toJson()],

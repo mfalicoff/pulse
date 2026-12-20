@@ -108,12 +108,25 @@ class TrainScreen extends StatelessWidget {
         children: [
           const PulseOverline('Muscle readiness'),
           const SizedBox(height: PulseSpacing.space1),
-          Semantics(
-            header: true,
-            child: Text(
-              'Train',
-              style: PulseTextStyle.titleL.style.copyWith(color: colors.ink),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Train',
+                    style: PulseTextStyle.titleL.style.copyWith(
+                      color: colors.ink,
+                    ),
+                  ),
+                ),
+              ),
+              // Offline, when the cached readiness shown is from, as Today says it beside its sync button.
+              if (view?.offlineLabel case final label?)
+                Text(label, style: sansStyle(colors.inkMuted, size: 13)),
+            ],
           ),
         ],
       ),

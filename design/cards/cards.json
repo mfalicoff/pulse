@@ -540,6 +540,27 @@
       ]
     },
     {
+      "id": "settings-import",
+      "title": "Import from MacroFactor",
+      "screen": "Settings: MacroFactor export and Workout Log import",
+      "artboard": "ImportMacroFactor.dc.html",
+      "drafted": true,
+      "kind": "screen",
+      "width": 390,
+      "height": 844,
+      "notes": [
+        "Drafted by an agent from the design system, not taken from the canvas: a human reviews it before it's built.",
+        "Opened from a row on Settings, Your data, after Routines: Import from MacroFactor, \"Food history and real sets\", with an upload icon (the Settings card doesn't show it yet; the issue that builds this screen adds it there in the rows' style). The button opens the system file picker (platform chrome) for an `.xlsx` or `.csv` file; the app sends it to `POST /api/v1/imports/macrofactor` and shows the last import from `GET /api/v1/imports/macrofactor`.",
+        "The rejected banner shows the message the server wrote for the user (`422 import_rejected`); a file over 50 MB gets the same banner. The import screen's numbers come from the response: its first and last dates, `days`, `workouts` and `skipped`."
+      ],
+      "states": [
+        {"id": "default", "title": "Before the first import", "description": "The two files Pulse reads and what re-importing does."},
+        {"id": "importing", "title": "Importing", "description": "The file is sent and read.", "state": {"step": "working"}},
+        {"id": "imported", "title": "Imported", "description": "What the import stored: its dates, days of food, workouts and skipped values.", "state": {"step": "done"}},
+        {"id": "rejected", "title": "Rejected", "description": "The file can't be imported; nothing changed, and the last import still stands.", "state": {"step": "rejected"}}
+      ]
+    },
+    {
       "id": "settings-delete",
       "title": "Delete account",
       "screen": "Settings: delete account",

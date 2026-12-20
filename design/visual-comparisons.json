@@ -1420,6 +1420,14 @@
       ],
       "deviations": []
     },
+    "settings-import": {
+      "verdict": {
+        "android": "not-built",
+        "ios": "not-built"
+      },
+      "comparisons": [],
+      "deviations": []
+    },
     "settings-delete": {
       "verdict": {
         "android": "matches",

@@ -128,6 +128,7 @@ A screen with no card isn't built ([product-scope.md](../../docs/pulse/product-s
 | [settings-units](settings-units/README.md) | Units | `SettingsUnits.dc.html` | default |
 | [settings-cycle](settings-cycle/README.md) | Cycle tracking | `SettingsCycle.dc.html` | default, on |
 | [settings-export](settings-export/README.md) | Export your data | `SettingsExport.dc.html` | default, preparing, ready |
+| [settings-import](settings-import/README.md) | Import from MacroFactor | `ImportMacroFactor.dc.html` | default, importing, imported, rejected |
 | [settings-delete](settings-delete/README.md) | Delete account | `SettingsDelete.dc.html` | default, admin |
 | [admin](admin/README.md) | Users and invites | `Admin.dc.html` | default, invite-created |
 | [check-in-cycle](check-in-cycle/README.md) | Morning check-in with cycle tracking | `CheckInCycle.dc.html` | default, period |

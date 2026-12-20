@@ -166,6 +166,11 @@
    "w": 390,
    "h": 1000,
    "title": "Inbox"
+  },
+  "ImportMacroFactor.dc.html": {
+   "w": 390,
+   "h": 844,
+   "title": "Import from MacroFactor"
   }
  }
 }

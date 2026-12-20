@@ -23,6 +23,7 @@ import 'settings/settings_screen.dart';
 import 'settings/units_screen.dart';
 import 'train/train_routes.dart';
 import 'widgets/pulse_tab_bar.dart';
+import 'zones/zones_screen.dart';
 
 /// The app's routes. Screens are added by their own issues, each built from its design card in `design/cards`.
 ///
@@ -77,6 +78,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         (SettingsRoutes.export, ExportRoute()),
         (SettingsRoutes.delete, DeleteAccountRoute()),
         (SettingsRoutes.admin, AdminRoute()),
+        (SettingsRoutes.zones, ZonesRoute()),
       ])
         GoRoute(path: path, builder: (context, state) => screen),
     ],

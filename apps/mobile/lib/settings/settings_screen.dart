@@ -167,11 +167,11 @@ class SettingsScreen extends StatelessWidget {
                 onTap: open(ConnectRoutes.connect),
                 chevron: true,
               ),
-              // Training zones opens its card's screen once it's built.
               SettingsRow(
                 leading: tile(const DraftIconView(DraftIcon.zones)),
                 title: 'Training zones',
                 subtitle: 'Heart rate, pace, power, swim',
+                onTap: open(SettingsRoutes.zones),
                 chevron: true,
               ),
               SettingsRow(

@@ -76,6 +76,8 @@ class SettingsPage extends StatelessWidget {
     required this.onBack,
     required this.title,
     this.lede,
+    this.ledeSize = 15,
+    this.ledeGap = PulseSpacing.space4,
     required this.children,
     this.footer,
   });
@@ -85,6 +87,12 @@ class SettingsPage extends StatelessWidget {
   final VoidCallback onBack;
   final String title;
   final String? lede;
+
+  /// The lede's font size, on a 22-point line.
+  final double ledeSize;
+
+  /// The space between the title and the lede.
+  final double ledeGap;
   final List<Widget> children;
 
   /// Pinned to the bottom of the screen, under the content.
@@ -127,11 +135,14 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ),
                   if (lede case final lede?) ...[
-                    // The card pulls the lede 8 points closer than the 24 between sections.
-                    const SizedBox(height: PulseSpacing.space4),
+                    // The cards pull the lede closer than the 24 between sections.
+                    SizedBox(height: ledeGap),
                     Text(
                       lede,
-                      style: SettingsText.body(colors, color: colors.inkMuted),
+                      style: SettingsText.body(
+                        colors,
+                        color: colors.inkMuted,
+                      ).copyWith(fontSize: ledeSize, height: 22 / ledeSize),
                     ),
                   ],
                   for (final child in children) ...[
@@ -600,6 +611,7 @@ class PulseSegmented<T> extends StatelessWidget {
     this.height = 34,
     this.padding = 3,
     this.radius = 12,
+    this.optionRadius,
     this.background,
   });
 
@@ -610,6 +622,9 @@ class PulseSegmented<T> extends StatelessWidget {
   final double height;
   final double padding;
   final double radius;
+
+  /// The selected option's corners, 2 points inside [radius] by default.
+  final double? optionRadius;
   final Color Function(PulseColors colors)? background;
 
   @override
@@ -641,7 +656,9 @@ class PulseSegmented<T> extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: value == selected ? c.ink : Colors.transparent,
-                      borderRadius: BorderRadius.circular(radius - 2),
+                      borderRadius: BorderRadius.circular(
+                        optionRadius ?? radius - 2,
+                      ),
                     ),
                     child: Text(
                       label,

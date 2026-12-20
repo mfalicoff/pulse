@@ -314,11 +314,150 @@
     },
     "zones": {
       "verdict": {
-        "android": "not-built",
+        "android": "deviates",
         "ios": "not-built"
       },
-      "comparisons": [],
-      "deviations": []
+      "comparisons": [
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/default.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "default",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/default.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "hr-cycling",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/hr-cycling.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "hr-cycling",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/hr-cycling.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "hr-reserve",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/hr-reserve.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "hr-reserve",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/hr-reserve.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "pace",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/pace.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "pace",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/pace.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "power",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/power.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "power",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/power.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "power-accepted",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/power-accepted.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "power-accepted",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/power-accepted.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "swim",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/swim.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "swim",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/swim.light.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "auto-off",
+          "theme": "dark",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/auto-off.dark.png",
+          "date": "2026-12-19"
+        },
+        {
+          "platform": "android",
+          "state": "auto-off",
+          "theme": "light",
+          "verdict": "matches",
+          "capture": "design/captures/android/zones/auto-off.light.png",
+          "date": "2026-12-19"
+        }
+      ],
+      "deviations": [
+        {
+          "description": "The app's real data (states default, hr-cycling, hr-reserve, pace, power, power-accepted, swim, auto-off): the API serves no body weight or critical speed, and gives each threshold only its source and date, so Power has no Weight and W/kg rows, Run pace no Critical speed row, and the threshold sources read generically (\"From a test on 3 Oct\", \"Set by you\") instead of the card's (\"Highest seen in your runs, 12 months\"). The screen draws the card's rows when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-534/training-zones-screen#comment-23ebc10c"
+        }
+      ]
     },
     "sign-in": {
       "verdict": {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.9.0
+  version: 0.10.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -972,6 +972,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkoutDetail"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/workouts/{id}/streams:
+    get:
+      operationId: getWorkoutStreams
+      summary: A workout's streams and route, for the detail charts and the map.
+      description: |
+        The streams of the workout's recording with a FIT file (heart rate, power, speed and pace, cadence,
+        elevation and distance over seconds of training, pauses left out), downsampled to at most 300 samples each,
+        and its GPS route simplified to at most 500 points, each with the values and zones of the stretch it ends.
+        Both are left out when no recording of the workout has a FIT file; the route when it has no positions. The
+        route is location data, served only to its user.
+      tags: [workouts]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The workout's `id`, or the id of any recording of it, as in `getWorkout`.
+          schema:
+            type: string
+        - name: time_zone
+          in: query
+          required: false
+          description: The user's IANA time zone (`Europe/Paris`), as in `getWorkout`. UTC when left out.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The workout's streams and route.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutStreams"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -3085,6 +3125,122 @@ components:
         recorded:
           $ref: "#/components/schemas/WorkoutRecorded"
           description: Left out when no recording of the workout has a FIT file with streams.
+    WorkoutStreams:
+      type: object
+      required: [workout_id]
+      properties:
+        workout_id:
+          type: string
+          description: The workout's `id`.
+        streams:
+          $ref: "#/components/schemas/WorkoutStreamSet"
+          description: Left out when no recording of the workout has a FIT file.
+        route:
+          $ref: "#/components/schemas/WorkoutRoute"
+          description: Left out when the recording has fewer than two GPS positions.
+    WorkoutStreamSet:
+      type: object
+      description: |
+        The workout's streams. Each sample is the mean over `interval_s` seconds of training starting at its
+        `time_s` (distance: the furthest reached in it). A stream the recording lacks is left out.
+      required: [sport, duration_s, interval_s]
+      properties:
+        sport:
+          $ref: "#/components/schemas/WorkoutSport"
+        duration_s:
+          type: integer
+          minimum: 0
+          description: Seconds of training, as the metrics' `duration_s`; the charts' time axis ends here.
+        interval_s:
+          type: integer
+          minimum: 1
+          description: The seconds each sample covers.
+        heart_rate_bpm:
+          $ref: "#/components/schemas/WorkoutStream"
+        power_w:
+          $ref: "#/components/schemas/WorkoutStream"
+        speed_mps:
+          $ref: "#/components/schemas/WorkoutStream"
+        pace_s_per_km:
+          $ref: "#/components/schemas/WorkoutStream"
+          description: Seconds per kilometre from each sample's mean speed; samples under 0.5 m/s (stopped) left out.
+        cadence:
+          $ref: "#/components/schemas/WorkoutStream"
+          description: In the units of `WorkoutRecorded.avg_cadence`.
+        altitude_m:
+          $ref: "#/components/schemas/WorkoutStream"
+        distance_m:
+          $ref: "#/components/schemas/WorkoutStream"
+    WorkoutStream:
+      type: object
+      description: |
+        One stream: `values[i]` at `time_s[i]`, both the same length. A sample without a value is left out, so a
+        gap longer than `interval_s` is a stretch the recording lacks (for pace, a stop).
+      required: [time_s, values]
+      properties:
+        time_s:
+          type: array
+          description: Seconds of training from the start, in order.
+          items:
+            type: integer
+            minimum: 0
+        values:
+          type: array
+          items:
+            type: number
+    WorkoutRoute:
+      type: object
+      description: The GPS route, simplified, in order.
+      required: [points]
+      properties:
+        heart_rate_zone_kind:
+          $ref: "#/components/schemas/ZoneKind"
+          description: |
+            The zones `heart_rate_zone` counts in (the sport's heart-rate zones, as in `WorkoutMetrics.time_in_zones`).
+            Left out when the user's zones don't give them.
+        pace_zone_kind:
+          $ref: "#/components/schemas/ZoneKind"
+          description: |
+            The zones `pace_zone` counts in: `run_pace` for a run, `swim_pace` for a swim. Left out otherwise, or when
+            the user's zones don't give them.
+        points:
+          type: array
+          minItems: 2
+          items:
+            $ref: "#/components/schemas/WorkoutRoutePoint"
+    WorkoutRoutePoint:
+      type: object
+      description: |
+        One point of the route. Its values are the means over the stretch from the point before it (the first
+        point: its own second), and its zones the zones those means fall in, for colouring that stretch. Each is
+        left out when the stretch has none.
+      required: [time_s, latitude_deg, longitude_deg]
+      properties:
+        time_s:
+          type: integer
+          minimum: 0
+          description: Seconds of training from the start.
+        latitude_deg:
+          type: number
+        longitude_deg:
+          type: number
+        distance_m:
+          type: number
+          description: The distance reached at this point.
+        altitude_m:
+          type: number
+        heart_rate_bpm:
+          type: number
+        pace_s_per_km:
+          type: number
+        heart_rate_zone:
+          type: integer
+          minimum: 1
+          description: The number of the zone of `heart_rate_zone_kind`.
+        pace_zone:
+          type: integer
+          minimum: 1
+          description: The number of the zone of `pace_zone_kind`.
     WorkoutSport:
       type: string
       enum: [run, bike, swim, strength, walk, other]

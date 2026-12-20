@@ -291,20 +291,22 @@ fn method_name<S: serde::Serializer>(method: &Option<load::Method>, s: S) -> Res
 
 /// One second of training, the streams' values held until the next record.
 #[derive(Debug, Clone, Copy, Default)]
-struct Second {
-    hr: Option<f64>,
-    power: Option<f64>,
-    speed: Option<f64>,
-    distance: Option<f64>,
-    altitude: Option<f64>,
-    cadence: Option<f64>,
+pub(crate) struct Second {
+    pub(crate) hr: Option<f64>,
+    pub(crate) power: Option<f64>,
+    pub(crate) speed: Option<f64>,
+    pub(crate) distance: Option<f64>,
+    pub(crate) altitude: Option<f64>,
+    pub(crate) cadence: Option<f64>,
+    /// The position as a pair, only when the record has both.
+    pub(crate) position: Option<(f64, f64)>,
 }
 
 /// The recording turned into its seconds of training, and when the workout ended.
-struct Timeline {
-    seconds: Vec<Second>,
+pub(crate) struct Timeline {
+    pub(crate) seconds: Vec<Second>,
     /// Seconds from the start of the recording; records at or after it are the recovery.
-    end_s: i64,
+    pub(crate) end_s: i64,
 }
 
 fn column(column: &Option<Vec<Option<f64>>>, i: usize) -> Option<f64> {
@@ -328,7 +330,9 @@ fn paused(fit: &ParsedFit, t: i64) -> bool {
     fit.pauses.iter().any(|p| t >= p.start_s && p.end_s.is_none_or(|end| t < end))
 }
 
-fn timeline(fit: &ParsedFit) -> Timeline {
+/// The recording's seconds of training, one per second of timer time: pauses, gaps over [`MAX_GAP_S`] and the
+/// recovery after the workout left out, each record's values held until the next record.
+pub(crate) fn timeline(fit: &ParsedFit) -> Timeline {
     let s = &fit.streams;
     let end_s = workout_end_s(fit);
     let mut seconds = Vec::new();
@@ -348,6 +352,7 @@ fn timeline(fit: &ParsedFit) -> Timeline {
             distance: column(&s.distance_m, i),
             altitude: column(&s.altitude_m, i),
             cadence: column(&s.cadence, i),
+            position: column(&s.latitude_deg, i).zip(column(&s.longitude_deg, i)),
         };
         for k in t..next {
             if !paused(fit, k) {
@@ -363,7 +368,7 @@ fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
     (n > 0).then(|| sum / n as f64)
 }
 
-fn positive(value: Option<f64>) -> Option<f64> {
+pub(crate) fn positive(value: Option<f64>) -> Option<f64> {
     value.filter(|v| v.is_finite() && *v > 0.0)
 }
 
@@ -415,7 +420,7 @@ fn fastest(course: &[f64], distance: f64) -> Option<usize> {
 /// The zone a value falls in. Heart rate and power zones hold whole numbers, `low` to `high` both included, so a value
 /// between two (151.5 bpm) counts in the lower one. Pace zones share their boundaries: a pace exactly on one counts in
 /// the slower zone.
-fn zone_of(zones: &[NumberedZone], unit: Unit, value: f64) -> Option<usize> {
+pub(crate) fn zone_of(zones: &[NumberedZone], unit: Unit, value: f64) -> Option<usize> {
     // Whole beats and watts: a zone ends one above its `high`. Paces are seconds, `low` the faster boundary.
     let width = match unit {
         Unit::Bpm | Unit::W => 1,
@@ -567,7 +572,7 @@ fn threshold(setups: &BTreeMap<ZoneKind, Setup>, kind: ZoneKind, name: Threshold
 }
 
 /// The main session's sport: the session with the longest timer time.
-fn main_sport(fit: &ParsedFit) -> Sport {
+pub(crate) fn main_sport(fit: &ParsedFit) -> Sport {
     fit.sessions
         .iter()
         .max_by(|a, b| a.timer_s.unwrap_or(0.0).total_cmp(&b.timer_s.unwrap_or(0.0)))
@@ -894,11 +899,19 @@ pub async fn for_fit(
     fit: &ParsedFit,
     unit: DistanceUnit,
 ) -> Result<WorkoutMetrics, ZonesError> {
+    Ok(compute(fit, &setups_for(pool, user, fit).await?, unit))
+}
+
+/// `user`'s zone set-ups in force on the recording's date ([`zones_date`]), by kind.
+pub async fn setups_for(
+    pool: &AnyPool,
+    user: &UserScope,
+    fit: &ParsedFit,
+) -> Result<BTreeMap<ZoneKind, Setup>, ZonesError> {
     let date = zones_date(fit);
-    let setups: BTreeMap<ZoneKind, Setup> = zones_repo::in_effect(pool, user, Some(&date))
+    Ok(zones_repo::in_effect(pool, user, Some(&date))
         .await?
         .into_iter()
         .map(|(kind, version)| (kind, version.setup))
-        .collect();
-    Ok(compute(fit, &setups, unit))
+        .collect())
 }

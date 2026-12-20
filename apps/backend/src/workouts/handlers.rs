@@ -2,7 +2,8 @@
 //! source, and one workout with its metrics for the detail screens.
 //!
 //! `GET /api/v1/workouts?from&to&time_zone` lists a range of local dates. `GET /api/v1/workouts/{id}?time_zone&
-//! distance_unit` gives one workout, found by its id or any of its recordings'. Messages name the field, never its
+//! distance_unit` gives one workout, found by its id or any of its recordings'. `GET /api/v1/workouts/{id}/streams?
+//! time_zone` gives its streams and route for the charts and the map. Messages name the field, never its
 //! value, and nothing of a workout is logged.
 
 use axum::Json;
@@ -20,6 +21,7 @@ use crate::instant::rfc3339;
 use crate::request_id::RequestId;
 use crate::strength::handlers::{check_range, zone_of};
 use crate::workout_metrics::WorkoutMetrics;
+use crate::workout_streams::{Route, Streams};
 use crate::zones::DistanceUnit;
 
 #[derive(Debug, Deserialize)]
@@ -100,6 +102,21 @@ impl From<&Activity> for WorkoutView {
             has_streams: a.streams.is_some(),
         }
     }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StreamsParams {
+    #[serde(default)]
+    pub time_zone: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WorkoutStreamsView {
+    pub workout_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub streams: Option<Streams>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub route: Option<Route>,
 }
 
 #[derive(Debug, Serialize)]
@@ -282,4 +299,29 @@ pub async fn get_workout(
         .await
         .map_err(|e| failed(e, "reading a workout's metrics failed", &id))?;
     Ok(Json(WorkoutDetailView::new(detail, unit)))
+}
+
+/// `GET /api/v1/workouts/{id}/streams?time_zone=`: one of the user's workouts' streams, downsampled for the detail
+/// charts, and its route, simplified for the map. The route is location data: nothing of it is logged.
+pub async fn get_workout_streams(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+    auth: AuthUser,
+    Path(workout_id): Path<String>,
+    params: Result<Query<StreamsParams>, QueryRejection>,
+) -> Result<Json<WorkoutStreamsView>, ApiError> {
+    let Ok(Query(params)) = params else {
+        return Err(ApiError::invalid_request(vec![FieldError::new("time_zone", "Use time_zone.")], &id));
+    };
+    let zone = zone_of(params.time_zone.as_deref()).map_err(|f| ApiError::invalid_request(vec![f], &id))?;
+    let (pool, user) = (&state.db, &auth.scope);
+    // Another user's workout is as unknown as one that doesn't exist.
+    let activity = super::find(pool, user, &workout_id, &zone)
+        .await
+        .map_err(|e| failed(e, "reading a workout failed", &id))?
+        .ok_or_else(|| ApiError::not_found(&id))?;
+    let streams = super::streams(pool, user, &activity)
+        .await
+        .map_err(|e| failed(e, "reading a workout's streams failed", &id))?;
+    Ok(Json(WorkoutStreamsView { workout_id: activity.id, streams: streams.streams, route: streams.route }))
 }

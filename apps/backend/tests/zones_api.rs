@@ -65,8 +65,11 @@ async fn versions_keep_earlier_days_zones() {
         assert_eq!((&none["method"], &none["missing"]), (&json!("lthr"), &json!(["lthr_bpm"])), "{kind}");
         assert!(none.get("zones").is_none() && none.get("effective_from").is_none(), "{kind}: {none}");
 
+        assert!(!common::week_solve_due(&test_db.pool, &a.scope()).await, "{kind}");
         let (status, saved) = put(&app, &a, "heart_rate_running", lthr(172, "2026-01-01")).await;
         assert_eq!(status, StatusCode::OK, "{kind}: {saved}");
+        // The planned workouts' targets come from the zones: the weeks ahead are solved again.
+        assert!(common::week_solve_due(&test_db.pool, &a.scope()).await, "{kind}");
         assert_eq!(saved["zones"][1], json!({ "number": 2, "low": 146, "high": 154 }), "{kind}");
         assert_eq!(saved["zones"][0], json!({ "number": 1, "high": 145 }), "{kind}");
         assert_eq!(saved["missing"], json!([]), "{kind}");
@@ -157,10 +160,16 @@ async fn suggestions_change_the_zones_only_when_accepted() {
         assert_eq!(call(&app, "POST", &uri, token(&a), Some(body.clone())).await.0, StatusCode::NOT_FOUND, "{kind}");
         assert!(kind_on(&app, &a, "", "power").await.get("zones").is_none(), "{kind}: unchanged until accepted");
 
-        // Accepting saves a version from the date with the new threshold, its source and date.
+        // Accepting saves a version from the date with the new threshold, its source and date, and asks for the week
+        // solve.
+        let later = pulse_api::db::now_ms() + 86_400_000;
+        let solved = pulse_api::jobs::repo::RunStatus::Ok;
+        pulse_api::jobs::repo::finished(pool, &a.scope(), "week_solve", solved, None, 0, later).await.unwrap();
+        assert!(!common::week_solve_due(pool, &a.scope()).await, "{kind}");
         let uri = format!("/api/v1/zone-suggestions/{second}/accept");
         let (status, accepted) = call(&app, "POST", &uri, token(&a), Some(body.clone())).await;
         assert_eq!(status, StatusCode::OK, "{kind}: {accepted}");
+        assert!(common::week_solve_due(pool, &a.scope()).await, "{kind}");
         assert_eq!(accepted["effective_from"], json!("2026-03-11"), "{kind}");
         assert_eq!(
             accepted["thresholds"]["ftp_w"],

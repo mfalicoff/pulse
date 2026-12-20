@@ -705,7 +705,10 @@ StrainView strainView(StrainDay day, DateTime now) {
           kind: ActivityKind.steps,
           title: 'Steps and daily movement',
           note: '${thousands(steps)} steps',
-          strain: null,
+          strain: switch (day.stepsStrain) {
+            final strain? => oneDecimal(strain),
+            null => null,
+          },
         ),
     ],
     zones: day.heartRateZones.isEmpty
@@ -995,18 +998,21 @@ SleepView sleepView(SleepDay day) {
   StageTotal? total(
     StageKind stage,
     String label,
-    double? seconds, {
-    bool share = true,
-  }) => seconds == null
+    double? seconds, [
+    StageUsual? usual,
+  ]) => seconds == null
       ? null
-      : StageTotal(
-          stage,
-          label,
-          hoursMinutes(seconds),
-          share && asleep > 0 ? percent(seconds / asleep) : null,
-        );
+      : StageTotal(stage, label, hoursMinutes(seconds), switch ((
+          asleep > 0 ? percent(seconds / asleep) : null,
+          usual,
+        )) {
+          (final share?, final usual?) => '$share · ${usual.value}',
+          (final share, _) => share,
+        });
+  final wakes = night?.awakeCount;
   final missing = day.missing;
   final tonight = day.tonight;
+  final hypnogram = night == null ? null : _hypnogram(night);
   return SleepView(
     score: day.score,
     asleep: night == null ? null : hoursMinutes(night.asleepS),
@@ -1019,11 +1025,19 @@ SleepView sleepView(SleepDay day) {
             '${missing.any((m) => m.reason == ScoreMissingReason.buildingBaseline) ? 'not enough nights yet' : 'no data for it last night'}.',
       _ => null,
     },
+    stages: hypnogram?.spans ?? const [],
+    stageLabels: hypnogram?.labels ?? const [],
     totals: [
-      ?total(StageKind.deep, 'Deep', night?.deepS),
-      ?total(StageKind.rem, 'REM', night?.remS),
-      ?total(StageKind.light, 'Light', night?.lightS),
-      ?total(StageKind.awake, 'Awake', night?.awakeS, share: false),
+      ?total(StageKind.deep, 'Deep', night?.deepS, night?.deepUsual),
+      ?total(StageKind.rem, 'REM', night?.remS, night?.remUsual),
+      ?total(StageKind.light, 'Light', night?.lightS, night?.lightUsual),
+      if (night?.awakeS case final awake?)
+        StageTotal(
+          StageKind.awake,
+          'Awake',
+          hoursMinutes(awake),
+          wakes == null ? null : '$wakes ${wakes == 1 ? 'wake' : 'wakes'}',
+        ),
     ],
     tonight: hoursMinutes(tonight.need.totalS),
     needRows: needRows(tonight.need),
@@ -1037,12 +1051,77 @@ SleepView sleepView(SleepDay day) {
     consistencyCaption: day.consistencyNote?.text,
     overnightCaption: day.overnightNote?.text,
     overnight: [
-      if (day.restingHr case final hr?)
+      if (day.lowestHr case final hr?)
+        (
+          value: '${hr.round()} bpm',
+          label: switch (day.lowestHrAt) {
+            final at? => 'Lowest HR, ${_clockAt(at, night?.utcOffsetMin)}',
+            null => 'Lowest HR',
+          },
+        )
+      else if (day.restingHr case final hr?)
         (value: '${hr.round()} bpm', label: 'Resting HR'),
       if (day.hrvMs case final hrv?)
         (value: '${hrv.round()} ms', label: 'HRV average'),
+      if (day.breathingRate case final rate?)
+        (value: oneDecimal(rate), label: 'Breaths / min'),
     ],
   );
+}
+
+/// [at] on the night's clock: "3:12 am".
+String _clockAt(DateTime at, int? utcOffsetMin) {
+  final t = localTime(at, utcOffsetMin);
+  return clockTime(t.hour, t.minute);
+}
+
+/// The hypnogram's row for a stage the server sent. Sleep the source didn't stage goes on the Light row, the
+/// lightest sleep there is.
+StageKind _stageKind(SleepSpanStage stage) => switch (stage) {
+  SleepSpanStage.deep => StageKind.deep,
+  SleepSpanStage.light || SleepSpanStage.asleep => StageKind.light,
+  SleepSpanStage.rem => StageKind.rem,
+  SleepSpanStage.awake => StageKind.awake,
+};
+
+/// The [night]'s stretches along the night, from going to bed (or the first stretch) to waking (or the last), and
+/// the times under them: the hour nearest each end, and every other whole hour between that is at least 1.5 hours
+/// from both. Null without a timeline.
+({List<StageSpan> spans, List<AxisLabel> labels})? _hypnogram(
+  SleepNight night,
+) {
+  final timeline = [...?night.stages]
+    ..sort((a, b) => a.start.compareTo(b.start));
+  if (timeline.isEmpty) return null;
+  var start = timeline.first.start;
+  var end = timeline.map((s) => s.end).reduce((a, b) => a.isAfter(b) ? a : b);
+  if (night.bedAt case final bed? when bed.isBefore(start)) start = bed;
+  if (night.wakeAt case final wake? when wake.isAfter(end)) end = wake;
+  final length = end.difference(start).inSeconds;
+  if (length <= 0) return null;
+  double at(DateTime t) =>
+      (t.difference(start).inSeconds / length).clamp(0.0, 1.0);
+  final spans = <StageSpan>[
+    for (final s in timeline)
+      if (s.end.isAfter(s.start))
+        (stage: _stageKind(s.stage), start: at(s.start), end: at(s.end)),
+  ];
+  // Whole hours on the night's clock, counted from the hour nearest going to bed.
+  final local = localTime(start, night.utcOffsetMin);
+  final first = local.hour + (local.minute >= 30 ? 1 : 0);
+  final startHours = local.hour + local.minute / 60;
+  final hours = length / 3600;
+  final firstAt = first - startHours;
+  final last = first + (hours - firstAt).round();
+  String label(int hour) => clockTime(hour % 24, 0, compact: true);
+  final labels = <AxisLabel>[
+    (at: 0, text: label(first), align: 0),
+    for (var h = first + 2; h < last; h += 2)
+      if (h - startHours >= 1.5 && hours - (h - startHours) >= 1.5)
+        (at: (h - startHours) / hours, text: label(h), align: 0.5),
+    if (last > first) (at: 1, text: label(last), align: 1),
+  ];
+  return (spans: spans, labels: labels);
 }
 
 final sleepProvider = FutureProvider.autoDispose.family<SleepView, String?>((

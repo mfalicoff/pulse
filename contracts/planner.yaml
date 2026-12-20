@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse planner (internal)
-  version: 0.2.0
+  version: 0.6.0
   summary: The internal contract between pulse-api and pulse-planner.
   description: |
     `pulse-api` (`apps/backend`) calls `pulse-planner` (`apps/planner`) with JSON over HTTP, on localhost or the
@@ -178,8 +178,106 @@ components:
         and skipped commutes. Null or absent: no edits.
       additionalProperties: true
     Goal:
+      description: |
+        A plan's goal, by its `kind`: a triathlon's race (`RaceGoal`) or a running plan from the catalogue
+        (`RunGoal`, docs/pulse/plans.md, "Running plans (catalogue)").
+      oneOf:
+        - $ref: "#/components/schemas/RaceGoal"
+        - $ref: "#/components/schemas/RunGoal"
+      discriminator:
+        propertyName: kind
+        mapping:
+          race: "#/components/schemas/RaceGoal"
+          run: "#/components/schemas/RunGoal"
+    RunGoal:
       type: object
-      description: A plan's goal (v2's plan types add kinds). It sets the race fields of `Settings`.
+      description: |
+        A running plan's goal (`planner_api.RunGoal`): its template, when it starts, how it ends and the template's
+        inputs. It sets the race fields of `Settings` and its `run_plan`. Its weeks hold runs only (and strength from
+        the settings); their length in minutes comes from these inputs, not the settings' hours.
+
+        | Template | Goal | Weeks | Reads |
+        | --- | --- | --- | --- |
+        | `start-running` | habit | 8–10 (by `run_minutes` without a date) | `days_per_week`, `run_minutes` |
+        | `5k-10k` | event or habit | 6–10 | `distance_km` (5 or 10), `race_date` or `end_date` (optional) |
+        | `personal-best` | performance or event | 8–12 | `distance_km`, `recent_race`, `goal_seconds` |
+        | `half-marathon` | event | 10–16 | `race_date` (required), `goal_seconds`, `long_run_day` |
+        | `marathon` | event | 14–20 | `race_date` (required), `goal_seconds`, `long_run_day`, `weekly_km` (peak) |
+        | `base-building` | habit | 4–52, open-ended without `end_date` (52 weeks ahead) | `weekly_km` (to reach) |
+        | `return-to-running` | habit | 4–8 (by `weeks_off` without a date) | `weeks_off` |
+
+        A date outside the template's weeks, a race date for a template without races, a half marathon or marathon
+        without one, or both dates answer 422 `invalid_goal`, naming the rule.
+      required: [kind, template, plan_start]
+      properties:
+        kind:
+          type: string
+          const: run
+        template:
+          type: string
+          enum: [start-running, 5k-10k, personal-best, half-marathon, marathon, base-building, return-to-running]
+        plan_start:
+          $ref: "#/components/schemas/Date"
+          description: The plan's first day.
+        race_date:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+          description: A race on this date ends the plan, in its race week.
+        race_name:
+          type: [string, "null"]
+        end_date:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+          description: |
+            The plan's last day without a race: a performance's date or a habit's end. A first 5K or 10K, or a
+            personal best, without a race ends with a time trial over its distance.
+        goal_seconds:
+          type: [integer, "null"]
+          minimum: 60
+          description: The finish time aimed for, if any.
+        distance_km:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+          description: A first 5K or 10K's or a personal best's distance; the nearest of 5 and 10 is used.
+        days_per_week:
+          type: [integer, "null"]
+          minimum: 2
+          maximum: 7
+          description: Runs a week. Absent, the template's usual (3 to start, for a first 5K or 10K and to return; 4 otherwise).
+        long_run_day:
+          oneOf:
+            - $ref: "#/components/schemas/Weekday"
+            - type: "null"
+          description: The day the long run goes on when it has room. Absent, a weekend day.
+        weekly_km:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+          description: The marathon's peak weekly distance, or the weekly distance base building builds to.
+        run_minutes:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 60
+          description: Start running's current ability, the minutes the user can run without stopping (0 for none).
+        weeks_off:
+          type: [integer, "null"]
+          minimum: 0
+          description: Return to running's weeks without running.
+        recent_race:
+          type: [object, "null"]
+          description: A recent race or time trial. The paces come from it while the settings have no threshold pace.
+          required: [distance_km, seconds]
+          properties:
+            distance_km:
+              type: number
+              exclusiveMinimum: 0
+            seconds:
+              type: integer
+              minimum: 60
+    RaceGoal:
+      type: object
+      description: A triathlon's race. It sets the race fields of `Settings`.
       required: [kind, race_type, race_date, plan_start]
       properties:
         kind:
@@ -263,12 +361,28 @@ components:
       properties:
         plan_id:
           type: string
-          description: The plan's id in `pulse-api`; the planner doesn't read it.
+          minLength: 1
+          pattern: "^[^/]+$"
+          description: |
+            The plan's id in `pulse-api`. A secondary plan's sessions carry it before a `/` in their ids
+            (`plan-2/run-1`), so the plans' sessions never collide; the primary plan's keep their own. Each placement
+            and drop names it (`plan_id`).
+        priority:
+          type: string
+          enum: [primary, secondary]
+          default: primary
+          description: |
+            The plan's priority among the user's active plans (plans.md, "Several plans at once"): the primary plan's
+            sessions go first, a secondary plan holds its volume while the primary recovers or tapers, fills what is
+            left of the load budget and gives up first. At most one plan is primary; with none, the first sent is.
+        name:
+          type: [string, "null"]
+          description: How the week's words name the plan ("Harbour Sprint gave up …"). Absent, its goal's race name.
         goal:
           oneOf:
             - $ref: "#/components/schemas/Goal"
             - type: "null"
-          description: The plan's goal. Absent or null, the race fields in `settings` stand.
+          description: The plan's goal. Absent or null, the race fields in `settings` stand; with none there (settings have no race by default), the request answers 422 `invalid_goal`.
         week:
           $ref: "#/components/schemas/PlanWeek"
     Session:
@@ -321,6 +435,13 @@ components:
         switched_from:
           type: string
           description: A test-day version of a strength session, and the muscles it trained instead.
+        day:
+          oneOf:
+            - $ref: "#/components/schemas/Weekday"
+            - type: "null"
+          description: |
+            The day it goes on when that day has room: a running plan's long run on the user's long-run day.
+            Elsewhere costs the solve `long_off_day`.
     Leg:
       type: object
       description: A commute leg a session is done on.
@@ -464,9 +585,10 @@ components:
         plans:
           type: array
           description: |
-            Every active plan's week (plans.md). One at most until several plans are solved together (v2); none
-            places nothing.
-          maxItems: 1
+            Every active plan's week (plans.md, "Several plans at once"), solved together in one solve: the primary
+            plan's sessions first, the others' around them. None places nothing. The plans' ids differ, and at most one
+            is primary (else 422 `invalid_request`).
+          maxItems: 4
           items:
             $ref: "#/components/schemas/WeekPlan"
         day_before:
@@ -476,7 +598,11 @@ components:
           description: The week before's `day_after`. Absent or null, nothing from the Sunday before carries over.
         recent_load:
           type: array
-          description: Accepted for v2's shared load budget; no rule of the weekly solve reads it yet.
+          description: |
+            Each day's load before the week (`pulse-api` sends the last 42 days). With several plans it sets the week's
+            load budget (`multi_plan.budget`): fitness from it, and the most the week may add up to with acute:chronic
+            at most 1.3 and fitness rising at most 7 a week. A secondary plan's easy sessions are shortened, then left
+            out, to fit. Too little load (fitness under 10) sets no budget. A single plan's solve doesn't read it.
           items:
             $ref: "#/components/schemas/DayLoad"
         readiness:
@@ -564,6 +690,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Leg"
+        plan_id:
+          type: [string, "null"]
+          description: The plan the session belongs to (a `WeekPlan`'s `plan_id`); null only with no plan.
         trimmed:
           type: integer
         run_outdoors:
@@ -589,7 +718,28 @@ components:
         workout:
           $ref: "#/components/schemas/Workout"
           description: Response only.
+        race_effort:
+          $ref: "#/components/schemas/RaceEffort"
+          description: |
+            The effort its race-pace steps are held to on its day, from its plan's goal (`races.race_pace`). Response
+            only: `pulse-api` builds the watch workouts it sends to intervals.icu with it.
       additionalProperties: true
+    RaceEffort:
+      type: object
+      description: |
+        How hard a race's legs are held (`races.RaceEffort`): with a goal time, each leg's share of it against today's
+        thresholds; without one, the race type's usual effort.
+      required: [swim_css_plus_s, bike_ftp, run_threshold]
+      properties:
+        swim_css_plus_s:
+          type: number
+          description: Seconds per 100 m slower than CSS.
+        bike_ftp:
+          type: number
+          description: A share of FTP.
+        run_threshold:
+          type: number
+          description: A share of threshold speed.
     FixedEvent:
       type: object
       description: Something already in the day at its own time (`scheduler.FixedEvent`).
@@ -627,9 +777,14 @@ components:
       properties:
         session:
           $ref: "#/components/schemas/Session"
+        plan_id:
+          type: [string, "null"]
+          description: The plan that gave it up (a `WeekPlan`'s `plan_id`).
         reason:
           type: string
-          description: Why no day fit it, in plain words.
+          description: |
+            Why no day fit it, in plain words. A secondary plan's drop starts with the plan's name ("Harbour Sprint gave
+            this up."), and one the load budget left out says so.
     SolveWeekResponse:
       type: object
       required: [week_start, placements, dropped, fixed, trade_offs, decisions, not_kept, cost, optimal]
@@ -748,6 +903,76 @@ components:
           description: Why the phases are as they are after a change, in plain words.
           items:
             type: string
+        goal_check:
+          description: |
+            The goal time's realism check (`races.goal_check`; docs/training-science.md, "Goal time"), from the
+            thresholds in `settings` (`ftp_w`, `run_threshold_s_per_km`, `swim_css_s_per_100m`, `body_weight_kg`; a
+            running plan's paces from its `recent_race` when there is no threshold pace) and the weeks after `today`.
+            Triathlons and running plans alike. Null, or absent from an older planner, without a goal time.
+          oneOf:
+            - $ref: "#/components/schemas/GoalCheck"
+            - type: "null"
+    GoalCheck:
+      type: object
+      description: A goal time against today's estimate and the best the weeks left can reasonably reach.
+      required: [verdict, goal_seconds, estimate_seconds, reachable_seconds, realistic_seconds, weeks_left, missing, legs]
+      properties:
+        verdict:
+          type: string
+          enum: [ahead, realistic, out_of_reach, unknown]
+          description: |
+            `unknown` with no threshold to judge any leg by; `out_of_reach` when a leg's goal needs more than the
+            weeks left can bring; `ahead` when today's estimate already makes the goal; `realistic` otherwise.
+        goal_seconds:
+          type: integer
+          minimum: 0
+        estimate_seconds:
+          type: integer
+          minimum: 0
+          description: The race from today's thresholds (the typical pace for a leg without one).
+        reachable_seconds:
+          type: integer
+          minimum: 0
+          description: The race from the thresholds improved over the weeks left.
+        realistic_seconds:
+          type: integer
+          minimum: 0
+          description: A goal every leg can reach, to the minute, the one to suggest when the goal is out of reach.
+        weeks_left:
+          type: integer
+          minimum: 0
+          description: The weeks after `today`, race week left out, that the improvement is counted over.
+        missing:
+          type: array
+          description: The sports (`swim`, `bike`, `run`) without a threshold, estimated at the typical pace.
+          items:
+            type: string
+        legs:
+          type: array
+          description: Each leg and transition, in race order.
+          items:
+            type: object
+            required: [name, goal_seconds, estimate_seconds, reachable_seconds, from_threshold, out_of_reach]
+            properties:
+              name:
+                type: string
+              sport:
+                type: [string, "null"]
+                description: Null for a transition.
+              goal_seconds:
+                type: integer
+                minimum: 0
+                description: The leg's share of the goal.
+              estimate_seconds:
+                type: integer
+                minimum: 0
+              reachable_seconds:
+                type: integer
+                minimum: 0
+              from_threshold:
+                type: boolean
+              out_of_reach:
+                type: boolean
     AdaptWeek:
       type: object
       description: A week as solved, with what was done.

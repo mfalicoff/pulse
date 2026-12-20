@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner import races
@@ -24,7 +25,7 @@ from tri_planner.settings import Settings
 
 
 def _for(kind: str, **kw) -> Settings:
-    settings = Settings(race_type=kind, **kw)
+    settings = race_settings(race_type=kind, **kw)
     lo, hi = race_type(settings).hours
     return settings.model_copy(update={"min_hours": lo, "max_hours": hi})
 
@@ -142,9 +143,9 @@ def test_goal_and_distance_formats():
 
 def test_an_unknown_race_type_is_refused():
     with pytest.raises(ValueError):
-        Settings(race_type="marathon")
+        race_settings(race_type="marathon")
     with pytest.raises(ValueError):
-        Settings(race_type="custom", custom_legs_km={"swim": 0, "bike": 40, "run": 10})
+        race_settings(race_type="custom", custom_legs_km={"swim": 0, "bike": 40, "run": 10})
 
 
 # A race type that is not a triathlon: the plan and the scheduler must not care.
@@ -177,7 +178,7 @@ TEN_K = RaceType(
 
 def test_a_single_sport_race_type_plans_a_season(monkeypatch):
     monkeypatch.setitem(races.REGISTRY, TEN_K.key, TEN_K)
-    settings = Settings(race_type=TEN_K.key, min_hours=4, max_hours=6)
+    settings = race_settings(race_type=TEN_K.key, min_hours=4, max_hours=6)
     assert race_type(settings).sports == (Sport.RUN,)
     weeks = season(settings)
     assert sum(w.phase is Phase.TAPER for w in weeks) == 1
@@ -234,23 +235,23 @@ def test_custom_at_a_standard_distance_has_its_split():
 
 
 def test_the_athletes_own_split_wins_row_by_row():
-    settings = Settings(weaker_sports=["run"], split_build=(0.1, 0.6, 0.3))
+    settings = race_settings(weaker_sports=["run"], split_build=(0.1, 0.6, 0.3))
     race = race_type(settings)
     split = race.sport_split(settings)
     assert split[races.SplitGroup.BUILD] == (10, 60, 30)
     assert split[races.SplitGroup.BASE] == race.suggested_split(["run"])[races.SplitGroup.BASE]
     build = next(w for w in season(settings) if w.phase is Phase.BUILD)
     assert race.shares(settings, build.phase) == {Sport.SWIM: 0.1, Sport.BIKE: 0.6, Sport.RUN: 0.3}
-    assert race.own_split(Settings()) is None
+    assert race.own_split(race_settings()) is None
 
 
 def test_a_split_that_does_not_add_up_is_refused():
     with pytest.raises(ValueError):
-        Settings(split_base=(0.5, 0.5, 0.5))
+        race_settings(split_base=(0.5, 0.5, 0.5))
 
 
 def test_settings_from_before_weaker_sports_keep_their_split():
-    old = Settings().model_dump(mode="json")
+    old = race_settings().model_dump(mode="json")
     del old["weaker_sports"], old["strength_sessions"], old["strength_split"]
     old.update(split_base=[0.24, 0.48, 0.28], split_build=[0.2, 0.52, 0.28], split_peak=[0.18, 0.52, 0.3])
     old["strength_style"] = "one_upper"

@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT muscle, factor, raised_on FROM muscle_half_lives WHERE user_id = $1 ORDER BY muscle",
+  "describe": {
+    "columns": [
+      {
+        "name": "muscle",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "muscle_half_lives",
+            "name": "muscle"
+          }
+        }
+      },
+      {
+        "name": "factor",
+        "ordinal": 1,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "muscle_half_lives",
+            "name": "factor"
+          }
+        }
+      },
+      {
+        "name": "raised_on",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "muscle_half_lives",
+            "name": "raised_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3f1bec0fe2e3dc5563f8ed34c2f4a8bb0829fe613c4c68feb5f0e3d34d395dfc"
+}

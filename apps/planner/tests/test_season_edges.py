@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from race import race_settings
 from rules import assert_hard_rules, assert_phase_rules, assert_retry_rules, assert_season_start
 
 from tri_planner import adaptation, plan, weather
@@ -28,7 +29,7 @@ SYDNEY = "Australia/Sydney"
 
 
 def olympic(start: date) -> Settings:
-    return Settings(
+    return race_settings(
         race_type="olympic",
         race_name="Synthetic Olympic",
         plan_start=start,
@@ -98,7 +99,7 @@ def test_a_short_first_week_finished_keeps_the_ramp_whole():
 
 
 def finished_mid_season() -> Settings:
-    settings = Settings(
+    settings = race_settings(
         race_type="olympic",
         plan_start=date(2027, 1, 4),
         race_date=date(2027, 5, 16),
@@ -124,7 +125,7 @@ def solved_test_week(settings: Settings):
 
 
 def test_a_test_on_a_red_day_is_postponed_to_a_later_day_not_made_easy():
-    settings = Settings()
+    settings = race_settings()
     week, first = solved_test_week(settings)
     tests = sorted((p for p in first.placements if p.session.test), key=lambda p: p.day)
     test = next(p for p in tests if p.day < 4)
@@ -164,7 +165,7 @@ def weekday(week, day: int) -> str:
 
 
 def test_a_test_no_later_day_fits_goes_into_next_week():
-    settings = Settings()
+    settings = race_settings()
     weeks = season(settings)
     week, first = solved_test_week(settings)
     following = weeks[week.index + 1]
@@ -204,7 +205,7 @@ def test_a_test_no_later_day_fits_goes_into_next_week():
 
 
 def test_a_test_is_not_carried_into_a_week_that_keeps_fresh_for_the_race():
-    settings = Settings()
+    settings = race_settings()
     weeks = season(settings)
     week, first = solved_test_week(settings)
     for following in (weeks[-1], next(w for w in weeks if w.phase is Phase.TAPER)):
@@ -216,7 +217,7 @@ def test_a_test_is_not_carried_into_a_week_that_keeps_fresh_for_the_race():
 
 
 def finished_70_3() -> Settings:
-    return Settings(
+    return race_settings(
         race_name="Synthetic 70.3",
         race_date=date(2027, 6, 13),
         plan_start=date(2026, 12, 14),
@@ -250,7 +251,7 @@ def test_a_race_after_the_one_that_is_over_starts_a_new_season(tmp_path):
 
 
 def test_an_olympic_leaves_one_recovery_week():
-    old = Settings(race_type="olympic", race_date=date(2027, 6, 13), plan_start=date(2027, 1, 4))
+    old = race_settings(race_type="olympic", race_date=date(2027, 6, 13), plan_start=date(2027, 1, 4))
     new = old.model_copy(update={"race_date": date(2027, 9, 19)})
     settings, _ = next_season(Store(":memory:"), old, new, date(2027, 6, 16))
     weeks = season(settings)

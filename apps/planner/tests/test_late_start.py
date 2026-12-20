@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import RAMP_MIN_STEP, RAMP_PER_WEEK, Phase, season
@@ -17,8 +18,10 @@ RACE = date(2027, 6, 20)
 
 def short(hours: float | None) -> Settings:
     volume = StartingVolume(hours=hours, weeks=6, before=START) if hours is not None else None
-    # No other activities: the default ones (hockey) would count toward recent training.
-    return Settings(plan_start=START, race_date=RACE, min_hours=12, max_hours=15, starting_volume=volume, activities=[])
+    # No other activities: the test athlete's (hockey, `race.activities`) would count toward recent training.
+    return race_settings(
+        plan_start=START, race_date=RACE, min_hours=12, max_hours=15, starting_volume=volume, activities=[]
+    )
 
 
 def loading(weeks):
@@ -66,9 +69,11 @@ def test_no_history_starts_at_the_low_end_of_the_range():
 
 
 def test_a_long_plan_stays_unchanged_after_prep_when_recent_training_is_in_range():
-    plain = season(Settings())
+    plain = season(race_settings())
     for hours in (12, 13.5, 15):
-        settings = Settings(starting_volume=StartingVolume(hours=hours, weeks=6, before=Settings().plan_start))
+        settings = race_settings(
+            starting_volume=StartingVolume(hours=hours, weeks=6, before=race_settings().plan_start)
+        )
         weeks = season(settings)
         assert [w.hours for w in weeks if w.phase is not Phase.PREP] == [
             w.hours for w in plain if w.phase is not Phase.PREP
@@ -152,11 +157,11 @@ def test_the_figure_is_measured_when_dates_change_and_kept_otherwise(tmp_path):
 @pytest.mark.parametrize("before_weeks", [0, 3])
 def test_a_starting_volume_keeps_the_weeks_and_the_first_monday(hours, before_weeks):
     start = date(2027, 1, 4)  # 24 weeks before the default race on June 20, 2027
-    plain = Settings(plan_start=start)
+    plain = race_settings(plan_start=start)
     volume = StartingVolume(hours=hours, weeks=6, before=start + timedelta(weeks=before_weeks))
     for settings in (
         plain.model_copy(update={"starting_volume": volume}),
-        Settings(plan_start=start, starting_volume=volume),
+        race_settings(plan_start=start, starting_volume=volume),
     ):
         weeks = season(Settings.model_validate(settings.model_dump(mode="json")))
         assert len(weeks) == len(season(plain)) == 24
@@ -170,7 +175,9 @@ def test_measuring_recent_training_keeps_the_plan_dates(tmp_path):
     start = date(2027, 1, 4)
     for w in range(1, 7):
         _ride(store, start - timedelta(weeks=w), 180)  # 3 h a week
-    settings = with_starting_volume(store, None, Settings(plan_start=start, activities=[]), start - timedelta(days=10))
+    settings = with_starting_volume(
+        store, None, race_settings(plan_start=start, activities=[]), start - timedelta(days=10)
+    )
     # Measured on the Friday two weeks before the start: the finished weeks before that week count.
     assert settings.starting_volume == StartingVolume(hours=3.0, weeks=4, before=start)
     assert settings.plan_start == start

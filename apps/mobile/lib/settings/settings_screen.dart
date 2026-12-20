@@ -8,7 +8,6 @@ import '../connect/routes.dart';
 import '../onboarding/onboarding_layout.dart';
 import '../routines/routes.dart';
 import '../theme/pulse_theme.dart';
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import 'preferences.dart';
@@ -82,6 +81,7 @@ final settingsSummaryProvider = FutureProvider.autoDispose<SettingsSummary?>((
   final units = await ref.watch(unitSettingsProvider.future);
   final notifications = await ref.watch(notificationSettingsProvider.future);
   return SettingsSummary(
+    name: account.name,
     email: account.email,
     admin: account.isAdmin,
     server: serverLabel(server),
@@ -168,7 +168,7 @@ class SettingsScreen extends StatelessWidget {
                 chevron: true,
               ),
               SettingsRow(
-                leading: tile(const DraftIconView(DraftIcon.zones)),
+                leading: tile(const PulseIconView(PulseIcon.zones)),
                 title: 'Training zones',
                 subtitle: 'Heart rate, pace, power, swim',
                 onTap: open(SettingsRoutes.zones),
@@ -183,7 +183,7 @@ class SettingsScreen extends StatelessWidget {
                 chevron: true,
               ),
               SettingsRow(
-                leading: tile(const DraftIconView(DraftIcon.units)),
+                leading: tile(const PulseIconView(PulseIcon.units)),
                 title: 'Units',
                 value: s.units.label,
                 onTap: open(SettingsRoutes.units),
@@ -204,7 +204,7 @@ class SettingsScreen extends StatelessWidget {
           child: SettingsList(
             children: [
               SettingsRow(
-                leading: tile(const DraftIconView(DraftIcon.bell)),
+                leading: tile(const PulseIconView(PulseIcon.bell)),
                 title: 'Notifications',
                 value: s.notificationsOn == null
                     ? null
@@ -213,7 +213,7 @@ class SettingsScreen extends StatelessWidget {
                 chevron: true,
               ),
               SettingsRow(
-                leading: tile(const DraftIconView(DraftIcon.phone)),
+                leading: tile(const PulseIconView(PulseIcon.phone)),
                 title: 'Devices',
                 subtitle: "Where you're signed in",
                 value: s.devices?.toString(),
@@ -228,7 +228,7 @@ class SettingsScreen extends StatelessWidget {
           child: SettingsList(
             children: [
               SettingsRow(
-                leading: tile(const DraftIconView(DraftIcon.download)),
+                leading: tile(const PulseIconView(PulseIcon.download)),
                 title: 'Export your data',
                 subtitle: 'Everything, as JSON and FIT files',
                 onTap: open(SettingsRoutes.export),
@@ -236,7 +236,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               SettingsRow(
                 leading: SettingsIconTile(
-                  icon: const DraftIconView(DraftIcon.trash),
+                  icon: const PulseIconView(PulseIcon.trash),
                   background: (c) => c.muscleSoft,
                   color: (c) => c.stateLow,
                 ),
@@ -254,7 +254,7 @@ class SettingsScreen extends StatelessWidget {
             child: SettingsList(
               children: [
                 SettingsRow(
-                  leading: tile(const DraftIconView(DraftIcon.users)),
+                  leading: tile(const PulseIconView(PulseIcon.users)),
                   title: 'Users and invites',
                   subtitle: 'Accounts and sync health',
                   value: s.users == null

@@ -1,6 +1,11 @@
 {
   "description": "Strength isn't sent: no events.",
   "input": {
+    "effort": {
+      "bike_ftp": 0.77,
+      "run_threshold": 0.9,
+      "swim_css_plus_s": 9
+    },
     "hot": false,
     "placement": {
       "day": 2,

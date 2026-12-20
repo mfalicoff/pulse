@@ -11,6 +11,7 @@ use axum::{Router, middleware};
 use sqlx::AnyPool;
 
 use crate::account_data::handlers as account_data;
+use crate::admin::handlers as admin;
 use crate::auth::handlers as auth;
 use crate::auth::limits::AuthLimiter;
 use crate::check_ins::handlers as check_ins;
@@ -27,9 +28,12 @@ use crate::health_samples::handlers as health_samples;
 use crate::jobs::handlers as jobs;
 use crate::macrofactor::handlers as macrofactor;
 use crate::notifications::handlers as notifications;
+use crate::planner::Planner;
+use crate::plans::handlers as plans;
 use crate::request_id::{self, RequestId};
 use crate::routines::handlers as routines;
 use crate::secret_box::ServerKey;
+use crate::send_workouts::handlers as intervals;
 use crate::strength::handlers as strength;
 use crate::user_settings::handlers as user_settings;
 use crate::workouts::handlers as workouts;
@@ -39,7 +43,8 @@ use crate::zones::handlers as zones;
 pub struct AppState {
     pub db: AnyPool,
     pub http: reqwest::Client,
-    pub planner_url: String,
+    /// The `pulse-planner` client (`PULSE_PLANNER_URL`).
+    pub planner: Planner,
     pub ready_timeout: Duration,
     /// The files folder (`PULSE_FILES_DIR`): raw FIT files and imports, one folder per user.
     pub files_dir: PathBuf,
@@ -47,6 +52,8 @@ pub struct AppState {
     pub secret_key: Option<ServerKey>,
     /// The Garmin Personal API client, with the bearer tokens it holds in memory.
     pub garmin: Garmin,
+    /// intervals.icu's base URL (`PULSE_INTERVALS_URL`), where planned workouts are sent.
+    pub intervals_url: String,
     /// The limits on sign-up, sign-in and refresh, per client address and per account (`src/auth/limits.rs`).
     pub auth_limiter: Arc<AuthLimiter>,
 }
@@ -60,11 +67,12 @@ impl AppState {
         Ok(AppState {
             db,
             http,
-            planner_url: config.planner_url.clone(),
+            planner: Planner::new(&config.planner_url).map_err(|_| StateError::Http)?,
             ready_timeout: config.ready_timeout,
             files_dir: config.files_dir.clone(),
             secret_key: config.secret_key.clone(),
             garmin: Garmin::new(&config.garmin_url).map_err(|_| StateError::Http)?,
+            intervals_url: config.intervals_url.clone(),
             auth_limiter: AuthLimiter::new(config.auth_limits.clone()),
         })
     }
@@ -89,11 +97,17 @@ pub fn routes() -> Routes {
         .post("/api/v1/auth/sign-in", auth::sign_in)
         .post("/api/v1/auth/refresh", auth::refresh)
         .get("/api/v1/me", auth::me)
+        .put("/api/v1/me", auth::update_me)
+        .post("/api/v1/me/password", auth::change_password)
         .get("/api/v1/me/export", account_data::export)
         .post("/api/v1/me/delete", account_data::delete)
         .get("/api/v1/devices", auth::devices)
         .delete("/api/v1/devices/{id}", auth::revoke_device)
         .post("/api/v1/admin/invites", auth::create_invite)
+        .get("/api/v1/admin/invites", admin::list_invites)
+        .delete("/api/v1/admin/invites/{id}", admin::revoke_invite)
+        .get("/api/v1/admin/users", admin::list_users)
+        .get("/api/v1/admin/planner", admin::planner_status)
         .get("/api/v1/jobs", jobs::list_jobs)
         .get("/api/v1/admin/jobs", jobs::admin_jobs)
         .post("/api/v1/health/samples", health_samples::upload)
@@ -127,6 +141,10 @@ pub fn routes() -> Routes {
         .put("/api/v1/garmin/key", garmin::put_garmin_key)
         .delete("/api/v1/garmin/key", garmin::delete_garmin_key)
         .post("/api/v1/garmin/sync", garmin::request_garmin_sync)
+        .get("/api/v1/intervals", intervals::get_intervals)
+        .put("/api/v1/intervals/key", intervals::put_intervals_key)
+        .delete("/api/v1/intervals/key", intervals::delete_intervals_key)
+        .post("/api/v1/intervals/send", intervals::request_intervals_send)
         .get("/api/v1/imports/macrofactor", macrofactor::last_import)
         .post("/api/v1/imports/macrofactor", macrofactor::import)
         .get("/api/v1/zones", zones::get_zones)
@@ -142,6 +160,14 @@ pub fn routes() -> Routes {
         .put("/api/v1/notification-settings", notifications::put_settings)
         .get("/api/v1/settings", user_settings::get_settings)
         .put("/api/v1/settings/units", user_settings::put_units)
+        .get("/api/v1/plans", plans::list_plans)
+        .post("/api/v1/plans", plans::create_plan)
+        .post("/api/v1/plans/preview", plans::preview_plan)
+        .get("/api/v1/plans/{id}", plans::get_plan)
+        .patch("/api/v1/plans/{id}", plans::change_plan)
+        .get("/api/v1/plan-weeks/{week_start}", crate::plans::week::get_plan_week)
+        .get("/api/v1/planning-settings", plans::get_planning_settings)
+        .put("/api/v1/planning-settings", plans::put_planning_settings)
 }
 
 pub fn router(state: AppState) -> Router {

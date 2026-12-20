@@ -33,6 +33,7 @@ use crate::health_samples::{self, Kind, SampleError, StoredSample, Values};
 use crate::load::{self, ActivityLoad, Intensity, LoadDay, Stress};
 use crate::load_state;
 use crate::macrofactor::{self, NutritionDayRow, SetRow, Zone};
+use crate::muscle_calibration::{self, CalibrationError};
 use crate::muscle_readiness::{self as mr, Cardio, DayContext, MuscleReadiness, WorkSet};
 use crate::nutrition::{self, EnergyDay, NutritionDay, Training, TrainingByDay};
 use crate::readiness::{self, HealthDay};
@@ -117,6 +118,15 @@ impl From<ExerciseError> for DaysError {
     }
 }
 
+impl From<CalibrationError> for DaysError {
+    fn from(e: CalibrationError) -> Self {
+        match e {
+            CalibrationError::Database(_) => DaysError::Database,
+            CalibrationError::Corrupt => DaysError::Corrupt,
+        }
+    }
+}
+
 impl From<StoreError> for DaysError {
     fn from(_: StoreError) -> Self {
         DaysError::Corrupt
@@ -164,6 +174,8 @@ pub struct Inputs {
     pub recorded: BTreeMap<String, Recorded>,
     /// When the last Garmin sync finished.
     pub synced_at: Option<i64>,
+    /// The user's learned half-life factors by muscle ([`crate::muscle_calibration`]).
+    pub half_life_factors: BTreeMap<Muscle, f64>,
 }
 
 fn ymd(d: NaiveDate) -> String {
@@ -243,6 +255,7 @@ pub async fn load_span(
         macrofactor::sets(pool, user, &ymd(muscle_from - TimeDelta::days(1)), &ymd(date + TimeDelta::days(1))).await?;
     let resolver = Resolver::load(pool, user).await?;
     let synced_at = garmin_store::state(pool, user).await?.last_synced_at;
+    let half_life_factors = muscle_calibration::factors(pool, user).await?;
 
     let mut recorded = BTreeMap::new();
     for a in &activities {
@@ -284,6 +297,7 @@ pub async fn load_span(
         resolver,
         recorded,
         synced_at,
+        half_life_factors,
     })
 }
 
@@ -528,7 +542,10 @@ impl<'a> Model<'a> {
             sleep_settings,
             recovery_settings: recovery::Settings::default(),
             nutrition_settings,
-            muscle_settings: mr::Settings::default(),
+            muscle_settings: mr::Settings {
+                half_life_factors: inputs.half_life_factors.clone(),
+                ..mr::Settings::default()
+            },
             load_state_settings: load_state::Settings::default(),
             thresholds: readiness::Thresholds::default(),
             scored,
@@ -700,6 +717,25 @@ impl<'a> Model<'a> {
         )
     }
 
+    /// The strength session `id` (its own id or any of its recordings' `<source>:<source_id>`), among those of the
+    /// [`LOOKBACK_DAYS`] through the date.
+    pub fn strength_session(&self, id: &str) -> Option<StrengthSession> {
+        let i = self.inputs;
+        strength::sessions(
+            &i.activities,
+            i.date - TimeDelta::days(LOOKBACK_DAYS),
+            i.date,
+            &i.links,
+            &i.routines,
+            &i.sets,
+            &i.resolver,
+        )
+        .into_iter()
+        .find(|s| {
+            s.activity.id == id || s.activity.recordings.iter().any(|r| format!("{}:{}", r.source, r.source_id) == id)
+        })
+    }
+
     /// The runs and rides of the last `MUSCLE_DAYS`, with their descent and time in zone where recorded.
     pub fn cardio(&self) -> Vec<Cardio> {
         let from = self.inputs.date - TimeDelta::days(MUSCLE_DAYS);
@@ -867,7 +903,11 @@ pub fn next_routine<'r>(sessions: &[StrengthSession], routines: &'r [Routine], d
 
 /// The hard sets a routine's template adds if it is done at `at`, unscaled and estimated.
 pub fn routine_sets(routine: &Routine, resolver: &Resolver, at: i64) -> Vec<WorkSet> {
-    let template = strength::template(routine, 0.0, resolver);
+    template_sets(&strength::template(routine, 0.0, resolver), resolver, at)
+}
+
+/// The hard sets `template` adds if it is done at `at`, estimated.
+pub fn template_sets(template: &strength::Template, resolver: &Resolver, at: i64) -> Vec<WorkSet> {
     template
         .exercises
         .iter()

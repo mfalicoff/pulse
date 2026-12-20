@@ -6,6 +6,7 @@ import time as clock
 from datetime import date
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 from test_hard_activity_day import TODAY, athlete
 
@@ -23,7 +24,7 @@ from tri_planner.plan import (
 )
 from tri_planner.planner import day_before, plan_week
 from tri_planner.scheduler import DayBefore, ScheduleRequest, across_days, solve
-from tri_planner.settings import Facility, FacilityHours, Routine, Settings, Window, parse_clock
+from tri_planner.settings import Facility, FacilityHours, Routine, Window, parse_clock
 
 BUILD = date(2027, 1, 18)  # a Build week of the 70.3 in the owner's week shape
 
@@ -57,7 +58,7 @@ def test_more_full_body_sessions_than_fit_apart_become_an_upper_lower_split():
     assert week_split(StrengthSplit.FULL_BODY, 5) is StrengthSplit.UPPER_LOWER
     assert week_split(StrengthSplit.PUSH_PULL_LEGS, 5) is StrengthSplit.PUSH_PULL_LEGS
     assert strength_parts(StrengthSplit.FULL_BODY, 5) == ["lower", "upper", "lower", "upper", "lower"]
-    settings = Settings(strength_sessions=5)
+    settings = race_settings(strength_sessions=5)
     week = next(w for w in season(settings) if w.phase.value == "Base" and not w.recovery)
     sessions = [s for s in sessions_for(settings, week) if s.sport is Sport.STRENGTH]
     assert len(sessions) == 5 and {s.part for s in sessions} == {"lower", "upper"}
@@ -83,7 +84,7 @@ def test_the_owner_week_holds_five_strength_sessions_at_the_gym_in_the_mornings(
 
 
 def test_full_body_never_goes_on_days_running():
-    settings = Settings(activities=[])
+    settings = race_settings(activities=[])
     sessions = [strength(f"strength-{i}", "full body", 30) for i in range(1, 5)]
     schedule = solve(settings, ScheduleRequest(BUILD, sessions, windows=settings.routine.week()))
     days = sorted(p.day for p in schedule.placements)
@@ -99,7 +100,7 @@ def test_full_body_never_goes_on_days_running():
 
 
 def test_monday_takes_what_sunday_didnt_work():
-    settings = Settings(activities=[])
+    settings = race_settings(activities=[])
     upper = strength("strength-1", "upper", 30)
     before = DayBefore(strength=True, strength_muscles=("legs",))
     one_day = Routine(

@@ -10,9 +10,11 @@ use axum::http::StatusCode;
 use chrono::{NaiveDate, TimeDelta};
 use common::{TestDb, call, text};
 use pulse_api::garmin::DailyMetrics;
+use pulse_api::garmin::parse::{SleepLevel, SleepSpan};
 use pulse_api::garmin::store;
 use pulse_api::load_state;
 use pulse_api::scope::UserScope;
+use pulse_api::strain;
 use serde_json::{Value, json};
 
 const DATE: &str = "2026-03-04";
@@ -75,6 +77,20 @@ impl Setup {
             m.sleep_end_at = Some(bed + (asleep + 1_200) * 1000);
             m.sleep_utc_offset_min = Some(60);
             m.steps = Some(8_000);
+            if i == 0 {
+                // The night's detail: an invented timeline (light, deep, a wake, REM), the lowest heart rate and the
+                // breathing rate.
+                let at = |minutes: i64| bed + minutes * 60_000;
+                m.sleep_stages = Some(vec![
+                    SleepSpan { stage: SleepLevel::Light, start_at: at(0), end_at: at(40) },
+                    SleepSpan { stage: SleepLevel::Deep, start_at: at(40), end_at: at(130) },
+                    SleepSpan { stage: SleepLevel::Awake, start_at: at(130), end_at: at(140) },
+                    SleepSpan { stage: SleepLevel::Rem, start_at: at(140), end_at: at(240) },
+                ]);
+                m.sleep_lowest_hr = Some(46);
+                m.sleep_lowest_hr_at = Some(at(190));
+                m.sleep_respiration_avg = Some(14.2);
+            }
             store::save_day(&self.db.pool, &self.scope, &m, 1).await.unwrap();
         }
     }
@@ -160,6 +176,14 @@ async fn today_assembles_every_score() {
         assert_eq!(kinds, ["sleep", "meals", "activity", "activity"], "{kind}: by start: {}", day["timeline"]);
         let meals = &day["timeline"][1];
         assert_eq!(meals["meals"], json!(2), "{kind}: lunch's two entries are one meal");
+        assert_eq!(
+            meals["meal_details"],
+            json!([
+                { "start_at": "2026-03-04T07:30:00Z", "meal_type": "breakfast" },
+                { "start_at": "2026-03-04T12:30:00Z", "meal_type": "lunch" },
+            ]),
+            "{kind}: each meal's start and type"
+        );
         assert_eq!(day["timeline"][0]["sources"], json!(["garmin"]), "{kind}");
         assert_eq!(day["timeline"][0]["score"], sleep["score"], "{kind}");
 
@@ -220,6 +244,10 @@ async fn recovery_strain_and_sleep_details() {
         assert_eq!(activities[0]["sources"], json!(["health_connect"]), "{kind}");
         // The steps' 4 hours overlap the run's hour: three quarters count.
         assert_eq!(st["steps"], json!(4500.0), "{kind}");
+        // The steps' share: the day's strain less the strain of the activities' TSS alone.
+        let without = strain::from_tss(num(&st["tss"]) - num(&st["steps_tss"]), &strain::Settings::default());
+        assert!((num(&st["steps_strain"]) - (num(&st["strain"]) - without)).abs() < 1e-9, "{kind}: {st}");
+        assert!(num(&st["steps_strain"]) > 0.0, "{kind}: {st}");
         let points = st["through_day"].as_array().unwrap();
         assert_eq!(points[0]["strain"], json!(0.0), "{kind}");
         let last = num(&points[points.len() - 1]["strain"]);
@@ -241,6 +269,17 @@ async fn recovery_strain_and_sleep_details() {
         assert_eq!(sl["status"], json!("scored"), "{kind}: {sl}");
         assert_eq!(sl["night"]["asleep_s"], json!(27_000.0), "{kind}");
         assert_eq!(sl["night"]["light_s"], json!(15_600.0), "{kind}");
+        let stages: Vec<&str> =
+            sl["night"]["stages"].as_array().unwrap().iter().map(|x| x["stage"].as_str().unwrap()).collect();
+        assert_eq!(stages, ["light", "deep", "awake", "rem"], "{kind}: {sl}");
+        assert_eq!(sl["night"]["stages"][0]["start"], sl["night"]["bed_at"], "{kind}");
+        assert_eq!(sl["night"]["awake_count"], json!(1), "{kind}: counted from the timeline");
+        for stage in ["deep_usual", "rem_usual", "light_usual"] {
+            assert_eq!(sl["night"][stage], json!("normal"), "{kind}: {stage}: {sl}");
+        }
+        assert_eq!(sl["lowest_hr"], json!(46.0), "{kind}");
+        assert!(sl["lowest_hr_at"].as_str().unwrap().ends_with("Z"), "{kind}: {sl}");
+        assert_eq!(sl["breathing_rate"], json!(14.2), "{kind}");
         let efficiency = num(&sl["night"]["efficiency"]);
         assert!((efficiency - 27_000.0 / 28_200.0).abs() < 1e-9, "{kind}: {sl}");
         assert!(sl["need"]["baseline_learned"].is_boolean(), "{kind}");
@@ -320,6 +359,46 @@ async fn train_shows_muscles_the_week_and_the_routines() {
         let after_chest = push["after"].as_array().unwrap().iter().find(|a| a["muscle"] == json!("chest")).unwrap();
         assert!(num(&after_chest["readiness"]) < num(&chest["readiness"]), "{kind}: pushing again tires the chest");
         assert_eq!(t["unmapped"], json!([]), "{kind}");
+        s.db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn train_previews_a_session_as_each_routine() {
+    for s in setups().await {
+        s.seed_garmin().await;
+        s.seed_day().await;
+        let kind = s.db.kind;
+        let list = s.get(&format!("/api/v1/strength-sessions?from={DATE}&to={DATE}&{ZONE}")).await;
+        let session = &list["sessions"][0];
+        let id = session["id"].as_str().unwrap();
+        let plain = s.get(&format!("/api/v1/days/{DATE}/train?{ZONE}")).await;
+        let t = s.get(&format!("/api/v1/days/{DATE}/train?{ZONE}&session_id={id}")).await;
+        // The screen's own parts don't change; only the previews do.
+        assert_eq!(t["muscles"], plain["muscles"], "{kind}");
+        assert_eq!(t["weekly_sets"], plain["weekly_sets"], "{kind}");
+
+        let preview = |day: &Value, name: &str| {
+            day["routines"].as_array().unwrap().iter().find(|p| p["name"] == json!(name)).unwrap().clone()
+        };
+        let chest_after = |p: &Value| {
+            num(&p["after"].as_array().unwrap().iter().find(|a| a["muscle"] == json!("chest")).unwrap()["readiness"])
+        };
+        // 50 minutes against Push's usual 50: scaled, at 1. Legs has no usual length, so nothing scales it.
+        let push = preview(&t, "Invented Push");
+        assert_eq!(push["scale"], json!(1.0), "{kind}: {push}");
+        assert!(preview(&t, "Invented Legs").get("scale").is_none(), "{kind}");
+        assert!(preview(&plain, "Invented Push").get("scale").is_none(), "{kind}: without a session");
+        // The session was Push already: previewed as itself, it doesn't count twice.
+        let chest_now =
+            num(&t["muscles"].as_array().unwrap().iter().find(|m| m["muscle"] == json!("chest")).unwrap()["readiness"]);
+        assert!(chest_after(&push) > chest_after(&preview(&plain, "Invented Push")), "{kind}: {push}");
+        assert!((chest_after(&push) - chest_now).abs() < 1e-9, "{kind}: as the session is counted now: {push}");
+
+        // A session the user doesn't have.
+        let uri = format!("/api/v1/days/{DATE}/train?{ZONE}&session_id=health_connect:nobody");
+        let (status, body) = call(&s.app, "GET", &uri, Some(&s.token), None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {body}");
         s.db.close().await;
     }
 }
@@ -472,6 +551,34 @@ async fn a_user_with_no_data_gets_every_score_with_what_it_lacks() {
         assert!(st["load"].get("state").is_none(), "{kind}: no fitness, no state: {}", st["load"]);
         let sl = s.get(&format!("/api/v1/days/{DATE}/sleep")).await;
         assert!(sl.get("consistency_note").is_none() && sl.get("overnight_note").is_none(), "{kind}: {sl}");
+        assert!(sl.get("lowest_hr").is_none() && sl.get("breathing_rate").is_none(), "{kind}: {sl}");
+        s.db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn a_phone_night_serves_its_own_stages() {
+    for s in setups().await {
+        let kind = s.db.kind;
+        s.upload(json!([
+            { "record_id": "night-1", "kind": "sleep", "start": "2026-03-03T22:00:00Z", "end": "2026-03-04T06:00:00Z",
+              "utc_offset_min": 60, "sleep": { "stages": [
+                  { "stage": "light", "start": "2026-03-03T22:00:00Z", "end": "2026-03-04T01:00:00Z" },
+                  { "stage": "awake", "start": "2026-03-04T01:00:00Z", "end": "2026-03-04T01:15:00Z" },
+                  { "stage": "deep", "start": "2026-03-04T01:15:00Z", "end": "2026-03-04T03:00:00Z" },
+                  { "stage": "rem", "start": "2026-03-04T03:00:00Z", "end": "2026-03-04T06:00:00Z" } ] } },
+        ]))
+        .await;
+        let sl = s.get(&format!("/api/v1/days/{DATE}/sleep")).await;
+        let night = &sl["night"];
+        let stages: Vec<&str> =
+            night["stages"].as_array().unwrap().iter().map(|x| x["stage"].as_str().unwrap()).collect();
+        assert_eq!(stages, ["light", "awake", "deep", "rem"], "{kind}: {sl}");
+        assert_eq!(night["stages"][1]["start"], json!("2026-03-04T01:00:00Z"), "{kind}");
+        assert_eq!((&night["light_s"], &night["awake_s"]), (&json!(10_800.0), &json!(900.0)), "{kind}: {sl}");
+        assert_eq!(night["awake_count"], json!(1), "{kind}");
+        assert!(night.get("deep_usual").is_none(), "{kind}: no nights before to compare with");
+        assert!(sl.get("lowest_hr").is_none() && sl.get("breathing_rate").is_none(), "{kind}: Garmin's alone");
         s.db.close().await;
     }
 }

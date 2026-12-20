@@ -707,6 +707,9 @@ class Penalties(BaseModel):
     # activity, so a crowded week (a hard activity, the race rehearsal) moves a hard session next to another rather
     # than the long run to a weekday morning (MAZ-468).
     long_on_weekday: int = 10
+    # A running plan's long run off the athlete's long-run day (`RunPlan.long_run_day`, `Session.day`), in place of
+    # `long_on_weekday`: the day they chose holds it whenever it has room.
+    long_off_day: int = 10
     third_session: int = 2
     shortened: int = 3
     indoor: int = 1
@@ -776,7 +779,7 @@ ASK_RULES: dict[str, tuple[str, ...]] = {
     "hard_back_to_back": ("hard_back_to_back",),
     "hard_activity": ("key_after_game", "hard_on_activity_day"),
     "hard_with_long": ("hard_with_long",),
-    "long_on_weekday": ("long_on_weekday",),
+    "long_on_weekday": ("long_on_weekday", "long_off_day"),
     "test": ("test_not_fresh", "test_day_full"),
     "tired_legs": ("tired_legs",),
     "dark": ("fast_run_after_dark", "outdoors_after_dark"),
@@ -794,7 +797,7 @@ ASK_LABELS: dict[str, tuple[str, str]] = {
     "hard_back_to_back": ("Hard days back to back", "A hard other activity, like a game, counts as a hard day."),
     "hard_activity": ("A hard or key session on or after a hard activity's day", ""),
     "hard_with_long": ("A hard and a long session the same day", ""),
-    "long_on_weekday": ("A long session on a weekday", ""),
+    "long_on_weekday": ("A long session on a weekday, or a long run off its day", ""),
     "test": ("A threshold test not on fresh legs, or on a full day", ""),
     "tired_legs": (
         "Leg strength before a long session or a test",
@@ -969,27 +972,6 @@ def outdoor_months_for(location: Location | None) -> tuple[int, int]:
     return SOUTH_RIDE_MONTHS if location is not None and location.latitude < 0 else NORTH_RIDE_MONTHS
 
 
-def default_activities() -> list[OtherActivity]:
-    return [
-        OtherActivity(
-            id=LEGACY_HOCKEY["game"],
-            name="Hockey game",
-            intensity=ActivityIntensity.HARD,
-            legs=True,
-            minutes=75,
-            times=[ActivityTime(weekday=3, start=time(17))],
-        ),
-        OtherActivity(
-            id=LEGACY_HOCKEY["practice"],
-            name="Hockey practice",
-            intensity=ActivityIntensity.MODERATE,
-            legs=True,
-            minutes=75,
-            times=[ActivityTime(weekday=1, start=time(17))],
-        ),
-    ]
-
-
 class FinishedWeek(BaseModel):
     """A week that was over when the plan last changed, kept as it was planned.
 
@@ -1014,6 +996,38 @@ class PostRace(BaseModel):
     race_date: date
     # Recovery weeks after it: 1 after a sprint or Olympic, 2 after a 70.3 or longer (`plan.recovery_weeks_after`).
     weeks: int = Field(default=1, ge=0, le=2)
+
+
+class RecentRace(BaseModel):
+    """A recent race or time trial: its distance and finish time. A running plan reads its paces from it when no
+    threshold pace is set (`running.threshold_from`)."""
+
+    distance_km: float = Field(gt=0, le=100)
+    seconds: int = Field(ge=60, le=24 * 3600)
+
+
+class RunPlan(BaseModel):
+    """A running plan's template and inputs (docs/pulse/plans.md, "Running plans"; `running.py`). Set from a plan's
+    `run` goal for each solve; its end is `Settings.race_date` when it ends with a race, else `end`."""
+
+    # A key of `running.TEMPLATES`.
+    template: str
+    # Runs a week, or None: the template's usual (`running.Template.days`).
+    days: int | None = Field(default=None, ge=2, le=7)
+    # The day the long run goes on (0 Monday to 6 Sunday), or None: a weekend day.
+    long_run_day: int | None = Field(default=None, ge=0, le=6)
+    # The race or time trial distance of a 5 km / 10 km or personal best plan.
+    distance_km: float | None = Field(default=None, gt=0, le=100)
+    # The plan's last day without a race (a performance's date, a habit's end), or None: open-ended.
+    end: date | None = None
+    # Marathon: the most weekly distance to build to. Base building: the weekly distance to reach.
+    weekly_km: float | None = Field(default=None, gt=0, le=250)
+    # Start running: how many minutes the athlete can run without stopping now (0: none yet).
+    run_minutes: int | None = Field(default=None, ge=0, le=60)
+    # Return to running: weeks without running.
+    weeks_off: int | None = Field(default=None, ge=0, le=104)
+    # A recent race or time trial.
+    recent_race: RecentRace | None = None
 
 
 class StartingVolume(BaseModel):
@@ -1058,15 +1072,18 @@ class SweatTest(BaseModel):
 
 
 class Settings(BaseModel):
-    race_name: str = "Half Ironman"
-    race_date: date = date(2027, 6, 20)
+    # The race the season counts back from. None until the athlete sets one (or a request's goal does): nothing about
+    # one person's race is a default, and planning a season without a race date and a plan start is refused
+    # (`plan.check_length`).
+    race_name: str = ""
+    race_date: date | None = None
     # A key of `races.REGISTRY`, or "custom" with `custom_legs_km` (sport value to km).
     race_type: str = "70.3"
     custom_legs_km: dict[str, float] = Field(default_factory=lambda: {"swim": 1.9, "bike": 90.0, "run": 21.1})
     # Optional goal finish time, in seconds.
     goal_seconds: int | None = Field(default=None, ge=60, le=24 * 3600)
-    # 6 to 52 weeks before race week; it may be in the past, to join a plan midway.
-    plan_start: date = date(2026, 12, 7)
+    # 6 to 52 weeks before race week; it may be in the past, to join a plan midway. None until a race is set.
+    plan_start: date | None = None
     min_hours: float = Field(default=12.0, ge=3, le=30)
     max_hours: float = Field(default=15.0, ge=3, le=30)
     # Sports the athlete is weaker at (values of `SPORTS`); empty for none.
@@ -1082,7 +1099,8 @@ class Settings(BaseModel):
     changeover_minutes: int = Field(default=10, ge=0, le=60)
     # When each place is open. A pool, gym or track session fits inside the opening hours and its window.
     facilities: dict[Facility, FacilityHours] = Field(default_factory=default_facilities)
-    activities: list[OtherActivity] = Field(default_factory=default_activities)
+    # The athlete's other activities: none until they add theirs.
+    activities: list[OtherActivity] = Field(default_factory=list)
     # Strength sessions in a full week; the phases lower it (see `plan._strength`).
     strength_sessions: int = Field(default=3, ge=0, le=6)
     strength_split: StrengthSplit = StrengthSplit.FULL_BODY
@@ -1112,6 +1130,8 @@ class Settings(BaseModel):
     same_building: list[tuple[Facility, Facility]] = Field(default_factory=list)
     # Running limited after an injury, or None (`RunLimit`).
     run_limit: RunLimit | None = None
+    # A running plan's template and inputs, or None for a triathlon (`RunPlan`).
+    run_plan: RunPlan | None = None
     # Running or riding to work, or None (`Commute`).
     commute: Commute | None = None
     # Other activities count.
@@ -1343,10 +1363,25 @@ class Settings(BaseModel):
     @classmethod
     def _known_race_type(cls, value: str) -> str:
         from .races import CUSTOM, REGISTRY
+        from .running import TEMPLATES
 
-        if value != CUSTOM and value not in REGISTRY:
+        if value != CUSTOM and value not in REGISTRY and value not in TEMPLATES:
             raise ValueError(f"Unknown race distance: {value}")
         return value
+
+    @model_validator(mode="after")
+    def _running_plan(self) -> Settings:
+        """A running template is the race type of a running plan, and a running plan's race type is its template."""
+        from .running import TEMPLATES
+
+        if self.run_plan is None and self.race_type in TEMPLATES:
+            raise ValueError(f"Unknown race distance: {self.race_type}")
+        if self.run_plan is not None:
+            if self.run_plan.template not in TEMPLATES:
+                raise ValueError("Unknown running plan.")
+            if self.race_type != self.run_plan.template:
+                raise ValueError("A running plan's race type is its template.")
+        return self
 
     @field_validator("custom_legs_km")
     @classmethod

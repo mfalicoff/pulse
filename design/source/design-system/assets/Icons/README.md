@@ -18,5 +18,25 @@
 - `sync.svg`
 - `run.svg`
 - `scale.svg`
+- `zones.svg`
+- `units.svg`
+- `bell.svg`
+- `phone.svg`
+- `tablet.svg`
+- `download.svg`
+- `trash.svg`
+- `users.svg`
+- `gear.svg`
+- `clock.svg`
+- `glass.svg`
+- `bowl.svg`
+- `link.svg`
+- `bike.svg`
+- `flag.svg`
+- `calendar.svg`
+- `watch.svg`
+- `pause.svg`
+- `skip.svg`
+- `minus.svg`
 
-Tab bar: `today`, `train`, `fuel`, `sleep`, `trends`. Metrics: `heart` (HRV, resting HR), `flame` (strain), `body` (muscle), `scale` (weight), `run` (cardio).
+Tab bar: `today`, `train`, `fuel`, `sleep`, `trends`. Metrics: `heart` (HRV, resting HR), `flame` (strain), `body` (muscle), `scale` (weight), `run` (cardio). Settings and admin: `gear`, `zones`, `units`, `bell`, `phone`, `tablet`, `download`, `trash`, `users`. Plans: `bike`, `flag`, `calendar`, `watch`, `pause`, `skip`, `minus`. Others: `clock`, `glass` (alcohol), `bowl` (a meal), `link`.

@@ -5,11 +5,11 @@ and each `output` the headless planner API's response body, or `{"error": "<code
 
 | Folder | What the cases cover |
 | --- | --- |
-| `build-plan/` | A plan from a race goal with no history, a late start from measured training and a finished week, and a race too soon for a plan |
+| `build-plan/` | A plan from a race goal with no history, a late start from measured training and a finished week, a goal time realistic, out of reach and without thresholds to judge it by (the realism check, `goal_check`), and a race too soon for a plan |
 | `solve-week/` | A week before it starts; Tuesday after Monday's sessions were done; rain all Wednesday; red readiness today; a draft pin kept; a hard Sunday before; no active plan; a `week_start` that isn't a Monday |
 | `adapt/` | A key session missed, and one logged as skipped; red readiness easing today's hard sessions; deep fatigue cutting next week's hours; a fast ramp holding them; under-fuelling raising carbohydrate; nothing to change |
 
-Every input is invented: default settings with a made-up race and time zone, made-up readiness, activities and
+Every input is invented: default settings (which have no race and no other activities) with a made-up goal and time zone, made-up readiness, activities and
 forecasts. Some inputs are built from earlier answers (a week's placements are the `/build-plan` and `/solve-week`
 answers for it), so the cases follow the planner when it changes.
 

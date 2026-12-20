@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from openpyxl import Workbook
+from race import race_settings
 
 from tri_planner import health_import as hi
 from tri_planner import macrofactor as mf
@@ -14,7 +15,6 @@ from tri_planner.load import actual_by_day
 from tri_planner.matching import Status, match_week
 from tri_planner.plan import Intensity, Session, Sport
 from tri_planner.scheduler import Placement, Schedule
-from tri_planner.settings import Settings
 from tri_planner.store import Activity, Store
 
 TZ = ZoneInfo("America/Toronto")
@@ -316,11 +316,11 @@ def test_a_watch_recording_of_the_same_workout_is_counted_once(store):
     store.save_activity(garmin_strength(D1))
     kept = mf.without_duplicates(store.activities(), TZ)
     assert [(a.source, a.start.astimezone(TZ).date()) for a in kept] == [("garmin", D1), ("macrofactor", D3)]
-    days, _ = actual_by_day(store, Settings(), D3, TZ)
+    days, _ = actual_by_day(store, race_settings(), D3, TZ)
     assert set(days) == {D1, D3}
     only_import = {D3: days[D3]}
     store.db.execute("delete from activities where source = 'garmin'")
-    days, _ = actual_by_day(store, Settings(), D3, TZ)
+    days, _ = actual_by_day(store, race_settings(), D3, TZ)
     assert days[D3] == only_import[D3] and days[D1] > 0  # an unplanned or unrecorded workout still counts
 
 

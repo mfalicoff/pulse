@@ -19,6 +19,12 @@ class FakePulseServer {
     'swimmer@example.com': ('acct-2', 'battery staple'),
   };
 
+  /// Names by account id; an account without one has none.
+  final names = <String, String>{};
+
+  /// When each account's password last changed, by account id.
+  final passwordChanged = <String, DateTime>{};
+
   bool setupRequired = false;
   final validInvites = <String>{'ABCD-EFGH-JKMN-PQRS'};
 
@@ -87,6 +93,7 @@ class FakePulseServer {
         setupRequired = false;
         final id = 'acct-${accounts.length + 1}';
         accounts[email] = (id, body['password'] as String);
+        if (body['name'] case final String name) names[id] = name;
         return _json(201, _newSession(id, email));
       case ('POST', '/api/v1/auth/refresh'):
         final token = body['refresh_token'] as String;
@@ -122,6 +129,43 @@ class FakePulseServer {
     if (path == '/api/v1/me' && request.method == 'GET') {
       if (device == null) return _error(401, 'unauthorized');
       return _json(200, _account(device.account, device.email));
+    }
+    if (path == '/api/v1/me' && request.method == 'PUT') {
+      if (device == null) return _error(401, 'unauthorized');
+      final email = (body['email'] as String).trim().toLowerCase();
+      final owner = accounts[email];
+      if (owner != null && owner.$1 != device.account) {
+        return _error(409, 'email_taken');
+      }
+      final old = accounts.entries.firstWhere(
+        (e) => e.value.$1 == device.account,
+      );
+      accounts
+        ..remove(old.key)
+        ..[email] = old.value;
+      for (final d in _devices.values.where(
+        (d) => d.account == device.account,
+      )) {
+        d.email = email;
+      }
+      if (body['name'] case final String name) {
+        names[device.account] = name;
+      } else {
+        names.remove(device.account);
+      }
+      return _json(200, _account(device.account, email));
+    }
+    if (path == '/api/v1/me/password' && request.method == 'POST') {
+      if (device == null) return _error(401, 'unauthorized');
+      final (id, password) = accounts[device.email]!;
+      if (body['current_password'] != password) {
+        return _error(403, 'invalid_credentials');
+      }
+      final next = body['new_password'] as String;
+      if (next.length < 8) return _error(400, 'invalid_request');
+      accounts[device.email] = (id, next);
+      passwordChanged[id] = now();
+      return http.Response('', 204, headers: {'x-request-id': 'req-test'});
     }
     return _error(404, 'not_found');
   });
@@ -168,8 +212,11 @@ class FakePulseServer {
   Map<String, dynamic> _account(String id, String email) => {
     'id': id,
     'email': email,
+    'name': ?names[id],
     'is_admin': id == 'acct-1',
     'created_at': '2026-01-05T08:00:00Z',
+    if (passwordChanged[id] case final changed?)
+      'password_changed_at': changed.toUtc().toIso8601String(),
   };
 }
 
@@ -177,7 +224,7 @@ class _Device {
   _Device(this.account, this.email);
 
   final String account;
-  final String email;
+  String email;
   late String access;
   late String refresh;
   late DateTime accessExpires;

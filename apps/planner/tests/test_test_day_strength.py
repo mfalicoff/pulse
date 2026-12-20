@@ -4,6 +4,7 @@
 from datetime import date
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner import adaptation
@@ -133,7 +134,7 @@ def test_kept_as_planned_it_stays_full_body_after_the_test(settings):
 
 
 def test_every_week_of_the_default_season_keeps_test_days_free_of_the_tests_muscles():
-    settings = Settings(race_date=date(2027, 6, 6), plan_start=date(2026, 12, 7))
+    settings = race_settings(race_date=date(2027, 6, 6), plan_start=date(2026, 12, 7))
     settings.routine = Routine(
         weekdays=[w("Morning", "6:00", "8:00"), w("Evening", "17:30", "20:30")],
         weekends=[w("Morning", "7:00", "12:00")],

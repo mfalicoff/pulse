@@ -12,8 +12,10 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from tri_planner import planner_fixtures
+from tri_planner.plan import season
 from tri_planner.planner_api import handle, server
 from tri_planner.planner_fixtures import FIXTURES, GOAL, ROOT, settings
+from tri_planner.settings import Settings
 
 SPEC = yaml.safe_load((ROOT / "contracts" / "planner.yaml").read_text(encoding="utf-8"))
 SCHEMAS = {
@@ -92,11 +94,67 @@ def test_build_plan_weeks_from_the_goal(plan):
     assert not weeks[0]["past"]
 
 
+def test_build_plan_without_a_goal_time_has_no_goal_check(plan):
+    assert plan["goal_check"] is None
+
+
+@pytest.mark.parametrize(
+    ("goal_seconds", "thresholds", "verdict"),
+    [
+        (9600, True, "ahead"),
+        (9400, True, "realistic"),
+        (8400, True, "out_of_reach"),
+        (9400, False, "unknown"),
+    ],
+)
+def test_build_plan_checks_the_goal_time(goal_seconds, thresholds, verdict):
+    """The realism check of `races.goal_check`, in one word, with the whole race's estimates and each leg's."""
+    extra = {"ftp_w": 230, "run_threshold_s_per_km": 290, "swim_css_s_per_100m": 115} if thresholds else {}
+    status, out = post(
+        "/build-plan",
+        {"today": "2027-02-01", "settings": settings(**extra), "goal": {**GOAL, "goal_seconds": goal_seconds}},
+    )
+    assert status == 200
+    check = out["goal_check"]
+    assert check["verdict"] == verdict
+    assert check["goal_seconds"] == goal_seconds == sum(leg["goal_seconds"] for leg in check["legs"])
+    assert check["estimate_seconds"] == sum(leg["estimate_seconds"] for leg in check["legs"])
+    assert check["reachable_seconds"] <= check["estimate_seconds"]
+    assert check["weeks_left"] == sum(1 for w in out["weeks"] if w["start"] > "2027-02-01" and not w["race_week"])
+    assert check["missing"] == ([] if thresholds else ["bike", "run", "swim"])
+    assert (verdict == "out_of_reach") == any(leg["out_of_reach"] for leg in check["legs"])
+
+
 def test_build_plan_goal_too_soon():
     status, out = post(
         "/build-plan", {"today": "2027-02-01", "settings": settings(), "goal": {**GOAL, "race_date": "2027-02-14"}}
     )
     assert status == 422 and out["code"] == "invalid_goal"
+
+
+def test_settings_have_no_race_and_no_other_activities_by_default():
+    """Nothing about one person's race or week is a default: a request that leaves them out plans around nothing."""
+    s = Settings()
+    assert (s.race_name, s.race_date, s.plan_start, s.activities) == ("", None, None, [])
+    assert season(s) == []
+
+
+def test_a_week_with_no_goal_and_no_race_in_settings_is_refused(plan):
+    """Without the plan's goal, the race fields in settings stand; settings have none by default."""
+    no_goal = {**week_plan(plan, 2), "goal": None}
+    body = {"week_start": no_goal["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": settings()}
+    status, out = post("/solve-week", {**body, "plans": [no_goal]})
+    assert status == 422 and out["code"] == "invalid_goal"
+    adapt = {"today": "2027-02-17", "settings": settings(), "signals": {"readiness": []}, "weeks": [{"plan": no_goal}]}
+    status, out = post("/adapt", adapt)
+    assert status == 422 and out["code"] == "invalid_goal"
+    # The race in settings still stands without a goal.
+    race = {k: GOAL[k] for k in ("race_type", "race_name", "race_date", "plan_start")}
+    status, _ = post("/solve-week", {**body, "settings": settings(**race), "plans": [no_goal]})
+    assert status == 200
+    # No plan at all needs no race: an empty week.
+    status, out = post("/solve-week", {**body, "plans": []})
+    assert status == 200 and out["placements"] == []
 
 
 def test_solve_week_places_the_weeks_sessions(plan):
@@ -124,10 +182,11 @@ def test_solve_week_keeps_what_is_done(plan):
     again = solve(plan, today="2027-02-16", now="12:00", previous=first["placements"], done=done)
     kept = {p["session"]["id"]: (p["day"], p["start"]) for p in again["placements"]}
     assert all(kept[p["session"]["id"]] == (0, p["start"]) for p in monday)
-    # Nothing new before now on Tuesday.
+    # Nothing new before now on Tuesday: what is there before noon was there in the last solve.
+    before = {(p["session"]["id"], p["day"], p["start"]) for p in first["placements"]}
     for p in again["placements"]:
-        if p["day"] == 1:
-            assert p["start"] >= "12:00"
+        if p["day"] == 1 and p["start"] < "12:00":
+            assert (p["session"]["id"], p["day"], p["start"]) in before
 
 
 def test_solve_week_red_today_takes_no_new_training(plan):
@@ -140,11 +199,28 @@ def test_solve_week_without_a_plan_places_nothing(plan):
     assert out["placements"] == [] and out["cost"] == 0
 
 
-def test_solve_week_one_plan_at_most(plan):
+def test_solve_week_refuses_plans_it_cant_solve_together(plan):
     wp = week_plan(plan, 2)
-    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": {}, "plans": [wp] * 2}
-    status, out = post("/solve-week", body)
-    assert status == 422 and "plans" in out["message"]
+    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": {}}
+    # The same plan twice, two primary plans, more than the most, or a plan id with the separator in it.
+    for plans in (
+        [wp, {**wp, "priority": "secondary"}],
+        [wp, {**wp, "plan_id": "q"}],
+        [{**wp, "plan_id": f"p{i}", "priority": "secondary"} for i in range(5)],
+        [{**wp, "plan_id": "a/b"}],
+    ):
+        status, out = post("/solve-week", {**body, "plans": plans})
+        assert status == 422 and "plans" in out["message"], plans
+
+
+def test_solve_week_takes_the_plans_priority(plan):
+    # A single plan's week is placed the same whatever its priority.
+    wp = week_plan(plan, 2)
+    secondary = {**wp, "priority": "secondary"}
+    assert solve(plan, plans=[secondary]) == solve(plan)
+    body = {"week_start": wp["week"]["start"], "today": "2027-02-01", "now": "00:00", "settings": {}}
+    status, out = post("/solve-week", {**body, "plans": [{**wp, "priority": "first"}]})
+    assert status == 422 and "priority" in out["message"]
 
 
 def test_solve_week_plan_of_another_week(plan):

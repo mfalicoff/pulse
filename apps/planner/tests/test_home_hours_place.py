@@ -4,6 +4,8 @@ every other line (synthetic data only)."""
 
 from datetime import date, time
 
+from race import race_settings
+
 from tri_planner import today as today_page
 from tri_planner.plan import Intensity, Phase, Session, Sport, Week, sessions_for
 from tri_planner.scheduler import Placement, Schedule, explain, indoor_place
@@ -15,7 +17,7 @@ MONDAY = date(2027, 1, 4)
 def apartment() -> Settings:
     """A trainer and a treadmill at home usable 7:00–21:00 on weekdays, a gym with bikes and treadmills open Mon,
     Wed, Fri early and late."""
-    s = Settings(home_trainer=True, home_treadmill=True, gym_bikes=True, gym_treadmills=True)
+    s = race_settings(home_trainer=True, home_treadmill=True, gym_bikes=True, gym_treadmills=True)
     gym = FacilityHours.from_text("Mon, Wed, Fri 6:00–8:00, 17:00–20:00", "8:00–12:00")
     return s.model_copy(
         update={
@@ -52,7 +54,7 @@ def test_a_ride_inside_home_training_hours_is_on_the_trainer():
 
 
 def test_without_home_hours_nothing_changes():
-    s = Settings(home_trainer=True)
+    s = race_settings(home_trainer=True)
     assert indoor_place(s, ride(time(5, 30))) is None
     assert today_page.place(s, ride(time(5, 30)))[0] == "Indoor trainer"
 
@@ -69,14 +71,14 @@ def test_a_run_before_home_training_starts_is_on_the_gym_treadmill():
 def test_the_long_runs_line_gives_the_weeks_running():
     """A 70.3 Build week with a brick: the long run's line names the week's running, not what's left after the
     brick's run."""
-    s = Settings()
+    s = race_settings()
     w = Week(14, date(2027, 3, 1), Phase.BUILD, 8, recovery=False, race_week=False, run_hours=0.75)
     long = next(x for x in sessions_for(s, w) if x.sport is Sport.RUN and x.long)
     assert "your running is still building up: 45 min this week." in long.trade_off
 
 
 def test_with_running_limited_the_long_run_line_goes():
-    s = Settings(run_limit=RunLimit(since=date(2027, 3, 1)))
+    s = race_settings(run_limit=RunLimit(since=date(2027, 3, 1)))
     w = Week(14, date(2027, 3, 1), Phase.BUILD, 8, recovery=False, race_week=False, run_hours=0.75)
     from tri_planner.races import home_versions
 

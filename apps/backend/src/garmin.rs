@@ -1,6 +1,6 @@
 //! The client for Garmin's Personal API: the key exchanged for a bearer token, the activity list, each activity's FIT
-//! file and the daily metrics (HRV, sleep and its stages, resting heart rate, body battery, stress, steps, SpO2 and
-//! VO2 max) and heart rate zones. It reads what tri-planner's `garmin.py` reads, with one key per user
+//! file and the daily metrics (HRV, sleep with its stages and timeline, resting heart rate, body battery, stress,
+//! steps, SpO2 and VO2 max) and heart rate zones. It reads what tri-planner's `garmin.py` reads, with one key per user
 //! (`docs/pulse/data-sources.md`, "Garmin").
 //!
 //! - **The key** is a user's secret ([`crate::user_secrets::reveal`]); the client takes it as a [`Secret`] and never
@@ -20,6 +20,7 @@ pub mod notify;
 pub mod parse;
 pub mod store;
 pub mod sync;
+pub mod zones;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read};
@@ -293,7 +294,8 @@ impl Session {
 
     /// The daily metrics from `start` to `end` (inclusive), by day: HRV, sleep and its stages and score, resting heart
     /// rate, body battery, stress, steps, SpO2 and VO2 max. Asked for [`CHUNK_DAYS`] at a time; a metric the watch
-    /// doesn't record stays `None`. Later sources fill or replace earlier ones for the same day, as tri-planner saves
+    /// doesn't record stays `None`. A day with a night's sleep also gets that night's detail, one request a night: the
+    /// stage timeline, the lowest heart rate during sleep, the breathing rate and the wake count. Later sources fill or replace earlier ones for the same day, as tri-planner saves
     /// them.
     pub async fn daily_metrics(
         &self,
@@ -337,6 +339,12 @@ impl Session {
         }
         let mut day = start;
         while day <= end {
+            if days.get(&day).is_some_and(|m| m.sleep_seconds.is_some()) {
+                let payload = self.optional_json(&format!("/sleep-service/sleep/dailySleepData?date={day}")).await?;
+                if let Some(night) = parse::sleep_night(day, payload.as_ref()) {
+                    days.entry(night.date).or_insert_with(|| DailyMetrics::empty(night.date)).merge(&night);
+                }
+            }
             if days.get(&day).is_none_or(|m| m.spo2_avg.is_none()) {
                 let payload =
                     self.optional_json(&format!("/wellness-service/wellness/daily/spo2acclimation/{day}")).await?;

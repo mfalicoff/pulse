@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../api/api.g.dart';
+import '../api/api_client.dart';
+import '../connect/connect_screen.dart' show agoLabel;
 import '../auth/auth.dart';
 import '../onboarding/onboarding_layout.dart';
 import '../theme/pulse_theme.dart';
 import '../widgets/pulse_controls.dart';
+import 'account_screen.dart' show dayMonth;
 import 'routes.dart';
 import 'settings_ui.dart';
 
@@ -26,6 +28,7 @@ class AdminJobRow {
     final (title, subtitle) = switch (kind.kind) {
       'garmin_sync' => ('Garmin sync', 'Hourly, per user'),
       'score_refresh' => ('Score refresh', 'After each sync'),
+      'week_solve' => ('Week solve', 'Daily, per user'),
       final other => (_sentence(other), null),
     };
     final ok = kind.failing == 0;
@@ -36,6 +39,14 @@ class AdminJobRow {
       ok: ok,
     );
   }
+
+  /// Whether `pulse-planner` answers.
+  factory AdminJobRow.planner(PlannerStatus status) => AdminJobRow(
+    title: 'Planner',
+    subtitle: 'The planning service',
+    value: status.reachable ? 'Reachable' : 'Unreachable',
+    ok: status.reachable,
+  );
 
   final String title;
   final String? subtitle;
@@ -56,32 +67,108 @@ class AdminJobRow {
 @immutable
 class AdminUserRow {
   const AdminUserRow({
-    required this.name,
+    this.name,
     required this.email,
     this.admin = false,
     required this.status,
     this.failing = false,
   });
 
-  final String name;
+  /// The row for [user] at [now]: titled by the email, since accounts have no name yet.
+  factory AdminUserRow.fromUser(AdminUser user, DateTime now) {
+    final sync = user.jobs.where((j) => j.kind == 'garmin_sync').firstOrNull;
+    final (status, failing) = syncStatus(sync, now);
+    return AdminUserRow(
+      email: user.email,
+      admin: user.isAdmin,
+      status: status,
+      failing: failing,
+    );
+  }
+
+  /// Shown as the title above the email; without one the email is the title.
+  final String? name;
   final String email;
   final bool admin;
 
   /// "Last sync 6 min ago", or why the sync fails.
   final String status;
   final bool failing;
+
+  /// A user's Garmin sync in words at [now], and whether it fails.
+  static (String, bool) syncStatus(JobStatus? sync, DateTime now) {
+    if (sync == null) return ('No Garmin sync yet', false);
+    final since = sync.failingSince;
+    if (sync.lastStatus == JobRunStatus.failed && since != null) {
+      final why = sync.lastError == null ? '' : ' · ${_words(sync.lastError!)}';
+      final ago = now.difference(since);
+      final lasting = ago.inMinutes < 1 ? '' : ' for ${_duration(ago)}';
+      return ('Garmin sync failing$lasting$why', true);
+    }
+    final ok = sync.lastSuccessAt;
+    if (ok == null) return ('No Garmin sync yet', false);
+    return ('Last sync ${agoLabel(ok, now)}', false);
+  }
+
+  static String _duration(Duration d) {
+    String n(int count, String unit) => '$count $unit${count == 1 ? '' : 's'}';
+    if (d.inHours < 1) return '${d.inMinutes} min';
+    if (d.inDays < 1) return n(d.inHours, 'hour');
+    return n(d.inDays, 'day');
+  }
+
+  static String _words(String code) =>
+      code.split('_').where((w) => w.isNotEmpty).join(' ');
 }
 
-/// An invite code the admin made.
+/// An invite the admin made.
 @immutable
 class AdminInviteRow {
   const AdminInviteRow({
-    required this.code,
+    this.id,
+    required this.title,
+    this.isCode = false,
     required this.detail,
     this.open = false,
   });
 
-  final String code;
+  /// The row for [invite] at [now]. The server keeps only a code's hash, so a listed invite is titled by what
+  /// became of it.
+  factory AdminInviteRow.fromInvite(AdminInvite invite, DateTime now) {
+    final usedAt = invite.usedAt;
+    if (usedAt != null) {
+      final by = invite.usedBy?.email;
+      return AdminInviteRow(
+        id: invite.id,
+        title: 'Used invite',
+        detail: by == null
+            ? 'Used on ${dayMonth(usedAt)}'
+            : 'Used by $by on ${dayMonth(usedAt)}',
+      );
+    }
+    final created = dayMonth(invite.createdAt);
+    final expires = dayMonth(invite.expiresAt);
+    if (!invite.expiresAt.isAfter(now)) {
+      return AdminInviteRow(
+        id: invite.id,
+        title: 'Expired invite',
+        detail: 'Created $created · expired $expires',
+      );
+    }
+    return AdminInviteRow(
+      id: invite.id,
+      title: 'Open invite',
+      detail: 'Created $created · expires $expires',
+      open: true,
+    );
+  }
+
+  /// The server's id, which Revoke sends; null leaves Revoke out.
+  final String? id;
+
+  /// The code (in Space Grotesk, when [isCode]) or what became of the invite.
+  final String title;
+  final bool isCode;
 
   /// "Created 16 Dec · expires 23 Dec", or who used it.
   final String detail;
@@ -104,14 +191,43 @@ class AdminOverview {
   final List<AdminInviteRow> invites;
 }
 
-/// The job health across users, for the admin.
+/// The job health, the users, the invites and the planner, for the admin. A list a server doesn't serve yet is
+/// left out.
 final adminOverviewProvider = FutureProvider.autoDispose<AdminOverview>((
   ref,
 ) async {
-  final jobs = await ref.watch(apiProvider).getAdminJobs();
-  // The users and invites lists, and the planner's reachability, have no endpoint yet: they are left out.
+  final api = ref.watch(apiProvider);
+  final now = ref.watch(clockProvider)();
+  Future<T?> optional<T>(Future<T> call) async {
+    try {
+      return await call;
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  final jobsCall = api.getAdminJobs();
+  final usersCall = optional(api.listUsers());
+  final invitesCall = optional(api.listInvites());
+  final plannerCall = optional(api.getPlannerStatus());
+  final jobs = await jobsCall;
+  final users = await usersCall;
+  final invites = await invitesCall;
+  final planner = await plannerCall;
   return AdminOverview(
-    jobs: [for (final k in jobs.kinds) AdminJobRow.fromHealth(k)],
+    jobs: [
+      for (final k in jobs.kinds) AdminJobRow.fromHealth(k),
+      if (planner != null) AdminJobRow.planner(planner),
+    ],
+    users: [
+      for (final u in users?.users ?? const <AdminUser>[])
+        AdminUserRow.fromUser(u, now),
+    ],
+    invites: [
+      for (final v in invites?.invites ?? const <AdminInvite>[])
+        AdminInviteRow.fromInvite(v, now),
+    ],
   );
 });
 
@@ -125,8 +241,12 @@ class AdminRoute extends ConsumerStatefulWidget {
 
 class _AdminRouteState extends ConsumerState<AdminRoute> {
   String? _invite;
+  String? _inviteId;
   bool _creating = false;
   bool _failed = false;
+
+  /// The invites being revoked, by id, left out of the list until it is read again.
+  final _revoking = <String>{};
 
   Future<void> _create() async {
     if (_creating) return;
@@ -138,7 +258,12 @@ class _AdminRouteState extends ConsumerState<AdminRoute> {
       final invite = await ref
           .read(apiProvider)
           .createInvite(body: const InviteRequest());
-      if (mounted) setState(() => _invite = invite.code);
+      if (!mounted) return;
+      setState(() {
+        _invite = invite.code;
+        _inviteId = invite.id;
+      });
+      ref.invalidate(adminOverviewProvider);
     } on Object {
       if (mounted) setState(() => _failed = true);
     } finally {
@@ -146,12 +271,36 @@ class _AdminRouteState extends ConsumerState<AdminRoute> {
     }
   }
 
+  Future<void> _revoke(String id) async {
+    if (!_revoking.add(id)) return;
+    setState(() {});
+    try {
+      await ref.read(apiProvider).revokeInvite(id);
+    } on Object {
+      // Used meanwhile, or already gone: the list read again says which.
+    }
+    ref.invalidate(adminOverviewProvider);
+    await ref
+        .read(adminOverviewProvider.future)
+        .catchError((_) => const AdminOverview());
+    if (mounted) setState(() => _revoking.remove(id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final overview = ref.watch(adminOverviewProvider).value;
     if (overview == null) return const Scaffold();
+    // The invite just created shows once, with its code, above the list rather than in it.
+    final hidden = {..._revoking, ?_inviteId};
     return AdminScreen(
-      overview: overview,
+      overview: AdminOverview(
+        jobs: overview.jobs,
+        users: overview.users,
+        invites: [
+          for (final v in overview.invites)
+            if (!hidden.contains(v.id)) v,
+        ],
+      ),
       newInvite: _invite,
       creating: _creating,
       createFailed: _failed,
@@ -159,6 +308,7 @@ class _AdminRouteState extends ConsumerState<AdminRoute> {
       onCopy: (code) => Clipboard.setData(ClipboardData(text: code)),
       onShare: (code) =>
           SharePlus.instance.share(ShareParams(text: inviteMessage(code))),
+      onRevoke: _revoke,
     );
   }
 }
@@ -191,7 +341,7 @@ class AdminScreen extends StatelessWidget {
   final ValueChanged<String>? onCopy;
   final ValueChanged<String>? onShare;
 
-  /// Revokes an open invite; null leaves Revoke out.
+  /// Revokes an open invite, given its id; null leaves Revoke out.
   final ValueChanged<String>? onRevoke;
 
   @override
@@ -237,10 +387,10 @@ class AdminScreen extends StatelessWidget {
               children: [
                 for (final u in o.users)
                   SettingsRow(
-                    leading: SettingsAvatar(u.name),
-                    title: u.name,
+                    leading: SettingsAvatar(u.name ?? u.email),
+                    title: u.name ?? u.email,
                     badge: u.admin ? 'Admin' : null,
-                    subtitle: u.email,
+                    subtitle: u.name == null ? null : u.email,
                     extra: Text(
                       u.status,
                       style: SettingsText.sub(
@@ -268,8 +418,8 @@ class AdminScreen extends StatelessWidget {
                       for (final v in o.invites)
                         _InviteRow(
                           invite: v,
-                          onRevoke: v.open && onRevoke != null
-                              ? () => onRevoke!(v.code)
+                          onRevoke: v.open && v.id != null && onRevoke != null
+                              ? () => onRevoke!(v.id!)
                               : null,
                         ),
                     ],
@@ -371,7 +521,7 @@ class _NewInvite extends StatelessWidget {
   }
 }
 
-/// An invite in the list: its code in Space Grotesk, what became of it, and Revoke while it is open.
+/// An invite in the list: its code in Space Grotesk (or what became of it), what became of it, and Revoke while it is open.
 class _InviteRow extends StatelessWidget {
   const _InviteRow({required this.invite, this.onRevoke});
 
@@ -393,13 +543,18 @@ class _InviteRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  invite.code,
-                  style: SettingsText.numerals(
-                    c,
-                    weight: FontWeight.w600,
-                    tracking: 0.08,
-                    color: invite.open ? c.ink : c.inkMuted,
-                  ),
+                  invite.title,
+                  style: invite.isCode
+                      ? SettingsText.numerals(
+                          c,
+                          weight: FontWeight.w600,
+                          tracking: 0.08,
+                          color: invite.open ? c.ink : c.inkMuted,
+                        )
+                      : SettingsText.title(
+                          c,
+                          color: invite.open ? null : c.inkMuted,
+                        ),
                 ),
                 Text(invite.detail, style: SettingsText.sub(c)),
               ],
@@ -409,7 +564,9 @@ class _InviteRow extends StatelessWidget {
             const SizedBox(width: PulseSpacing.space3),
             SettingsRowAction(
               label: 'Revoke',
-              semanticLabel: 'Revoke invite ${invite.code}',
+              semanticLabel: invite.isCode
+                  ? 'Revoke invite ${invite.title}'
+                  : 'Revoke invite, ${invite.detail}',
               padding: EdgeInsets.zero,
               onTap: onRevoke,
             ),

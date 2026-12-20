@@ -82,11 +82,17 @@ fn cases() -> Vec<Case> {
         isolated!("post", "/api/v1/auth/sign-in", sign_in_opens_only_the_users_own_account),
         isolated!("post", "/api/v1/auth/refresh", refresh_renews_only_the_tokens_own_device),
         isolated!("get", "/api/v1/me", me_is_each_users_own_account),
+        isolated!("put", "/api/v1/me", a_profile_change_reaches_only_the_users_own_account),
+        isolated!("post", "/api/v1/me/password", a_password_change_reaches_only_the_users_own_account),
         isolated!("get", "/api/v1/me/export", the_export_holds_only_the_users_own_data),
         isolated!("post", "/api/v1/me/delete", deleting_an_account_leaves_the_other_users_data),
         isolated!("get", "/api/v1/devices", devices_list_only_the_users_own),
         isolated!("delete", "/api/v1/devices/{id}", a_user_cannot_revoke_another_users_device),
         isolated!("post", "/api/v1/admin/invites", only_the_admin_creates_invites),
+        isolated!("get", "/api/v1/admin/invites", only_the_admin_lists_invites_without_their_codes),
+        isolated_with_db!("delete", "/api/v1/admin/invites/{id}", only_the_admin_revokes_and_only_their_own_invites),
+        isolated_with_db!("get", "/api/v1/admin/users", only_the_admin_lists_users_and_no_health_data),
+        isolated!("get", "/api/v1/admin/planner", only_the_admin_sees_the_planner_status),
         isolated_with_db!("get", "/api/v1/jobs", jobs_list_only_the_users_own),
         isolated_with_db!("get", "/api/v1/admin/jobs", only_the_admin_sees_job_health_and_no_health_data),
         isolated!("post", "/api/v1/health/samples", health_samples_reach_only_the_users_own),
@@ -120,6 +126,10 @@ fn cases() -> Vec<Case> {
         isolated_with_db!("put", "/api/v1/garmin/key", a_garmin_key_replaces_only_the_users_own),
         isolated_with_db!("delete", "/api/v1/garmin/key", disconnecting_garmin_leaves_the_other_users_key),
         isolated_with_db!("post", "/api/v1/garmin/sync", a_garmin_sync_request_runs_only_the_users_own),
+        isolated_with_db!("get", "/api/v1/intervals", the_intervals_connection_shown_is_the_users_own),
+        isolated_with_db!("put", "/api/v1/intervals/key", an_intervals_key_replaces_only_the_users_own),
+        isolated_with_db!("delete", "/api/v1/intervals/key", disconnecting_intervals_leaves_the_other_users_workouts),
+        isolated_with_db!("post", "/api/v1/intervals/send", an_intervals_send_request_runs_only_the_users_own),
         isolated!("get", "/api/v1/imports/macrofactor", the_last_import_is_each_users_own),
         isolated_with_db!("post", "/api/v1/imports/macrofactor", an_import_replaces_only_the_users_own_days),
         isolated_with_db!("get", "/api/v1/zones", zones_show_only_the_users_own),
@@ -147,6 +157,14 @@ fn cases() -> Vec<Case> {
         isolated!("put", "/api/v1/notification-settings", notification_settings_saved_are_each_users_own),
         isolated!("get", "/api/v1/settings", settings_read_are_each_users_own),
         isolated!("put", "/api/v1/settings/units", units_saved_are_each_users_own),
+        isolated!("get", "/api/v1/plans", plan_lists_show_only_the_users_own),
+        isolated!("post", "/api/v1/plans", plans_of_one_sport_are_counted_per_user),
+        isolated!("post", "/api/v1/plans/preview", a_preview_reads_only_the_users_own_plans),
+        isolated!("get", "/api/v1/plans/{id}", a_plan_is_read_only_by_its_user),
+        isolated!("patch", "/api/v1/plans/{id}", a_user_cannot_change_another_users_plan),
+        isolated_with_db!("get", "/api/v1/plan-weeks/{week_start}", a_solved_week_is_read_only_by_its_user),
+        isolated!("get", "/api/v1/planning-settings", planning_settings_read_are_each_users_own),
+        isolated!("put", "/api/v1/planning-settings", planning_settings_saved_are_each_users_own),
     ]
 }
 
@@ -262,6 +280,58 @@ async fn me_is_each_users_own_account(app: Router, users: TwoUsers, kind: &'stat
     }
 }
 
+async fn a_profile_change_reaches_only_the_users_own_account(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    // B can't take A's email, and the admin is no exception the other way.
+    for (actor, other) in [(&b, &a), (&a, &b)] {
+        let body = json!({ "email": other.email, "name": "Invented" });
+        let (status, err) = call(&app, "PUT", "/api/v1/me", token(actor), Some(body)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("email_taken")), "{kind}");
+    }
+    // B's change is B's alone: the request names no account.
+    let body = json!({ "email": "renamed-b@example.com", "name": "Invented B" });
+    let (status, me) = call(&app, "PUT", "/api/v1/me", token(&b), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    assert_eq!((me["id"].as_str(), me["name"].as_str()), (Some(b.user_id.as_str()), Some("Invented B")), "{kind}");
+    let (status, me) = call(&app, "GET", "/api/v1/me", token(&a), None).await;
+    assert_eq!((status, me), (StatusCode::OK, a.account.clone()), "{kind}: A's account is untouched");
+    // B now signs in with the new email only; A's still works.
+    for (email, expected) in [
+        ("renamed-b@example.com", StatusCode::OK),
+        (b.email.as_str(), StatusCode::UNAUTHORIZED),
+        (a.email.as_str(), StatusCode::OK),
+    ] {
+        let body = json!({ "email": email, "password": PASSWORD, "device_name": "Tablet" });
+        let (status, _) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+        assert_eq!(status, expected, "{kind}: {email}");
+    }
+}
+
+async fn a_password_change_reaches_only_the_users_own_account(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let new_password = "invented-password-2";
+    // B changes B's password; the request names no account, so A's is untouched.
+    let body = json!({ "current_password": PASSWORD, "new_password": new_password });
+    let (status, _) = call(&app, "POST", "/api/v1/me/password", token(&b), Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+    for (email, password, expected) in [
+        (&b.email, new_password, StatusCode::OK),
+        (&b.email, PASSWORD, StatusCode::UNAUTHORIZED),
+        (&a.email, PASSWORD, StatusCode::OK),
+        (&a.email, new_password, StatusCode::UNAUTHORIZED),
+    ] {
+        let body = json!({ "email": email, "password": password, "device_name": "Tablet" });
+        let (status, _) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+        assert_eq!(status, expected, "{kind}: {email}");
+    }
+    // B's new password doesn't confirm the admin's change, and A's devices stay signed in.
+    let body = json!({ "current_password": new_password, "new_password": "invented-password-3" });
+    let (status, _) = call(&app, "POST", "/api/v1/me/password", token(&a), Some(body)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{kind}");
+    let (status, me) = call(&app, "GET", "/api/v1/me", token(&a), None).await;
+    assert_eq!((status, me), (StatusCode::OK, a.account.clone()), "{kind}");
+}
+
 async fn devices_list_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
     // The admin is no exception: A sees only A's devices.
     for user in [&users.a, &users.b] {
@@ -296,6 +366,110 @@ async fn only_the_admin_creates_invites(app: Router, users: TwoUsers, kind: &'st
     let mut keys: Vec<&str> = invite.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
     assert_eq!(keys, ["code", "created_at", "expires_at", "id"], "{kind}");
+}
+
+async fn only_the_admin_lists_invites_without_their_codes(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (status, err) = call(&app, "GET", "/api/v1/admin/invites", token(&b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("forbidden")), "{kind}");
+
+    let code = common::invite(&app, &a.access_token).await;
+    let (status, list) = call(&app, "GET", "/api/v1/admin/invites", token(&a), None).await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {list}");
+    let invites = list["invites"].as_array().unwrap();
+    assert_eq!(invites.len(), 2, "{kind}: {list}");
+    // Newest first: the open one, then the one B signed up with, which names B by email and nothing more.
+    assert!(invites[0].get("used_by").is_none() && invites[0].get("used_at").is_none(), "{kind}: {list}");
+    assert_eq!(invites[1]["used_by"], json!({ "id": b.user_id, "email": b.email }), "{kind}: {list}");
+    // No code: the server never kept one.
+    assert!(!list.to_string().contains(&code), "{kind}: {list}");
+    let mut keys: Vec<&str> = invites[1].as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["created_at", "expires_at", "id", "used_at", "used_by"], "{kind}");
+}
+
+async fn only_the_admin_revokes_and_only_their_own_invites(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    common::invite(&app, &a.access_token).await;
+    let (_, list) = call(&app, "GET", "/api/v1/admin/invites", token(&a), None).await;
+    let open = list["invites"][0]["id"].as_str().unwrap().to_owned();
+    let used = list["invites"][1]["id"].as_str().unwrap().to_owned();
+    // An invite B made (the repository allows it; no endpoint does), which the admin can't reach either.
+    let now = pulse_api::db::now_ms();
+    let theirs =
+        pulse_api::accounts::create_invite(&pool, &b.scope(), "invented-hash-b", now, now + 60_000).await.unwrap();
+
+    let path = |id: &str| format!("/api/v1/admin/invites/{id}");
+    let (status, err) = call(&app, "DELETE", &path(&open), token(&b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("forbidden")), "{kind}");
+    let (status, err) = call(&app, "DELETE", &path(&theirs), token(&a), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    let (status, err) = call(&app, "DELETE", &path(&used), token(&a), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("invite_used")), "{kind}");
+    let (status, _) = call(&app, "DELETE", &path(&open), token(&a), None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+
+    // B's invite is still there; the admin's revoked one is gone, the used one stays.
+    let count = |id: String| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM invites WHERE id = $1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!((count(theirs).await, count(open).await, count(used).await), (1, 0, 1), "{kind}");
+}
+
+async fn only_the_admin_lists_users_and_no_health_data(
+    app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    seed_job(&pool, &b, "garmin_sync", true).await;
+    let (status, _) = call(&app, "POST", "/api/v1/health/samples", token(&b), Some(weight_batch(81.25))).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+
+    let (status, err) = call(&app, "GET", "/api/v1/admin/users", token(&b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("forbidden")), "{kind}");
+
+    let (status, list) = call(&app, "GET", "/api/v1/admin/users", token(&a), None).await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {list}");
+    let listed = list["users"].as_array().unwrap();
+    // Oldest first: the admin, then B with B's failing sync and its error code.
+    assert_eq!(listed.len(), 2, "{kind}: {list}");
+    assert_eq!((&listed[0]["id"], &listed[0]["is_admin"]), (&json!(a.user_id), &json!(true)), "{kind}");
+    assert_eq!((&listed[1]["email"], &listed[1]["is_admin"]), (&json!(b.email), &json!(false)), "{kind}");
+    assert_eq!(listed[0]["jobs"], json!([]), "{kind}: {list}");
+    assert_eq!(listed[1]["jobs"][0]["last_error"], "key_expired", "{kind}: {list}");
+    // Nothing else of theirs: no password hash, no health data.
+    for user in listed {
+        let mut keys: Vec<&str> = user.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["created_at", "email", "id", "is_admin", "jobs"], "{kind}");
+    }
+    let text = list.to_string();
+    assert!(!text.contains("81.25") && !text.contains("argon2"), "{kind}: {list}");
+}
+
+async fn only_the_admin_sees_the_planner_status(app: Router, users: TwoUsers, kind: &'static str) {
+    let (status, err) = call(&app, "GET", "/api/v1/admin/planner", token(&users.b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("forbidden")), "{kind}");
+    // The tests' planner address answers nothing.
+    let (status, planner) = call(&app, "GET", "/api/v1/admin/planner", token(&users.a), None).await;
+    assert_eq!((status, &planner["reachable"]), (StatusCode::OK, &json!(false)), "{kind}: {planner}");
+    let mut keys: Vec<&str> = planner.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["checked_at", "reachable"], "{kind}");
 }
 
 /// Seeds a schedule of `kind` for `user`, and a failed last run when `failed`.
@@ -1375,4 +1549,300 @@ async fn train_loads_only_the_users_own_sessions(app: Router, users: TwoUsers, k
     assert_eq!(chest(&theirs)["readiness"], json!(100.0), "{kind}: A's session leaves B's muscles: {theirs}");
     assert_ne!(theirs["routines"][0]["routine_id"], json!(a_routine), "{kind}");
     assert_eq!(theirs["routines"].as_array().unwrap().len(), 1, "{kind}");
+    // A's session previews for A, and is no session of B's.
+    let session = "/train?session_id=health_connect:invented-lift&";
+    let mine = day_part(&app, &a, session).await;
+    assert_eq!(mine["routines"][0]["routine_id"], json!(a_routine), "{kind}");
+    let uri = "/api/v1/days/2026-03-02/train?session_id=health_connect:invented-lift&time_zone=Europe/Paris";
+    let (status, body) = call(&app, "GET", uri, token(&b), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: {body}");
+}
+
+/// Starts an invented running habit plan for `user`, merged into their running plan when `merge` is set.
+async fn start_run_plan(app: &Router, user: &TestUser, name: &str, merge: bool) -> (StatusCode, Value) {
+    let plan = json!({
+        "name": name, "sport": "run", "goal_type": "habit", "start_date": "2030-01-07",
+        "goal": { "sessions_per_week": 3 }, "merge": merge,
+    });
+    call(app, "POST", "/api/v1/plans?time_zone=Europe/Paris", token(user), Some(plan)).await
+}
+
+async fn plan_names(app: &Router, user: &TestUser) -> Vec<String> {
+    let (status, list) = call(app, "GET", "/api/v1/plans", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    list["plans"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_owned()).collect()
+}
+
+async fn plan_lists_show_only_the_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    start_run_plan(&app, &a, "Invented A runs", false).await;
+    start_run_plan(&app, &b, "Invented B runs", false).await;
+    assert_eq!(plan_names(&app, &a).await, ["Invented A runs"], "{kind}");
+    assert_eq!(plan_names(&app, &b).await, ["Invented B runs"], "{kind}");
+}
+
+async fn plans_of_one_sport_are_counted_per_user(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (status, first) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    assert_eq!(status, StatusCode::CREATED, "{kind}: {first}");
+    // B's running plan doesn't clash with A's, and is B's primary.
+    let (status, other) = start_run_plan(&app, &b, "Invented B runs", false).await;
+    assert_eq!((status, &other["priority"]), (StatusCode::CREATED, &json!("primary")), "{kind}: {other}");
+    // B's merge goes into B's plan, never A's.
+    let (status, merged) = start_run_plan(&app, &b, "Invented B base", true).await;
+    assert_eq!((status, &merged["id"]), (StatusCode::OK, &other["id"]), "{kind}: {merged}");
+    let (_, a_plan) =
+        call(&app, "GET", &format!("/api/v1/plans/{}", first["id"].as_str().unwrap()), token(&a), None).await;
+    assert_eq!(a_plan["targets"], json!([]), "{kind}");
+}
+
+async fn a_preview_reads_only_the_users_own_plans(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, a_plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let preview = |merge: bool| {
+        json!({
+            "name": "Invented runs", "sport": "run", "goal_type": "habit", "start_date": "2030-01-07",
+            "goal": { "sessions_per_week": 3 }, "merge": merge,
+        })
+    };
+    let uri = "/api/v1/plans/preview?time_zone=Europe/Paris";
+    // A's running plan doesn't clash with B's preview, nor take its merge; B's preview is B's primary.
+    let (status, body) = call(&app, "POST", uri, token(&b), Some(preview(false))).await;
+    assert_eq!((status, &body["priority"]), (StatusCode::OK, &json!("primary")), "{kind}: {body}");
+    let (status, body) = call(&app, "POST", uri, token(&b), Some(preview(true))).await;
+    assert_eq!((status, body.get("merged_into")), (StatusCode::OK, None), "{kind}: {body}");
+    // A's own merges into A's plan.
+    let (status, body) = call(&app, "POST", uri, token(&a), Some(preview(true))).await;
+    assert_eq!((status, &body["merged_into"]), (StatusCode::OK, &a_plan["id"]), "{kind}: {body}");
+    // Nothing stored for B.
+    assert!(plan_names(&app, &b).await.is_empty(), "{kind}");
+}
+
+async fn a_plan_is_read_only_by_its_user(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let uri = format!("/api/v1/plans/{}", plan["id"].as_str().unwrap());
+    let (status, _) = call(&app, "GET", &uri, token(&a), None).await;
+    assert_eq!(status, StatusCode::OK, "{kind}");
+    let (status, err) = call(&app, "GET", &uri, token(&b), None).await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+}
+
+async fn a_user_cannot_change_another_users_plan(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let uri = format!("/api/v1/plans/{}", plan["id"].as_str().unwrap());
+    let end = Some(json!({ "status": "ended", "name": "Taken" }));
+    let (status, _) = call(&app, "PATCH", &uri, token(&b), end).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
+    let (_, kept) = call(&app, "GET", &uri, token(&a), None).await;
+    assert_eq!((&kept["status"], &kept["name"]), (&json!("active"), &json!("Invented A runs")), "{kind}");
+}
+
+/// Saves an invented solved week for `user`: one easy run of `plan_id`, solved with that plan.
+async fn seed_solved_week(pool: &AnyPool, user: &TestUser, week_start: &str, plan_id: &str, session: &str) {
+    let week = pulse_api::solved_weeks::SolvedWeek {
+        week_start: week_start.into(),
+        plans: vec![json!({ "plan_id": plan_id, "week": { "index": 0, "start": week_start, "phase": "Base" } })],
+        edits: None,
+        pins: vec![],
+        solution: serde_json::from_value(json!({
+            "week_start": week_start, "fixed": [], "decisions": [], "not_kept": {}, "cost": 0, "optimal": true,
+            "trade_offs": [], "dropped": [],
+            "placements": [{
+                "session": { "id": session, "sport": "run", "name": "Invented easy run", "minutes": 40 },
+                "day": 1, "window": "Morning", "start": "07:00", "minutes": 40, "indoor": false, "shortened": false,
+                "plan_id": plan_id,
+            }],
+        }))
+        .unwrap(),
+        solved_today: week_start.into(),
+        solved_now: "06:00".into(),
+        solved_at: 1_000,
+    };
+    pulse_api::solved_weeks::save(pool, &user.scope(), &week).await.unwrap();
+}
+
+async fn a_solved_week_is_read_only_by_its_user(app: Router, users: TwoUsers, pool: AnyPool, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    let (_, a_plan) = start_run_plan(&app, &a, "Invented A runs", false).await;
+    let (_, b_plan) = start_run_plan(&app, &b, "Invented B runs", false).await;
+    let a_plan = a_plan["id"].as_str().unwrap();
+    let b_plan = b_plan["id"].as_str().unwrap();
+    seed_solved_week(&pool, &a, "2031-03-03", a_plan, "a-run").await;
+    seed_solved_week(&pool, &a, "2031-03-10", a_plan, "a-run").await;
+    // B's week names A's plan: B still doesn't learn its name.
+    seed_solved_week(&pool, &b, "2031-03-03", a_plan, "b-run").await;
+    let week = |user: &TestUser, monday: &str| {
+        let (app, token) = (app.clone(), token(user).map(str::to_owned));
+        let uri = format!("/api/v1/plan-weeks/{monday}");
+        async move { call(&app, "GET", &uri, token.as_deref(), None).await }
+    };
+
+    let (status, mine) = week(&a, "2031-03-03").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {mine}");
+    assert_eq!(mine["sessions"][0]["id"], json!("a-run"), "{kind}: {mine}");
+    assert_eq!(mine["plans"][0]["name"], json!("Invented A runs"), "{kind}: {mine}");
+    let (status, theirs) = week(&b, "2031-03-03").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: {theirs}");
+    assert_eq!(theirs["sessions"][0]["id"], json!("b-run"), "{kind}: {theirs}");
+    assert_eq!(theirs["plans"][0].get("name"), None, "{kind}: A's plan isn't B's: {theirs}");
+    assert_ne!(theirs["plans"][0]["plan_id"], json!(b_plan), "{kind}");
+    // A week only A solved is not found for B; the admin is no exception the other way.
+    let (status, err) = week(&b, "2031-03-10").await;
+    assert_eq!((status, err["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")), "{kind}");
+    pulse_api::solved_weeks::delete(&pool, &b.scope(), "2031-03-03").await.unwrap();
+    let (status, _) = week(&a, "2031-03-03").await;
+    assert_eq!(status, StatusCode::OK, "{kind}: deleting B's week left A's");
+    let (status, _) = week(&b, "2031-03-03").await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
+}
+
+async fn put_planning_settings(app: &Router, user: &TestUser, rest_days: Value) {
+    let body = json!({ "settings": { "rest_days": rest_days } });
+    let (status, saved) = call(app, "PUT", "/api/v1/planning-settings", token(user), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+async fn planning_settings_read_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_planning_settings(&app, &b, json!([6])).await;
+    let (status, settings) = call(&app, "GET", "/api/v1/planning-settings", token(&a), None).await;
+    assert_eq!((status, &settings["settings"]), (StatusCode::OK, &json!({})), "{kind}");
+    let (_, settings) = call(&app, "GET", "/api/v1/planning-settings", token(&b), None).await;
+    assert_eq!(settings["settings"], json!({ "rest_days": [6] }), "{kind}");
+}
+
+async fn planning_settings_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_planning_settings(&app, &a, json!([0])).await;
+    put_planning_settings(&app, &b, json!([4])).await;
+    let (_, settings) = call(&app, "GET", "/api/v1/planning-settings", token(&a), None).await;
+    assert_eq!(settings["settings"], json!({ "rest_days": [0] }), "{kind}: B's save left A's alone");
+}
+
+/// Saves `key` as `user`'s intervals.icu key, straight through the repository.
+async fn seed_intervals_key(pool: &AnyPool, user: &TestUser, key: &str) {
+    let server_key = common::fake_garmin::server_key();
+    user_secrets::put(pool, Some(&server_key), &user.scope(), SecretKind::IntervalsIcu, key).await.unwrap();
+}
+
+/// A workout sent to intervals.icu for `user` on 2999-01-07 (always from today on), as event `event_id`. Invented.
+async fn seed_sent_workout(pool: &AnyPool, user: &TestUser, event_id: &str) {
+    use pulse_api::send_workouts::{Rows, Sent, repo::DbRows};
+    let day = chrono::NaiveDate::from_ymd_opt(2999, 1, 7).unwrap();
+    let row = Sent {
+        key: "2999-01-07/run-1".into(),
+        week_start: day,
+        session_id: "run-1".into(),
+        part: String::new(),
+        day,
+        event_id: Some(event_id.into()),
+        fingerprint: Some("0".repeat(32)),
+        sent_at: Some(chrono::DateTime::from_timestamp_millis(1_800_000_000_000).unwrap()),
+        updated_at: None,
+        error: None,
+        failed_at: None,
+    };
+    let scope = user.scope();
+    DbRows { pool, user: &scope }.save(&row).await.unwrap();
+}
+
+async fn intervals_last4(app: &Router, user: &TestUser) -> Option<String> {
+    let (status, body) = call(app, "GET", "/api/v1/intervals", token(user), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    body["key"]["last4"].as_str().map(str::to_owned)
+}
+
+async fn the_intervals_connection_shown_is_the_users_own(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    use pulse_api::send_workouts::{LastSend, repo};
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_intervals_key(&pool, &b, "invented-intervals-key-b-2222").await;
+    let day = chrono::NaiveDate::from_ymd_opt(2027, 3, 3).unwrap();
+    let last = LastSend {
+        at: chrono::DateTime::from_timestamp_millis(1_800_000_000_000).unwrap(),
+        workouts: 3,
+        sent: 3,
+        error: None,
+        first: day,
+        last: day + chrono::TimeDelta::days(6),
+    };
+    repo::set_last_send(&pool, &b.scope(), &last).await.unwrap();
+    // The admin is no exception: A sees no key and no send of B's.
+    let (_, body) = call(&app, "GET", "/api/v1/intervals", token(&a), None).await;
+    assert_eq!(body, json!({ "connected": false }), "{kind}");
+    let (_, body) = call(&app, "GET", "/api/v1/intervals", token(&b), None).await;
+    assert_eq!((&body["key"]["last4"], &body["last_send"]["sent"]), (&json!("2222"), &json!(3)), "{kind}");
+}
+
+async fn an_intervals_key_replaces_only_the_users_own(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    for (user, key) in [(&a, "invented-intervals-key-a-1111"), (&b, "invented-intervals-key-b-2222")] {
+        let (status, body) = call(&app, "PUT", "/api/v1/intervals/key", token(user), Some(json!({ "key": key }))).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {body}");
+    }
+    assert_eq!(intervals_last4(&app, &a).await.as_deref(), Some("1111"), "{kind}: B's key didn't replace A's");
+    assert_eq!(intervals_last4(&app, &b).await.as_deref(), Some("2222"), "{kind}");
+}
+
+async fn disconnecting_intervals_leaves_the_other_users_workouts(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    // intervals.icu can't be reached: a removal would fail, so none may be tried for the other user's workouts.
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_intervals_key(&pool, &a, "invented-intervals-key-a-1111").await;
+    seed_sent_workout(&pool, &a, "501").await;
+    // B has no key: B's delete is not found, and A's key and workout stay.
+    let (status, _) = call(&app, "DELETE", "/api/v1/intervals/key", token(&b), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{kind}");
+    assert_eq!(intervals_last4(&app, &a).await.as_deref(), Some("1111"), "{kind}");
+    // B disconnects with nothing sent: nothing removed, nothing left, and A's workout is still A's.
+    seed_intervals_key(&pool, &b, "invented-intervals-key-b-2222").await;
+    let (status, body) = call(&app, "DELETE", "/api/v1/intervals/key", token(&b), None).await;
+    assert_eq!((status, &body), (StatusCode::OK, &json!({ "removed": 0, "left": 0 })), "{kind}");
+    let sent = pulse_api::send_workouts::repo::sent(&pool, &a.scope()).await.unwrap();
+    assert_eq!(sent.len(), 1, "{kind}");
+    assert_eq!(intervals_last4(&app, &a).await.as_deref(), Some("1111"), "{kind}");
+}
+
+async fn an_intervals_send_request_runs_only_the_users_own(
+    _app: Router,
+    users: TwoUsers,
+    pool: AnyPool,
+    kind: &'static str,
+) {
+    let TwoUsers { a, b } = users;
+    let files = tempfile::tempdir().unwrap();
+    let app = common::fake_garmin::app(&pool, files.path(), "http://127.0.0.1:9");
+    seed_intervals_key(&pool, &a, "invented-intervals-key-a-1111").await;
+    for user in [&a, &b] {
+        jobs::schedule(&pool, &user.scope(), "workout_send", 4_000_000_000_000).await.unwrap();
+    }
+    // A's key doesn't let B ask for a send, and A's request makes only A's send due.
+    let (status, _) = call(&app, "POST", "/api/v1/intervals/send", token(&b), None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{kind}");
+    let (status, _) = call(&app, "POST", "/api/v1/intervals/send", token(&a), None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{kind}");
+    let due = jobs::due(&pool, "workout_send", pulse_api::db::now_ms(), 10).await.unwrap();
+    let users: Vec<&str> = due.iter().map(|d| d.user.user_id()).collect();
+    assert_eq!(users, [a.user_id.as_str()], "{kind}");
 }

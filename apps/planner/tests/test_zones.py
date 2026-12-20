@@ -1,7 +1,8 @@
 import pytest
+from race import race_settings
 
 from tri_planner.races import FULL, HALF, OLYMPIC, SPRINT, custom_triathlon, estimate, flat_speed_mps
-from tri_planner.settings import DistanceUnit, Settings
+from tri_planner.settings import DistanceUnit
 from tri_planner.zones import format_pace, parse_pace, zones
 
 # The design's invented athlete: FTP 245 W, run threshold 4:45 /km, CSS 1:52 /100 m, 74 kg.
@@ -9,11 +10,11 @@ ATHLETE = {"ftp_w": 245, "run_threshold_s_per_km": 285, "swim_css_s_per_100m": 1
 
 
 def test_no_zones_without_thresholds():
-    assert zones(Settings()) is None
+    assert zones(race_settings()) is None
 
 
 def test_zones_from_ftp_threshold_pace_and_css():
-    rows = zones(Settings(**ATHLETE))
+    rows = zones(race_settings(**ATHLETE))
     assert [(z.number, z.name) for z in rows] == [
         (1, "Recovery"), (2, "Endurance"), (3, "Tempo"), (4, "Threshold"), (5, "VO2 max"),
     ]  # fmt: skip
@@ -26,13 +27,13 @@ def test_zones_from_ftp_threshold_pace_and_css():
 
 
 def test_bike_zones_from_threshold_heart_rate_without_ftp():
-    rows = zones(Settings(threshold_hr=170))
+    rows = zones(race_settings(threshold_hr=170))
     assert [z.bike for z in rows] == ["under 116 bpm", "116–140 bpm", "141–159 bpm", "160–178 bpm", "over 178 bpm"]
     assert {z.run for z in rows} == {"–"} and {z.swim for z in rows} == {"–"}
 
 
 def test_run_zones_in_miles():
-    rows = zones(Settings(run_threshold_s_per_km=285, distance_unit=DistanceUnit.MILES))
+    rows = zones(race_settings(run_threshold_s_per_km=285, distance_unit=DistanceUnit.MILES))
     assert rows[3].run == "7:34–8:06"  # threshold 7:39 /mi
 
 
@@ -51,7 +52,7 @@ def test_flat_speed_from_power():
 
 
 def test_estimate_from_thresholds():
-    result = estimate(HALF, Settings(**ATHLETE))
+    result = estimate(HALF, race_settings(**ATHLETE))
     swim, t1, bike, t2, run = result.legs
     assert swim.swim_pace_s_per_100m == 121 and swim.seconds == 2300  # 1.9 km at 2:01, to 10 s
     assert (t1.seconds, t2.seconds) == (240, 180)
@@ -62,7 +63,7 @@ def test_estimate_from_thresholds():
 
 
 def test_estimate_without_thresholds_uses_typical_paces():
-    result = estimate(HALF, Settings())
+    result = estimate(HALF, race_settings())
     assert not result.from_thresholds and [s.value for s in result.missing()] == ["swim", "bike", "run"]
     assert result.seconds == pytest.approx(HALF.typical_minutes() * 60, abs=30)
 

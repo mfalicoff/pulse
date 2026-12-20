@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT value FROM zone_suggestions WHERE user_id = $1 AND kind = $2 AND threshold = $3 AND source = $4\n         ORDER BY created_at DESC, id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "value",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "zone_suggestions",
+            "name": "value"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e8332041c344ab05ed4d0314b87b4f939fc4b6f968a99fb0dccf22f5c3b6e8d1"
+}

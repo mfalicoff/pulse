@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT routine_id, position, name, exercise_id, sets, reps_min, reps_max, rir\n         FROM routine_exercises WHERE user_id = $1 ORDER BY routine_id, position",
+  "describe": {
+    "columns": [
+      {
+        "name": "routine_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "routine_id"
+          }
+        }
+      },
+      {
+        "name": "position",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "exercise_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "exercise_id"
+          }
+        }
+      },
+      {
+        "name": "sets",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "sets"
+          }
+        }
+      },
+      {
+        "name": "reps_min",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "reps_min"
+          }
+        }
+      },
+      {
+        "name": "reps_max",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "reps_max"
+          }
+        }
+      },
+      {
+        "name": "rir",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "rir"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "dd43640b7bfd322854a5b8f9f490a50512f15e429ee1eff0f5fce65e50b5b61d"
+}

@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT routine_id, name, exercise_id, sets, reps_min, reps_max, rir FROM routine_exercises\n         WHERE user_id = $1 ORDER BY routine_id, position",
+  "describe": {
+    "columns": [
+      {
+        "name": "routine_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "routine_id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "exercise_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "exercise_id"
+          }
+        }
+      },
+      {
+        "name": "sets",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "sets"
+          }
+        }
+      },
+      {
+        "name": "reps_min",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "reps_min"
+          }
+        }
+      },
+      {
+        "name": "reps_max",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "reps_max"
+          }
+        }
+      },
+      {
+        "name": "rir",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "routine_exercises",
+            "name": "rir"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "bf5976397cf18bb47a3add5f8248f2d0032b2ab1415a75ff0dc29cf4b152e180"
+}

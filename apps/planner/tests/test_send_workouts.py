@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from race import race_settings
 
 from tri_planner import health_import
 from tri_planner import send_workouts as sw
@@ -19,7 +20,7 @@ from tri_planner.planner import Keep
 from tri_planner.scheduler import Leg
 from tri_planner.secret_box import SecretBox
 from tri_planner.service import after_week_edit, week_schedule
-from tri_planner.settings import Direction, Settings
+from tri_planner.settings import Direction
 from tri_planner.store import Store
 
 SERVER_SECRET = "a-made-up-server-secret-for-tests-only-0123456789"
@@ -109,6 +110,7 @@ def box() -> SecretBox:
 
 def new_store(tmp_path) -> Store:
     store = Store(tmp_path / "t.db")
+    store.save_settings(race_settings())
     health_import.ensure_tables(store)  # body weight for fuelling
     sw.ensure_tables(store)
     return store
@@ -358,7 +360,7 @@ def test_past_workouts_stay_and_a_refused_removal_is_said(tmp_path, fake):
 
 def test_a_session_on_the_commute_is_on_the_watch_once_each_part_is(tmp_path):
     store = Store(tmp_path / "commute.db")
-    store.save_settings(Settings())
+    store.save_settings(race_settings())
     week = week_for(store.settings(), monday_of(TODAY))
     ride = next(p for p in week_schedule(store, week, TODAY).placements if p.session.sport is Sport.BIKE)
     p = replace(

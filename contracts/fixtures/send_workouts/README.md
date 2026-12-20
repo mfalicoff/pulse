@@ -9,7 +9,9 @@ Every athlete, session, key and event id here is invented.
 
 - `planned` takes `settings` (only the fields it reads), `week_start` (the week's Monday), `placement` (a
   `scheduler.Placement`: `session`, `day` 0 to 6 from Monday, `window`, `start` as `HH:MM`, `minutes`, `indoor`,
-  `shortened` and `legs`, each `direction`, `start` and `minutes`), `weight_kg` (or `null`) and `hot`. It gives each
+  `shortened` and `legs`, each `direction`, `start` and `minutes`), `weight_kg` (or `null`), `hot` and `effort`, the
+  race effort for the session's day (`races.race_pace`, as `pulse-planner`'s solve gives each placement in its
+  `race_effort`: `swim_css_plus_s`, `bike_ftp`, `run_threshold`). It gives each
   workout's `key` (`<week_start>/<session_id>`, then `/<part>` for a brick's `bike` and `run` or a commute's
   `to_work`, `home` and `window`), `week_start`, `session_id`, `part`, `day` and `event`, the intervals.icu event:
   `category`, `start_date_local` (the day at the start of the session or its part), `type` (`Swim`, `Ride`, `Run`),

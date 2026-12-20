@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -1239,7 +1239,11 @@ def _options(settings: Settings, req: ScheduleRequest) -> list[_Option]:
                     if shortened:
                         cost += p.shortened
                         parts.append(("shortened", p.shortened))
-                    if s.long and day < 5:
+                    if s.long and s.day is not None:
+                        if day != s.day:
+                            cost += p.long_off_day
+                            parts.append(("long_off_day", p.long_off_day))
+                    elif s.long and day < 5:
                         cost += p.long_on_weekday
                         parts.append(("long_on_weekday", p.long_on_weekday))
                     cost += race_week_cost(s, day, race_days)
@@ -2084,22 +2088,59 @@ def tired_target(session: Session) -> bool:
     return session.long or leg_test(session)
 
 
+LEG_SPORTS = frozenset({Sport.BIKE, Sport.RUN})
+
+
+def across_plans(lift: Session, target: Session) -> bool:
+    """Legs shared between plans (docs/pulse/plans.md, "Several plans at once"): a hard ride, run or brick of one plan
+    tires the legs a key ride, run or brick of another needs, exactly as leg strength tires a long session."""
+    return (
+        lift.plan != target.plan
+        and lift.hard
+        and target.key
+        and bool(_uses(lift) & LEG_SPORTS)
+        and bool(_uses(target) & LEG_SPORTS)
+    )
+
+
+def tires_for(lift: Session, target: Session) -> bool:
+    """Whether ``lift``, earlier the same day or the day before, tires the legs ``target`` needs rested
+    (`_tired_legs`): leg strength before a long session or a bike or run test, or a hard ride or run of another plan
+    before a key one (`across_plans`)."""
+    return (leg_lift(lift) and tired_target(target)) or across_plans(lift, target)
+
+
+def several_plans(sessions: Iterable[Session]) -> bool:
+    """A week solved over several plans (`multi_plan`): only then do the rules between plans apply."""
+    return len({s.plan for s in sessions}) > 1
+
+
 def _tired_legs(settings, req, model, options, x, start, by_day, fixed_by_day, objective) -> None:
     """Tired legs (soft, `Penalties.tired_legs`, MAZ-474): one rule for leg fatigue before a long session or a bike or
     run test. Leg strength earlier the same day or the day before costs the same, once a day; so does a leg-loading
     other activity before a long session (earlier the same day, the day before, or last Sunday), and leg strength
     before an activity that is the long session (a club ride). A leg-loading activity before a test is
-    `test_not_fresh`. Sessions already done don't bind each other; a kept one pays it, and it asks (Your call)."""
+    `test_not_fresh`. Sessions already done don't bind each other; a kept one pays it, and it asks (Your call).
+    In a week of several plans, a hard ride or run of one plan before a key one of another costs the same
+    (`across_plans`)."""
     done = set(req.locked)
     before = req.before or DayBefore()
+    multi = several_plans(req.sessions)
+
+    def target(s: Session) -> bool:
+        return tired_target(s) or (multi and s.key and bool(_uses(s) & LEG_SPORTS))
+
+    def tiring(s: Session) -> bool:
+        return leg_lift(s) or (multi and s.hard and bool(_uses(s) & LEG_SPORTS))
+
     for day in range(7):
         idx = by_day.get(day, [])
-        targets = [i for i in idx if tired_target(options[i].session)]
+        targets = [i for i in idx if target(options[i].session)]
         long_events = [f for f in fixed_by_day[day] if f.long]
         if not targets and not long_events:
             continue
-        lifts = [i for i in idx if leg_lift(options[i].session)]
-        lifts_before = [i for i in by_day.get(day - 1, []) if leg_lift(options[i].session)] if day else []
+        lifts = [i for i in idx if tiring(options[i].session)]
+        lifts_before = [i for i in by_day.get(day - 1, []) if tiring(options[i].session)] if day else []
         loads = [f for f in fixed_by_day[day] if f.legs]
         loaded_before = (day > 0 and any(f.legs for f in fixed_by_day[day - 1])) or (day == 0 and before.legs)
         # Once a day, whatever tired them (the solve leaves it 0 when nothing does).
@@ -2108,9 +2149,13 @@ def _tired_legs(settings, req, model, options, x, start, by_day, fixed_by_day, o
         for j in targets:
             oj = options[j]
             for i in lifts_before:
+                if not tires_for(options[i].session, oj.session):
+                    continue
                 if not (oj.session.id in done and options[i].session.id in done):
                     model.add(tired >= x[i] + x[j] - 1)
             for i in lifts:
+                if not tires_for(options[i].session, oj.session) or options[i].session.id == oj.session.id:
+                    continue
                 if (oj.session.id in done and options[i].session.id in done) or not (oj.minutes and options[i].minutes):
                     continue
                 # The long session or test goes first, or its legs are tired.
@@ -2130,11 +2175,11 @@ def _tired_legs(settings, req, model, options, x, start, by_day, fixed_by_day, o
         for f in long_events:
             at = minute_of(f.start)
             for i in lifts_before:
-                if options[i].session.id not in done:
+                if leg_lift(options[i].session) and options[i].session.id not in done:
                     model.add(tired >= x[i])
             for i in lifts:
                 o = options[i]
-                if o.session.id in done or not o.minutes or min(o.starts) > at:
+                if not leg_lift(o.session) or o.session.id in done or not o.minutes or min(o.starts) > at:
                     continue
                 if max(o.starts) < at:
                     model.add(tired >= x[i])
@@ -2599,6 +2644,8 @@ def blocked_words(f: FixedEvent) -> str:
 def race_eve_events(settings: Settings, schedule: Schedule) -> list[FixedEvent]:
     """Other activities the day before the race that are hard or tire the legs (MAZ-433): the week says so and
     offers to skip them, so the race starts on fresh legs (docs/training-science.md, "Taper")."""
+    if settings.race_date is None:  # a running plan without a race
+        return []
     eve = (settings.race_date - timedelta(days=1) - schedule.week_start).days
     if not 0 <= eve < 7:
         return []
@@ -2676,7 +2723,10 @@ def explain(
         day = DAY_NAMES[p.day]
         if p.shortened:
             notes.append(f"Shortened: {p.session.name} on {day} to {p.minutes} min to fit the window.")
-        if p.session.long and p.day < 5:
+        if p.session.long and p.session.day is not None:
+            if p.day != p.session.day:
+                notes.append(f"{p.session.name} is on {day}, not your long-run day ({DAY_NAMES[p.session.day]}).")
+        elif p.session.long and p.day < 5:
             notes.append(f"{p.session.name} is on a weekday ({day}).")
         if p.weather_penalty and p.run_outdoors:
             notes.append(

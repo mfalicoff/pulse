@@ -76,6 +76,9 @@ pub enum Suggested {
     Stored(String),
     /// Not stored: the kind's current zones already use this value.
     Unchanged,
+    /// Not stored: the latest suggestion of this threshold from the same source had this value, whether it is still
+    /// pending or the user accepted or dismissed it. A job that sees the same value every run suggests it once.
+    AlreadySuggested,
     /// Not stored: the user turned off suggestions from Garmin.
     GarminOff,
 }
@@ -302,8 +305,9 @@ pub async fn set_update_from_garmin(pool: &AnyPool, user: &UserScope, on: bool, 
 }
 
 /// Proposes a new threshold to `user`, for a job that found one. It is stored unless the kind's latest zones already
-/// use the value, or it comes from Garmin and the user turned that off; it replaces a pending suggestion for the same
-/// kind and threshold.
+/// use the value, the latest suggestion of it from the same source had the value ([`Suggested::AlreadySuggested`]),
+/// or it comes from Garmin and the user turned that off; it replaces a pending suggestion for the same kind and
+/// threshold.
 pub async fn suggest(pool: &AnyPool, user: &UserScope, new: &NewSuggestion, at: i64) -> Result<Suggested, ZonesError> {
     if !new.kind.thresholds().contains(&new.threshold) {
         return Err(ZonesError::WrongThreshold);
@@ -316,6 +320,20 @@ pub async fn suggest(pool: &AnyPool, user: &UserScope, new: &NewSuggestion, at: 
     let in_use = current.get(&new.kind).and_then(|v| v.setup.thresholds.get(new.threshold)).map(|t| t.value);
     if in_use == Some(new.value) {
         return Ok(Suggested::Unchanged);
+    }
+    let last = crate::query_scalar!(
+        i64,
+        "SELECT value FROM zone_suggestions WHERE user_id = $1 AND kind = $2 AND threshold = $3 AND source = $4
+         ORDER BY created_at DESC, id DESC LIMIT 1",
+        user.user_id(),
+        new.kind.as_str(),
+        new.threshold.as_str(),
+        new.source.as_str()
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if last == Some(new.value) {
+        return Ok(Suggested::AlreadySuggested);
     }
     crate::query!(
         "DELETE FROM zone_suggestions WHERE user_id = $1 AND kind = $2 AND threshold = $3 AND status = $4",

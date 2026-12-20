@@ -615,7 +615,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/server.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -623,7 +623,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/server.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -631,7 +631,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/server-error.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -639,7 +639,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/server-error.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -647,7 +647,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/sign-in.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -655,7 +655,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/sign-in.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -663,7 +663,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/sign-in-error.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -671,67 +671,58 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/sign-in/sign-in-error.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
           "state": "create",
           "theme": "dark",
-          "verdict": "deviates",
+          "verdict": "matches",
           "capture": "design/captures/android/sign-in/create.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
           "state": "create",
           "theme": "light",
-          "verdict": "deviates",
+          "verdict": "matches",
           "capture": "design/captures/android/sign-in/create.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
           "state": "create-invalid",
           "theme": "dark",
-          "verdict": "deviates",
+          "verdict": "matches",
           "capture": "design/captures/android/sign-in/create-invalid.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
           "state": "create-invalid",
           "theme": "light",
-          "verdict": "deviates",
+          "verdict": "matches",
           "capture": "design/captures/android/sign-in/create-invalid.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
           "state": "first-admin",
           "theme": "dark",
-          "verdict": "deviates",
+          "verdict": "matches",
           "capture": "design/captures/android/sign-in/first-admin.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
           "state": "first-admin",
           "theme": "light",
-          "verdict": "deviates",
+          "verdict": "matches",
           "capture": "design/captures/android/sign-in/first-admin.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": [
-        {
-          "description": "Create account has no Name field (states create, create-invalid and first-admin): the API has nowhere to store an account's name yet, so the fields below the invite code sit 100 points higher than the card's.",
-          "platforms": [
-            "android",
-            "ios"
-          ],
-          "status": "follow-up",
-          "link": "https://linear.app/mfalicoff/issue/MAZ-525/welcome-sign-in-and-create-account-from-invite#comment-14f1605e"
-        },
         {
           "description": "The server-found banner leaves out \"version 1.0\" (state server): the server status doesn't report its version yet, so the line reads \"pulse.example.net · sign in or join with an invite\" and wraps differently.",
           "platforms": [
@@ -1145,7 +1136,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/settings/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1153,7 +1144,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/settings/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1161,7 +1152,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/settings/member.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1169,7 +1160,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/settings/member.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": []
@@ -1186,7 +1177,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/settings-account/default.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1194,7 +1185,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/settings-account/default.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1202,7 +1193,7 @@
           "theme": "dark",
           "verdict": "matches",
           "capture": "design/captures/android/settings-account/change-password.dark.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         },
         {
           "platform": "android",
@@ -1210,7 +1201,7 @@
           "theme": "light",
           "verdict": "matches",
           "capture": "design/captures/android/settings-account/change-password.light.png",
-          "date": "2026-12-19"
+          "date": "2026-12-20"
         }
       ],
       "deviations": []
@@ -1471,7 +1462,7 @@
     },
     "admin": {
       "verdict": {
-        "android": "matches",
+        "android": "deviates",
         "ios": "not-built"
       },
       "comparisons": [
@@ -1508,7 +1499,17 @@
           "date": "2026-12-19"
         }
       ],
-      "deviations": []
+      "deviations": [
+        {
+          "description": "The app's real data (state default): the server keeps only an invite code's hash and accounts have no name, so each user is titled by their email (no separate email line) and each listed invite by what became of it (Open, Used or Expired invite, in Inter) instead of its code. The screen draws names and codes when given them; the goldens pass with the card's data.",
+          "platforms": [
+            "android",
+            "ios"
+          ],
+          "status": "follow-up",
+          "link": "https://linear.app/mfalicoff/issue/MAZ-636/design-decision-admin-card-shows-invite-codes-and-user-names-the"
+        }
+      ]
     },
     "check-in-cycle": {
       "verdict": {

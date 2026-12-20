@@ -351,6 +351,32 @@ DateTime activityStart(DayActivity a) {
       : a.startAt.toUtc().add(Duration(minutes: offset));
 }
 
+const _mealTypes = {'breakfast', 'lunch', 'dinner', 'snack'};
+
+/// A meal's name: its meal type when the source gives one it knows, else from the phone's local time of day it
+/// started (scoring.md, "Meal names").
+String mealName(TimelineMeal meal) {
+  final type = meal.mealType;
+  if (type != null && _mealTypes.contains(type)) return type;
+  final hour = meal.startAt.toLocal().hour;
+  if (hour >= 4 && hour < 11) return 'breakfast';
+  if (hour >= 11 && hour < 15) return 'lunch';
+  if (hour >= 17 && hour < 22) return 'dinner';
+  return 'snack';
+}
+
+/// The day's meals by name, in order and each once: "Breakfast, lunch, snack". `null` without a meal.
+String? mealNames(List<TimelineMeal> meals) {
+  final names = <String>[];
+  for (final meal in meals) {
+    final name = mealName(meal);
+    if (!names.contains(name)) names.add(name);
+  }
+  if (names.isEmpty) return null;
+  final text = names.join(', ');
+  return text[0].toUpperCase() + text.substring(1);
+}
+
 TimelineEntry? _entry(TimelineItem item, {required bool clock12h}) {
   String at(DateTime t) => clockTime(t.toLocal(), clock12h: clock12h);
   final sources = item.sources.map(sourceName).join(', ');
@@ -374,7 +400,9 @@ TimelineEntry? _entry(TimelineItem item, {required bool clock12h}) {
       final energy = item.energyKcal;
       return TimelineEntry(
         kind: TimelineKind.meals,
-        title: meals == null ? 'Food' : (meals == 1 ? 'Meal' : 'Meals'),
+        title:
+            mealNames(item.mealDetails ?? const []) ??
+            (meals == null ? 'Food' : (meals == 1 ? 'Meal' : 'Meals')),
         subtitle: [
           if (sources.isNotEmpty) 'from $sources',
           if (meals == null)

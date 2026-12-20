@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.14.0
+  version: 0.21.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -70,6 +70,13 @@ tags:
       only by its last 4 characters. The `garmin_sync` job (`GET /api/v1/jobs`) syncs every hour: 8 weeks back the
       first time, then from 2 days before the last date reached. A key that is a JWT carries its expiry, and the app
       warns 14 days before. See `docs/pulse/data-sources.md`, "Garmin".
+  - name: intervals
+    description: |
+      Sending planned workouts to the watch through intervals.icu: one API key per user, stored encrypted and shown
+      only by its last 4 characters. The `workout_send` job (`GET /api/v1/jobs`) runs every day and after every
+      re-plan: it creates on the user's intervals.icu calendar the swim, bike and run sessions planned for the next 7
+      days, updates the ones that moved or changed and removes the ones the plan dropped; intervals.icu passes them on
+      to the watch. See `docs/pulse/data-sources.md`, "intervals.icu".
   - name: imports
     description: |
       History imported from files: MacroFactor's `.xlsx` export (daily nutrition, workouts with their sets, leg sets
@@ -88,6 +95,12 @@ tags:
       user's devices fetches them after an upload, shows them and says it did, so no device shows one twice. Each type
       can be turned off, and nothing is pending during the user's quiet hours. A notification's text never carries a
       health value, a key, an email or cycle data. Notifications are kept 90 days for the inbox.
+  - name: plans
+    description: |
+      Training plans (v2): several at once, each with a goal type (an event, a performance or a habit), a sport
+      (running, cycling or a triathlon), its dates and a priority, and the planning settings the planner places
+      sessions around. All active plans feed one weekly solve, run by the `week_solve` job. See
+      `docs/pulse/plans.md`.
   - name: days
     description: |
       Each day's scores (recovery, strain, sleep, fuel, muscle readiness), computed on the server from the user's data
@@ -284,6 +297,79 @@ paths:
                 $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: updateMe
+      summary: Change the account's email and name.
+      description: |
+        Replaces both: send the email as it should be, and the name, or no name (or a blank one) to remove it. The
+        email is stored trimmed and lower-cased and is what sign-in asks for from now on. Every device stays signed in.
+      tags: [account]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountUpdate"
+      responses:
+        "200":
+          description: The account as it is now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Another account already uses this email (`email_taken`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/me/password:
+    post:
+      operationId: changePassword
+      summary: Change the account's password.
+      description: |
+        The current password is asked first. The new one follows the account rule: 8 to 256 characters. Every device,
+        this one included, stays signed in. Wrong current passwords count towards the account's sign-in lock, as wrong
+        passwords at sign-in do.
+      tags: [account]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChange"
+      responses:
+        "204":
+          description: The password was changed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: |
+            The current password is wrong (`invalid_credentials`). The session still works: this isn't a sign-out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
   /api/v1/me/export:
     get:
       operationId: exportAccount
@@ -432,6 +518,104 @@ paths:
                 $ref: "#/components/schemas/Invite"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    get:
+      operationId: listInvites
+      summary: The admin's invites (admin only).
+      description: |
+        Every invite the admin created, newest first, open, used or expired, without its code: the server kept only
+        its hash. A used invite names the account it created, by email, while that account exists.
+      tags: [admin]
+      responses:
+        "200":
+          description: The invites.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminInviteList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/invites/{id}:
+    delete:
+      operationId: revokeInvite
+      summary: Revoke an invite (admin only).
+      description: Its code stops working at once. An invite that already created an account can't be revoked.
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The invite was revoked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The invite already created an account (`invite_used`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/admin/users:
+    get:
+      operationId: listUsers
+      summary: The accounts on the server (admin only).
+      description: |
+        Each account, oldest first, with its email and its jobs (when each runs next and how its last run went, as in
+        `/api/v1/admin/jobs`), so the admin sees whose syncs fail and why. Never anyone's health data.
+      tags: [admin]
+      responses:
+        "200":
+          description: The accounts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/planner:
+    get:
+      operationId: getPlannerStatus
+      summary: Whether the planning service answers (admin only).
+      description: |
+        Calls `pulse-planner`'s `/healthz`, as `/readyz` does, within the same timeout. Answers `200` either way;
+        `reachable` says whether it answered.
+      tags: [admin]
+      responses:
+        "200":
+          description: The planner's status.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerStatus"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1260,6 +1444,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/intervals:
+    get:
+      operationId: getIntervals
+      summary: The account's intervals.icu connection.
+      description: |
+        Whether an intervals.icu key is saved, its last 4 characters, and the last daily send. Whether the send is
+        running or failing is in `GET /api/v1/jobs` (`workout_send`).
+      tags: [intervals]
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntervalsStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/intervals/key:
+    put:
+      operationId: putIntervalsKey
+      summary: Save or replace the account's intervals.icu key.
+      description: |
+        Stores the intervals.icu API key encrypted, replacing any earlier one, and asks for a send now. The key is
+        never returned: only its last 4 characters. intervals.icu checks it on the first send: a refused key fails
+        the `workout_send` job with `intervals_key_rejected`.
+      tags: [intervals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntervalsKeyRequest"
+      responses:
+        "200":
+          description: The key was saved; the connection as it is now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntervalsStatus"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: |
+            The server has no key to encrypt secrets with (`server_key_missing`): its admin sets
+            `PULSE_SECRET_KEY_FILE`. Nothing was saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteIntervalsKey
+      summary: Disconnect intervals.icu.
+      description: |
+        Removes the workouts sent for today on from the intervals.icu calendar (and so the watch), since nothing
+        would keep them up to date any more, then deletes the key. A send already running finishes first. Workouts of
+        past days stay on the calendar.
+      tags: [intervals]
+      responses:
+        "200":
+          description: The key was deleted; what was removed from intervals.icu.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntervalsDisconnected"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/intervals/send:
+    post:
+      operationId: requestIntervalsSend
+      summary: Send workouts to intervals.icu now.
+      description: |
+        Asks for a send as soon as the scheduler has a free slot. Follow it in `GET /api/v1/jobs` (`workout_send`)
+        and `GET /api/v1/intervals` (`last_send`).
+      tags: [intervals]
+      responses:
+        "202":
+          description: The send is due now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: No intervals.icu key is saved (`intervals_not_connected`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/imports/macrofactor:
     get:
       operationId: getMacroFactorImport
@@ -1371,7 +1662,8 @@ paths:
       description: |
         Saves the kind's method, thresholds and (for Garmin's or custom heart rate zones) boundaries as its version
         from `effective_from`, replacing a version that starts the same day. Days before it keep their zones. The date
-        must have started somewhere (it is at most the date at UTC+14).
+        must have started somewhere (it is at most the date at UTC+14). The weeks ahead are solved again, so the planned
+        workouts' targets follow (`week_solve` in `GET /api/v1/jobs`).
       tags: [zones]
       parameters:
         - name: kind
@@ -1405,7 +1697,7 @@ paths:
       summary: Accept a suggested threshold.
       description: |
         The kind's set-up in effect on `effective_from` (or its default) takes the suggested threshold, saved as the
-        kind's version from `effective_from`.
+        kind's version from `effective_from`. The weeks ahead are solved again, as after `PUT /api/v1/zones/{kind}`.
       tags: [zones]
       parameters:
         - name: id
@@ -1674,7 +1966,8 @@ paths:
       summary: Save the account's units.
       description: |
         Replaces the units, and leaves every other section as it is. Units change how values are shown, never how
-        they are stored (always metric).
+        they are stored (always metric). The weeks ahead are solved again, so the planned workouts' targets are written
+        in the new units (`week_solve` in `GET /api/v1/jobs`).
       tags: [settings]
       requestBody:
         required: true
@@ -1809,11 +2102,22 @@ paths:
         Each muscle's readiness now (the end of the date for a past date), lowest first, with when it was last
         trained and when it will be ready; the overall readiness; the routine likeliest next; the hard sets of the week
         so far by muscle group; and, for each of the user's routines, its primary muscles' readiness if it were done
-        now. See `docs/pulse/scoring.md`, "Muscle readiness".
+        now. With `session_id`, each routine's preview is that strength session done as the routine instead (Log a
+        routine). See `docs/pulse/scoring.md`, "Muscle readiness".
       tags: [days]
       parameters:
         - $ref: "#/components/parameters/DayDate"
         - $ref: "#/components/parameters/DayTimeZone"
+        - name: session_id
+          in: query
+          required: false
+          description: |
+            A strength session's id (`StrengthSession.id`) in the 120 days through the date. Each routine's preview
+            then counts its template sets scaled by the session's length, as the session's own template would be,
+            at the session's end, without the session's own sets; `not_ready` is then its primary muscles under 40
+            without them. A session the user doesn't have answers 404.
+          schema:
+            type: string
       responses:
         "200":
           description: Muscle readiness.
@@ -1828,6 +2132,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/days/{date}/recovery/range:
     get:
       operationId: getRecoveryRange
@@ -1913,6 +2219,306 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/plans:
+    get:
+      operationId: listPlans
+      summary: The account's training plans.
+      description: |
+        Every plan, the oldest first, paused and ended ones included, each with its progress on the user's date.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/PlanReadTimeZone"
+      responses:
+        "200":
+          description: The plans.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createPlan
+      summary: Start a plan, or merge it into the plan of its sport.
+      description: |
+        A new plan is active. It is primary when it asks to be or no other plan is active, secondary otherwise; asking
+        for primary makes the other plans secondary. A plan whose sport overlaps a plan that is active or paused (two
+        running plans, or a running or cycling plan and a triathlon) is refused with `409 same_sport_plan`, unless
+        `merge` is set: then two plans of one sport become one, with the earlier goal as the plan's and the other as a
+        secondary target (`200`, the plan merged into); a running or cycling plan becomes a secondary target inside
+        the triathlon (`200`); and a triathlon plan takes in the running and cycling plans, which end (`201`, the
+        triathlon). The weeks ahead are solved again (`week_solve` in `GET /api/v1/jobs`). See `docs/pulse/plans.md`.
+      tags: [plans]
+      parameters:
+        - $ref: "#/components/parameters/PlanTimeZone"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+      responses:
+        "201":
+          description: The plan, started.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "200":
+          description: The plan the request was merged into.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: |
+            Another plan that is active or paused trains the same sport (`same_sport_plan`). Send it again with
+            `merge`, or end that plan first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/plans/preview:
+    post:
+      operationId: previewPlan
+      summary: What a plan would be, before it is started.
+      description: |
+        The setup flow's goal and review steps. The request is checked as `POST /api/v1/plans` checks it and the plan
+        rules applied to a copy of the account's plans: the plan it would start (or, with `merge`, the plan of its
+        sport it would be merged into, `merged_into`), its priority, the phases and weekly targets the planner builds
+        for it, the goal time's realism check, and its first week that isn't over solved with the other active plans,
+        as the week solve would. A plan the planner doesn't build yet (running and cycling, until their catalogues
+        come) has no phases, weeks or first week. Nothing is stored, no job is asked for and the time zone isn't
+        kept. It waits for the planner: a few seconds.
+      tags: [plans]
+      parameters:
+        - name: time_zone
+          in: query
+          required: false
+          description: The user's IANA time zone, which gives today's date. UTC when left out. Not kept.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+      responses:
+        "200":
+          description: The plan as it would be.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: |
+            Another plan that is active or paused trains the same sport (`same_sport_plan`). Preview it again with
+            `merge`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The planner couldn't be reached or failed (`planner_unavailable`). Try again later.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/plans/{id}:
+    get:
+      operationId: getPlan
+      summary: One of the account's plans.
+      description: The plan, with its progress on the user's date, its phases, weekly targets and goal check.
+      tags: [plans]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PlanReadTimeZone"
+      responses:
+        "200":
+          description: The plan.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: changePlan
+      summary: Rename a plan, change its priority, pause, resume or end it.
+      description: |
+        Each field left out stays as it is. While any plan is active, exactly one active plan is primary: making a plan
+        primary makes the others secondary, and making the primary secondary, pausing or ending it makes the active
+        plan whose goal comes first primary. A paused or ended plan is secondary; a plan resumed while no other is
+        active is primary. Ending is final: an ended plan can only be renamed. A change of priority or status solves
+        the weeks ahead again; past weeks keep what was planned.
+      tags: [plans]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PlanTimeZone"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanChange"
+      responses:
+        "200":
+          description: The plan as changed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            The rules refused the change: the plan has ended (`plan_ended`), a priority was asked of a plan that isn't
+            active (`plan_not_active`), or the only active plan was asked to be secondary (`primary_required`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/plan-weeks/{week_start}:
+    get:
+      operationId: getPlanWeek
+      summary: A solved week, as the week view and the planned session read it.
+      description: |
+        The week's last solve (`week_solve` in `GET /api/v1/jobs`, see `docs/pulse/plans.md`, "The week as the app
+        reads it"): every plan's sessions on one calendar, each tagged with its plan, the sessions dropped and the plan
+        that gave each up, the trade-offs, and the planned load (TSS) of each session, plan and the week. Each placed
+        session carries its workout, its targets in the user's units and the zones in force when it was solved; a
+        change of units or zones solves the weeks ahead again. A week never solved, or another user's, is not found.
+      tags: [plans]
+      parameters:
+        - name: week_start
+          in: path
+          required: true
+          description: The week's Monday, a local date.
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+      responses:
+        "200":
+          description: The week as last solved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanWeekView"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/planning-settings:
+    get:
+      operationId: getPlanningSettings
+      summary: The account's planning settings.
+      description: |
+        What the planner places sessions around: training windows, commute, facilities and their hours, other
+        activities, strength routines and the soft-rule choices, as the planner's settings (`Settings` in
+        `contracts/planner.yaml`). Empty until saved: the planner's defaults, with no other activities.
+      tags: [plans]
+      responses:
+        "200":
+          description: The planning settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanningSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: putPlanningSettings
+      summary: Save the account's planning settings.
+      description: |
+        Replaces them. The fields Pulse holds itself are refused (`timezone`, the units, the thresholds and the race
+        fields, which come from the user's settings, zones and plans); the planner checks the rest when it next builds
+        or solves, and a field it refuses fails that run of `week_solve`. The plans' weeks are built again from this
+        week on, and the weeks ahead solved again.
+      tags: [plans]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanningSettingsRequest"
+      responses:
+        "200":
+          description: The planning settings as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanningSettings"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -1950,6 +2556,10 @@ components:
             The admin's invite code. Needed unless the server waits for its first account. Case, dashes and spaces
             don't matter.
           examples: [ABCD-EFGH-JKMN-PQRS]
+        name:
+          type: string
+          description: The account's name, as in `Account`. Optional; a blank one counts as none.
+          examples: [Alex]
     SignInRequest:
       type: object
       required: [email, password, device_name]
@@ -2005,11 +2615,41 @@ components:
           type: string
         email:
           type: string
+        name:
+          type: string
+          description: |
+            What the app calls the person, 1 to 100 characters, stored trimmed. Left out when the account has none;
+            the app shows the email instead.
         is_admin:
           type: boolean
         created_at:
           type: string
           format: date-time
+        password_changed_at:
+          type: string
+          format: date-time
+          description: When the password was last set, at sign-up or by a change. Left out by servers before 0.19.0.
+    AccountUpdate:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          description: At most 254 characters, as in `RegisterRequest`.
+        name:
+          type: string
+          description: |
+            1 to 100 characters, without control characters. Left out, or blank, removes the account's name.
+    PasswordChange:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          description: The account's password now, at most 256 characters.
+        new_password:
+          type: string
+          description: 8 to 256 characters.
     DeleteAccountRequest:
       type: object
       required: [password]
@@ -2120,6 +2760,875 @@ components:
         unit_settings:
           $ref: "#/components/schemas/ExportedUnitSettings"
           description: Absent when the account never changed them.
+        solved_weeks:
+          type: array
+          description: The planner's answers for the account's weeks, oldest first.
+          items:
+            $ref: "#/components/schemas/ExportedSolvedWeek"
+        plans:
+          type: array
+          description: The account's training plans, the oldest first, ended ones included.
+          items:
+            $ref: "#/components/schemas/ExportedPlan"
+        planning_settings:
+          $ref: "#/components/schemas/ExportedPlanningSettings"
+          description: Absent when the account never saved them.
+        muscle_half_lives:
+          type: array
+          description: |
+            The muscle half-lives learned from the account's soreness check-ins, by muscle. A muscle left out keeps
+            the default half-life.
+          items:
+            $ref: "#/components/schemas/ExportedMuscleHalfLife"
+    PlanSport:
+      type: string
+      enum: [run, bike, triathlon]
+      description: A plan's sport. A triathlon plan covers swimming, cycling and running.
+    PlanGoalType:
+      type: string
+      enum: [event, performance, habit]
+      description: |
+        An event is a race on a date (`end_date`), optionally with a target time. A performance is a number to reach
+        by a date or, without `end_date`, as soon as possible. A habit is a routine to keep or build. A triathlon plan
+        is an event.
+    PlanPriority:
+      type: string
+      enum: [primary, secondary]
+      description: The primary plan gets its key sessions first; a secondary plan fills what is left.
+    PlanStatus:
+      type: string
+      enum: [active, paused, ended]
+    PlanGoal:
+      type: object
+      additionalProperties: false
+      description: |
+        A plan's goal: the fields its goal type and sport use, and no others (a field another goal type uses is
+        refused). An event takes `event_name`, `distance_km` (running and cycling) or `race_type` (a triathlon, with
+        `custom_legs_km` for a custom one), and `target_seconds`. A performance takes `metric` and its target:
+        `distance_km` and `target_seconds` for a race time, `target_watts` for FTP (cycling), `target_pace_s_per_km`
+        for threshold pace (running). A habit takes any of `sessions_per_week`, `weekly_distance_km` and
+        `weekly_hours`. Values are metric.
+      properties:
+        event_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        race_type:
+          type: string
+          enum: [sprint, olympic, "70.3", ironman, custom]
+          description: A triathlon's distance.
+        custom_legs_km:
+          type: object
+          required: [swim, bike, run]
+          additionalProperties: false
+          description: A custom triathlon's legs, each more than 0 and at most 1000 km.
+          properties:
+            swim:
+              type: number
+            bike:
+              type: number
+            run:
+              type: number
+        distance_km:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+        target_seconds:
+          type: integer
+          minimum: 60
+          maximum: 604800
+          description: The finish time aimed for.
+        metric:
+          type: string
+          enum: [race_time, ftp, threshold_pace]
+        target_watts:
+          type: integer
+          minimum: 50
+          maximum: 700
+        target_pace_s_per_km:
+          type: integer
+          minimum: 120
+          maximum: 720
+        sessions_per_week:
+          type: integer
+          minimum: 1
+          maximum: 14
+        weekly_distance_km:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 2000
+        weekly_hours:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 40
+    PlanTarget:
+      type: object
+      description: The goal of a plan merged into this one, a secondary target.
+      required: [name, sport, goal_type, goal, start_date]
+      properties:
+        name:
+          type: string
+        sport:
+          $ref: "#/components/schemas/PlanSport"
+        goal_type:
+          $ref: "#/components/schemas/PlanGoalType"
+        goal:
+          $ref: "#/components/schemas/PlanGoal"
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+    PlanRequest:
+      type: object
+      required: [name, sport, goal_type, start_date]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sport:
+          $ref: "#/components/schemas/PlanSport"
+        goal_type:
+          $ref: "#/components/schemas/PlanGoalType"
+        goal:
+          $ref: "#/components/schemas/PlanGoal"
+        start_date:
+          type: string
+          format: date
+          description: The plan's first day. A triathlon plan starts 6 to 52 weeks before its race.
+        end_date:
+          type: string
+          format: date
+          description: |
+            The event's date, or the date a performance is aimed for; left out for an open-ended plan. Today or
+            later, and not before `start_date`.
+        priority:
+          $ref: "#/components/schemas/PlanPriority"
+          description: Left out, primary when no other plan is active and secondary otherwise.
+        merge:
+          type: boolean
+          default: false
+          description: Merge it into the plan of its sport rather than be refused (`409 same_sport_plan`).
+    PlanChange:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        priority:
+          $ref: "#/components/schemas/PlanPriority"
+        status:
+          $ref: "#/components/schemas/PlanStatus"
+    Plan:
+      type: object
+      required:
+        [id, name, sport, sports, goal_type, goal, targets, start_date, priority, status, weeks_built, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sport:
+          $ref: "#/components/schemas/PlanSport"
+        sports:
+          type: array
+          description: The sports its sessions are in (`swim`, `bike`, `run`).
+          items:
+            type: string
+        goal_type:
+          $ref: "#/components/schemas/PlanGoalType"
+        goal:
+          $ref: "#/components/schemas/PlanGoal"
+        targets:
+          type: array
+          description: The goals of the plans merged into it, its secondary targets.
+          items:
+            $ref: "#/components/schemas/PlanTarget"
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          description: Absent for an open-ended plan.
+        priority:
+          $ref: "#/components/schemas/PlanPriority"
+        status:
+          $ref: "#/components/schemas/PlanStatus"
+        ended_on:
+          type: string
+          format: date
+          description: The user's date it ended.
+        merged_into:
+          type: string
+          description: The plan it was merged into, when that is how it ended.
+        weeks_built:
+          type: boolean
+          description: |
+            Whether the planner has built its weeks. A triathlon plan's are built by the next `week_solve`; running
+            and cycling plans have none until their catalogues come.
+        progress:
+          $ref: "#/components/schemas/PlanProgress"
+          description: How far the plan has come on the user's date. Absent until its weeks are built.
+        phases:
+          type: array
+          description: Its phases in order. Absent until its weeks are built.
+          items:
+            $ref: "#/components/schemas/PlanPhase"
+        weeks:
+          type: array
+          description: Each week's targets, past, this week and ahead. Absent until its weeks are built.
+          items:
+            $ref: "#/components/schemas/PlanWeekTarget"
+        goal_check:
+          $ref: "#/components/schemas/GoalCheck"
+          description: |
+            The goal time's realism check, from the thresholds in force when the weeks were last built (they are built
+            again after a change of planning settings). Absent without a goal time or before the weeks are built.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PlanProgress:
+      type: object
+      description: How far a plan has come ("Week 4 of 17", "13 weeks to race day").
+      required: [stage, weeks, weeks_left]
+      properties:
+        stage:
+          type: string
+          enum: [not_started, in_progress, finished]
+        week:
+          type: integer
+          minimum: 1
+          description: This week's number (1 for the first). Only in progress.
+        weeks:
+          type: integer
+          minimum: 1
+          description: The plan's weeks, race week included.
+        phase:
+          $ref: "#/components/schemas/PlanPhaseName"
+          description: This week's phase. Only in progress.
+        weeks_left:
+          type: integer
+          minimum: 0
+          description: The weeks after this one (to race week, for an event plan); every week before the plan starts.
+    PlanPhaseName:
+      type: string
+      description: |
+        A training phase (docs/training-science.md): `prep`, `base`, `build`, `peak` or `taper`. An app shows a name
+        it doesn't know as it is.
+      examples: [base]
+    PlanPhase:
+      type: object
+      description: |
+        A run of consecutive weeks in one phase. A phase can come back after a change of race (build, base, build).
+      required: [phase, first_week, last_week, start_date, end_date]
+      properties:
+        phase:
+          $ref: "#/components/schemas/PlanPhaseName"
+        first_week:
+          type: integer
+          minimum: 1
+        last_week:
+          type: integer
+          minimum: 1
+        start_date:
+          type: string
+          format: date
+          description: Its first week's Monday.
+        end_date:
+          type: string
+          format: date
+          description: Its last week's Sunday.
+    PlanWeekTarget:
+      type: object
+      description: One week of a plan as the planner built it, before any edit or solve.
+      required: [number, start_date, phase, hours, recovery, race_week, test, days, sessions, tss, when]
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        start_date:
+          type: string
+          format: date
+          description: The week's Monday.
+        phase:
+          $ref: "#/components/schemas/PlanPhaseName"
+        hours:
+          type: number
+          minimum: 0
+          description: The week's training hours.
+        recovery:
+          type: boolean
+        race_week:
+          type: boolean
+        test:
+          type: boolean
+          description: A test week, whose threshold sessions are the tests.
+        days:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: The week's days in the plan; fewer than 7 in a first week that starts after its Monday.
+        sessions:
+          type: integer
+          minimum: 0
+        longest_minutes:
+          type: integer
+          minimum: 0
+          description: The week's longest session. Absent for a week without sessions.
+        tss:
+          type: integer
+          minimum: 0
+          description: The sessions' projected training stress (minutes × intensity factor², by intensity).
+        when:
+          type: string
+          enum: [past, current, ahead]
+          description: The week against the user's date.
+    GoalCheck:
+      type: object
+      description: |
+        A goal time against today's estimate and the best the weeks left can reasonably reach (docs/training-science.md,
+        "Goal time"), from the user's thresholds (FTP, run threshold pace, CSS).
+      required: [verdict, goal_seconds, estimate_seconds, reachable_seconds, realistic_seconds, weeks_left, missing, legs]
+      properties:
+        verdict:
+          type: string
+          description: |
+            `ahead` when today's estimate already makes the goal; `realistic` when the weeks left can reasonably bring
+            it; `out_of_reach` when a leg's goal needs more than they can bring; `unknown` with no threshold to judge
+            any leg by. An app shows a verdict it doesn't know as `unknown`.
+          examples: [realistic]
+        goal_seconds:
+          type: integer
+          minimum: 0
+        estimate_seconds:
+          type: integer
+          minimum: 0
+          description: The race from today's thresholds (the typical pace for a sport without one).
+        reachable_seconds:
+          type: integer
+          minimum: 0
+          description: The race from the thresholds improved over the weeks left. With `estimate_seconds`, the range predicted.
+        realistic_seconds:
+          type: integer
+          minimum: 0
+          description: A goal every leg can reach, to the minute, to suggest when the goal is out of reach.
+        weeks_left:
+          type: integer
+          minimum: 0
+          description: The weeks the improvement is counted over, race week left out.
+        missing:
+          type: array
+          description: The sports (`swim`, `bike`, `run`) without a threshold, estimated at the typical pace.
+          items:
+            type: string
+        legs:
+          type: array
+          description: Each leg and transition, in race order.
+          items:
+            $ref: "#/components/schemas/GoalCheckLeg"
+    GoalCheckLeg:
+      type: object
+      required: [name, goal_seconds, estimate_seconds, reachable_seconds, from_threshold, out_of_reach]
+      properties:
+        name:
+          type: string
+        sport:
+          type: string
+          description: "`swim`, `bike` or `run`. Absent for a transition."
+        goal_seconds:
+          type: integer
+          minimum: 0
+          description: The leg's share of the goal.
+        estimate_seconds:
+          type: integer
+          minimum: 0
+        reachable_seconds:
+          type: integer
+          minimum: 0
+        from_threshold:
+          type: boolean
+        out_of_reach:
+          type: boolean
+    PlanPreview:
+      type: object
+      description: A plan as it would be, before it is started (`POST /api/v1/plans/preview`).
+      required: [buildable, priority, phases, weeks]
+      properties:
+        buildable:
+          type: boolean
+          description: |
+            Whether the planner builds this plan's weeks: a triathlon, until the running and cycling catalogues come.
+        merged_into:
+          type: string
+          description: The plan it would be merged into, with `merge`; what follows is that plan's.
+        priority:
+          $ref: "#/components/schemas/PlanPriority"
+          description: Its priority as it would start.
+        phases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanPhase"
+        weeks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanWeekTarget"
+        goal_check:
+          $ref: "#/components/schemas/GoalCheck"
+          description: Absent without a goal time or weeks.
+        first_week:
+          $ref: "#/components/schemas/PlanPreviewWeek"
+    PlanPreviewWeek:
+      type: object
+      description: The plan's first week that isn't over, solved with the other active plans.
+      required: [start_date, sessions, minutes, tss]
+      properties:
+        start_date:
+          type: string
+          format: date
+        sessions:
+          type: array
+          description: The plan's sessions, the placed ones by day and time, then any the solve dropped.
+          items:
+            $ref: "#/components/schemas/PlanPreviewSession"
+        minutes:
+          type: integer
+          minimum: 0
+          description: The placed sessions' minutes.
+        tss:
+          type: integer
+          minimum: 0
+          description: The placed sessions' projected training stress.
+    PlanPreviewSession:
+      type: object
+      required: [sport, name, minutes, intensity, key, long, tss]
+      properties:
+        sport:
+          type: string
+          description: "`swim`, `bike`, `run`, `brick` or `strength`, as the planner names it."
+        name:
+          type: string
+        minutes:
+          type: integer
+          minimum: 0
+        intensity:
+          type: string
+          enum: [easy, moderate, hard]
+        key:
+          type: boolean
+        long:
+          type: boolean
+        day:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 (Monday) to 6 (Sunday). Absent for a dropped session.
+        start:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: The local start, `HH:MM`. Absent for a dropped session.
+        tss:
+          type: integer
+          minimum: 0
+        dropped:
+          type: string
+          description: Why the solve dropped it, in plain words. Absent for a placed session.
+    PlanList:
+      type: object
+      required: [plans]
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/Plan"
+    PlanWeekView:
+      type: object
+      description: |
+        A solved week (`GET /api/v1/plan-weeks/{week_start}`). Fields may be added; the app ignores what it doesn't
+        know.
+      required: [week_start, solved_at, tss, plans, sessions, dropped, trade_offs, not_kept]
+      properties:
+        week_start:
+          type: string
+          format: date
+          description: The week's Monday.
+        solved_at:
+          type: string
+          format: date-time
+          description: When the week was last solved.
+        tss:
+          type: integer
+          minimum: 0
+          description: The week's planned load, the sum of its sessions' TSS.
+        plans:
+          type: array
+          description: The plans the week was solved with, the primary first.
+          items:
+            $ref: "#/components/schemas/PlanWeekPlan"
+        sessions:
+          type: array
+          description: The placed sessions, by day, then start.
+          items:
+            $ref: "#/components/schemas/PlannedSession"
+        dropped:
+          type: array
+          description: The sessions no day could hold.
+          items:
+            $ref: "#/components/schemas/DroppedSession"
+        trade_offs:
+          type: array
+          description: Why the week is as it is, in plain words, one line each.
+          items:
+            type: string
+        not_kept:
+          type: array
+          description: The sessions the user put somewhere that the solve couldn't keep there.
+          items:
+            $ref: "#/components/schemas/NotKeptPin"
+    PlanWeekPlan:
+      type: object
+      description: One plan the week was solved with, and its share of the week.
+      required: [plan_id, priority, recovery, race_week, tss]
+      properties:
+        plan_id:
+          type: string
+          description: The plan's id (`Plan.id`); sessions and drops name it.
+        name:
+          type: string
+          description: The plan's name now. Absent when the plan is gone and the solve didn't name it.
+        priority:
+          $ref: "#/components/schemas/PlanPriority"
+          description: Its priority when the week was solved.
+        sport:
+          $ref: "#/components/schemas/PlanSport"
+          description: Absent when the plan is gone.
+        phase:
+          type: string
+          description: The week's phase in the plan (`Prep`, `Base`, `Build`, `Peak`, `Taper`), when the plan has phases.
+        week:
+          type: integer
+          minimum: 1
+          description: The week's number in the plan, from 1.
+        weeks:
+          type: integer
+          minimum: 1
+          description: How many weeks the plan has, when they are built.
+        recovery:
+          type: boolean
+          description: A recovery week of the plan.
+        race_week:
+          type: boolean
+        tss:
+          type: integer
+          minimum: 0
+          description: The plan's planned load this week, the sum of its sessions' TSS.
+    PlannedSession:
+      type: object
+      description: A placed session of a solved week.
+      required:
+        [id, name, sport, intensity, date, weekday, start, window, minutes, tss, key, long, test, indoor, commute, away, shortened]
+      properties:
+        id:
+          type: string
+          description: The session's id in the week; the week's edits and pins name it.
+        plan_id:
+          type: string
+          description: The plan it belongs to (`PlanWeekPlan.plan_id`). Absent for a session of no plan.
+        name:
+          type: string
+        sport:
+          type: string
+          description: "`swim`, `bike`, `run`, `brick` or `strength`; other values may come."
+        intensity:
+          type: string
+          description: "`easy`, `moderate` or `hard`; other values may come."
+        date:
+          type: string
+          format: date
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 for Monday to 6 for Sunday.
+        start:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: The local start, `HH:MM`, 24-hour.
+        window:
+          type: string
+          description: The training window it is in, or `Commute` for a session done wholly on commute legs.
+        minutes:
+          type: integer
+          minimum: 0
+          description: Its length, commute legs included.
+        tss:
+          type: integer
+          minimum: 0
+          description: Its planned load, from its minutes and intensity.
+        key:
+          type: boolean
+          description: A key session of its plan.
+        long:
+          type: boolean
+        test:
+          type: boolean
+          description: A threshold test.
+        indoor:
+          type: boolean
+        commute:
+          type: boolean
+          description: Done on commute legs, wholly or in part.
+        away:
+          type: boolean
+          description: On a day away from home.
+        shortened:
+          type: boolean
+        place:
+          type: string
+          description: The pool, gym or track it is at (`pool`, `gym`, `track`). Absent at home, from the door or away.
+        mark:
+          type: string
+          description: A change of the week's windows moved it (`Moved`) or shortened it (`Shorter`).
+        mark_from:
+          type: string
+          description: Where or how long it was before, in plain words.
+        weather_change:
+          type: string
+          description: What the weather changed, in plain words.
+        trade_off:
+          type: string
+          description: Why the plan changed its length, in plain words.
+        swapped_from:
+          type: string
+          description: A version for a day away from home, and what it was instead.
+        workout:
+          $ref: "#/components/schemas/PlannedWorkout"
+    PlannedWorkout:
+      type: object
+      description: |
+        A placed session's workout at its placed length, the targets in the user's units: watts from FTP, paces from
+        threshold pace or CSS, heart rate, or RPE without a threshold.
+      required: [summary, minutes, steps]
+      properties:
+        summary:
+          type: string
+        note:
+          type: string
+        basis:
+          type: string
+          description: What the targets are from (FTP, threshold pace, CSS, RPE).
+        minutes:
+          type: integer
+          minimum: 0
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedWorkoutStep"
+    PlannedWorkoutStep:
+      type: object
+      required: [part, sport, what, target, zone, main]
+      properties:
+        part:
+          type: string
+          description: Warm-up, main set, cool-down…
+        sport:
+          type: string
+        what:
+          type: string
+        target:
+          type: string
+        zone:
+          type: string
+        main:
+          type: boolean
+          description: Part of the main set.
+    DroppedSession:
+      type: object
+      description: A session no day of the week could hold.
+      required: [id, name, sport, intensity, minutes, tss, key, long, reason]
+      properties:
+        id:
+          type: string
+        plan_id:
+          type: string
+          description: The plan that gave it up.
+        name:
+          type: string
+        sport:
+          type: string
+        intensity:
+          type: string
+        minutes:
+          type: integer
+          minimum: 0
+        tss:
+          type: integer
+          minimum: 0
+        key:
+          type: boolean
+        long:
+          type: boolean
+        reason:
+          type: string
+          description: Why no day fit it, in plain words. A secondary plan's starts with the plan's name.
+    NotKeptPin:
+      type: object
+      required: [session_id, reason]
+      properties:
+        session_id:
+          type: string
+        reason:
+          type: string
+    PlanningSettings:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          type: object
+          additionalProperties: true
+          description: The planner's `Settings` fields (`contracts/planner.yaml`), less the ones Pulse holds itself.
+        updated_at:
+          type: string
+          format: date-time
+          description: Absent until saved.
+    PlanningSettingsRequest:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          type: object
+          additionalProperties: true
+    ExportedPlan:
+      type: object
+      description: A training plan as stored, its goal, targets and built weeks as JSON.
+      required: [id, name, sport, goal_type, goal, targets, start_date, priority, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sport:
+          type: string
+        goal_type:
+          type: string
+        goal:
+          type: object
+          additionalProperties: true
+        targets:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        start_date:
+          type: string
+        end_date:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        ended_on:
+          type: string
+        merged_into:
+          type: string
+        weeks:
+          type: array
+          description: Its weeks as the planner built them (`PlanWeek` in `contracts/planner.yaml`).
+          items:
+            type: object
+            additionalProperties: true
+        goal_check:
+          type: object
+          additionalProperties: true
+          description: The goal check the planner built the weeks with (`GoalCheck` in `contracts/planner.yaml`).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportedPlanningSettings:
+      type: object
+      required: [settings, updated_at]
+      properties:
+        settings:
+          type: object
+          additionalProperties: true
+        time_zone:
+          type: string
+          description: The IANA time zone the week solves run on.
+        updated_at:
+          type: string
+          format: date-time
+    ExportedSolvedWeek:
+      type: object
+      description: |
+        A solved week: the planner's answer and what the week was solved with, as the internal planner contract's JSON
+        (`contracts/planner.yaml`).
+      required: [week_start, plans, pins, solution, solved_today, solved_now, solved_at]
+      properties:
+        week_start:
+          type: string
+          description: The week's Monday, a local date.
+        plans:
+          type: array
+          description: The active plans' weeks it was solved with (`WeekPlan`).
+          items:
+            type: object
+            additionalProperties: true
+        edits:
+          type: object
+          additionalProperties: true
+          description: The week's edits (`WeekEdits`). Absent without any.
+        pins:
+          type: array
+          description: Where the user put sessions (`Pin`).
+          items:
+            type: object
+            additionalProperties: true
+        solution:
+          type: object
+          additionalProperties: true
+          description: |
+            The planner's answer (`SolveWeekResponse`): the placements with their workouts, and why the week is as it
+            is (the dropped sessions, the trade-offs, the decisions to ask and the pins not kept).
+        solved_today:
+          type: string
+          description: The user's local date when it was solved.
+        solved_now:
+          type: string
+          description: The user's local time when it was solved, `HH:MM`.
+        solved_at:
+          type: string
+          format: date-time
+    ExportedMuscleHalfLife:
+      type: object
+      description: |
+        One muscle's learned half-life (`docs/pulse/scoring.md`, "Muscle readiness", Calibration): its default
+        half-life times `factor`.
+      required: [muscle, factor, raised_on, updated_at]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        factor:
+          type: number
+          minimum: 1
+          maximum: 1.5
+          description: What the muscle's default half-life is multiplied by.
+        raised_on:
+          type: string
+          format: date
+          description: The local date of the check-in that last raised it.
+        updated_at:
+          type: string
+          format: date-time
     ExportedDevice:
       type: object
       required: [id, name, created_at, last_used_at]
@@ -2282,6 +3791,9 @@ components:
           type: integer
         reps_max:
           type: integer
+        rir:
+          type: integer
+          description: The reps in reserve each set is assumed to end with. Left out for the default, 2.
     ExportedCheckIn:
       type: object
       required: [local_date, utc_offset_min, soreness, ill, created_at, updated_at]
@@ -2390,6 +3902,25 @@ components:
         nap_seconds:
           type: integer
           description: Naps on the calendar date.
+        sleep_stages:
+          type: array
+          description: The night's stages over time, oldest first.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/SleepSpan"
+        sleep_lowest_hr:
+          type: integer
+          description: The lowest heart rate during the night's sleep.
+        sleep_lowest_hr_at:
+          type: string
+          format: date-time
+          description: When the lowest heart rate was, its first reading.
+        sleep_respiration_avg:
+          type: number
+          description: The night's average breathing rate, in breaths a minute.
+        sleep_awake_count:
+          type: integer
+          description: How many times the night's sleep was woken.
         resting_hr:
           type: integer
         body_battery_high:
@@ -2460,6 +3991,74 @@ components:
         key:
           type: string
           description: The Personal API key, 8 to 512 characters with no spaces (surrounding whitespace is removed).
+    IntervalsStatus:
+      type: object
+      description: The account's intervals.icu connection. `last_send` is left out until a daily send finishes.
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+          description: Whether a key is saved.
+        key:
+          $ref: "#/components/schemas/IntervalsKey"
+        last_send:
+          $ref: "#/components/schemas/IntervalsLastSend"
+    IntervalsKey:
+      type: object
+      description: The saved key, as far as it is shown. Absent when no key is saved.
+      required: [last4, saved_at]
+      properties:
+        last4:
+          type: string
+          description: The key's last 4 characters.
+        saved_at:
+          type: string
+          format: date-time
+    IntervalsLastSend:
+      type: object
+      description: |
+        The last daily send: how many of the workouts planned from `first` to `last` are on the intervals.icu calendar
+        as planned, and the first failure, worded for the user, when one failed.
+      required: [at, workouts, sent, first, last]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When the send ran.
+        workouts:
+          type: integer
+          description: The watch workouts planned from `first` to `last` (two for a brick).
+        sent:
+          type: integer
+          description: How many of them are on the intervals.icu calendar as planned.
+        error:
+          type: string
+          description: The send's first failure, worded for the user. Absent when nothing failed.
+        first:
+          $ref: "#/components/schemas/LocalDate"
+        last:
+          $ref: "#/components/schemas/LocalDate"
+    IntervalsKeyRequest:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          description: The intervals.icu API key, 8 to 512 characters with no spaces (surrounding whitespace is removed).
+    IntervalsDisconnected:
+      type: object
+      description: What disconnecting removed from intervals.icu.
+      required: [removed, left]
+      properties:
+        removed:
+          type: integer
+          description: Workouts removed from the intervals.icu calendar.
+        left:
+          type: integer
+          description: Workouts that couldn't be removed; the user deletes them on intervals.icu.
+        message:
+          type: string
+          description: A sentence for the user about the workouts removed or left. Absent when none had been sent.
     MacroFactorImportRequest:
       type: object
       required: [time_zone, file_base64]
@@ -2663,6 +4262,81 @@ components:
           type: string
           format: date-time
         expires_at:
+          type: string
+          format: date-time
+    AdminInvite:
+      type: object
+      description: An invite the admin created, without its code. Open while `used_at` is absent and `expires_at` is ahead.
+      required: [id, created_at, expires_at]
+      properties:
+        id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+          description: When an account was created with it; absent while unused.
+        used_by:
+          $ref: "#/components/schemas/AdminInviteAccount"
+    AdminInviteAccount:
+      type: object
+      description: The account an invite created. Absent once that account is deleted.
+      required: [id, email]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+    AdminInviteList:
+      type: object
+      required: [invites]
+      properties:
+        invites:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/AdminInvite"
+    AdminUser:
+      type: object
+      description: An account on the server, and its jobs. Never its health data.
+      required: [id, email, is_admin, created_at, jobs]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        is_admin:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        jobs:
+          type: array
+          description: The account's jobs by kind (`garmin_sync` is its Garmin sync). Empty until they are scheduled.
+          items:
+            $ref: "#/components/schemas/JobStatus"
+    AdminUserList:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          description: Oldest first; the admin is the first.
+          items:
+            $ref: "#/components/schemas/AdminUser"
+    PlannerStatus:
+      type: object
+      required: [reachable, checked_at]
+      properties:
+        reachable:
+          type: boolean
+          description: Whether `pulse-planner` answered its `/healthz` in time.
+        checked_at:
           type: string
           format: date-time
     JobStatus:
@@ -3091,6 +4765,12 @@ components:
         duration_s:
           type: number
           minimum: 0
+        avg_hr_bpm:
+          type: number
+          description: Its average heart rate, from the first recording that has one. Left out when none has.
+        energy_kcal:
+          type: number
+          description: The energy it spent, as the first recording that has it recorded it. Left out when none has.
         name:
           type: string
           description: The session's title, from the first recording that has one. Left out when none has.
@@ -3139,7 +4819,7 @@ components:
       type: object
       description: |
         The routine's template sets for the session, when it has a routine and no real sets. Each template set counts
-        as a hard set at an assumed 2 reps in reserve, multiplied by `scale`: the session's length over the routine's
+        as a hard set at its exercise's reps in reserve (2 unless the routine sets one), multiplied by `scale`: the session's length over the routine's
         usual length, clamped to 0.7–1.3 (`scaled`), or 1 when the routine has no usual length.
       required: [scale, scaled, exercises]
       properties:
@@ -3174,7 +4854,7 @@ components:
           type: integer
         rir:
           type: number
-          description: The reps in reserve each set is assumed to end with.
+          description: The reps in reserve each set is assumed to end with, the routine exercise's or else 2.
     StrengthLogged:
       type: object
       description: The real sets an imported Workout Log gave the session. Left out when none did.
@@ -4521,8 +6201,9 @@ components:
       type: object
       description: |
         One exercise of a routine: its name as the program writes it (1 to 100 characters), 1 to 20 template sets of
-        `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `exercise_id` picks a
-        catalogue exercise or one of the account's own for it; without one, the name is matched.
+        `reps_min` to `reps_max` reps (1 to 100; `reps_max` is `reps_min` when left out). `rir`, 0 to 10, is the reps
+        in reserve each set is assumed to end with; left out, 2. `exercise_id` picks a catalogue exercise or one of
+        the account's own for it; without one, the name is matched.
       required: [name, sets, reps_min]
       properties:
         name:
@@ -4534,6 +6215,8 @@ components:
         reps_min:
           type: integer
         reps_max:
+          type: integer
+        rir:
           type: integer
     Routine:
       type: object
@@ -4586,6 +6269,9 @@ components:
           type: integer
         reps_max:
           type: integer
+        rir:
+          type: integer
+          description: The reps in reserve each set is assumed to end with. Left out when not given, for the default, 2.
         muscles:
           type: array
           items:
@@ -4847,11 +6533,33 @@ components:
           type: integer
           minimum: 0
           description: For `meals`, the food entries within 30 minutes of each other counted as one; left out for daily totals.
+        meal_details:
+          type: array
+          description: |
+            For `meals`, each meal in `meals` by start, from the food entries whose time is known. Left out for daily
+            totals and when no entry's time is known; optional so a day cached by an earlier app version still reads.
+          items:
+            $ref: "#/components/schemas/TimelineMeal"
         energy_kcal:
           type: number
           description: For `meals`.
         activity:
           $ref: "#/components/schemas/DayActivity"
+    TimelineMeal:
+      type: object
+      description: One meal of the day's timeline.
+      required: [start_at]
+      properties:
+        start_at:
+          type: string
+          format: date-time
+          description: Its first food entry's time.
+        meal_type:
+          type: string
+          description: |
+            The meal type most of its entries name (`breakfast`, `lunch`, `dinner` or `snack`), when the source gives
+            one; left out otherwise. A plain string, so a type added later doesn't break released apps: the app names
+            a meal it doesn't know from its time of day.
     Day:
       type: object
       required: [date, recovery, strain, sleep, fuel, muscles, timeline]
@@ -5162,6 +6870,13 @@ components:
           description: Steps outside the activities. Left out when no source sent steps.
         steps_tss:
           type: number
+        steps_strain:
+          type: number
+          minimum: 0
+          maximum: 21
+          description: |
+            The steps' share of the day's strain: the day's strain less its strain without `steps_tss`
+            (`docs/pulse/scoring.md`, "Strain"). Left out when no source sent steps.
         missing:
           type: array
           items:
@@ -5244,6 +6959,48 @@ components:
           format: date-time
         utc_offset_min:
           type: integer
+        stages:
+          type: array
+          description: |
+            The night's stages over time, oldest first, from the same source as its totals (Garmin's timeline, else the
+            phone's sleep session). Left out when the source has no timeline.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/SleepSpan"
+        awake_count:
+          type: integer
+          description: How many times sleep was woken (Garmin's count, else the stretches awake within the timeline).
+        deep_usual:
+          $ref: "#/components/schemas/StageUsual"
+        rem_usual:
+          $ref: "#/components/schemas/StageUsual"
+        light_usual:
+          $ref: "#/components/schemas/StageUsual"
+    SleepSpan:
+      type: object
+      description: |
+        One stretch of one sleep stage. `asleep` is sleep the source didn't stage (a phone that records only asleep and
+        awake).
+      required: [stage, start, end]
+      properties:
+        stage:
+          $ref: "#/components/schemas/SleepSpanStage"
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+          description: After `start`.
+    SleepSpanStage:
+      type: string
+      enum: [deep, light, rem, awake, asleep]
+    StageUsual:
+      type: string
+      description: |
+        The night's share of a stage against the person's usual range for it: the mean share of the 30 nights before,
+        give or take one standard deviation (`docs/pulse/scoring.md`, "Sleep").
+      enum: [low, normal, high]
     SleepComponent:
       type: object
       required: [part, score, weight]
@@ -5334,6 +7091,16 @@ components:
         resting_hr:
           type: number
           description: The night's resting heart rate.
+        lowest_hr:
+          type: number
+          description: The lowest heart rate during the night's sleep (Garmin).
+        lowest_hr_at:
+          type: string
+          format: date-time
+          description: When the lowest heart rate was.
+        breathing_rate:
+          type: number
+          description: The night's average breathing rate, in breaths a minute (Garmin).
         overnight_note:
           $ref: "#/components/schemas/Insight"
     MuscleReadinessEntry:
@@ -5433,14 +7200,23 @@ components:
           type: string
         name:
           type: string
+        scale:
+          type: number
+          minimum: 0.7
+          maximum: 1.3
+          description: |
+            With `session_id`, what its template sets were multiplied by for the session's length (as
+            `StrengthTemplate.scale`). Left out without `session_id`, or when the routine has no usual length.
         not_ready:
           type: array
-          description: Its primary muscles under 40 now.
+          description: Its primary muscles under 40 now (without the session's sets, with `session_id`).
           items:
             $ref: "#/components/schemas/Muscle"
         after:
           type: array
-          description: Its primary muscles' readiness if it were done now, at its template sets.
+          description: |
+            Its primary muscles' readiness if it were done now at its template sets, or with `session_id` as that
+            session (its template scaled by the session's length).
           items:
             $ref: "#/components/schemas/MuscleAfter"
     TrainDay:
@@ -5788,6 +7564,24 @@ components:
       description: |
         The user's IANA time zone (`Europe/Paris`), which places a recording without its own UTC offset on a local
         date and tells whether the date is over. UTC when left out.
+      schema:
+        type: string
+    PlanTimeZone:
+      name: time_zone
+      in: query
+      required: false
+      description: |
+        The user's IANA time zone (`Europe/Paris`), which gives today's date for the plan's rules and is kept as the
+        clock the week solves run on. UTC when left out (and the one kept stays).
+      schema:
+        type: string
+    PlanReadTimeZone:
+      name: time_zone
+      in: query
+      required: false
+      description: |
+        The user's IANA time zone (`Europe/Paris`), which gives today's date for the plans' progress. Left out, the
+        clock the week solves run on (the last one sent with a plan change), else UTC. Not kept.
       schema:
         type: string
     ScoreRangeParam:

@@ -5,6 +5,7 @@ its window, and with no travel set the plan is as before (synthetic data only)."
 import time as clock
 from datetime import date, time
 
+from race import race_settings
 from rules import assert_hard_rules, assert_travel_rules
 
 from tri_planner import draft
@@ -29,7 +30,7 @@ ALL_DAY = FacilityHours.from_text("5:00–22:00", "5:00–22:00")
 
 def athlete(**travel: int) -> Settings:
     """A pool, gym and track open all day, nothing at home, and these one-way trips ("pool": 20)."""
-    return Settings(
+    return race_settings(
         home_trainer=False,
         home_treadmill=False,
         facilities={Facility.POOL: ALL_DAY, Facility.GYM: ALL_DAY, Facility.TRACK: ALL_DAY},
@@ -150,7 +151,7 @@ def test_the_trade_offs_say_when_travel_sets_the_start():
 
 
 def test_a_season_with_travel_keeps_every_rule_and_solves_fast():
-    s = Settings().model_copy(
+    s = race_settings().model_copy(
         update={
             "travel_minutes": {Facility.POOL: 20, Facility.GYM: 15, Facility.TRACK: 10},
             "same_building": [(Facility.POOL, Facility.GYM)],

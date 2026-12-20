@@ -18,8 +18,10 @@ use http_body_util::BodyExt;
 use pulse_api::account_data::{Exported, USER_TABLES};
 use pulse_api::activity_files;
 use pulse_api::app::{AppState, router};
+use pulse_api::exercises::Muscle;
 use pulse_api::garmin::store as garmin;
 use pulse_api::jobs::repo as jobs;
+use pulse_api::muscle_calibration;
 use pulse_api::secret_box::{SecretKind, ServerKey};
 use pulse_api::user_secrets;
 use serde_json::{Value, json};
@@ -38,11 +40,12 @@ fn app(pool: &AnyPool, files: &Path) -> Router {
     router(AppState {
         db: pool.clone(),
         http: reqwest::Client::new(),
-        planner_url: "http://127.0.0.1:9".to_owned(),
+        planner: pulse_api::planner::Planner::new("http://127.0.0.1:9").unwrap(),
         ready_timeout: Duration::from_millis(500),
         files_dir: files.to_path_buf(),
         secret_key: Some(key()),
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        intervals_url: "http://127.0.0.1:9".into(),
         auth_limiter: pulse_api::auth::limits::AuthLimiter::new(Default::default()),
     })
 }
@@ -99,6 +102,16 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     garmin::save_activity(pool, &scope, &activity, 1).await.unwrap();
     let mut day = pulse_api::garmin::DailyMetrics::empty("2026-03-02".parse().unwrap());
     day.steps = Some(9_000 + i64::from(n));
+    day.sleep_seconds = Some(25_000);
+    day.sleep_stages = Some(vec![pulse_api::garmin::parse::SleepSpan {
+        stage: pulse_api::garmin::parse::SleepLevel::Rem,
+        start_at: 1_772_400_000_000,
+        end_at: 1_772_401_800_000,
+    }]);
+    day.sleep_lowest_hr = Some(45 + i64::from(n));
+    day.sleep_lowest_hr_at = Some(1_772_401_000_000);
+    day.sleep_respiration_avg = Some(14.5);
+    day.sleep_awake_count = Some(3);
     garmin::save_day(pool, &scope, &day, 1).await.unwrap();
     garmin::finish_sync(pool, &scope, "2026-01-05", "2026-03-03", 1).await.unwrap();
     assert!(jobs::try_lock(pool, &scope, "test", "garmin_sync", 1_000, 2_000).await.unwrap());
@@ -111,7 +124,7 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
         "name": format!("Invented Day {n}"), "usual_minutes": 50,
         "exercises": [
             { "name": format!("Invented Sled Push {n}"), "sets": 3, "reps_min": 8, "reps_max": 10 },
-            { "name": "Bench Press", "sets": 2, "reps_min": 5 },
+            { "name": "Bench Press", "sets": 2, "reps_min": 5, "rir": 1 },
         ],
     });
     let (status, created) = call(app, "POST", "/api/v1/routines", token, Some(routine)).await;
@@ -174,6 +187,69 @@ async fn seed(app: &Router, pool: &AnyPool, files: &Path, user: &TestUser, n: u8
     };
     let id = pulse_api::notifications::raise(pool, &scope, &raise, 3_000).await.unwrap().unwrap();
     pulse_api::notifications::delivered(pool, &scope, &user.device_id, &[id], 3_000).await.unwrap();
+
+    // A solved week, as the planner answered it (an invented, empty week).
+    let week = pulse_api::solved_weeks::SolvedWeek {
+        week_start: "2026-03-02".into(),
+        plans: vec![],
+        edits: Some(json!({ "keeps": [format!("invented-session-{n}")] })),
+        pins: vec![],
+        solution: serde_json::from_value(json!({
+            "week_start": "2026-03-02", "placements": [], "dropped": [], "fixed": [], "trade_offs": [],
+            "decisions": [], "not_kept": {}, "cost": n, "optimal": true, "day_after": null,
+        }))
+        .unwrap(),
+        solved_today: "2026-03-02".into(),
+        solved_now: "07:00".into(),
+        solved_at: 4_000,
+    };
+    pulse_api::solved_weeks::save(pool, &scope, &week).await.unwrap();
+
+    // A workout sent to intervals.icu, and the last send's summary.
+    {
+        use pulse_api::send_workouts::{LastSend, Rows, Sent, repo};
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 3, 4).unwrap();
+        let sent = Sent {
+            key: "2026-03-02/run-1".into(),
+            week_start: day - chrono::TimeDelta::days(2),
+            session_id: "run-1".into(),
+            part: String::new(),
+            day,
+            event_id: Some(format!("invented-event-{n}")),
+            fingerprint: Some("0".repeat(32)),
+            sent_at: chrono::DateTime::from_timestamp_millis(4_000),
+            updated_at: None,
+            error: None,
+            failed_at: None,
+        };
+        repo::DbRows { pool, user: &scope }.save(&sent).await.unwrap();
+        let last = LastSend {
+            at: chrono::DateTime::from_timestamp_millis(4_000).unwrap(),
+            workouts: 1,
+            sent: 1,
+            error: None,
+            first: day,
+            last: day + chrono::TimeDelta::days(6),
+        };
+        repo::set_last_send(pool, &scope, &last).await.unwrap();
+    }
+
+    // A training plan and the planning settings, through the endpoints.
+    let plan = json!({
+        "name": format!("Invented runs {n}"), "sport": "run", "goal_type": "habit", "start_date": "2026-03-02",
+        "goal": { "sessions_per_week": 3 },
+    });
+    let (status, body) = call(app, "POST", "/api/v1/plans?time_zone=Europe/Paris", token, Some(plan)).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let settings = json!({ "settings": { "rest_days": [n] } });
+    let (status, body) = call(app, "PUT", "/api/v1/planning-settings", token, Some(settings)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    // A half-life the muscle model learned from a soreness check-in.
+    let learned = muscle_calibration::Adjustment {
+        factor: 1.0 + f64::from(n) / 10.0,
+        raised_on: chrono::NaiveDate::from_ymd_opt(2026, 3, 2).unwrap(),
+    };
+    muscle_calibration::save(pool, &scope, Muscle::Quads, &learned, 5_000).await.unwrap();
     Seeded { fit, record_id }
 }
 
@@ -366,6 +442,8 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         let names: Vec<&str> =
             routines[0]["exercises"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["Invented Sled Push 2", "Bench Press"], "{kind}: the exercises in order");
+        assert!(routines[0]["exercises"][0].get("rir").is_none(), "{kind}: the default left out");
+        assert_eq!(routines[0]["exercises"][1]["rir"], json!(1), "{kind}: its own reps in reserve");
         let check_ins = json["check_ins"].as_array().unwrap();
         assert_eq!(check_ins.len(), 1, "{kind}");
         assert_eq!(check_ins[0]["local_date"], json!("2026-03-02"), "{kind}");
@@ -375,7 +453,16 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
         let garmin_activities = json["garmin_activities"].as_array().unwrap();
         assert_eq!(garmin_activities.len(), 1, "{kind}");
         assert_eq!(garmin_activities[0]["name"], json!("Invented Garmin run 2"), "{kind}");
-        assert_eq!(json["garmin_days"], json!([{ "local_date": "2026-03-02", "steps": 9_002 }]), "{kind}");
+        assert_eq!(
+            json["garmin_days"],
+            json!([{
+                "local_date": "2026-03-02", "steps": 9_002, "sleep_seconds": 25_000,
+                "sleep_stages": [{ "stage": "rem", "start": "2026-03-01T21:20:00Z", "end": "2026-03-01T21:50:00Z" }],
+                "sleep_lowest_hr": 47, "sleep_lowest_hr_at": "2026-03-01T21:36:40Z", "sleep_respiration_avg": 14.5,
+                "sleep_awake_count": 3,
+            }]),
+            "{kind}"
+        );
         let imports = &json["macrofactor_imports"];
         assert_eq!(imports["last_import"]["workouts"], json!(1), "{kind}: {imports}");
         assert_eq!(imports["nutrition_days"][0]["values"]["weight_kg"], json!(62.0), "{kind}: {imports}");
@@ -398,6 +485,31 @@ async fn the_export_holds_the_users_own_rows_and_files_and_no_secret() {
             (&json["unit_settings"]["distance"], &json["unit_settings"]["week_start"]),
             (&json!("mi"), &json!("sunday")),
             "{kind}"
+        );
+        let weeks = json["solved_weeks"].as_array().unwrap();
+        assert_eq!(weeks.len(), 1, "{kind}");
+        assert_eq!(
+            (&weeks[0]["week_start"], &weeks[0]["edits"]["keeps"][0], &weeks[0]["solution"]["cost"]),
+            (&json!("2026-03-02"), &json!("invented-session-2"), &json!(2)),
+            "{kind}"
+        );
+        assert_eq!(weeks[0]["solved_at"], json!("1970-01-01T00:00:04Z"), "{kind}");
+        let plans = json["plans"].as_array().unwrap();
+        assert_eq!(plans.len(), 1, "{kind}");
+        assert_eq!(
+            (&plans[0]["name"], &plans[0]["goal"]["sessions_per_week"], &plans[0]["priority"]),
+            (&json!("Invented runs 2"), &json!(3), &json!("primary")),
+            "{kind}"
+        );
+        assert_eq!(
+            (&json["planning_settings"]["settings"], &json["planning_settings"]["time_zone"]),
+            (&json!({ "rest_days": [2] }), &json!("Europe/Paris")),
+            "{kind}"
+        );
+        assert_eq!(
+            json["muscle_half_lives"],
+            json!([{ "muscle": "quads", "factor": 1.2, "raised_on": "2026-03-02", "updated_at": "1970-01-01T00:00:05Z" }]),
+            "{kind}: only the user's own"
         );
         assert_eq!(json.get("notifications"), None, "{kind}");
         let links = json["strength_links"].as_array().unwrap();

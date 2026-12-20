@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import (
@@ -86,7 +87,7 @@ def test_a_test_week_holds_the_three_tests_as_hard_key_sessions(settings):
 
 
 def test_a_plan_without_prep_tests_in_its_first_week():
-    settings = Settings(race_date=date(2027, 6, 20), plan_start=date(2027, 4, 26))
+    settings = race_settings(race_date=date(2027, 6, 20), plan_start=date(2027, 4, 26))
     weeks = season(settings)
     assert Phase.PREP not in {w.phase for w in weeks}
     assert weeks[0].test
@@ -127,12 +128,12 @@ def test_strength_by_phase_and_split(settings):
 
 def test_too_short_a_plan_is_refused():
     with pytest.raises(ValueError):
-        season(Settings(plan_start=date(2027, 6, 1)))
+        season(race_settings(plan_start=date(2027, 6, 1)))
 
 
 def _weeks_before_race(weeks: int, **kw) -> Settings:
     race = date(2027, 6, 20)  # a Sunday; its Monday is June 14
-    return Settings(race_date=race, plan_start=date(2027, 6, 14) - timedelta(weeks=weeks - 1), **kw)
+    return race_settings(race_date=race, plan_start=date(2027, 6, 14) - timedelta(weeks=weeks - 1), **kw)
 
 
 def _counts(weeks) -> dict[Phase, int]:

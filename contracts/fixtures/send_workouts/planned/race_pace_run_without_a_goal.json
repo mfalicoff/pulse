@@ -1,6 +1,11 @@
 {
   "description": "The same race-pace run without a goal time: the race type's usual effort.",
   "input": {
+    "effort": {
+      "bike_ftp": 0.77,
+      "run_threshold": 0.9,
+      "swim_css_plus_s": 9
+    },
     "hot": false,
     "placement": {
       "day": 3,

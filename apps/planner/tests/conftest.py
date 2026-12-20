@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import pytest
 import time_machine
 from ortools.sat.python import cp_model
+from race import race_settings
 
 from tri_planner import scheduler
 from tri_planner.settings import Settings
@@ -59,7 +60,7 @@ def pytest_unconfigure(config):
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings()
+    return race_settings()
 
 
 @pytest.fixture

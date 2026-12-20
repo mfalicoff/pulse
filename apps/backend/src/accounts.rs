@@ -23,10 +23,14 @@ pub const ADMIN_SETTING: &str = "admin_user_id";
 pub struct User {
     pub id: String,
     pub email: String,
+    /// The account's name, 1 to 100 characters, if it has one.
+    pub name: Option<String>,
     pub password_hash: String,
     /// 1 for the admin, 0 otherwise.
     pub is_admin: i64,
     pub created_at: i64,
+    /// When the password was last set: at sign-up, then at each change.
+    pub password_changed_at: Option<i64>,
 }
 
 impl User {
@@ -69,6 +73,17 @@ struct RefreshRow {
     used_at: Option<i64>,
 }
 
+/// Changing the email or the name failed.
+#[derive(Debug, thiserror::Error)]
+pub enum ProfileError {
+    #[error("another account already uses this email")]
+    EmailTaken,
+    #[error("the account no longer exists")]
+    NotFound,
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum RegisterError {
     #[error("an account already uses this email")]
@@ -98,17 +113,25 @@ pub async fn setup_required(pool: &AnyPool) -> Result<bool, sqlx::Error> {
 /// The account with this (normalised) email: how sign-in finds a user.
 pub async fn user_by_email(pool: &AnyPool, email: &str) -> Result<Option<User>, sqlx::Error> {
     // isolation: unscoped, sign-in finds the account by its email before anyone is signed in
-    crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE email = $1", email)
-        .fetch_optional(pool)
-        .await
+    crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE email = $1",
+        email
+    )
+    .fetch_optional(pool)
+    .await
 }
 
 /// The signed-in user's own account.
 pub async fn user(pool: &AnyPool, user: &UserScope) -> Result<Option<User>, sqlx::Error> {
     let user_id = user.user_id();
-    crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE id = $1", user_id)
-        .fetch_optional(pool)
-        .await
+    crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE id = $1",
+        user_id
+    )
+    .fetch_optional(pool)
+    .await
 }
 
 /// Creates an account and signs it in on a new device. The first account on the server becomes the admin and needs no
@@ -116,6 +139,7 @@ pub async fn user(pool: &AnyPool, user: &UserScope) -> Result<Option<User>, sqlx
 pub async fn register(
     pool: &AnyPool,
     email: &str,
+    name: Option<&str>,
     password_hash: &str,
     invite_hash: Option<&str>,
     device_name: &str,
@@ -133,10 +157,13 @@ pub async fn register(
     let id = uuid::Uuid::new_v4().to_string();
     // isolation: unscoped, creates the account, whose id is new
     let inserted = crate::query!(
-        "INSERT INTO users (id, email, password_hash, is_admin, created_at) VALUES ($1, $2, $3, 0, $4)",
+        "INSERT INTO users (id, email, name, password_hash, is_admin, created_at, password_changed_at)
+         VALUES ($1, $2, $3, $4, 0, $5, $6)",
         &id,
         email,
+        name,
         password_hash,
+        now,
         now
     )
     .execute(&mut *tx)
@@ -181,12 +208,78 @@ pub async fn register(
 
     let device_id = create_device(&mut tx, &id, device_name, now).await?;
     let tokens = issue_tokens(&mut tx, &id, &device_id, now).await?;
-    let user =
-        crate::query_as!(User, "SELECT id, email, password_hash, is_admin, created_at FROM users WHERE id = $1", &id)
-            .fetch_one(&mut *tx)
-            .await?;
+    let user = crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE id = $1",
+        &id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok((user, tokens))
+}
+
+/// Replaces the user's email and name (`None` removes the name). Returns the account as it is now.
+pub async fn update_profile(
+    pool: &AnyPool,
+    user: &UserScope,
+    email: &str,
+    name: Option<&str>,
+) -> Result<User, ProfileError> {
+    let user_id = user.user_id();
+    let mut tx = pool.begin().await?;
+    // isolation: unscoped, an email belongs to one account, so the check looks at every account's
+    let taken = crate::query_scalar!(
+        i64,
+        r#"SELECT count(*) AS "count!" FROM users WHERE email = $1 AND id <> $2"#,
+        email,
+        user_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if taken > 0 {
+        return Err(ProfileError::EmailTaken);
+    }
+    let updated = crate::query!("UPDATE users SET email = $1, name = $2 WHERE id = $3", email, name, user_id)
+        .execute(&mut *tx)
+        .await;
+    let updated = match updated {
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => return Err(ProfileError::EmailTaken),
+        other => other?.rows_affected(),
+    };
+    if updated != 1 {
+        return Err(ProfileError::NotFound);
+    }
+    let account = crate::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, is_admin, created_at, password_changed_at FROM users WHERE id = $1",
+        user_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(account)
+}
+
+/// Replaces the user's password hash, after the current password was checked. Every device stays signed in. Returns
+/// whether the account still exists.
+pub async fn change_password(
+    pool: &AnyPool,
+    user: &UserScope,
+    password_hash: &str,
+    now: i64,
+) -> Result<bool, sqlx::Error> {
+    let user_id = user.user_id();
+    let updated = crate::query!(
+        "UPDATE users SET password_hash = $1, password_changed_at = $2 WHERE id = $3",
+        password_hash,
+        now,
+        user_id
+    )
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(updated == 1)
 }
 
 /// Signs the user in on a new device, after its password was checked.
@@ -305,6 +398,89 @@ pub async fn create_invite(
     .execute(pool)
     .await?;
     Ok(id)
+}
+
+/// An account on the server, as the admin sees it: no password hash, nothing of its data.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct Member {
+    pub id: String,
+    pub email: String,
+    /// 1 for the admin, 0 otherwise.
+    pub is_admin: i64,
+    pub created_at: i64,
+}
+
+/// An invite the admin created, without its code (never stored), and the account it created while that one exists.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct InviteRecord {
+    pub id: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub used_at: Option<i64>,
+    pub used_by: Option<String>,
+    pub used_by_email: Option<String>,
+}
+
+/// What revoking an invite did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Revoked {
+    /// It was open (or expired unused) and is gone.
+    Revoked,
+    /// It already created an account, so it stays.
+    Used,
+    /// The admin has no invite with this id.
+    NotFound,
+}
+
+/// Every account on the server, oldest first: the admin's users list. Ids, emails and dates only. The caller checked
+/// that `admin` is the admin.
+pub async fn members(pool: &AnyPool, _admin: &UserScope) -> Result<Vec<Member>, sqlx::Error> {
+    // isolation: unscoped, the admin's users list names every account, by email only and with none of their data
+    crate::query_as!(Member, "SELECT id, email, is_admin, created_at FROM users ORDER BY created_at, id")
+        .fetch_all(pool)
+        .await
+}
+
+/// The invites `admin` created, newest first, with the email of the account each one created.
+pub async fn invites(pool: &AnyPool, admin: &UserScope) -> Result<Vec<InviteRecord>, sqlx::Error> {
+    let admin_id = admin.user_id();
+    // isolation: unscoped, an invite the admin made names the account it created, by email only
+    crate::query_as!(
+        InviteRecord,
+        "SELECT i.id, i.created_at, i.expires_at, i.used_at, i.used_by, u.email AS used_by_email
+         FROM invites i LEFT JOIN users u ON u.id = i.used_by
+         WHERE i.created_by = $1
+         ORDER BY i.created_at DESC, i.id",
+        admin_id
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// Revokes (deletes) one of `admin`'s invites that hasn't created an account yet.
+pub async fn revoke_invite(pool: &AnyPool, admin: &UserScope, invite_id: &str) -> Result<Revoked, sqlx::Error> {
+    let admin_id = admin.user_id();
+    let mut tx = pool.begin().await?;
+    let deleted =
+        crate::query!("DELETE FROM invites WHERE id = $1 AND created_by = $2 AND used_at IS NULL", invite_id, admin_id)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+    let revoked = if deleted > 0 {
+        Revoked::Revoked
+    } else {
+        let left = crate::query_scalar!(
+            i64,
+            r#"SELECT count(*) AS "count!" FROM invites WHERE id = $1 AND created_by = $2"#,
+            invite_id,
+            admin_id
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        if left > 0 { Revoked::Used } else { Revoked::NotFound }
+    };
+    tx.commit().await?;
+    Ok(revoked)
 }
 
 async fn create_device(

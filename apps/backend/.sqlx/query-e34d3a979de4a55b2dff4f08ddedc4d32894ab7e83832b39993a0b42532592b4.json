@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO planning_settings (user_id, settings, time_zone, updated_at) VALUES ($1, $2, NULL, $3)\n         ON CONFLICT (user_id) DO UPDATE SET settings = excluded.settings, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "e34d3a979de4a55b2dff4f08ddedc4d32894ab7e83832b39993a0b42532592b4"
+}

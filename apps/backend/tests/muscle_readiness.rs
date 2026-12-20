@@ -7,7 +7,7 @@ use pulse_api::activities::{Recording, merge};
 use pulse_api::exercises::{Muscle, Resolver};
 use pulse_api::macrofactor::{SetRow, Zone};
 use pulse_api::muscle_readiness::{
-    Cardio, DayContext, Missing, MuscleReadiness, MuscleState, Settings, readiness, work_sets,
+    Cardio, DayContext, Missing, MuscleReadiness, MuscleState, Settings, WorkSet, readiness, work_sets,
 };
 use pulse_api::routines::{Routine, RoutineExercise};
 use pulse_api::strength::sessions;
@@ -53,13 +53,21 @@ fn upper() -> Routine {
         usual_minutes: Some(60),
         rotation_position: None,
         exercises: vec![
-            RoutineExercise { name: "Bench Press".to_owned(), exercise_id: None, sets: 4, reps_min: 6, reps_max: 8 },
+            RoutineExercise {
+                name: "Bench Press".to_owned(),
+                exercise_id: None,
+                sets: 4,
+                reps_min: 6,
+                reps_max: 8,
+                rir: None,
+            },
             RoutineExercise {
                 name: "Invented Mystery Row".to_owned(),
                 exercise_id: None,
                 sets: 3,
                 reps_min: 10,
                 reps_max: 12,
+                rir: None,
             },
         ],
         created_at: 0,
@@ -136,6 +144,15 @@ fn template_and_logged_sessions_and_cardio_make_muscle_readiness() {
     assert!(chest.estimated && chest.fatigue > 0.0);
     let range = chest.range.expect("a range");
     assert!(range.low < chest.readiness && chest.readiness < range.high);
+    // The same template closer to failure: more fatigue, and the range moves with its RIR.
+    let near_failure: Vec<_> =
+        work.iter().cloned().map(|w| if w.estimated { WorkSet { rir: Some(0.0), ..w } } else { w }).collect();
+    let closer = readiness(now, &near_failure, &cardio, &[today], &s);
+    let hard = state(&closer, Muscle::Chest);
+    let hard_range = hard.range.expect("a range");
+    assert!(hard.readiness < chest.readiness);
+    assert!(hard_range.low <= hard.readiness && hard.readiness < hard_range.high, "{hard_range:?} {}", hard.readiness);
+    assert!(hard_range.high < range.high);
     // Quads: the squats, the run and the ride, real data only.
     let quads = state(&r, Muscle::Quads);
     assert!(!quads.estimated && quads.range.is_none());

@@ -679,7 +679,10 @@ class _Generator {
     final check = codes.length == 1
         ? 'response.statusCode != ${codes.single}'
         : '!const {${codes.join(', ')}}.contains(response.statusCode)';
-    out.writeln('    if ($check) throw ApiException.fromResponse(response);');
+    // In a block: a check of several codes is too long for one line, and the formatter would split it.
+    out.writeln('    if ($check) {');
+    out.writeln('      throw ApiException.fromResponse(response);');
+    out.writeln('    }');
     if (resultType != null) {
       final value = resultType.dart == 'Uint8List'
           ? 'response.bodyBytes'

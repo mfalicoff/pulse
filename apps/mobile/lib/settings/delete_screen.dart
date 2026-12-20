@@ -7,7 +7,6 @@ import '../auth/auth.dart';
 import '../onboarding/onboarding_layout.dart';
 import '../theme/motion.dart';
 import '../theme/pulse_theme.dart';
-import '../widgets/draft_icons.dart';
 import '../widgets/pulse_controls.dart';
 import '../widgets/pulse_icon.dart';
 import 'routes.dart';
@@ -174,7 +173,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           children: [
             SettingsRow(
               leading: const SettingsIconTile(
-                icon: DraftIconView(DraftIcon.download),
+                icon: PulseIconView(PulseIcon.download),
               ),
               title: 'Export your data first',
               subtitle: 'Keep a copy as JSON and FIT files',

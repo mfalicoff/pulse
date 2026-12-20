@@ -1,6 +1,6 @@
 //! A stand-in for Garmin's Personal API on a local port, for the Garmin sync tests: the token exchange, the activity
-//! list (filtered by date and paged), FIT downloads in a ZIP, and two daily metrics (HRV and sleep); every other daily
-//! endpoint answers with no data. Every key, token, activity and metric is invented.
+//! list (filtered by date and paged), FIT downloads in a ZIP, and two daily metrics (HRV and sleep, with each night's
+//! timeline, lowest heart rate and breathing rate); every other daily endpoint answers with no data. Every key, token, activity and metric is invented.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -50,6 +50,8 @@ pub struct FakeGarmin {
     pub hrv: BTreeMap<String, f64>,
     /// Sleep seconds by date.
     pub sleep: BTreeMap<String, i64>,
+    /// The heart rate zones answer, `None` to answer 404.
+    pub heart_rate_zones: Option<Value>,
 }
 
 pub type Shared = Arc<Mutex<FakeGarmin>>;
@@ -148,6 +150,34 @@ async fn handle(State(fake): State<Shared>, uri: Uri) -> (StatusCode, Bytes) {
             .collect();
         return ok(Value::Array(rows));
     }
+    if path == "/biometric-service/heartRateZones/v2" {
+        return fake.heart_rate_zones.clone().map_or(missing, ok);
+    }
+    if path == "/sleep-service/sleep/dailySleepData" {
+        let p = params(&query);
+        let date = p.get("date").cloned().unwrap_or_default();
+        let Some(seconds) = fake.sleep.get(&date) else { return missing };
+        // An invented night ending on `date`: from 23:00 UTC the evening before.
+        let wake = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d").unwrap();
+        let bed = wake.pred_opt().unwrap().and_hms_opt(23, 0, 0).unwrap().and_utc().timestamp_millis();
+        let at = |minutes: i64| {
+            chrono::DateTime::from_timestamp_millis(bed + minutes * 60_000)
+                .unwrap()
+                .naive_utc()
+                .format("%Y-%m-%dT%H:%M:%S.0")
+                .to_string()
+        };
+        return ok(json!({
+            "dailySleepDTO": { "calendarDate": date, "sleepTimeSeconds": seconds, "averageRespirationValue": 15.0 },
+            "sleepLevels": [
+                { "startGMT": at(0), "endGMT": at(120), "activityLevel": 1.0 },
+                { "startGMT": at(120), "endGMT": at(180), "activityLevel": 0.0 },
+                { "startGMT": at(180), "endGMT": at(185), "activityLevel": 3.0 },
+                { "startGMT": at(185), "endGMT": at(240), "activityLevel": 2.0 },
+            ],
+            "sleepHeartRate": [{ "value": 49, "startGMT": bed + 150 * 60_000 }],
+        }));
+    }
     if path == "/usersummary-service/v2/dailysummaries"
         || path == "/wellness-service/wellness/bodyBattery/reports/daily"
     {
@@ -171,11 +201,12 @@ pub fn state(pool: &AnyPool, files: &Path, garmin_url: &str) -> AppState {
     AppState {
         db: pool.clone(),
         http: reqwest::Client::new(),
-        planner_url: "http://127.0.0.1:9".to_owned(),
+        planner: pulse_api::planner::Planner::new("http://127.0.0.1:9").unwrap(),
         ready_timeout: Duration::from_millis(500),
         files_dir: files.to_path_buf(),
         secret_key: Some(server_key()),
         garmin: Garmin::new(garmin_url).unwrap(),
+        intervals_url: "http://127.0.0.1:9".into(),
         auth_limiter: pulse_api::auth::limits::AuthLimiter::new(Default::default()),
     }
 }

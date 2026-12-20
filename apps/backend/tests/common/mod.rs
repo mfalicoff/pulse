@@ -141,11 +141,12 @@ pub fn app_with_limits(pool: &AnyPool, limits: pulse_api::auth::limits::AuthLimi
     pulse_api::app::router(pulse_api::app::AppState {
         db: pool.clone(),
         http: reqwest::Client::new(),
-        planner_url: "http://127.0.0.1:9".to_owned(),
+        planner: pulse_api::planner::Planner::new("http://127.0.0.1:9").unwrap(),
         ready_timeout: Duration::from_millis(500),
         files_dir: std::env::temp_dir().join("pulse-test-files-unused"),
         secret_key: None,
         garmin: pulse_api::garmin::Garmin::new("http://127.0.0.1:9").unwrap(),
+        intervals_url: "http://127.0.0.1:9".into(),
         auth_limiter: pulse_api::auth::limits::AuthLimiter::new(limits),
     })
 }
@@ -270,4 +271,10 @@ pub async fn two_users(app: &axum::Router) -> TwoUsers {
     let code = invite(app, &text(&a, "access_token")).await;
     let b = sign_up(app, email_b, Some(&code)).await;
     TwoUsers { a: TestUser::from_session(email_a, &a), b: TestUser::from_session(email_b, &b) }
+}
+
+/// Whether the week solve (`week_solve`) is due now for `user`: something asked for the weeks ahead to be solved again.
+pub async fn week_solve_due(pool: &sqlx::AnyPool, user: &pulse_api::scope::UserScope) -> bool {
+    let due = pulse_api::jobs::repo::due(pool, "week_solve", pulse_api::db::now_ms(), 1_000).await.unwrap();
+    due.iter().any(|d| d.user.user_id() == user.user_id())
 }

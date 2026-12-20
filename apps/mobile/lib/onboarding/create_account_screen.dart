@@ -11,11 +11,14 @@ import 'onboarding_layout.dart';
 import 'routes.dart';
 
 /// The fields of Create account.
-enum CreateAccountField { invite, email, password }
+enum CreateAccountField { invite, name, email, password }
 
 /// The password rule from `docs/pulse/architecture.md`, "Multi-user": 8 to 256 characters.
 const minPasswordLength = 8;
 const maxPasswordLength = 256;
+
+/// The longest name the server keeps (`contracts/openapi.yaml`, `Account.name`).
+const maxNameLength = 100;
 
 /// "Create your account" (the sign-in card's create states): joining a server with an invite code from its admin,
 /// or, on a server with no accounts yet, creating its first account, which becomes the admin and needs no invite.
@@ -25,6 +28,7 @@ class CreateAccountScreen extends ConsumerStatefulWidget {
     super.key,
     this.first = false,
     this.initialInvite,
+    this.initialName,
     this.initialEmail,
     this.initialPassword,
     this.focus,
@@ -35,6 +39,7 @@ class CreateAccountScreen extends ConsumerStatefulWidget {
   final bool first;
 
   final String? initialInvite;
+  final String? initialName;
   final String? initialEmail;
   final String? initialPassword;
 
@@ -51,8 +56,10 @@ class CreateAccountScreen extends ConsumerStatefulWidget {
 
 class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
   late final _invite = TextEditingController(text: widget.initialInvite);
+  late final _name = TextEditingController(text: widget.initialName);
   late final _email = TextEditingController(text: widget.initialEmail);
   late final _password = TextEditingController(text: widget.initialPassword);
+  final _nameFocus = FocusNode();
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
 
@@ -71,8 +78,10 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
   @override
   void dispose() {
     _invite.dispose();
+    _name.dispose();
     _email.dispose();
     _password.dispose();
+    _nameFocus.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
     super.dispose();
@@ -82,6 +91,8 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     if (!widget.first && _invite.text.trim().isEmpty)
       CreateAccountField.invite:
           "Type the invite code from the server's admin.",
+    if (_name.text.trim().length > maxNameLength)
+      CreateAccountField.name: 'Use at most $maxNameLength characters.',
     if (!_email.text.contains('@') || _email.text.trim().length < 3)
       CreateAccountField.email: 'Type the email you want to sign in with.',
     if (_password.text.length < minPasswordLength)
@@ -112,6 +123,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
           .register(
             email: _email.text,
             password: _password.text,
+            name: _name.text,
             inviteCode: widget.first ? null : _invite.text,
           );
       // A new account starts by connecting its data, as the welcome card leads on to the connect card.
@@ -145,6 +157,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     }
     final fields = {for (final f in e.error.fields ?? const []) f.field};
     return {
+      if (fields.contains('name'))
+        CreateAccountField.name:
+            'Use up to $maxNameLength letters, spaces and punctuation.',
       if (fields.contains('email'))
         CreateAccountField.email: 'Check this email address.',
       if (fields.contains('password'))
@@ -171,7 +186,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     final first = widget.first;
     final focus =
         widget.focus ??
-        (first ? CreateAccountField.email : CreateAccountField.invite);
+        (first ? CreateAccountField.name : CreateAccountField.invite);
     return OnboardingPage(
       back: first ? 'Server' : 'Sign in',
       onBack: () => goBack(
@@ -216,8 +231,21 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
             textCapitalization: TextCapitalization.characters,
             textInputAction: TextInputAction.next,
             onChanged: (_) => _edited(CreateAccountField.invite),
-            onSubmitted: (_) => _emailFocus.requestFocus(),
+            onSubmitted: (_) => _nameFocus.requestFocus(),
           ),
+        PulseTextField(
+          label: 'Name',
+          controller: _name,
+          focusNode: _nameFocus,
+          autofocus: focus == CreateAccountField.name,
+          error: _errors.containsKey(CreateAccountField.name),
+          message: _errors[CreateAccountField.name],
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.name],
+          onChanged: (_) => _edited(CreateAccountField.name),
+          onSubmitted: (_) => _emailFocus.requestFocus(),
+        ),
         PulseTextField(
           label: 'Email',
           controller: _email,

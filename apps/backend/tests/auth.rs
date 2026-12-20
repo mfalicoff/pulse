@@ -441,3 +441,197 @@ async fn too_many_wrong_passwords_lock_the_accounts_sign_in_but_not_its_devices(
         test_db.close().await;
     }
 }
+
+#[tokio::test]
+async fn a_revoked_invite_signs_nobody_up_and_an_expired_one_is_still_listed() {
+    for test_db in common::databases().await {
+        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
+        let admin = sign_up(&app, "admin@example.com", None).await;
+        let admin_token = text(&admin, "access_token");
+        let admin_id = text(&admin["account"], "id");
+
+        let (_, created) = call(&app, "POST", "/api/v1/admin/invites", Some(&admin_token), None).await;
+        let path = format!("/api/v1/admin/invites/{}", text(&created, "id"));
+        let (status, _) = call(&app, "DELETE", &path, Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        let body = json!({
+            "email": "late@example.com", "password": PASSWORD, "device_name": "Phone", "invite_code": text(&created, "code"),
+        });
+        let (status, err) = call(&app, "POST", "/api/v1/auth/register", None, Some(body)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_invite")), "{kind}");
+        let (status, _) = call(&app, "DELETE", &path, Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{kind}: revoked once");
+
+        // An expired, unused invite stays listed (the app shows it as expired) and can still be revoked.
+        let now = db::now_ms();
+        let expired = accounts::create_invite(
+            &test_db.pool,
+            &UserScope::system(admin_id),
+            "invented-hash",
+            now - 10_000,
+            now - 1,
+        )
+        .await
+        .unwrap();
+        let (status, list) = call(&app, "GET", "/api/v1/admin/invites", Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        assert_eq!(list["invites"].as_array().unwrap().len(), 1, "{kind}: {list}");
+        assert_eq!(list["invites"][0]["id"], expired, "{kind}: {list}");
+        let (status, _) =
+            call(&app, "DELETE", &format!("/api/v1/admin/invites/{expired}"), Some(&admin_token), None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_name_is_optional_trimmed_and_checked_at_sign_up() {
+    for test_db in common::databases().await {
+        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
+        let body =
+            json!({ "email": "admin@example.com", "password": PASSWORD, "device_name": "Phone", "name": " Alex " });
+        let (status, admin) = call(&app, "POST", "/api/v1/auth/register", None, Some(body)).await;
+        assert_eq!(status, StatusCode::CREATED, "{kind}: {admin}");
+        assert_eq!(admin["account"]["name"], "Alex", "{kind}");
+        assert_eq!(admin["account"]["password_changed_at"], admin["account"]["created_at"], "{kind}");
+        let token = text(&admin, "access_token");
+        let (_, me) = call(&app, "GET", "/api/v1/me", Some(&token), None).await;
+        assert_eq!(me, admin["account"], "{kind}");
+
+        // A blank name is none; a long one is refused by field.
+        let code = invite(&app, &token).await;
+        let mut body = json!({
+            "email": "member@example.com", "password": PASSWORD, "device_name": "Phone", "invite_code": code,
+            "name": "a".repeat(101),
+        });
+        let (status, err) = call(&app, "POST", "/api/v1/auth/register", None, Some(body.clone())).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_request")), "{kind}");
+        assert_eq!(err["fields"][0]["field"], "name", "{kind}");
+        body["name"] = json!("   ");
+        let (status, member) = call(&app, "POST", "/api/v1/auth/register", None, Some(body)).await;
+        assert_eq!(status, StatusCode::CREATED, "{kind}: {member}");
+        assert!(member["account"].get("name").is_none(), "{kind}: {member}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_profile_changes_the_email_and_the_name() {
+    for test_db in common::databases().await {
+        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
+        let admin = sign_up(&app, "admin@example.com", None).await;
+        let token = text(&admin, "access_token");
+        let member = sign_up(&app, "member@example.com", Some(&invite(&app, &token).await)).await;
+        let member_token = text(&member, "access_token");
+
+        let body = json!({ "email": " New@Example.com ", "name": " Alex Example " });
+        let (status, me) = call(&app, "PUT", "/api/v1/me", Some(&token), Some(body)).await;
+        assert_eq!(status, StatusCode::OK, "{kind}: {me}");
+        assert_eq!((me["email"].as_str(), me["name"].as_str()), (Some("new@example.com"), Some("Alex Example")));
+        let (_, read) = call(&app, "GET", "/api/v1/me", Some(&token), None).await;
+        assert_eq!(read, me, "{kind}");
+
+        // The same email again is fine; no name removes it.
+        let (status, me) =
+            call(&app, "PUT", "/api/v1/me", Some(&token), Some(json!({ "email": "new@example.com" }))).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        assert!(me.get("name").is_none(), "{kind}: {me}");
+
+        // Another account's email, whatever its case, and bad fields are refused.
+        let taken = json!({ "email": "MEMBER@example.com", "name": "Alex" });
+        let (status, err) = call(&app, "PUT", "/api/v1/me", Some(&token), Some(taken)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::CONFLICT, Some("email_taken")), "{kind}");
+        let bad = json!({ "email": "nope", "name": "a".repeat(101) });
+        let (status, err) = call(&app, "PUT", "/api/v1/me", Some(&token), Some(bad)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}");
+        let fields: Vec<&str> =
+            err["fields"].as_array().unwrap().iter().map(|f| f["field"].as_str().unwrap()).collect();
+        assert_eq!(fields, ["email", "name"], "{kind}");
+        let (status, _) = call(&app, "PUT", "/api/v1/me", None, Some(json!({ "email": "x@example.com" }))).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+
+        // The old email no longer signs in, the new one does; the member's account is untouched.
+        for (email, expected) in [("admin@example.com", StatusCode::UNAUTHORIZED), ("new@example.com", StatusCode::OK)]
+        {
+            let body = json!({ "email": email, "password": PASSWORD, "device_name": "Tablet" });
+            let (status, _) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+            assert_eq!(status, expected, "{kind}: {email}");
+        }
+        let (_, other) = call(&app, "GET", "/api/v1/me", Some(&member_token), None).await;
+        assert_eq!(other, member["account"], "{kind}");
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn changing_the_password_needs_the_current_one_and_keeps_every_device_signed_in() {
+    for test_db in common::databases().await {
+        let (app, kind) = (common::app(&test_db.pool), test_db.kind);
+        let admin = sign_up(&app, "admin@example.com", None).await;
+        let token = text(&admin, "access_token");
+        let sign_in = json!({ "email": "admin@example.com", "password": PASSWORD, "device_name": "Tablet" });
+        let (_, tablet) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(sign_in)).await;
+
+        // Refused: a wrong current password (not a sign-out), a short or missing new one.
+        let wrong = json!({ "current_password": "invented-wrong", "new_password": "invented-password-2" });
+        let (status, err) = call(&app, "POST", "/api/v1/me/password", Some(&token), Some(wrong)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::FORBIDDEN, Some("invalid_credentials")), "{kind}");
+        let short = json!({ "current_password": "", "new_password": "short" });
+        let (status, err) = call(&app, "POST", "/api/v1/me/password", Some(&token), Some(short)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}");
+        let fields: Vec<&str> =
+            err["fields"].as_array().unwrap().iter().map(|f| f["field"].as_str().unwrap()).collect();
+        assert_eq!(fields, ["current_password", "new_password"], "{kind}");
+        let (status, _) = call(&app, "POST", "/api/v1/me/password", None, Some(json!({}))).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{kind}");
+
+        let before = admin["account"]["password_changed_at"].clone();
+        let change = json!({ "current_password": PASSWORD, "new_password": "invented-password-2" });
+        let (status, _) = call(&app, "POST", "/api/v1/me/password", Some(&token), Some(change)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{kind}");
+        let (_, me) = call(&app, "GET", "/api/v1/me", Some(&token), None).await;
+        assert!(me["password_changed_at"].as_str() >= before.as_str(), "{kind}: {me}");
+
+        // The old password no longer signs in, the new one does.
+        for (password, expected) in [(PASSWORD, StatusCode::UNAUTHORIZED), ("invented-password-2", StatusCode::OK)] {
+            let body = json!({ "email": "admin@example.com", "password": password, "device_name": "Laptop" });
+            let (status, _) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+            assert_eq!(status, expected, "{kind}");
+        }
+        // Both devices signed in before stay signed in and keep refreshing.
+        for session in [&admin, &tablet] {
+            let refresh = json!({ "refresh_token": text(session, "refresh_token") });
+            let (status, _) = call(&app, "POST", "/api/v1/auth/refresh", None, Some(refresh)).await;
+            assert_eq!(status, StatusCode::OK, "{kind}");
+        }
+        let stored = accounts::user_by_email(&test_db.pool, "admin@example.com").await.unwrap().unwrap();
+        assert!(stored.password_hash.starts_with("$argon2id$") && !stored.password_hash.contains("invented"));
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn wrong_current_passwords_lock_the_account_like_sign_in() {
+    for test_db in common::databases().await {
+        let kind = test_db.kind;
+        let app = common::app_with_limits(&test_db.pool, limits(1000, 2, &[]));
+        let admin = sign_up(&app, "admin@example.com", None).await;
+        let token = text(&admin, "access_token");
+        let wrong = json!({ "current_password": "invented-wrong", "new_password": "invented-password-2" });
+        for _ in 0..2 {
+            let (status, _) = call(&app, "POST", "/api/v1/me/password", Some(&token), Some(wrong.clone())).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{kind}");
+        }
+        // Locked: the right password is refused without being checked, here and at sign-in.
+        let right = json!({ "current_password": PASSWORD, "new_password": "invented-password-2" });
+        let (status, err) = call(&app, "POST", "/api/v1/me/password", Some(&token), Some(right)).await;
+        assert_eq!((status, err["code"].as_str()), (StatusCode::TOO_MANY_REQUESTS, Some("too_many_attempts")));
+        let body = json!({ "email": "admin@example.com", "password": PASSWORD, "device_name": "Tablet" });
+        let (status, _) = call(&app, "POST", "/api/v1/auth/sign-in", None, Some(body)).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{kind}");
+        // The device keeps working.
+        let (status, _) = call(&app, "GET", "/api/v1/me", Some(&token), None).await;
+        assert_eq!(status, StatusCode::OK, "{kind}");
+        test_db.close().await;
+    }
+}

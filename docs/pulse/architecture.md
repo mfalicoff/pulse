@@ -37,7 +37,7 @@ From the first milestone, `pulse-api` owns the data, the syncs, the scores and t
 Port order, each step done only when the Rust version matches the Python one on the golden fixtures:
 
 1. **Formulas with no state:** zones (`zones.py`), activity TSS and FIT summaries (`load.py`), workout metrics (NP, IF, TSS, decoupling), readiness baselines and assessment (`readiness.py`), nutrition targets (`nutrition.py`). These are needed in Rust for v1 anyway.
-2. **Workout library:** `workouts.py`, `watch_workouts.py`, `fit_workout.py`, and sending to intervals.icu (`send_workouts.py`).
+2. **Workout library:** `workouts.py`, `watch_workouts.py`, `fit_workout.py`, and sending to intervals.icu (`send_workouts.py`). The library, the watch workouts and the send are ported (`apps/backend/src/workout_library.rs`, `watch_workouts.rs`, `send_workouts.rs`); `fit_workout.py` isn't yet.
 3. **Plan building:** `plan.py`, `races.py`, `adaptation.py`, then the v2 plan types (plans.md).
 4. **The weekly scheduler last:** `scheduler.py`, `planner.py`, `draft.py`, `decisions.py`. The CP-SAT model moves to Rust only after a spike shows the `cp_sat` crate (Rust bindings to OR-Tools CP-SAT) solves a real week with the same result, and `tests/rules.py` is ported as the acceptance check. If the bindings fall short, the scheduler stays in Python behind the planner contract, indefinitely. The spike ([spikes/cp-sat-week](../../spikes/cp-sat-week/README.md)) found they don't: on the Python scheduler's own models for invented weeks, the crate returns the same status, objective and assignment. A port still needs its own model builder (the crate's has no intervals, no-overlap or cumulative) and OR-Tools in the backend's images and CI.
 
@@ -48,7 +48,7 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 ## Multi-user
 
 - **Accounts:** email + password (Argon2id), 8 to 256 characters. Sign-up is by invite: the first account created on an empty server is the admin; the admin creates invite codes, which last 7 days by default (the admin can choose 1 to 30). Optional OIDC later.
-- **Devices and sessions:** sign-in on the phone returns a short-lived access token (15 min) and a refresh token per device, stored in the Keychain / Keystore. Refresh tokens rotate on use; a reused one revokes the device. A refresh token lasts 60 days, and each rotation starts a new 60 days, so a phone used at least every two months stays signed in. The account page lists devices and can revoke them.
+- **Devices and sessions:** sign-in on the phone returns a short-lived access token (15 min) and a refresh token per device, stored in the Keychain / Keystore. Refresh tokens rotate on use; a reused one revokes the device. A refresh token lasts 60 days, and each rotation starts a new 60 days, so a phone used at least every two months stays signed in. The account page lists devices and can revoke them. Changing the password signs out every other device (their refresh tokens are revoked); the device that changed it stays signed in.
 - **Sign-in limits:** sign-up, sign-in and refresh share a limit per client address: 20 attempts at once, then 10 a minute. Per account, 10 wrong passwords within 15 minutes lock that email's sign-in for 15 minutes; devices already signed in keep refreshing, and an email with no account locks the same way so the answer never reveals which emails exist. A refused attempt gets `429 too_many_attempts` with `Retry-After`. Each value is a server setting (`PULSE_AUTH_*`, apps/backend/AGENTS.md); these are the defaults. Behind a reverse proxy, the client is the right-most `X-Forwarded-For` address that isn't in `PULSE_TRUSTED_PROXIES`.
 - **Isolation:** every row a user owns carries `user_id`; every query in `pulse-api` goes through a repository layer that takes the authenticated user, so no handler builds unscoped SQL. Tests seed two users and assert one never sees the other's data, endpoint by endpoint.
 - **Secrets per user:** each user's Garmin Personal API key and intervals.icu key are encrypted with the server key, shown only by their last 4 characters, never logged or returned.
@@ -72,9 +72,11 @@ tri-planner's web pages (FastAPI templates) are retired in the fork: they assume
 `pulse-api` → `pulse-planner`, JSON over HTTP on localhost or the compose network, never exposed.
 
 - `POST /solve-week`: settings (windows, facilities, other activities, strength routines with their muscles), the active plans (plans.md) and their phase for the week, recent load and readiness per day, done activities, week edits and pins, forecast. Returns sessions with day, time, place, workout version, targets, and the explanation (drops, trade-offs, decisions to ask).
-- `POST /build-plan`: a plan's goal and inputs → its phases and weekly targets.
+- `POST /build-plan`: a plan's goal and inputs → its phases and weekly targets, and the goal time's realism check.
 - `POST /adapt`: signals (missed key sessions, red days, ramp, under-fuelling) → week changes with their reasons.
 - Stateless and deterministic (fixed solver seed and worker count), so the same request gives the same answer and fixtures can capture it.
+
+`pulse-api`'s planner client (`apps/backend/src/planner.rs`) builds each request from the user's data: the time zone, units and thresholds Pulse holds written over the user's planning settings, readiness per day, the week's done activities and the recent load. Each user's plans (`plans`, with their priorities, goals and built weeks) and planning settings (`planning_settings`) are stored by `pulse-api` too (plans.md, "The plan model"); the `week_solve` job builds and solves the weeks ahead from them (plans.md, "When the weeks are solved"). It stores each user's solved weeks (`solved_weeks`, one per user and week) with their explanation and what they were solved with, sends a week's last placements back as `previous` and the week before's Sunday as `day_before`, and carries them in the account export. `/readyz` calls the planner's `/healthz`.
 
 ## The app
 

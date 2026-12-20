@@ -4,6 +4,7 @@ import os
 from datetime import date, datetime, time, timedelta
 
 import pytest
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner import draft as drafts
@@ -34,7 +35,7 @@ def _one_week(one_worker):
 @pytest.fixture
 def store(tmp_path):
     s = Store(tmp_path / "draft.db")
-    s.save_settings(Settings())
+    s.save_settings(race_settings())
     s.mark_set_up()
     yield s
     s.close()
@@ -377,7 +378,7 @@ TOWN = Location(name="Test town", latitude=43.7, longitude=-79.4)
 def lit_store(tmp_path):
     """A town is set: in January the sun rises at about 7:50 there."""
     s = Store(tmp_path / "lit.db")
-    s.save_settings(Settings(location=TOWN, timezone="America/Toronto"))
+    s.save_settings(race_settings(location=TOWN, timezone="America/Toronto"))
     s.mark_set_up()
     yield s
     s.close()
@@ -475,7 +476,7 @@ def movable(p):
 def test_a_target_a_rule_across_days_refuses_says_so_while_dragging():
     # Strength next to strength that works the same muscles (full body twice). Leg strength the day before a long
     # session is no longer a rule across days: it is tired legs, a cost the athlete decides (MAZ-474).
-    settings = Settings()
+    settings = race_settings()
     week = season(settings)[8]
     base = plan_week(settings, week)
     lifts = [p for p in base.placements if p.session.sport is Sport.STRENGTH]
@@ -505,7 +506,7 @@ def test_a_target_a_rule_across_days_refuses_says_so_while_dragging():
 
 
 def test_a_hard_session_target_on_a_day_made_easy_for_readiness_is_refused():
-    settings = Settings()
+    settings = race_settings()
     week = season(settings)[8]
     schedule = plan_week(settings, week)
     hard = next(p for p in schedule.placements if p.session.endurance and p.session.hard)
@@ -649,7 +650,7 @@ def test_undo_of_a_draft_whose_room_a_later_one_took_lets_the_run_go_elsewhere(t
     equally good weeks have no such pair of runs, so the solver returns the same week every run."""
     one_worker(0)
     store = Store(tmp_path / "undo.db")
-    store.save_settings(Settings())
+    store.save_settings(race_settings())
     store.mark_set_up()
     week = week_of(store.settings(), TODAY)
     week_schedule(store, week, week.start)

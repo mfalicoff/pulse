@@ -50,14 +50,23 @@ pub struct ExportJson {
     pub notification_settings: Option<NotificationSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_settings: Option<UnitSettings>,
+    pub solved_weeks: Vec<SolvedWeek>,
+    pub plans: Vec<ExportedPlan>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planning_settings: Option<ExportedPlanningSettings>,
+    pub muscle_half_lives: Vec<MuscleHalfLife>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct Account {
     pub id: String,
     pub email: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub is_admin: bool,
     pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password_changed_at: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -149,6 +158,8 @@ pub struct RoutineExercise {
     pub sets: i64,
     pub reps_min: i64,
     pub reps_max: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rir: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -225,6 +236,16 @@ pub struct GarminDay {
     pub sleep_utc_offset_min: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nap_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_stages: Option<Vec<crate::sleep::SpanView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_lowest_hr: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_lowest_hr_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_respiration_avg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_awake_count: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resting_hr: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -456,6 +477,63 @@ pub struct UnitSettings {
     pub updated_at: String,
 }
 
+/// A solved week: the planner's answer and what it was solved with, as the planner contract's JSON.
+#[derive(Debug, Serialize)]
+pub struct SolvedWeek {
+    pub week_start: String,
+    pub plans: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edits: Option<Value>,
+    pub pins: Value,
+    pub solution: Value,
+    pub solved_today: String,
+    pub solved_now: String,
+    pub solved_at: String,
+}
+
+/// A training plan as stored, its goal, targets and built weeks as JSON.
+#[derive(Debug, Serialize)]
+pub struct ExportedPlan {
+    pub id: String,
+    pub name: String,
+    pub sport: String,
+    pub goal_type: String,
+    pub goal: Value,
+    pub targets: Value,
+    pub start_date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
+    pub priority: String,
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_on: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged_into: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weeks: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goal_check: Option<Value>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// The planning settings as stored.
+#[derive(Debug, Serialize)]
+pub struct ExportedPlanningSettings {
+    pub settings: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<String>,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MuscleHalfLife {
+    pub muscle: String,
+    pub factor: f64,
+    pub raised_on: String,
+    pub updated_at: String,
+}
+
 /// The archive's file name for an export made at `now`: `pulse-export-YYYY-MM-DD.zip` (the UTC date).
 pub fn file_name(now: i64) -> String {
     format!("pulse-export-{}.zip", &rfc3339(now)[..10])
@@ -531,8 +609,10 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
         account: Account {
             id: user.id.clone(),
             email: user.email.clone(),
+            name: user.name.clone(),
             is_admin: user.admin(),
             created_at: rfc3339(user.created_at),
+            password_changed_at: user.password_changed_at.map(rfc3339),
         },
         devices: data
             .devices
@@ -609,6 +689,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                         sets: e.sets,
                         reps_min: e.reps_min,
                         reps_max: e.reps_max,
+                        rir: e.rir,
                     })
                     .collect(),
                 created_at: rfc3339(r.created_at),
@@ -667,6 +748,13 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
                 sleep_end: d.sleep_end_at.map(rfc3339),
                 sleep_utc_offset_min: d.sleep_utc_offset_min,
                 nap_seconds: d.nap_seconds,
+                sleep_stages: d
+                    .sleep_spans()
+                    .map(|spans| spans.iter().map(|s| crate::sleep::SpanView::of(&(*s).into())).collect()),
+                sleep_lowest_hr: d.sleep_lowest_hr,
+                sleep_lowest_hr_at: d.sleep_lowest_hr_at.map(rfc3339),
+                sleep_respiration_avg: d.sleep_respiration_avg,
+                sleep_awake_count: d.sleep_awake_count,
                 resting_hr: d.resting_hr,
                 body_battery_high: d.body_battery_high,
                 body_battery_low: d.body_battery_low,
@@ -741,6 +829,57 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             clock: u.clock.clone(),
             updated_at: rfc3339(u.updated_at),
         }),
+        solved_weeks: data
+            .solved_weeks
+            .iter()
+            .map(|w| SolvedWeek {
+                week_start: w.week_start.clone(),
+                plans: stored_json(&w.plans, Value::is_array),
+                edits: w.edits.as_deref().map(|e| stored_json(e, Value::is_object)),
+                pins: stored_json(&w.pins, Value::is_array),
+                solution: stored_json(&w.solution, Value::is_object),
+                solved_today: w.solved_today.clone(),
+                solved_now: w.solved_now.clone(),
+                solved_at: rfc3339(w.solved_at),
+            })
+            .collect(),
+        plans: data
+            .plans
+            .iter()
+            .map(|p| ExportedPlan {
+                id: p.id.clone(),
+                name: p.name.clone(),
+                sport: p.sport.clone(),
+                goal_type: p.goal_type.clone(),
+                goal: stored_json(&p.goal, Value::is_object),
+                targets: stored_json(&p.targets, Value::is_array),
+                start_date: p.start_date.clone(),
+                end_date: p.end_date.clone(),
+                priority: p.priority.clone(),
+                status: p.status.clone(),
+                ended_on: p.ended_on.clone(),
+                merged_into: p.merged_into.clone(),
+                weeks: p.weeks.as_deref().map(|w| stored_json(w, Value::is_array)),
+                goal_check: p.goal_check.as_deref().map(|c| stored_json(c, Value::is_object)),
+                created_at: rfc3339(p.created_at),
+                updated_at: rfc3339(p.updated_at),
+            })
+            .collect(),
+        planning_settings: data.planning_settings.as_ref().map(|s| ExportedPlanningSettings {
+            settings: stored_json(&s.settings, Value::is_object),
+            time_zone: s.time_zone.clone(),
+            updated_at: rfc3339(s.updated_at),
+        }),
+        muscle_half_lives: data
+            .muscle_half_lives
+            .iter()
+            .map(|h| MuscleHalfLife {
+                muscle: h.muscle.clone(),
+                factor: h.factor,
+                raised_on: h.raised_on.clone(),
+                updated_at: rfc3339(h.updated_at),
+            })
+            .collect(),
     }
 }
 

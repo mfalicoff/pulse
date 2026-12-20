@@ -9,36 +9,7 @@
       "race_type": "olympic"
     },
     "settings": {
-      "activities": [
-        {
-          "id": "hockey-game",
-          "intensity": "hard",
-          "legs": true,
-          "minutes": 75,
-          "name": "Hockey game",
-          "sport": null,
-          "times": [
-            {
-              "start": "17:00:00",
-              "weekday": 3
-            }
-          ]
-        },
-        {
-          "id": "hockey-practice",
-          "intensity": "moderate",
-          "legs": true,
-          "minutes": 75,
-          "name": "Hockey practice",
-          "sport": null,
-          "times": [
-            {
-              "start": "17:00:00",
-              "weekday": 1
-            }
-          ]
-        }
-      ],
+      "activities": [],
       "adaptation": {
         "fast_loss_percent": 1.0,
         "fast_loss_weeks": 2,
@@ -160,6 +131,7 @@
         "key_after_strength": 4,
         "long_after_strength": 3,
         "long_late": 2,
+        "long_off_day": 10,
         "long_on_weekday": 10,
         "long_run_indoor": 2,
         "moved": 1,
@@ -172,10 +144,10 @@
         "third_session": 2,
         "tired_legs": 12
       },
-      "plan_start": "2026-12-07",
+      "plan_start": null,
       "post_race": null,
-      "race_date": "2027-06-20",
-      "race_name": "Half Ironman",
+      "race_date": null,
+      "race_name": "",
       "race_type": "70.3",
       "readiness": {
         "baseline_days": 28,
@@ -224,6 +196,7 @@
         ]
       },
       "run_limit": null,
+      "run_plan": null,
       "run_threshold_s_per_km": null,
       "same_building": [],
       "show_planner_details": false,
@@ -262,6 +235,7 @@
     "today": "2027-02-01"
   },
   "output": {
+    "goal_check": null,
     "phase_notes": [],
     "weeks": [
       {
@@ -281,6 +255,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -301,6 +276,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -321,6 +297,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -341,6 +318,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -361,6 +339,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -381,6 +360,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -401,6 +381,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -421,6 +402,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -441,6 +423,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -461,6 +444,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -481,6 +465,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -501,6 +486,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -521,6 +507,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -541,6 +528,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -580,6 +568,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -600,6 +589,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -620,6 +610,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -640,6 +631,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -660,6 +652,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -680,6 +673,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -700,6 +694,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -720,6 +715,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -740,6 +736,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -760,6 +757,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -780,6 +778,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -800,6 +799,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -820,6 +820,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -840,6 +841,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -879,6 +881,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -899,6 +902,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -919,6 +923,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -939,6 +944,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -959,6 +965,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -979,6 +986,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -999,6 +1007,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -1019,6 +1028,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -1039,6 +1049,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -1059,6 +1070,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -1079,6 +1091,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -1099,6 +1112,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -1119,6 +1133,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -1139,6 +1154,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -1178,6 +1194,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -1198,6 +1215,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -1218,6 +1236,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -1238,6 +1257,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -1258,6 +1278,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -1278,6 +1299,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -1298,6 +1320,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -1318,6 +1341,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -1338,6 +1362,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -1358,6 +1383,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -1378,6 +1404,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -1417,6 +1444,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -1437,6 +1465,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -1457,6 +1486,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -1477,6 +1507,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -1497,6 +1528,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -1517,6 +1549,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -1537,6 +1570,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -1557,6 +1591,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -1577,6 +1612,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -1597,6 +1633,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -1617,6 +1654,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -1637,6 +1675,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -1657,6 +1696,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -1677,6 +1717,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -1716,6 +1757,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -1736,6 +1778,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -1756,6 +1799,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -1776,6 +1820,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -1796,6 +1841,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -1816,6 +1862,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -1836,6 +1883,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -1856,6 +1904,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -1876,6 +1925,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -1896,6 +1946,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -1916,6 +1967,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -1936,6 +1988,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -1956,6 +2009,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -1976,6 +2030,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -2015,6 +2070,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -2035,6 +2091,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -2055,6 +2112,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -2075,6 +2133,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -2095,6 +2154,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -2115,6 +2175,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -2135,6 +2196,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -2155,6 +2217,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -2175,6 +2238,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -2195,6 +2259,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -2215,6 +2280,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -2235,6 +2301,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -2255,6 +2322,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -2275,6 +2343,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -2314,6 +2383,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -2334,6 +2404,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -2354,6 +2425,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -2374,6 +2446,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -2394,6 +2467,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -2414,6 +2488,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -2434,6 +2509,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -2454,6 +2530,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -2474,6 +2551,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -2494,6 +2572,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -2514,6 +2593,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -2534,6 +2614,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -2573,6 +2654,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -2593,6 +2675,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -2613,6 +2696,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -2633,6 +2717,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "easy",
@@ -2653,6 +2738,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "hard",
@@ -2673,6 +2759,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -2693,6 +2780,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -2713,6 +2801,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -2733,6 +2822,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -2753,6 +2843,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -2773,6 +2864,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -2793,6 +2885,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -2813,6 +2906,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -2833,6 +2927,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -2872,6 +2967,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -2892,6 +2988,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -2912,6 +3009,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -2932,6 +3030,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -2952,6 +3051,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -2972,6 +3072,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -2992,6 +3093,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -3012,6 +3114,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -3032,6 +3135,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -3052,6 +3156,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -3072,6 +3177,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -3092,6 +3198,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -3112,6 +3219,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -3132,6 +3240,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -3152,6 +3261,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -3191,6 +3301,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -3211,6 +3322,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -3231,6 +3343,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -3251,6 +3364,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -3271,6 +3385,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -3291,6 +3406,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -3311,6 +3427,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -3331,6 +3448,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -3351,6 +3469,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -3371,6 +3490,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -3391,6 +3511,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -3411,6 +3532,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -3431,6 +3553,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -3451,6 +3574,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -3471,6 +3595,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -3510,6 +3635,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -3530,6 +3656,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -3550,6 +3677,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -3570,6 +3698,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -3590,6 +3719,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -3610,6 +3740,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -3630,6 +3761,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -3650,6 +3782,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -3670,6 +3803,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -3690,6 +3824,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -3710,6 +3845,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -3730,6 +3866,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -3750,6 +3887,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-5",
             "intensity": "easy",
@@ -3770,6 +3908,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -3790,6 +3929,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -3829,6 +3969,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -3849,6 +3990,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -3869,6 +4011,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -3889,6 +4032,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -3909,6 +4053,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -3929,6 +4074,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -3949,6 +4095,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -3969,6 +4116,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -3989,6 +4137,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -4009,6 +4158,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -4029,6 +4179,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -4049,6 +4200,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -4088,6 +4240,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -4108,6 +4261,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -4128,6 +4282,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -4148,6 +4303,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -4168,6 +4324,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -4188,6 +4345,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -4208,6 +4366,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -4228,6 +4387,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -4248,6 +4408,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -4268,6 +4429,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -4288,6 +4450,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -4308,6 +4471,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -4328,6 +4492,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -4348,6 +4513,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -4368,6 +4534,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-3",
             "intensity": "easy",
@@ -4407,6 +4574,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -4427,6 +4595,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -4447,6 +4616,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -4467,6 +4637,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -4487,6 +4658,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -4507,6 +4679,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -4527,6 +4700,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -4547,6 +4721,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -4567,6 +4742,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -4587,6 +4763,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -4607,6 +4784,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -4627,6 +4805,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -4647,6 +4826,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-5",
             "intensity": "easy",
@@ -4667,6 +4847,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -4687,6 +4868,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -4726,6 +4908,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -4746,6 +4929,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -4766,6 +4950,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -4786,6 +4971,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -4806,6 +4992,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -4826,6 +5013,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -4846,6 +5034,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -4866,6 +5055,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -4886,6 +5076,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -4906,6 +5097,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -4926,6 +5118,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -4946,6 +5139,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -4966,6 +5160,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-5",
             "intensity": "easy",
@@ -4986,6 +5181,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -5006,6 +5202,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -5045,6 +5242,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -5065,6 +5263,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -5085,6 +5284,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -5105,6 +5305,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -5125,6 +5326,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -5145,6 +5347,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -5165,6 +5368,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -5185,6 +5389,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -5205,6 +5410,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -5225,6 +5431,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -5245,6 +5452,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -5265,6 +5473,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -5304,6 +5513,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -5324,6 +5534,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -5344,6 +5555,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -5364,6 +5576,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -5384,6 +5597,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -5404,6 +5618,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -5424,6 +5639,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -5444,6 +5660,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-4",
             "intensity": "easy",
@@ -5464,6 +5681,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -5484,6 +5702,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -5504,6 +5723,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -5524,6 +5744,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -5544,6 +5765,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-5",
             "intensity": "easy",
@@ -5564,6 +5786,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -5584,6 +5807,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -5623,6 +5847,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -5643,6 +5868,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -5663,6 +5889,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-3",
             "intensity": "hard",
@@ -5683,6 +5910,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "brick-1",
             "intensity": "moderate",
@@ -5703,6 +5931,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "hard",
@@ -5723,6 +5952,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-2",
             "intensity": "easy",
@@ -5743,6 +5973,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -5763,6 +5994,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "easy",
@@ -5783,6 +6015,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "hard",
@@ -5803,6 +6036,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-3",
             "intensity": "easy",
@@ -5823,6 +6057,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-4",
             "intensity": "easy",
@@ -5843,6 +6078,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-1",
             "intensity": "easy",
@@ -5863,6 +6099,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "strength-2",
             "intensity": "easy",
@@ -5902,6 +6139,7 @@
         "sessions": [
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-1",
             "intensity": "easy",
@@ -5922,6 +6160,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "swim-2",
             "intensity": "easy",
@@ -5942,6 +6181,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "bike-1",
             "intensity": "moderate",
@@ -5962,6 +6202,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": true,
             "id": "bike-2",
             "intensity": "moderate",
@@ -5982,6 +6223,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "bike-3",
             "intensity": "easy",
@@ -6002,6 +6244,7 @@
           },
           {
             "commute": false,
+            "day": null,
             "eve": false,
             "id": "run-1",
             "intensity": "moderate",
@@ -6022,6 +6265,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": false,
             "id": "run-2",
             "intensity": "easy",
@@ -6042,6 +6286,7 @@
           },
           {
             "commute": true,
+            "day": null,
             "eve": true,
             "id": "run-3",
             "intensity": "easy",

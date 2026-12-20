@@ -102,6 +102,9 @@ async fn the_first_sync_goes_back_eight_weeks_and_stores_activities_files_and_da
         let days = store::days(pool, &alice(), "2000-01-01", "2100-01-01").await.unwrap();
         assert_eq!(days.len(), 1, "{kind}: {days:?}");
         assert_eq!((days[0].hrv_ms, days[0].sleep_seconds), (Some(61.5), Some(27_000)), "{kind}");
+        // The night's detail, asked for once the summary showed a night.
+        assert_eq!(days[0].sleep_spans().map(|s| s.len()), Some(4), "{kind}");
+        assert_eq!((days[0].sleep_lowest_hr, days[0].sleep_respiration_avg), (Some(49), Some(15.0)), "{kind}");
 
         let progress = store::state(pool, &alice()).await.unwrap();
         assert_eq!(progress.history_from.as_deref(), Some("2027-01-13"), "{kind}");
@@ -190,9 +193,12 @@ async fn the_key_decides_whether_a_run_calls_garmin() {
         assert!(fake(&garmin).seen.is_empty(), "{kind}");
         assert_eq!(store::state(pool, &alice()).await.unwrap().key_expires_at, Some(now() - DAY_MS), "{kind}");
 
-        // An expiring key still syncs.
+        assert!(!adapt_requested(pool, &alice()).await, "{kind}: no sync, no adaptation rules");
+
+        // An expiring key still syncs, and the adaptation rules are asked for after it.
         save_key(pool, &alice(), &key_expiring_in(10, "a")).await;
         assert_eq!(sync::run_at(&state, &alice(), now()).await, Ok(Outcome::Done), "{kind}");
+        assert!(adapt_requested(pool, &alice()).await, "{kind}");
 
         // A key Garmin refuses fails with its code, and the sync doesn't move on.
         save_key(pool, &bob(), "invented-garmin-key-b-2222").await;
@@ -200,6 +206,7 @@ async fn the_key_decides_whether_a_run_calls_garmin() {
         assert_eq!(sync::run_at(&state, &bob(), now()).await, Err(JobError::new("key_rejected")), "{kind}");
         let progress = store::state(pool, &bob()).await.unwrap();
         assert_eq!((progress.synced_through, progress.key_expires_at), (None, None), "{kind}");
+        assert!(!adapt_requested(pool, &bob()).await, "{kind}: a failed sync asks for nothing");
 
         // Without the server key, a saved key can't be read.
         let mut keyless = state.clone();
@@ -207,6 +214,12 @@ async fn the_key_decides_whether_a_run_calls_garmin() {
         assert_eq!(sync::run_at(&keyless, &bob(), now()).await, Err(JobError::new("server_key_missing")), "{kind}");
         test_db.close().await;
     }
+}
+
+/// Whether the adaptation rules are due for `user` at [`now`] (`plan_adapt`).
+async fn adapt_requested(pool: &AnyPool, user: &UserScope) -> bool {
+    let states = pulse_api::jobs::repo::states(pool, user, now()).await.unwrap();
+    states.iter().any(|j| j.kind == pulse_api::plans::adapt::KIND && j.next_run_at <= now())
 }
 
 /// The `garmin` notifications `user` has, oldest first: (title, body).
@@ -290,7 +303,9 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         // A key that is no JWT: its expiry is unknown, and it syncs.
         save_key(pool, &alice(), "invented-garmin-key-a-1111").await;
 
-        let scheduler = Scheduler::new(state, pulse_api::jobs::registered());
+        // Only the sync is under test: the other jobs, first scheduled in 1970 too, would be due as well and race it
+        // for the user's lock.
+        let scheduler = Scheduler::new(state, vec![std::sync::Arc::new(GarminSync)]);
         assert!(scheduler.run_due(0).await.unwrap().is_empty(), "{kind}: scheduled, not due yet");
         let now = pulse_api::db::now_ms();
         jobs::request_run(pool, &alice(), KIND, now).await.unwrap();
@@ -305,6 +320,15 @@ async fn the_scheduler_runs_the_sync_for_each_user() {
         );
         assert!(store::state(pool, &alice()).await.unwrap().synced_through.is_some(), "{kind}");
         assert_eq!(GarminSync.every(), std::time::Duration::from_secs(3600));
+        let registered: Vec<&str> = pulse_api::jobs::registered().iter().map(|j| j.kind()).collect();
+        let expected = [
+            KIND,
+            pulse_api::plans::job::KIND,
+            pulse_api::plans::adapt::KIND,
+            pulse_api::muscle_calibration::KIND,
+            pulse_api::send_workouts::job::KIND,
+        ];
+        assert_eq!(registered, expected, "{kind}");
         test_db.close().await;
     }
 }
@@ -396,6 +420,136 @@ async fn the_endpoints_save_check_and_show_the_key() {
         let (_, body) = call(&app, "GET", "/api/v1/garmin", token, None).await;
         assert_eq!(body["connected"], json!(false), "{kind}");
         assert_eq!(store::activities(pool, &a.scope(), "1970-01-01", "1970-01-01").await.unwrap().len(), 1, "{kind}");
+        test_db.close().await;
+    }
+}
+
+/// Invented heart rate zones, as Garmin sends them: the default ones and the running ones.
+fn watch_zones(default_lthr: i64, run_floors: [i64; 4]) -> serde_json::Value {
+    json!([
+        {
+            "sport": "DEFAULT", "lactateThresholdHeartRateUsed": default_lthr, "maxHeartRateUsed": 188,
+            "restingHeartRateUsed": 52, "zone1Floor": 100, "zone2Floor": 118, "zone3Floor": 140, "zone4Floor": 152,
+            "zone5Floor": 165,
+        },
+        {
+            "sport": "RUNNING", "lactateThresholdHeartRateUsed": 168, "maxHeartRateUsed": 190,
+            "zone2Floor": run_floors[0], "zone3Floor": run_floors[1], "zone4Floor": run_floors[2],
+            "zone5Floor": run_floors[3],
+        },
+    ])
+}
+
+#[tokio::test]
+async fn the_watch_zones_fill_kinds_never_set_up_and_suggest_new_thresholds_for_the_rest() {
+    use pulse_api::zones::repo::{self as zones, Suggested};
+    use pulse_api::zones::{Method, Setup, Threshold, ThresholdName, ThresholdSource, Thresholds, ZoneKind};
+
+    for test_db in common::databases_with_users(&["user-a", "user-b"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (garmin, url) = fake_garmin::start().await;
+        fake(&garmin).heart_rate_zones = Some(watch_zones(160, [120, 142, 155, 168]));
+        let state = fake_garmin::state(pool, files.path(), &url);
+        save_key(pool, &alice(), &key_expiring_in(100, "a")).await;
+
+        // The first sync: every heart rate kind is new, so each gets Garmin's zones from the first date synced.
+        sync::run_at(&state, &alice(), now()).await.unwrap();
+        let versions = zones::list(pool, &alice()).await.unwrap();
+        let summary: Vec<(ZoneKind, &str, Method, Option<Vec<i64>>)> = versions
+            .iter()
+            .map(|v| (v.kind, v.effective_from.as_str(), v.setup.method, v.setup.bounds.clone()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                (ZoneKind::HeartRateCycling, "2027-01-13", Method::Garmin, Some(vec![118, 140, 152, 165])),
+                (ZoneKind::HeartRateOther, "2027-01-13", Method::Garmin, Some(vec![118, 140, 152, 165])),
+                (ZoneKind::HeartRateRunning, "2027-01-13", Method::Garmin, Some(vec![120, 142, 155, 168])),
+            ],
+            "{kind}"
+        );
+        let garmin_on =
+            |value| Threshold { value, source: ThresholdSource::Garmin, measured_on: Some("2027-03-10".to_owned()) };
+        let run = &versions[2].setup.thresholds;
+        assert_eq!(
+            (&run.lthr_bpm, &run.max_hr_bpm, &run.resting_hr_bpm),
+            (&Some(garmin_on(168)), &Some(garmin_on(190)), &None),
+            "{kind}: the running zones' own values, which have no resting heart rate"
+        );
+        assert_eq!(versions[1].setup.thresholds.resting_hr_bpm, Some(garmin_on(52)), "{kind}");
+        assert!(zones::pending(pool, &alice()).await.unwrap().is_empty(), "{kind}: nothing to suggest");
+        assert!(zones::list(pool, &bob()).await.unwrap().is_empty(), "{kind}: nothing of it is Bob's");
+
+        // Alice sets cycling up herself; then the watch's default LTHR and running floors change.
+        let mut own = Thresholds::default();
+        own.set(
+            ThresholdName::LthrBpm,
+            Some(Threshold { value: 150, source: ThresholdSource::Manual, measured_on: None }),
+        );
+        let own = Setup { method: Method::Lthr, thresholds: own, bounds: None };
+        zones::put(pool, &alice(), ZoneKind::HeartRateCycling, "2027-03-10", &own, now()).await.unwrap();
+        fake(&garmin).heart_rate_zones = Some(watch_zones(162, [121, 143, 156, 169]));
+        let tomorrow = now() + DAY_MS;
+        sync::run_at(&state, &alice(), tomorrow).await.unwrap();
+
+        let latest = zones::in_effect(pool, &alice(), None).await.unwrap();
+        let running = &latest[&ZoneKind::HeartRateRunning];
+        assert_eq!(running.effective_from, "2027-03-11", "{kind}: Garmin's zones follow the watch from the day");
+        assert_eq!(running.setup.bounds, Some(vec![121, 143, 156, 169]), "{kind}");
+        assert_eq!(running.setup.thresholds.lthr_bpm, Some(garmin_on(168)), "{kind}: its thresholds kept");
+        let before = zones::in_effect(pool, &alice(), Some("2027-03-10")).await.unwrap();
+        assert_eq!(before[&ZoneKind::HeartRateRunning].setup.bounds, Some(vec![120, 142, 155, 168]), "{kind}");
+        assert_eq!(latest[&ZoneKind::HeartRateCycling].setup, own, "{kind}: her own set-up wins");
+        assert_eq!(latest[&ZoneKind::HeartRateOther].effective_from, "2027-01-13", "{kind}: thresholds wait for her");
+
+        let pending = zones::pending(pool, &alice()).await.unwrap();
+        let mut suggested: Vec<(ZoneKind, ThresholdName, i64, &str)> =
+            pending.iter().map(|s| (s.kind, s.threshold, s.value, s.detected_on.as_str())).collect();
+        suggested.sort();
+        assert_eq!(
+            suggested,
+            [
+                (ZoneKind::HeartRateCycling, ThresholdName::LthrBpm, 162, "2027-03-11"),
+                (ZoneKind::HeartRateCycling, ThresholdName::MaxHrBpm, 188, "2027-03-11"),
+                (ZoneKind::HeartRateOther, ThresholdName::LthrBpm, 162, "2027-03-11"),
+            ],
+            "{kind}"
+        );
+        assert!(pending.iter().all(|s| s.source == ThresholdSource::Garmin), "{kind}");
+
+        // The next runs see the same values: each is suggested once, and a dismissed one stays dismissed.
+        let other = pending.iter().find(|s| s.kind == ZoneKind::HeartRateOther).unwrap();
+        assert!(zones::dismiss(pool, &alice(), &other.id, tomorrow).await.unwrap(), "{kind}");
+        sync::run_at(&state, &alice(), tomorrow + 3_600_000).await.unwrap();
+        let again: Vec<String> = zones::pending(pool, &alice()).await.unwrap().into_iter().map(|s| s.id).collect();
+        let kept: Vec<String> =
+            pending.iter().filter(|s| s.kind == ZoneKind::HeartRateCycling).map(|s| s.id.clone()).collect();
+        assert_eq!(again, kept, "{kind}");
+        let same = zones::NewSuggestion {
+            kind: ZoneKind::HeartRateOther,
+            threshold: ThresholdName::LthrBpm,
+            value: 162,
+            source: ThresholdSource::Garmin,
+            detected_on: "2027-03-12".to_owned(),
+            basis: Default::default(),
+        };
+        assert_eq!(zones::suggest(pool, &alice(), &same, tomorrow).await.unwrap(), Suggested::AlreadySuggested);
+        test_db.close().await;
+    }
+}
+
+#[tokio::test]
+async fn without_zones_from_the_watch_nothing_is_set_up() {
+    for test_db in common::databases_with_users(&["user-a"]).await {
+        let (pool, kind) = (&test_db.pool, test_db.kind);
+        let files = tempfile::tempdir().unwrap();
+        let (garmin, url) = fake_garmin::start().await;
+        fake(&garmin).heart_rate_zones = Some(json!([{ "sport": "SWIMMING", "maxHeartRateUsed": 180 }]));
+        let state = fake_garmin::state(pool, files.path(), &url);
+        save_key(pool, &alice(), &key_expiring_in(100, "a")).await;
+        assert_eq!(sync::run_at(&state, &alice(), now()).await, Ok(Outcome::Done), "{kind}");
+        assert!(pulse_api::zones::repo::list(pool, &alice()).await.unwrap().is_empty(), "{kind}: swimming has no kind");
         test_db.close().await;
     }
 }

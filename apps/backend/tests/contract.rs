@@ -269,9 +269,34 @@ async fn app_with_settings(planner_url: &str, settings: &[(&str, &str)]) -> (Rou
     (router(state), pool, dir)
 }
 
-/// A stand-in for `pulse-planner` that answers `/healthz`, on a free local port.
+/// A planner fixture's answer (`contracts/fixtures/planner/<function>/<name>.json`).
+fn planner_answer(function: &str, name: &str) -> Value {
+    let path = format!("{}/../../contracts/fixtures/planner/{function}/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    let case: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    case["output"].clone()
+}
+
+/// A stand-in for `pulse-planner` on a free local port: `/healthz`; `/build-plan` as the fixture with a realistic goal
+/// time (failing for a race named "Invented failure"); `/solve-week` as an unstarted week, placed for the first plan.
 async fn fake_planner() -> String {
-    let app = Router::new().route("/healthz", get(|| async { Json(json!({ "status": "ok" })) }));
+    let build = |Json(body): Json<Value>| async move {
+        if body["goal"]["race_name"] == "Invented failure" {
+            return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "code": "internal", "message": "failed" })));
+        }
+        (StatusCode::OK, Json(planner_answer("build-plan", "goal_time_realistic")))
+    };
+    let solve = |Json(body): Json<Value>| async move {
+        let mut out = planner_answer("solve-week", "week_not_started");
+        out["week_start"] = body["week_start"].clone();
+        for p in out["placements"].as_array_mut().unwrap() {
+            p["plan_id"] = body["plans"][0]["plan_id"].clone();
+        }
+        Json(out)
+    };
+    let app = Router::new()
+        .route("/healthz", get(|| async { Json(json!({ "status": "ok" })) }))
+        .route("/build-plan", axum::routing::post(build))
+        .route("/solve-week", axum::routing::post(solve));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -374,6 +399,7 @@ async fn exchanges() -> Vec<Exchange> {
     let admin_auth = Some(admin_token.as_str());
     let invite = send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 3 }))).await;
     let code = field(&invite, "/code");
+    let used_invite = field(&invite, "/id");
     all.push(invite);
     all.push(send_as(&up, admin_auth, "post", "/api/v1/admin/invites", Some(json!({ "expires_in_days": 99 }))).await);
     all.push(send(&up, "post", "/api/v1/admin/invites", None).await);
@@ -416,6 +442,30 @@ async fn exchanges() -> Vec<Exchange> {
     // The account and its devices.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/me", None).await);
     all.push(send(&up, "get", "/api/v1/me", None).await);
+    let profile = json!({ "email": "Admin@Example.com ", "name": "Alex" });
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/me", Some(profile.clone())).await);
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/me", Some(json!({ "email": "not-an-email" }))).await);
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/me", Some(json!({ "email": "member@example.com" }))).await);
+    all.push(send(&up, "put", "/api/v1/me", Some(profile)).await);
+    // The same password again, so the account deletes below still use it.
+    let change = json!({ "current_password": "invented-pass-1", "new_password": "invented-pass-1" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/me/password", Some(change.clone())).await);
+    let short = json!({ "current_password": "invented-pass-1", "new_password": "short" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/me/password", Some(short)).await);
+    let wrong = json!({ "current_password": "not-the-password", "new_password": "invented-pass-9" });
+    all.push(send_as(&up, admin_auth, "post", "/api/v1/me/password", Some(wrong.clone())).await);
+    all.push(send(&up, "post", "/api/v1/me/password", Some(change)).await);
+    {
+        // A server that locks an account after one wrong password.
+        let (locking, _db, _dir) =
+            app_with_settings(&closed_port().await, &[("PULSE_AUTH_ACCOUNT_FAILURES", "1")]).await;
+        let signup = json!({ "email": "lock@example.com", "password": "invented-pass-1", "device_name": "Phone" });
+        let session = send(&locking, "post", "/api/v1/auth/register", Some(signup)).await;
+        let token = field(&session, "/access_token");
+        let first = send_as(&locking, Some(&token), "post", "/api/v1/me/password", Some(wrong.clone())).await;
+        assert_eq!(first.status, StatusCode::FORBIDDEN);
+        all.push(send_as(&locking, Some(&token), "post", "/api/v1/me/password", Some(wrong)).await);
+    }
     all.push(send_as(&up, admin_auth, "get", "/api/v1/devices", None).await);
     all.push(send(&up, "get", "/api/v1/devices", None).await);
     all.push(send_as(&up, admin_auth, "delete", &format!("/api/v1/devices/{second_device}"), None).await);
@@ -449,6 +499,20 @@ async fn exchanges() -> Vec<Exchange> {
     all.push(send_as(&up, admin_auth, "get", "/api/v1/admin/jobs", None).await);
     all.push(send(&up, "get", "/api/v1/admin/jobs", None).await);
     all.push(send_as(&up, Some(&member_token), "get", "/api/v1/admin/jobs", None).await);
+    // The admin's users, invites and planner status: as the admin, with no token, and as the member.
+    for path in ["/api/v1/admin/users", "/api/v1/admin/invites", "/api/v1/admin/planner"] {
+        all.push(send_as(&up, admin_auth, "get", path, None).await);
+        all.push(send(&up, "get", path, None).await);
+        all.push(send_as(&up, Some(&member_token), "get", path, None).await);
+    }
+    let open = send_as(&up, admin_auth, "post", "/api/v1/admin/invites", None).await;
+    let open_invite = format!("/api/v1/admin/invites/{}", field(&open, "/id"));
+    let used_invite = format!("/api/v1/admin/invites/{used_invite}");
+    all.push(send_as(&up, Some(&member_token), "delete", &open_invite, None).await);
+    all.push(send(&up, "delete", &open_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &used_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &open_invite, None).await);
+    all.push(send_as(&up, admin_auth, "delete", &open_invite, None).await);
     // Health samples: a batch with one stored and one rejected sample, a refused envelope (an empty deletion id), and no token.
     let batch = json!({
         "source": "health_connect",
@@ -604,6 +668,10 @@ async fn exchanges() -> Vec<Exchange> {
         );
         all.push(send(&up, "get", &uri, None).await);
     }
+    let uri = "/api/v1/days/2026-03-04/train?session_id=health_connect:invented-lift-1&time_zone=Europe/Paris";
+    all.push(send_as(&up, admin_auth, "get", uri, None).await);
+    let uri = "/api/v1/days/2026-03-04/train?session_id=health_connect:invented-nothing&time_zone=Europe/Paris";
+    all.push(send_as(&up, admin_auth, "get", uri, None).await);
     for part in ["/recovery/range", "/strain/range", "/sleep/range"] {
         for range in ["week", "month", "six_months"] {
             let uri = format!("/api/v1/days/2026-03-04{part}?range={range}&time_zone=Europe/Paris");
@@ -676,6 +744,37 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send_as(&g, admin_auth, "get", "/api/v1/garmin", None).await);
         all.push(send_as(&g, admin_auth, "post", "/api/v1/garmin/sync", None).await);
         all.push(send_as(&g, admin_auth, "delete", "/api/v1/garmin/key", None).await);
+    }
+    // intervals.icu: the server without a server key refuses to store a key; on one with a key, every answer before
+    // and after connecting, with a last send (intervals.icu itself isn't reached: nothing was sent).
+    let intervals_key = json!({ "key": "inventedIntervalsKey42" });
+    all.push(send_as(&up, admin_auth, "put", "/api/v1/intervals/key", Some(intervals_key.clone())).await);
+    {
+        let intervals_files = tempfile::tempdir().unwrap();
+        let i = common::fake_garmin::app(&up_db, intervals_files.path(), "http://127.0.0.1:9");
+        all.push(send_as(&i, admin_auth, "get", "/api/v1/intervals", None).await);
+        all.push(send(&i, "get", "/api/v1/intervals", None).await);
+        all.push(send_as(&i, admin_auth, "post", "/api/v1/intervals/send", None).await);
+        all.push(send(&i, "post", "/api/v1/intervals/send", None).await);
+        all.push(send_as(&i, admin_auth, "delete", "/api/v1/intervals/key", None).await);
+        all.push(send(&i, "delete", "/api/v1/intervals/key", None).await);
+        all.push(send_as(&i, admin_auth, "put", "/api/v1/intervals/key", Some(json!({ "key": "short" }))).await);
+        all.push(send(&i, "put", "/api/v1/intervals/key", Some(intervals_key.clone())).await);
+        all.push(send_as(&i, admin_auth, "put", "/api/v1/intervals/key", Some(intervals_key)).await);
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let last = pulse_api::send_workouts::LastSend {
+            at: chrono::DateTime::from_timestamp_millis(1_800_000_000_000).unwrap(),
+            workouts: 4,
+            sent: 3,
+            error: Some("intervals.icu is busy. The next send tries again.".into()),
+            first: day,
+            last: day + chrono::TimeDelta::days(6),
+        };
+        pulse_api::send_workouts::repo::set_last_send(&up_db, &scope, &last).await.unwrap();
+        all.push(send_as(&i, admin_auth, "get", "/api/v1/intervals", None).await);
+        all.push(send_as(&i, admin_auth, "post", "/api/v1/intervals/send", None).await);
+        all.push(send_as(&i, admin_auth, "delete", "/api/v1/intervals/key", None).await);
     }
     // Imports: none yet, a CSV, the last import, a rejected file, a bad time zone, a file too large, and no token.
     all.push(send_as(&up, admin_auth, "get", "/api/v1/imports/macrofactor", None).await);
@@ -826,6 +925,111 @@ async fn exchanges() -> Vec<Exchange> {
         all.push(send(&up, "put", "/api/v1/settings/units", Some(units)).await);
         all.push(send_as(&up, admin_auth, "get", "/api/v1/settings", None).await);
         all.push(send(&up, "get", "/api/v1/settings", None).await);
+    }
+
+    // Plans: a running plan started (201), a second refused (409) then merged (200), a bad one (400); the list and one
+    // plan (and an unknown one); a pause, a refused priority (409) and a bad name (400); the planning settings saved,
+    // refused and read; no token.
+    {
+        let plan = json!({
+            "name": "Invented 10K", "sport": "run", "goal_type": "event", "start_date": "2030-01-07",
+            "end_date": "2030-03-31", "goal": { "event_name": "Invented 10K", "distance_km": 10, "target_seconds": 2700 },
+            "priority": "primary",
+        });
+        let started = send_as(&up, admin_auth, "post", "/api/v1/plans?time_zone=Europe/Paris", Some(plan)).await;
+        let id = started.body.as_ref().unwrap()["id"].as_str().unwrap().to_owned();
+        all.push(started);
+        let base = json!({
+            "name": "Invented base", "sport": "run", "goal_type": "habit", "start_date": "2030-01-07",
+            "goal": { "sessions_per_week": 3, "weekly_distance_km": 30 },
+        });
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plans", Some(base.clone())).await);
+        let mut merged = base.clone();
+        merged["merge"] = json!(true);
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plans", Some(merged)).await);
+        let mut bad = base;
+        bad["goal"] = json!({ "metric": "ftp" });
+        all.push(send_as(&up, admin_auth, "post", "/api/v1/plans", Some(bad.clone())).await);
+        all.push(send(&up, "post", "/api/v1/plans", Some(bad)).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plans", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plans?time_zone=Nowhere/Invented", None).await);
+        all.push(send(&up, "get", "/api/v1/plans", None).await);
+        let one = format!("/api/v1/plans/{id}");
+        all.push(send_as(&up, admin_auth, "get", &one, None).await);
+        all.push(send_as(&up, admin_auth, "get", &format!("{one}?time_zone=Nowhere/Invented"), None).await);
+
+        // A preview: a triathlon taking the running plans in (built and solved), a cycling plan (not built), a
+        // running plan refused (409), a bad one (400), the planner failing (503); no token.
+        let tri = json!({
+            "name": "Invented Olympic", "sport": "triathlon", "goal_type": "event", "start_date": "2030-02-04",
+            "end_date": "2030-06-23", "merge": true,
+            "goal": { "event_name": "Invented Olympic", "race_type": "olympic", "target_seconds": 9400 },
+        });
+        let preview = "/api/v1/plans/preview?time_zone=Europe/Paris";
+        let built = send_as(&up, admin_auth, "post", preview, Some(tri.clone())).await;
+        assert!(built.body.as_ref().unwrap()["first_week"]["sessions"].as_array().is_some_and(|s| !s.is_empty()));
+        all.push(built);
+        let ride = json!({
+            "name": "Invented rides", "sport": "bike", "goal_type": "habit", "start_date": "2030-01-07",
+            "goal": { "weekly_hours": 4 },
+        });
+        all.push(send_as(&up, admin_auth, "post", preview, Some(ride)).await);
+        let mut run = tri.clone();
+        run["sport"] = json!("run");
+        run["merge"] = json!(false);
+        run["goal"] = json!({ "event_name": "Invented 10K", "distance_km": 10 });
+        all.push(send_as(&up, admin_auth, "post", preview, Some(run)).await);
+        let mut short = tri.clone();
+        short["end_date"] = json!("2030-02-20");
+        all.push(send_as(&up, admin_auth, "post", preview, Some(short)).await);
+        let mut failing = tri.clone();
+        failing["goal"]["event_name"] = json!("Invented failure");
+        all.push(send_as(&up, admin_auth, "post", preview, Some(failing)).await);
+        all.push(send(&up, "post", preview, Some(tri)).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plans/no-such-plan", None).await);
+        all.push(send(&up, "get", &one, None).await);
+        let pause = json!({ "status": "paused", "name": "Invented 10K, paused" });
+        all.push(send_as(&up, admin_auth, "patch", &format!("{one}?time_zone=Europe/Paris"), Some(pause)).await);
+        let primary = json!({ "priority": "primary" });
+        all.push(send_as(&up, admin_auth, "patch", &one, Some(primary.clone())).await);
+        all.push(send_as(&up, admin_auth, "patch", &one, Some(json!({ "name": "   " }))).await);
+        all.push(send_as(&up, admin_auth, "patch", "/api/v1/plans/no-such-plan", Some(primary.clone())).await);
+        all.push(send(&up, "patch", &one, Some(primary)).await);
+
+        let settings = json!({ "settings": { "rest_days": [0], "activities": [] } });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/planning-settings", Some(settings.clone())).await);
+        let owned = json!({ "settings": { "ftp_w": 250 } });
+        all.push(send_as(&up, admin_auth, "put", "/api/v1/planning-settings", Some(owned)).await);
+        all.push(send(&up, "put", "/api/v1/planning-settings", Some(settings)).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/planning-settings", None).await);
+        all.push(send(&up, "get", "/api/v1/planning-settings", None).await);
+
+        // A solved week (two plans' sessions, one dropped), read; a day that isn't a Monday, a week never solved, no
+        // token.
+        let case = common::fixtures::cases("planner", "solve-week")
+            .into_iter()
+            .find(|c| c.name == "solve-week/two_plans.json")
+            .unwrap();
+        let mut plans = case.input["plans"].clone();
+        plans[0]["plan_id"] = json!(id);
+        let solution = serde_json::to_string(&case.output).unwrap().replace("\"plan-1\"", &format!("\"{id}\""));
+        let week = pulse_api::solved_weeks::SolvedWeek {
+            week_start: case.input["week_start"].as_str().unwrap().to_owned(),
+            plans: plans.as_array().unwrap().clone(),
+            edits: None,
+            pins: vec![],
+            solution: serde_json::from_str(&solution).unwrap(),
+            solved_today: case.input["today"].as_str().unwrap().to_owned(),
+            solved_now: case.input["now"].as_str().unwrap().to_owned(),
+            solved_at: pulse_api::db::now_ms(),
+        };
+        let scope = pulse_api::scope::UserScope::system(admin_id.clone());
+        pulse_api::solved_weeks::save(&up_db, &scope, &week).await.unwrap();
+        let solved = format!("/api/v1/plan-weeks/{}", week.week_start);
+        all.push(send_as(&up, admin_auth, "get", &solved, None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2027-02-16", None).await);
+        all.push(send_as(&up, admin_auth, "get", "/api/v1/plan-weeks/2030-01-07", None).await);
+        all.push(send(&up, "get", &solved, None).await);
     }
 
     // Notifications: the settings (quiet hours off, then refused, then read), one raised, pending (and a refused

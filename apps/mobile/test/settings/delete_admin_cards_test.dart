@@ -46,11 +46,18 @@ const _overview = AdminOverview(
   ],
   invites: [
     AdminInviteRow(
-      code: 'K7QD-82MX',
+      id: 'inv-2',
+      title: 'K7QD-82MX',
+      isCode: true,
       detail: 'Created 16 Dec · expires 23 Dec',
       open: true,
     ),
-    AdminInviteRow(code: 'B4RT-19ZL', detail: 'Used by Robin on 2 Nov'),
+    AdminInviteRow(
+      id: 'inv-1',
+      title: 'B4RT-19ZL',
+      isCode: true,
+      detail: 'Used by Robin on 2 Nov',
+    ),
   ],
 );
 

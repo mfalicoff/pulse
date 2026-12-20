@@ -3,6 +3,7 @@
 import json
 from datetime import time
 
+from race import race_settings
 from rules import assert_hard_rules
 
 from tri_planner.plan import season, sessions_for
@@ -123,7 +124,7 @@ def test_week_edits_saved_with_hockey_keep_their_games(settings):
 
 def test_stored_rows_from_before_other_activities_load(tmp_path):
     store = Store(tmp_path / "old.db")
-    settings = Settings()
+    settings = race_settings()
     week = season(settings)[6]
     schedule = plan_week(settings, week)
     store.save_schedule(schedule)

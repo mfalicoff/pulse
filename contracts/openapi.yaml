@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.7.0
+  version: 0.8.0
   summary: The contract between the Pulse app and pulse-api.
   description: |
     The public API of `pulse-api` (`apps/backend`), the only service the app talks to. The Dart client in
@@ -77,6 +77,11 @@ tags:
       user's devices fetches them after an upload, shows them and says it did, so no device shows one twice. Each type
       can be turned off, and nothing is pending during the user's quiet hours. A notification's text never carries a
       health value, a key, an email or cycle data. Notifications are kept 90 days for the inbox.
+  - name: days
+    description: |
+      Each day's scores (recovery, strain, sleep, fuel, muscle readiness), computed on the server from the user's data
+      and assembled for the screens that show them: Today, the Recovery, Strain and Sleep details, and Train. The app
+      computes no score. See `docs/pulse/scoring.md`.
 paths:
   /healthz:
     get:
@@ -1481,6 +1486,140 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotificationSettings"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}:
+    get:
+      operationId: getDay
+      summary: One day's scores, as Today shows them.
+      description: |
+        The day's recovery, strain, sleep, fuel and muscle readiness, each as computed on the server from the user's
+        data (`docs/pulse/scoring.md`), and the day's timeline: the night that ended on it, its meals and its
+        activities. The app computes nothing. A day still running is scored so far: strain and fuel move through the
+        day, and fuel is provisional until the day ends. Each score says what it is missing; with no data at all
+        every score is there with its status and an empty value.
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: The day.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Day"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}/recovery:
+    get:
+      operationId: getRecoveryDay
+      summary: The day's recovery in detail.
+      description: |
+        The morning's recovery score with the readiness verdict it is held to, what made it (each input's z-score
+        against the user's 28-night baseline and its weight), the strain target it gives, HRV and resting heart rate
+        over the 14 days ending on the date with their normal range, and the score of each of the 7 days ending on it.
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: The day's recovery.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryDay"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}/strain:
+    get:
+      operationId: getStrainDay
+      summary: The day's strain in detail.
+      description: |
+        The day's strain so far and its target, each activity's training stress and strain, the steps outside the
+        activities, strain through the day, time in heart rate zones over the day's recorded activities, training load
+        (fitness, fatigue, form, the acute:chronic ratio and the weekly ramp) and the strain of each of the 7 days
+        ending on the date.
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: The day's strain.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StrainDay"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}/sleep:
+    get:
+      operationId: getSleepDay
+      summary: The night that ended on the date, in detail.
+      description: |
+        The sleep score of the night ending on the date with its parts, the night itself, the need it was scored
+        against, tonight's need (the night ending the next day) with a bedtime that meets it, bed and wake times over
+        the 7 nights ending on the date, and the overnight HRV and resting heart rate.
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: The night.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SleepDay"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/days/{date}/train:
+    get:
+      operationId: getTrainDay
+      summary: Muscle readiness on the date, as Train shows it.
+      description: |
+        Each muscle's readiness now (the end of the date for a past date), lowest first, with when it was last
+        trained and when it will be ready; the overall readiness; the routine likeliest next; the hard sets of the week
+        so far by muscle group; and, for each of the user's routines, its primary muscles' readiness if it were done
+        now. See `docs/pulse/scoring.md`, "Muscle readiness".
+      tags: [days]
+      parameters:
+        - $ref: "#/components/parameters/DayDate"
+        - $ref: "#/components/parameters/DayTimeZone"
+      responses:
+        "200":
+          description: Muscle readiness.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainDay"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -3370,6 +3509,778 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Routine"
+    RecoveryStatus:
+      type: string
+      description: |
+        `scored` when there is a score; `calibrating` in the first 14 days of the user's data; `unavailable` when
+        there is nothing to score (no verdict, or no input with a baseline).
+      enum: [scored, calibrating, unavailable]
+    RecoveryLevel:
+      type: string
+      description: The readiness verdict.
+      enum: [green, yellow, red]
+    RecoveryInput:
+      type: string
+      enum: [hrv, resting_hr, sleep, stress]
+    ScoreMissingReason:
+      type: string
+      description: "`no_data` when no source sent it for the day; `building_baseline` with too few days before to compare with."
+      enum: [no_data, building_baseline]
+    StrainTarget:
+      type: object
+      description: The day's strain target, from the band of the morning's recovery score. Left out while recovery has no score.
+      required: [low, high]
+      properties:
+        low:
+          type: number
+        high:
+          type: number
+    RecoverySummary:
+      type: object
+      required: [status, missing]
+      properties:
+        status:
+          $ref: "#/components/schemas/RecoveryStatus"
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Left out unless `status` is `scored`.
+        level:
+          $ref: "#/components/schemas/RecoveryLevel"
+        title:
+          type: string
+          description: The verdict in words. Left out without a verdict.
+        hrv_ms:
+          type: number
+          description: Last night's HRV (rMSSD, from Garmin). Left out when none was sent.
+        hrv_change_pct:
+          type: number
+          description: Last night's HRV against its 7-night baseline, in percent. Left out without both.
+        resting_hr:
+          type: number
+          description: Last night's resting heart rate, bpm.
+        resting_hr_change:
+          type: number
+          description: Last night's resting heart rate minus its baseline, bpm.
+        asleep_s:
+          type: number
+          description: Time asleep last night, in seconds.
+        missing:
+          type: array
+          description: The inputs that didn't count.
+          items:
+            $ref: "#/components/schemas/RecoveryInput"
+    StrainSummary:
+      type: object
+      required: [strain, missing]
+      properties:
+        strain:
+          type: number
+          minimum: 0
+          maximum: 21
+          description: The day's strain so far, unrounded.
+        target:
+          $ref: "#/components/schemas/StrainTarget"
+        missing:
+          type: array
+          description: "`steps` when no source sent the day's steps, so the strain is the activities' alone."
+          items:
+            type: string
+            enum: [steps]
+    SleepStatus:
+      type: string
+      description: "`scored`; `calibrating` in the first 14 days of the user's sleep data; `no_sleep` when no night is recorded."
+      enum: [scored, calibrating, no_sleep]
+    SleepSummary:
+      type: object
+      required: [status, need_s]
+      properties:
+        status:
+          $ref: "#/components/schemas/SleepStatus"
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        asleep_s:
+          type: number
+          description: Time asleep in the night that ended on the date. Left out without one.
+        need_s:
+          type: number
+          description: The need the night was scored against, in seconds.
+    FuelMissing:
+      type: string
+      description: What the Fuel score couldn't use (`docs/pulse/scoring.md`, "Fuel").
+      enum: [food, energy_target, weight, meal_times, bedtime]
+    FuelSummary:
+      type: object
+      required: [provisional, missing]
+      properties:
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Left out with no food logged.
+        provisional:
+          type: boolean
+          description: The day isn't over, so the score is what has been eaten so far against the whole day's targets.
+        energy_kcal:
+          type: number
+          description: Energy eaten so far.
+        energy_target_kcal:
+          type: number
+          description: The day's energy target. Left out without an expenditure or a weight.
+        protein_g:
+          type: number
+        carbohydrate_g:
+          type: number
+        missing:
+          type: array
+          items:
+            $ref: "#/components/schemas/FuelMissing"
+    MuscleBand:
+      type: string
+      description: 80–100 `ready`, 60–79 `trainable` (lighter), 40–59 `recovering`, under 40 `rest`.
+      enum: [ready, trainable, recovering, rest]
+    ReadinessRange:
+      type: object
+      description: For readiness that template sets reached, the range from the same sets at RIR 1 (`low`) and RIR 3 (`high`).
+      required: [low, high]
+      properties:
+        low:
+          type: number
+        high:
+          type: number
+    MuscleOverall:
+      type: object
+      description: The mean of the 6 muscles trained most in the last 14 days. Left out when none was trained.
+      required: [readiness, band, estimated]
+      properties:
+        readiness:
+          type: number
+          minimum: 0
+          maximum: 100
+        band:
+          $ref: "#/components/schemas/MuscleBand"
+        estimated:
+          type: boolean
+          description: Template sets count in it, so it is estimated.
+        range:
+          $ref: "#/components/schemas/ReadinessRange"
+    MuscleSummary:
+      type: object
+      required: [rest]
+      properties:
+        overall:
+          $ref: "#/components/schemas/MuscleOverall"
+        rest:
+          type: array
+          description: The muscles under 40, lowest first.
+          items:
+            $ref: "#/components/schemas/Muscle"
+    TssMethod:
+      type: string
+      description: How the activity's training stress was scored, best first.
+      enum: [power, pace, heart_rate, effort]
+    DayActivity:
+      type: object
+      description: One activity, merged from every source that recorded it.
+      required: [id, sport, type_key, start_at, duration_s, sources, tss, tss_method, strain]
+      properties:
+        id:
+          type: string
+          description: "`<source>:<source_id>` of its richest recording."
+        sport:
+          type: string
+          description: "`swim`, `bike`, `run`, `strength` or `other`."
+        type_key:
+          type: string
+          description: The activity's own type, such as `walking` or `indoor_cycling`.
+        name:
+          type: string
+        start_at:
+          type: string
+          format: date-time
+        duration_s:
+          type: number
+          minimum: 0
+        utc_offset_min:
+          type: integer
+        distance_m:
+          type: number
+        avg_hr:
+          type: number
+        sources:
+          type: array
+          items:
+            type: string
+        tss:
+          type: number
+          minimum: 0
+        tss_method:
+          $ref: "#/components/schemas/TssMethod"
+        strain:
+          type: number
+          minimum: 0
+          maximum: 21
+          description: The strain of this activity alone.
+    TimelineItem:
+      type: object
+      description: |
+        One entry of the day's timeline, by start: `sleep`, the night that ended on the date; `meals`, the day's food
+        (its count of meals and energy, from the phone's food entries, or MacroFactor's daily totals without a time);
+        `activity`, one activity.
+      required: [kind, sources]
+      properties:
+        kind:
+          type: string
+          enum: [sleep, meals, activity]
+        start_at:
+          type: string
+          format: date-time
+          description: Left out for daily totals with no time.
+        end_at:
+          type: string
+          format: date-time
+        sources:
+          type: array
+          items:
+            type: string
+        score:
+          type: integer
+          description: The sleep score, for `sleep`.
+        meals:
+          type: integer
+          minimum: 0
+          description: For `meals`, the food entries within 30 minutes of each other counted as one; left out for daily totals.
+        energy_kcal:
+          type: number
+          description: For `meals`.
+        activity:
+          $ref: "#/components/schemas/DayActivity"
+    Day:
+      type: object
+      required: [date, recovery, strain, sleep, fuel, muscles, timeline]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        synced_at:
+          type: string
+          format: date-time
+          description: When the last Garmin sync finished. Left out without one.
+        recovery:
+          $ref: "#/components/schemas/RecoverySummary"
+        strain:
+          $ref: "#/components/schemas/StrainSummary"
+        sleep:
+          $ref: "#/components/schemas/SleepSummary"
+        fuel:
+          $ref: "#/components/schemas/FuelSummary"
+        muscles:
+          $ref: "#/components/schemas/MuscleSummary"
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineItem"
+    RecoveryComponent:
+      type: object
+      description: One input's part in the score.
+      required: [input, z, weight]
+      properties:
+        input:
+          $ref: "#/components/schemas/RecoveryInput"
+        z:
+          type: number
+          description: Standard deviations from the baseline, positive better than usual, within ±3.
+        weight:
+          type: number
+          description: Its weight after re-weighting; the weights that count add up to 1.
+        value:
+          type: number
+          description: Last night's value (HRV in ms, resting heart rate in bpm, sleep in seconds, stress 0–100).
+        baseline:
+          type: number
+          description: What it was compared with (the window's mean, or for sleep the need).
+    RecoveryMissing:
+      type: object
+      required: [input, reason]
+      properties:
+        input:
+          $ref: "#/components/schemas/RecoveryInput"
+        reason:
+          $ref: "#/components/schemas/ScoreMissingReason"
+    RecoverySignal:
+      type: object
+      description: One signal of the readiness verdict.
+      required: [name, judged, off, text]
+      properties:
+        name:
+          type: string
+          enum: [hrv, sleep, resting_hr, body_battery]
+        value:
+          type: number
+        baseline:
+          type: number
+        low:
+          type: number
+        high:
+          type: number
+        judged:
+          type: boolean
+          description: It could be compared at all.
+        off:
+          type: boolean
+          description: It is clearly off.
+        text:
+          type: string
+          description: The value against its baseline, such as "61 ms · normal 55–72".
+    DayValue:
+      type: object
+      required: [date]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        value:
+          type: number
+          description: Left out for a day without one.
+    DaySeries:
+      type: object
+      description: A value over the days ending on the date, oldest first, with its normal range on the date.
+      required: [days]
+      properties:
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayValue"
+        low:
+          type: number
+        high:
+          type: number
+        baseline:
+          type: number
+          description: The baseline the date's value is compared with.
+    RecoveryHistoryDay:
+      type: object
+      required: [date, status]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        status:
+          $ref: "#/components/schemas/RecoveryStatus"
+        score:
+          type: integer
+        level:
+          $ref: "#/components/schemas/RecoveryLevel"
+    RecoveryDay:
+      type: object
+      required: [date, status, components, missing, caps, signals, hrv, resting_hr, history]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        status:
+          $ref: "#/components/schemas/RecoveryStatus"
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        level:
+          $ref: "#/components/schemas/RecoveryLevel"
+        title:
+          type: string
+        reason:
+          type: string
+          description: One sentence on what is off, or that everything judged is normal.
+        strain_target:
+          $ref: "#/components/schemas/StrainTarget"
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecoveryComponent"
+        missing:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecoveryMissing"
+        caps:
+          type: array
+          description: The caps that lowered the score.
+          items:
+            type: string
+            enum: [illness, energy_deficit]
+        signals:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecoverySignal"
+        hrv:
+          $ref: "#/components/schemas/DaySeries"
+        resting_hr:
+          $ref: "#/components/schemas/DaySeries"
+        history:
+          type: array
+          description: The 7 days ending on the date, oldest first.
+          items:
+            $ref: "#/components/schemas/RecoveryHistoryDay"
+    StrainPoint:
+      type: object
+      required: [at, strain]
+      properties:
+        at:
+          type: string
+          format: date-time
+        strain:
+          type: number
+    ZoneSeconds:
+      type: object
+      required: [zone, seconds]
+      properties:
+        zone:
+          type: integer
+          minimum: 1
+        seconds:
+          type: integer
+          minimum: 0
+    TrainingLoad:
+      type: object
+      description: Fitness (CTL), fatigue (ATL) and form (TSB) at the end of the date, with the acute:chronic ratio and the weekly ramp.
+      required: [fitness, fatigue, form]
+      properties:
+        fitness:
+          type: number
+        fatigue:
+          type: number
+        form:
+          type: number
+        acute_chronic:
+          type: number
+          description: Fatigue over fitness. Left out while fitness is 0.
+        ramp:
+          type: number
+          description: Fitness on the date minus 7 days before.
+    StrainDay:
+      type: object
+      required: [date, strain, tss, steps_tss, missing, activities, through_day, heart_rate_zones, load, history]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        strain:
+          type: number
+          minimum: 0
+          maximum: 21
+        target:
+          $ref: "#/components/schemas/StrainTarget"
+        tss:
+          type: number
+          description: The day's training stress, the activities' and the steps'.
+        steps:
+          type: number
+          description: Steps outside the activities. Left out when no source sent steps.
+        steps_tss:
+          type: number
+        missing:
+          type: array
+          items:
+            type: string
+            enum: [steps]
+        activities:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayActivity"
+        through_day:
+          type: array
+          description: The strain after each activity and each stretch of steps, in time order, from 0 at the start of the day.
+          items:
+            $ref: "#/components/schemas/StrainPoint"
+        heart_rate_zones:
+          type: array
+          description: |
+            Time in each heart rate zone over the day's activities with a recording, each counted in its sport's zones.
+            Empty when none has heart rate and zones.
+          items:
+            $ref: "#/components/schemas/ZoneSeconds"
+        load:
+          $ref: "#/components/schemas/TrainingLoad"
+        history:
+          type: array
+          description: The 7 days ending on the date, oldest first.
+          items:
+            $ref: "#/components/schemas/DayValue"
+    SleepNeed:
+      type: object
+      description: A night's sleep need and what it is made of, in seconds (`docs/pulse/scoring.md`, "Sleep").
+      required: [total_s, baseline_s, baseline_learned, strain_s, debt_s, repayment_s, naps_s]
+      properties:
+        total_s:
+          type: number
+        baseline_s:
+          type: number
+        baseline_learned:
+          type: boolean
+          description: Learned from the nights after rest days; the 8-hour default otherwise.
+        strain_s:
+          type: number
+          description: Added for the day before's strain.
+        strain:
+          type: number
+          description: The day before's strain.
+        debt_s:
+          type: number
+          description: The debt of the 7 nights before against the baseline.
+        repayment_s:
+          type: number
+          description: The share of the debt added.
+        naps_s:
+          type: number
+          description: The day before's naps, taken off.
+    SleepNight:
+      type: object
+      required: [asleep_s]
+      properties:
+        asleep_s:
+          type: number
+        in_bed_s:
+          type: number
+        deep_s:
+          type: number
+        rem_s:
+          type: number
+        light_s:
+          type: number
+        awake_s:
+          type: number
+        efficiency:
+          type: number
+          description: Asleep over in bed, 0 to 1.
+        bed_at:
+          type: string
+          format: date-time
+        wake_at:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+    SleepComponent:
+      type: object
+      required: [part, score, weight]
+      properties:
+        part:
+          type: string
+          enum: [duration, consistency, efficiency, restorative]
+        score:
+          type: number
+        weight:
+          type: number
+    SleepMissing:
+      type: object
+      required: [part, reason]
+      properties:
+        part:
+          type: string
+          enum: [duration, consistency, efficiency, restorative]
+        reason:
+          $ref: "#/components/schemas/ScoreMissingReason"
+    SleepTimes:
+      type: object
+      required: [date]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        bed_at:
+          type: string
+          format: date-time
+        wake_at:
+          type: string
+          format: date-time
+        utc_offset_min:
+          type: integer
+    SleepTonight:
+      type: object
+      required: [need]
+      properties:
+        need:
+          $ref: "#/components/schemas/SleepNeed"
+        wake:
+          type: string
+          pattern: "^[0-9]{2}:[0-9]{2}$"
+          description: The usual wake time, local `HH:MM`, from the 7 nights ending on the date. Left out without 3 of them.
+        bed_by:
+          type: string
+          pattern: "^[0-9]{2}:[0-9]{2}$"
+          description: In bed by this local time to wake at `wake` with the need met, at the last night's efficiency.
+    SleepDay:
+      type: object
+      required: [date, status, components, missing, need, tonight, consistency]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        status:
+          $ref: "#/components/schemas/SleepStatus"
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/SleepComponent"
+        missing:
+          type: array
+          items:
+            $ref: "#/components/schemas/SleepMissing"
+        night:
+          $ref: "#/components/schemas/SleepNight"
+        need:
+          $ref: "#/components/schemas/SleepNeed"
+        tonight:
+          $ref: "#/components/schemas/SleepTonight"
+        consistency:
+          type: array
+          description: Bed and wake times of the 7 nights ending on the date, oldest first.
+          items:
+            $ref: "#/components/schemas/SleepTimes"
+        drift_min:
+          type: number
+          description: The night's bed and wake drift from the 7 nights before, in minutes. Left out with under 3 of them.
+        hrv_ms:
+          type: number
+          description: The night's HRV.
+        resting_hr:
+          type: number
+          description: The night's resting heart rate.
+    MuscleReadinessEntry:
+      type: object
+      required: [muscle, readiness, band, estimated]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        readiness:
+          type: number
+          minimum: 0
+          maximum: 100
+        band:
+          $ref: "#/components/schemas/MuscleBand"
+        estimated:
+          type: boolean
+        range:
+          $ref: "#/components/schemas/ReadinessRange"
+        last_trained:
+          $ref: "#/components/schemas/LocalDate"
+        last_sets:
+          type: number
+          description: |
+            Hard sets on it on `last_trained`, 1 for each set where it is primary and 0.5 where secondary. Left out
+            when that day's load was cardio alone.
+        last_activity:
+          type: string
+          description: |
+            What trained it on `last_trained` when it was one thing: the exercise's name, or `run` or `ride` for
+            cardio alone.
+        ready_at:
+          type: string
+          format: date-time
+          description: When it reaches 80 at the current recovery rate. Left out when it already has.
+    NextRoutine:
+      type: object
+      description: The routine likeliest next, ranked as the strength sessions' suggestions are. Left out without routines.
+      required: [routine_id, name]
+      properties:
+        routine_id:
+          type: string
+        name:
+          type: string
+        est_strain:
+          type: number
+          description: Its strain at the usual length and a moderate effort. Left out without a usual length.
+    MuscleGroup:
+      type: string
+      enum: [chest, back, shoulders, arms, quads, hamstrings, glutes]
+    GroupSets:
+      type: object
+      required: [group, sets]
+      properties:
+        group:
+          $ref: "#/components/schemas/MuscleGroup"
+        sets:
+          type: number
+          description: The hard sets of the group's most-trained muscle, 1 for each set where it is primary and 0.5 where secondary.
+    WeeklySets:
+      type: object
+      required: [from, to, growth_low, growth_high, groups]
+      properties:
+        from:
+          $ref: "#/components/schemas/LocalDate"
+        to:
+          $ref: "#/components/schemas/LocalDate"
+        growth_low:
+          type: number
+          description: The weekly hard sets range for growth, its bottom.
+        growth_high:
+          type: number
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupSets"
+    MuscleAfter:
+      type: object
+      required: [muscle, readiness]
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        readiness:
+          type: number
+        range:
+          $ref: "#/components/schemas/ReadinessRange"
+    RoutinePreview:
+      type: object
+      required: [routine_id, name, not_ready, after]
+      properties:
+        routine_id:
+          type: string
+        name:
+          type: string
+        not_ready:
+          type: array
+          description: Its primary muscles under 40 now.
+          items:
+            $ref: "#/components/schemas/Muscle"
+        after:
+          type: array
+          description: Its primary muscles' readiness if it were done now, at its template sets.
+          items:
+            $ref: "#/components/schemas/MuscleAfter"
+    TrainDay:
+      type: object
+      required: [date, at, muscles, weekly_sets, routines, missing, unmapped]
+      properties:
+        date:
+          $ref: "#/components/schemas/LocalDate"
+        at:
+          type: string
+          format: date-time
+          description: The moment readiness is computed at.
+        overall:
+          $ref: "#/components/schemas/MuscleOverall"
+        muscles:
+          type: array
+          description: All 16, lowest readiness first.
+          items:
+            $ref: "#/components/schemas/MuscleReadinessEntry"
+        next_routine:
+          $ref: "#/components/schemas/NextRoutine"
+        weekly_sets:
+          $ref: "#/components/schemas/WeeklySets"
+        routines:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutinePreview"
+        missing:
+          type: array
+          items:
+            type: string
+            enum: [sets, exercise_mapping, run_distance, ride_intensity, recovery, sleep, energy_balance, protein]
+        unmapped:
+          type: array
+          description: The exercises not mapped to muscles, whose sets add nothing.
+          items:
+            type: string
     Health:
       type: object
       required: [status]
@@ -3430,6 +4341,22 @@ components:
         message:
           type: string
   parameters:
+    DayDate:
+      name: date
+      in: path
+      required: true
+      description: The user's local date.
+      schema:
+        $ref: "#/components/schemas/LocalDate"
+    DayTimeZone:
+      name: time_zone
+      in: query
+      required: false
+      description: |
+        The user's IANA time zone (`Europe/Paris`), which places a recording without its own UTC offset on a local
+        date and tells whether the date is over. UTC when left out.
+      schema:
+        type: string
     IdempotencyKey:
       name: Idempotency-Key
       in: header

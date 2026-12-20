@@ -44,7 +44,8 @@ curl -fsS http://127.0.0.1:8080/readyz
 `pulse-api` encrypts each user's Garmin and intervals.icu keys with the server key ([architecture.md, Multi-user](../docs/pulse/architecture.md#multi-user)): 32 random bytes as base64 in `secrets/secret_key` (`PULSE_SECRETS_DIR`, default `./secrets`), mounted read-only at `/run/pulse-secrets` and named by `PULSE_SECRET_KEY_FILE`. The file must be readable by uid 10001 and by nobody else.
 
 - A malformed key file, or one `pulse-api` can't read, stops it from starting, with a log line naming `PULSE_SECRET_KEY` (never its contents).
-- Without a key file, `pulse-api` starts and logs `server key not configured`; everything works except storing or using someone's Garmin or intervals.icu key.
+- Where a file is awkward, give the key itself in `.env` instead: `PULSE_SECRET_KEY=<the output of openssl rand -base64 32>`, plus an empty `PULSE_SECRET_KEY_FILE=` to turn the file off ([.env.example](.env.example)). Setting both stops `pulse-api` from starting, so there is never a doubt about which key is in use; so does a malformed value. `pulse-api` removes the variable from its own environment once read and never logs it, but the value stays in `.env` and in `docker inspect`, which is why the file is recommended.
+- Without a key, `pulse-api` starts and logs `server key not configured`; everything works except storing or using someone's Garmin or intervals.icu key.
 - Never replace or lose the key once people have connected their accounts: the stored keys can only be read with the one that wrote them, and each person would have to enter theirs again. Key rotation isn't supported yet.
 
 The key is not in the backups (it lives outside `pulse-data`). Keep a copy somewhere as private as the backups but apart from them, such as a password manager.

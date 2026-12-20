@@ -157,6 +157,7 @@ fn cases() -> Vec<Case> {
         isolated!("put", "/api/v1/notification-settings", notification_settings_saved_are_each_users_own),
         isolated!("get", "/api/v1/settings", settings_read_are_each_users_own),
         isolated!("put", "/api/v1/settings/units", units_saved_are_each_users_own),
+        isolated!("put", "/api/v1/settings/calculations", the_sex_for_calculations_saved_is_each_users_own),
         isolated!("get", "/api/v1/plans", plan_lists_show_only_the_users_own),
         isolated!("post", "/api/v1/plans", plans_of_one_sport_are_counted_per_user),
         isolated!("post", "/api/v1/plans/preview", a_preview_reads_only_the_users_own_plans),
@@ -1426,6 +1427,22 @@ async fn units_saved_are_each_users_own(app: Router, users: TwoUsers, kind: &'st
     put_units(&app, &b, "km").await;
     let (_, settings) = call(&app, "GET", "/api/v1/settings", token(&a), None).await;
     assert_eq!(settings["units"]["distance"], json!("mi"), "{kind}: B's save left A's alone");
+}
+
+async fn put_sex(app: &Router, user: &TestUser, sex: &str) {
+    let body = json!({ "sex": sex });
+    let (status, saved) = call(app, "PUT", "/api/v1/settings/calculations", token(user), Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+}
+
+async fn the_sex_for_calculations_saved_is_each_users_own(app: Router, users: TwoUsers, kind: &'static str) {
+    let TwoUsers { a, b } = users;
+    put_sex(&app, &a, "female").await;
+    put_sex(&app, &b, "male").await;
+    for (user, sex) in [(&a, "female"), (&b, "male")] {
+        let (_, settings) = call(&app, "GET", "/api/v1/settings", token(user), None).await;
+        assert_eq!(settings["calculations"]["sex"], json!(sex), "{kind}: each user's own");
+    }
 }
 
 /// Uploads `user`'s invented day on 2026-03-02: a night, a run and a strength session titled with their routine.

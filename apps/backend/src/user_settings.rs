@@ -3,7 +3,7 @@
 //! section, and each section is saved on its own (`PUT /api/v1/settings/units`), so an app that doesn't know a later
 //! section never overwrites it.
 //!
-//! Units come first: they change how values are shown, never how they are stored (always metric). A new section adds
+//! Units come first, then the calculations (the sex Banister's TRIMP is weighted for): they change how values are shown, never how they are stored (always metric). A new section adds
 //! its columns to `user_settings` (each with a default, so rows saved before it keep working), a field to [`Settings`]
 //! and its own `PUT`.
 //!
@@ -74,10 +74,28 @@ pub struct Units {
     pub clock: Clock,
 }
 
+/// The sex the score calculations use (Banister's TRIMP weighting, `docs/pulse/scoring.md`). Not set, the default,
+/// uses the average of the men's and women's values. Health-adjacent profile data: never logged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SexForCalculations {
+    Male,
+    Female,
+    #[default]
+    NotSet,
+}
+
+/// What the score calculations need to know about the user. The default is nothing set.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Calculations {
+    pub sex: SexForCalculations,
+}
+
 /// Every section of a user's settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Settings {
     pub units: Units,
+    pub calculations: Calculations,
 }
 
 /// Why reading or writing settings failed. No variant carries a value, so each can be logged as it is.
@@ -109,6 +127,7 @@ struct Row {
     pool_unit: String,
     week_start: String,
     clock: String,
+    sex_for_calculations: Option<String>,
 }
 
 impl Row {
@@ -122,7 +141,17 @@ impl Row {
                 week_start: parse(self.week_start)?,
                 clock: parse(self.clock)?,
             },
+            calculations: Calculations { sex: sex_of(self.sex_for_calculations)? },
         })
+    }
+}
+
+/// The stored sex: `male` or `female`, NULL when not set.
+fn sex_of(stored: Option<String>) -> Result<SexForCalculations, SettingsError> {
+    match stored.map(parse) {
+        None => Ok(SexForCalculations::NotSet),
+        Some(Ok(SexForCalculations::NotSet)) => Err(SettingsError::Corrupt),
+        Some(sex) => sex,
     }
 }
 
@@ -130,7 +159,7 @@ impl Row {
 pub async fn settings(pool: &AnyPool, user: &UserScope) -> Result<Settings, SettingsError> {
     let row = crate::query_as!(
         Row,
-        "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock
+        "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, sex_for_calculations
          FROM user_settings WHERE user_id = $1",
         user.user_id()
     )
@@ -156,6 +185,41 @@ pub async fn set_units(pool: &AnyPool, user: &UserScope, units: &Units, at: i64)
         name(units.pool),
         name(units.week_start),
         name(units.clock),
+        at
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Saves `user`'s calculation settings, replacing them and leaving every other section as it is (the default units
+/// when the user never saved theirs).
+pub async fn set_calculations(
+    pool: &AnyPool,
+    user: &UserScope,
+    calculations: &Calculations,
+    at: i64,
+) -> Result<(), SettingsError> {
+    let units = Units::default();
+    let sex = match calculations.sex {
+        SexForCalculations::NotSet => None,
+        sex => Some(name(sex)),
+    };
+    crate::query!(
+        "INSERT INTO user_settings
+            (user_id, distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, sex_for_calculations,
+             updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (user_id) DO UPDATE SET
+            sex_for_calculations = excluded.sex_for_calculations, updated_at = excluded.updated_at",
+        user.user_id(),
+        name(units.distance),
+        name(units.weight),
+        name(units.temperature),
+        name(units.pool),
+        name(units.week_start),
+        name(units.clock),
+        sex,
         at
     )
     .execute(pool)
@@ -191,5 +255,14 @@ mod tests {
         assert_eq!(name(Units::default().clock), "24h");
         assert_eq!(parse::<Clock>("12h".into()).unwrap(), Clock::H12);
         assert!(matches!(parse::<WeightUnit>("stone".into()), Err(SettingsError::Corrupt)));
+    }
+
+    #[test]
+    fn not_set_is_stored_as_null() {
+        assert_eq!(sex_of(None).unwrap(), SexForCalculations::NotSet);
+        assert_eq!(sex_of(Some("female".into())).unwrap(), SexForCalculations::Female);
+        assert_eq!(sex_of(Some("male".into())).unwrap(), SexForCalculations::Male);
+        assert!(matches!(sex_of(Some("not_set".into())), Err(SettingsError::Corrupt)));
+        assert!(matches!(sex_of(Some("other".into())), Err(SettingsError::Corrupt)));
     }
 }

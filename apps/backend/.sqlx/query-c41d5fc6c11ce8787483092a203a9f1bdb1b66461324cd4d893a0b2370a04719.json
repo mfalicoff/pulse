@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock\n         FROM user_settings WHERE user_id = $1",
+  "query": "SELECT distance_unit, weight_unit, temperature_unit, pool_unit, week_start, clock, sex_for_calculations,\n                updated_at\n         FROM user_settings WHERE user_id = $1",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,28 @@
             "name": "clock"
           }
         }
+      },
+      {
+        "name": "sex_for_calculations",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "sex_for_calculations"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_settings",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -79,8 +101,10 @@
       false,
       false,
       false,
+      false,
+      true,
       false
     ]
   },
-  "hash": "88ba02f3949b406f88f50ad9cd0b20945275d59e0cd3561333a1cd82a8541c4f"
+  "hash": "c41d5fc6c11ce8787483092a203a9f1bdb1b66461324cd4d893a0b2370a04719"
 }

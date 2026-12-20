@@ -1,10 +1,10 @@
 //! `/api/v1/settings` (`contracts/openapi.yaml`, `UserSettings`): `GET` every section of the user's settings, and
-//! `PUT /api/v1/settings/units` to save the units. Nothing of a setting's value is logged.
+//! `PUT /api/v1/settings/units` and `PUT /api/v1/settings/calculations` to save one section. Nothing of a setting's value is logged.
 
 use axum::Json;
 use axum::extract::{Extension, State};
 
-use super::{Settings, SettingsError, Units};
+use super::{Calculations, Settings, SettingsError, Units};
 use crate::app::AppState;
 use crate::auth::AuthUser;
 use crate::db;
@@ -38,6 +38,21 @@ pub async fn put_units(
     crate::plans::job::request(&state.db, &auth.scope, now).await;
     tracing::info!("unit settings saved");
     Ok(Json(units))
+}
+
+/// `PUT /api/v1/settings/calculations`: replaces the calculation settings, and only them. The sex is health-adjacent:
+/// nothing of it is logged.
+pub async fn put_calculations(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+    auth: AuthUser,
+    ApiJson(calculations): ApiJson<Calculations>,
+) -> Result<Json<Calculations>, ApiError> {
+    super::set_calculations(&state.db, &auth.scope, &calculations, db::now_ms())
+        .await
+        .map_err(|e| failed(e, "saving calculation settings failed", &id))?;
+    tracing::info!("calculation settings saved");
+    Ok(Json(calculations))
 }
 
 fn failed(e: SettingsError, what: &'static str, id: &RequestId) -> ApiError {

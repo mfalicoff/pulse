@@ -474,6 +474,9 @@ pub struct UnitSettings {
     pub pool: String,
     pub week_start: String,
     pub clock: String,
+    /// `male` or `female`; absent when not set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sex_for_calculations: Option<String>,
     pub updated_at: String,
 }
 
@@ -827,6 +830,7 @@ fn export_json(data: &UserData, activity_files: Vec<ActivityFile>, now: i64) -> 
             pool: u.pool_unit.clone(),
             week_start: u.week_start.clone(),
             clock: u.clock.clone(),
+            sex_for_calculations: u.sex_for_calculations.clone(),
             updated_at: rfc3339(u.updated_at),
         }),
         solved_weeks: data

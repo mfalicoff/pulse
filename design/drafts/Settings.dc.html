@@ -68,7 +68,7 @@ a{color:inherit;text-decoration:none}
 
 </style>
 </helmet>
-<div class="screen" style="height: 1280px">
+<div class="screen" style="height: 1420px">
 <header style="display: flex; flex-direction: column; gap: 4px">
 <div class="top"><a href="Main.dc.html" class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Today</a></div>
 <h1 class="h1">Settings</h1>
@@ -81,7 +81,10 @@ a{color:inherit;text-decoration:none}
 <section class="sec"><div class="ov">Your data</div><div class="list"><sc-for list="{{data}}" as="r"><a href="{{r.href}}" class="row">
 <sc-if value="{{r.ic}}"><span class="ico" style="background: {{r.ib}}; color: {{r.if}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.ic}}"/></svg></span></sc-if>
 <div class="grow"><div class="t" style="color: {{r.tc}}">{{r.t}}</div><sc-if value="{{r.s}}"><div class="sub">{{r.s}}</div></sc-if></div>
-<span class="val" style="color: {{r.vc}}">{{r.v}}</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></a></sc-for></div></section>
+<span class="val" style="color: {{r.vc}}">{{r.v}}</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span></a></sc-for><div class="row">
+<span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{heart}}"/></svg></span>
+<div class="grow"><div class="t">Sex for calculations</div><div class="sub">Weights heart rate load (TRIMP). Not set uses the average.</div>
+<div class="seg" style="margin-top: 10px"><sc-for list="{{sex}}" as="o"><span class="{{o.c}}">{{o.t}}</span></sc-for></div></div></div></div></section>
 <section class="sec"><div class="ov">App</div><div class="list"><sc-for list="{{app}}" as="r"><a href="{{r.href}}" class="row">
 <sc-if value="{{r.ic}}"><span class="ico" style="background: {{r.ib}}; color: {{r.if}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.ic}}"/></svg></span></sc-if>
 <div class="grow"><div class="t" style="color: {{r.tc}}">{{r.t}}</div><sc-if value="{{r.s}}"><div class="sub">{{r.s}}</div></sc-if></div>
@@ -99,7 +102,7 @@ a{color:inherit;text-decoration:none}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1280}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1420}}'>
 // Rows: [title, sub, value, href, icon path, options]
 const P = { heart: 'M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z', sync: 'M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4',
   train: 'M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11', zones: 'M4 19.5h16M5 15l4-5 4 3 6-7', units: 'M4 7h16M4 12h10M4 17h6', today: 'M12 4a8 8 0 1 0 0.01 0M12 4a8 8 0 0 1 8 8',
@@ -112,6 +115,8 @@ class Component extends DCLogic {
     const s = Object.assign({ admin: true }, this.state || {});
     return {
       admin: s.admin,
+      heart: P.heart,
+      sex: ['Male', 'Female', 'Not set'].map(t => ({ t, c: t === 'Not set' ? 'on' : '' })),
       data: [R('Connect data', 'Garmin, Health Connect, MacroFactor', '3 on', 'Connect.dc.html', 'sync'), R('Training zones', 'Heart rate, pace, power, swim', '', 'Zones.dc.html', 'zones'),
         R('Routines', 'Your MacroFactor program', '4', 'Routines.dc.html', 'train'), R('Units', '', 'Metric', 'SettingsUnits.dc.html', 'units'), R('Cycle tracking', '', 'Off', 'SettingsCycle.dc.html', 'today')],
       app: [R('Notifications', '', '4 on', 'SettingsNotifications.dc.html', 'bell'), R('Devices', 'Where you\'re signed in', '2', 'SettingsDevices.dc.html', 'phone')],

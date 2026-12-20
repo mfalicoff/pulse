@@ -4,7 +4,7 @@
 
 **Screen:** Settings index  
 **Artboard:** [`Settings.dc.html`](../../drafts/Settings.dc.html), drafted by an agent from the design system, not taken from the screens canvas ([drafts](../../drafts/README.md))  
-**Size:** 390 × 1280 logical pixels, the whole scrolling content  
+**Size:** 390 × 1420 logical pixels, the whole scrolling content  
 **Kind:** screen
 
 ## Notes
